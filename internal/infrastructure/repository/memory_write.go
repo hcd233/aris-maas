@@ -26,7 +26,7 @@ func usedMemory(tx *gorm.DB, p dbm.MemoryProject, k enum.MemoryKind) (m.Usage, e
 }
 
 func (s *memoryStore) Quota(ctx context.Context, a m.Actor, name string) (out m.QuotaReport, err error) {
-	err = s.withAccess(ctx, a, enum.MemoryRead, func(tx *gorm.DB) error {
+	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
 		p, e := projectRow(tx, a, name, false)
 		if e != nil {
 			return e
@@ -62,7 +62,7 @@ func (s *memoryStore) Publish(ctx context.Context, a m.Actor, name string, input
 	if err != nil {
 		return
 	}
-	err = s.withAccess(ctx, a, enum.MemoryWrite, func(tx *gorm.DB) error {
+	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
 		if e := lockCreation(tx, input.RequestID); e != nil {
 			return e
 		}
@@ -165,7 +165,7 @@ func applyEntryPatch(x dbm.ProjectMemory, patch m.EntryPatch) (dbm.ProjectMemory
 }
 
 func (s *memoryStore) edit(ctx context.Context, a m.Actor, name, id string, v int64, patch *m.EntryPatch) (out m.Entry, err error) {
-	err = s.withAccess(ctx, a, enum.MemoryWrite, func(tx *gorm.DB) error {
+	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
 		p, e := projectRow(tx, a, name, true)
 		if e != nil {
 			return e

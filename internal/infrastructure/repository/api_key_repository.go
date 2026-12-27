@@ -193,13 +193,13 @@ func toAPIKeyAggregate(m *dbmodel.ProxyAPIKey) (*aggregate.ProxyAPIKey, error) {
 	if err != nil {
 		return nil, err
 	}
-	return aggregate.RestoreWithMemoryAccess(aggregate.RestoreProxyAPIKey(
+	return aggregate.RestoreProxyAPIKey(
 		m.ID,
 		m.UserID,
 		vo.APIKeyName(m.Name),
 		secret,
 		m.CreatedAt,
-	), m.MemoryAccess), nil
+	), nil
 }
 
 // toAPIKeyAggregateList 批量映射

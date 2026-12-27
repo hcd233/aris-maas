@@ -71,13 +71,11 @@ func (h *listAPIKeysHandler) Handle(ctx context.Context, q port.ListAPIKeysQuery
 
 	views := lo.Map(keys, func(k *aggregate.ProxyAPIKey, _ int) *port.APIKeyView {
 		return &port.APIKeyView{
-			ID:                  k.AggregateID(),
-			Name:                k.Name().String(),
-			MaskedKey:           k.Secret().Masked(),
-			CreatedAt:           k.CreatedAt(),
-			MemoryAccess:        k.MemoryAccess(),
-			CanEditMemoryAccess: q.RequesterID != 0 && k.UserID() == q.RequesterID,
-			User:                toUserView(usersByID[k.UserID()]),
+			ID:        k.AggregateID(),
+			Name:      k.Name().String(),
+			MaskedKey: k.Secret().Masked(),
+			CreatedAt: k.CreatedAt(),
+			User:      toUserView(usersByID[k.UserID()]),
 		}
 	})
 

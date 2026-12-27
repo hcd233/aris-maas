@@ -37,8 +37,8 @@ vi.mock("@/hooks/use-paginated-list", () => ({
   }),
 }));
 
-describe("API Key 记忆权限", () => {
-  it.each([false, true])("只显示本人密钥的编辑按钮，移动端 %s", (mobile) => {
+describe("API Key 列表", () => {
+  it.each([false, true])("旧响应也不显示记忆授权操作，移动端 %s", (mobile) => {
     state.mobile = mobile;
     const markup = renderToStaticMarkup(
       <ThemeProvider>
@@ -46,7 +46,7 @@ describe("API Key 记忆权限", () => {
       </ThemeProvider>,
     );
     expect(markup).toContain("other");
-    expect(markup).toContain("apikeys.memory_read");
-    expect(markup).not.toContain("apikeys.memory_write");
+    expect(markup).toContain("mine");
+    expect(markup).not.toContain("apikeys.memory");
   });
 });

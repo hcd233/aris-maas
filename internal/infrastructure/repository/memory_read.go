@@ -17,7 +17,7 @@ func (s *memoryStore) List(ctx context.Context, a m.Actor, name string, f m.Filt
 	if f.Status != "" && (f.Kind != enum.MemoryTask || (f.Status != enum.TaskActive && f.Status != enum.TaskDone)) {
 		return out, ierr.ErrBadRequest
 	}
-	err = s.withAccess(ctx, a, enum.MemoryRead, func(tx *gorm.DB) error {
+	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
 		p, e := projectRow(tx, a, name, false)
 		if e != nil {
 			return e
@@ -56,7 +56,7 @@ func (s *memoryStore) List(ctx context.Context, a m.Actor, name string, f m.Filt
 }
 
 func (s *memoryStore) Get(ctx context.Context, a m.Actor, name, id string, expected *int64) (out m.Entry, err error) {
-	err = s.withAccess(ctx, a, enum.MemoryRead, func(tx *gorm.DB) error {
+	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
 		p, e := projectRow(tx, a, name, false)
 		if e != nil {
 			return e

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
 	m "github.com/hcd233/aris-mass/internal/common/memoryview"
 	rules "github.com/hcd233/aris-mass/internal/domain/memory"
 	dbm "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
@@ -31,11 +30,7 @@ func (s *memoryStore) ClearPreference(ctx context.Context, a m.Actor, v int64) (
 }
 
 func (s *memoryStore) preference(ctx context.Context, a m.Actor, body *string, v int64) (out m.Preference, err error) {
-	access := enum.MemoryRead
-	if body != nil {
-		access = enum.MemoryWrite
-	}
-	err = s.withAccess(ctx, a, access, func(tx *gorm.DB) error {
+	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
 		var r dbm.UserPreference
 		q := tx.Where(byMemoryOwner, a.UserID)
 		if body != nil {

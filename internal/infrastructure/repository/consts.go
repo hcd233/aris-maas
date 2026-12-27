@@ -3,7 +3,6 @@ package repository
 const (
 	initialEntryVersion   = 1
 	activeUserKey         = "id = ? AND user_id = ? AND deleted_at = 0"
-	memoryAccessField     = "memory_access"
 	shareLock             = "SHARE"
 	permissionField       = "permission"
 	activeByID            = "id = ? AND deleted_at = 0"

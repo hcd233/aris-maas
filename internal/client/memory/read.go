@@ -42,9 +42,6 @@ func Connect(ctx context.Context, o Options) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
-	if me.MemoryAccess == enum.MemoryOff {
-		return Session{}, Failure(permissionDenied)
-	}
 	return Session{c, paths, cfg.Host, me}, nil
 }
 

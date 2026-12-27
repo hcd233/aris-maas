@@ -62,7 +62,7 @@ func call(t *testing.T, app *fiber.App, key, method, path, body string) string {
 func TestMemoryRoutes(t *testing.T) {
 	t.Parallel()
 	db := databaseFor(t)
-	a := actor(t, db, "write")
+	a := actor(t, db)
 	app := appFor(t, db)
 	key := secret(t, db, a)
 	var p m.Project
@@ -77,8 +77,11 @@ func TestMemoryRoutes(t *testing.T) {
 	if res := call(t, app, key, "GET", "/memory/list?project=demo", ""); !strings.Contains(res, `"items":[]`) {
 		t.Fatal(res)
 	}
-	must(t, repo.NewMemoryAccessWriter(db).SetMemoryAccess(t.Context(), a.UserID, a.KeyID, "read"))
-	if res := call(t, app, key, "PUT", "/preference", `{"body":"私密","expectedVersion":0}`); !strings.Contains(res, "error") || strings.Contains(res, "私密") {
+	// v0.3.6 的 CLI 仍会校验身份响应中的旧字段。
+	if res := call(t, app, key, "GET", "/memory/identity", ""); !strings.Contains(res, `"memoryAccess":"write"`) {
+		t.Fatal(res)
+	}
+	if res := call(t, app, key, "PUT", "/preference", `{"body":"私密","expectedVersion":0}`); !strings.Contains(res, `"version":1`) || strings.Contains(res, "私密") {
 		t.Fatal(res)
 	}
 }

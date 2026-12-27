@@ -47,9 +47,6 @@ func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io
 	if e != nil {
 		return e
 	}
-	if s.Identity.MemoryAccess != enum.MemoryWrite {
-		return Failure(permissionDenied)
-	}
 	var pending Pending
 	if create {
 		var receipt *dto.MemoryCreationRsp

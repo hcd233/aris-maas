@@ -4,6 +4,7 @@ package memory_test
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 	"os/exec"
@@ -15,19 +16,20 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
+	"github.com/hcd233/aris-mass/internal/client/api"
 	"github.com/hcd233/aris-mass/internal/client/config"
 	m "github.com/hcd233/aris-mass/internal/common/memoryview"
+	"github.com/hcd233/aris-mass/internal/dto"
 	"github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	repo "github.com/hcd233/aris-mass/internal/infrastructure/repository"
 )
 
 func TestMemoryCrossDeviceHandoff(t *testing.T) {
 	t.Parallel()
 	db := databaseFor(t)
-	a := actor(t, db, "write")
-	b := model.ProxyAPIKey{UserID: a.UserID, Name: "reader", Key: uuid.NewString(), MemoryAccess: "read"}
+	a := actor(t, db)
+	b := model.ProxyAPIKey{UserID: a.UserID, Name: "reader", Key: uuid.NewString()}
 	must(t, db.Create(&b).Error)
-	other := actor(t, db, "write")
+	other := actor(t, db)
 	app := appFor(t, db)
 	l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	must(t, err)
@@ -44,9 +46,10 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 	if data, err := build.CombinedOutput(); err != nil {
 		t.Fatal(err, string(data))
 	}
+	host := "http://" + l.Addr().String()
 	device := func(key string) string {
 		home := t.TempDir()
-		must(t, config.NewStore(config.Paths{Root: filepath.Join(home, ".aris")}).Save(t.Context(), config.Config{Host: "http://" + l.Addr().String(), APIKey: key}))
+		must(t, config.NewStore(config.Paths{Root: filepath.Join(home, ".aris")}).Save(t.Context(), config.Config{Host: host, APIKey: key}))
 		return home
 	}
 	writer, reader, outsider := device(secret(t, db, a)), device(b.Key), device(secret(t, db, other))
@@ -98,11 +101,19 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 	}
 	before := list()
 	get := []string{"memory", "get", before.ID, "--project", "demo", "--if-version", "1"}
+	run(outsider, false, get...)
+	// CLI 删除前会先读预览，直接发 DELETE 才能覆盖服务端的跨账号写入检查。
+	foreign := api.New(host, secret(t, db, other), nil)
+	_, err = foreign.MemoryDelete(t.Context(), &dto.MemoryDeleteReq{
+		Project: "demo", ID: before.ID, ExpectedVersion: before.Version,
+	})
+	var failure *api.MemoryError
+	if !errors.As(err, &failure) || failure.Reason != "memory_not_found" {
+		t.Fatalf("cross-account delete: %v", err)
+	}
 	if !strings.Contains(run(reader, true, get...), "私有正文experience") {
 		t.Fatal("missing body")
 	}
-	run(outsider, false, get...)
-	run(reader, false, "memory", "delete", before.ID, "--project", "demo", "--if-version", "1")
 	run(writer, true, "memory", "update", before.ID, "--project", "demo", "--description", "串读", "--if-version", "1")
 	if data := run(reader, false, get...); !strings.Contains(data, "version_conflict") {
 		t.Fatal(data)
@@ -119,20 +130,16 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 		t.Fatal("missing preference")
 	}
 	run(writer, true, "preference", "clear", "--if-version", "1")
-	access := repo.NewMemoryAccessWriter(db)
-	must(t, access.SetMemoryAccess(t.Context(), a.UserID, b.ID, "off"))
-	run(reader, false, "memory", "list", "--project", "demo")
-	must(t, access.SetMemoryAccess(t.Context(), a.UserID, b.ID, "read"))
-	if list().Version != 2 {
-		t.Fatal("lost data")
-	}
-	run(writer, true, "memory", "delete", after.ID, "--project", "demo", "--if-version", "2")
-	run(reader, false, "memory", "get", after.ID, "--project", "demo")
+	run(reader, true, "memory", "delete", after.ID, "--project", "demo", "--if-version", "2")
+	run(writer, false, "memory", "get", after.ID, "--project", "demo")
 	var project m.Project
 	must(t, sonic.UnmarshalString(run(reader, true, "project", "get", "demo"), &project))
 	must(t, sonic.UnmarshalString(run(writer, true, "project", "update", "demo", "--name", "新 项目", "--if-version", strconv.FormatInt(project.Version, 10)), &project))
 	run(reader, false, "project", "get", "demo")
 	run(writer, true, "project", "delete", "新 项目", "--if-version", strconv.FormatInt(project.Version, 10))
 	run(reader, false, "project", "get", "新 项目")
+	must(t, db.Model(&b).Update("deleted_at", 1).Error)
+	run(reader, false, "project", "list")
+	run(writer, true, "project", "list")
 	run(outsider, true, "project", "get", "demo")
 }

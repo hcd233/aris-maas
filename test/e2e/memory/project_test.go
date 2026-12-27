@@ -14,7 +14,7 @@ func TestMemoryProject(t *testing.T) {
 	t.Parallel()
 	db := databaseFor(t)
 	s := repo.NewMemoryStore(db)
-	a, b := actor(t, db, "write"), actor(t, db, "write")
+	a, b := actor(t, db), actor(t, db)
 	c := t.Context()
 	req := uuid.NewString()
 	input := m.Project{Name: " demo ", Description: "help"}
@@ -65,7 +65,7 @@ func TestMemoryPreference(t *testing.T) {
 	t.Parallel()
 	db := databaseFor(t)
 	s := repo.NewMemoryStore(db)
-	a := actor(t, db, "write")
+	a := actor(t, db)
 	c := t.Context()
 	var wg sync.WaitGroup
 	var wins atomic.Int32

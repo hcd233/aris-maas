@@ -30,7 +30,7 @@ func TestMemorySkillContract(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/cli/v1/memory/identity":
 
-			if _, err := io.WriteString(w, `{"userId":1,"memoryAccess":"read"}`); err != nil {
+			if _, err := io.WriteString(w, `{"userId":1}`); err != nil {
 				t.Error(err)
 			}
 		case "/api/cli/v1/memory/list":

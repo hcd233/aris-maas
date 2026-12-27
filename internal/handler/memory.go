@@ -53,7 +53,7 @@ func (h MemoryHandler) HandleMemoryIdentity(ctx context.Context, r *dto.MemoryId
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryIdentityRsp{MemoryResult: memoryResult(err)}, nil)
 	}
-	return response.WrapHTTPResponse(&dto.MemoryIdentityRsp{Identity: value}, nil)
+	return response.WrapHTTPResponse(&dto.MemoryIdentityRsp{Identity: value, LegacyAccess: legacyMemoryWrite}, nil)
 }
 
 func (h MemoryHandler) HandleMemoryCreation(ctx context.Context, r *dto.MemoryCreationReq) (*dto.HTTPResponse[*dto.MemoryCreationRsp], error) {

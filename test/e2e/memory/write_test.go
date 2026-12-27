@@ -15,7 +15,7 @@ func setup(t *testing.T) (rules.Store, m.Actor, m.Project) {
 	t.Helper()
 	db := databaseFor(t)
 	s := repo.NewMemoryStore(db)
-	a := actor(t, db, "write")
+	a := actor(t, db)
 	p, e := s.CreateProject(t.Context(), a, uuid.NewString(), m.Project{Name: "demo", Description: "test"})
 	must(t, e)
 	return s, a, p

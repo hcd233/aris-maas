@@ -41,7 +41,6 @@ const (
 	invalidResponse     = "invalid_response"
 	requestFailed       = "request_failed"
 	projectRequired     = "project_required"
-	permissionDenied    = "permission_denied"
 	actionList          = "list"
 	minimumLimit        = 1
 	invalidLimit        = "invalid_limit"

@@ -9,7 +9,6 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
-	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 	m "github.com/hcd233/aris-mass/internal/common/memoryview"
 	dbm "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
@@ -37,7 +36,7 @@ func (s *memoryStore) Creation(ctx context.Context, a m.Actor, op, name, id stri
 	if name == "" {
 		return r, ierr.ErrBadRequest
 	}
-	err = s.withAccess(ctx, a, enum.MemoryWrite, func(tx *gorm.DB) error {
+	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
 		if e := lockCreation(tx, id); e != nil {
 			return e
 		}

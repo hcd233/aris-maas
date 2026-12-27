@@ -57,7 +57,7 @@ func (s *memoryStore) CreateProject(ctx context.Context, a m.Actor, requestID st
 	if err != nil {
 		return
 	}
-	err = s.withAccess(ctx, a, enum.MemoryWrite, func(tx *gorm.DB) error {
+	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
 		if e := lockCreation(tx, requestID); e != nil {
 			return e
 		}
@@ -98,7 +98,7 @@ func (s *memoryStore) CreateProject(ctx context.Context, a m.Actor, requestID st
 }
 
 func (s *memoryStore) GetProject(ctx context.Context, a m.Actor, name string) (out m.Project, err error) {
-	err = s.withAccess(ctx, a, enum.MemoryRead, func(tx *gorm.DB) error { p, e := projectRow(tx, a, name, false); out = viewProject(p); return e })
+	err = s.withAccess(ctx, a, func(tx *gorm.DB) error { p, e := projectRow(tx, a, name, false); out = viewProject(p); return e })
 	return
 }
 
@@ -106,7 +106,7 @@ func (s *memoryStore) UpdateProject(ctx context.Context, a m.Actor, name string,
 	if patch.NewName == nil && patch.Description == nil {
 		return out, ierr.ErrBadRequest
 	}
-	err = s.withAccess(ctx, a, enum.MemoryWrite, func(tx *gorm.DB) error {
+	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
 		p, e := projectRow(tx, a, name, true)
 		if e != nil {
 			return e
@@ -142,7 +142,7 @@ func (s *memoryStore) UpdateProject(ctx context.Context, a m.Actor, name string,
 }
 
 func (s *memoryStore) DeleteProject(ctx context.Context, a m.Actor, name string, v int64) error {
-	return s.withAccess(ctx, a, enum.MemoryWrite, func(tx *gorm.DB) error {
+	return s.withAccess(ctx, a, func(tx *gorm.DB) error {
 		p, e := projectRow(tx, a, name, true)
 		if e != nil {
 			return e
@@ -199,7 +199,7 @@ func (c directoryCursor) query(tx *gorm.DB, page m.Page) (*gorm.DB, int, error) 
 }
 
 func (s *memoryStore) ListProjects(ctx context.Context, a m.Actor, page m.Page) (out m.ProjectPage, err error) {
-	err = s.withAccess(ctx, a, enum.MemoryRead, func(tx *gorm.DB) error {
+	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
 		c := directoryCursor{Owner: a.UserID}
 		q, n, e := c.query(tx, page)
 		if e != nil {

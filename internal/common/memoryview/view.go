@@ -9,8 +9,7 @@ import (
 )
 
 type Identity struct {
-	UserID       uint              `json:"userId"`
-	MemoryAccess enum.MemoryAccess `json:"memoryAccess"`
+	UserID uint `json:"userId"`
 }
 
 type ProjectPage struct {

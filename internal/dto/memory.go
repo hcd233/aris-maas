@@ -28,6 +28,8 @@ type MemoryIdentityReq struct{}
 type MemoryIdentityRsp struct {
 	MemoryResult
 	m.Identity
+	// v0.3.6 客户端缺少此字段会拒绝连接。仅兼容旧响应，不参与鉴权。
+	LegacyAccess string `json:"memoryAccess,omitempty" deprecated:"true" doc:"Compatibility with CLI v0.3.6"`
 }
 type MemoryCreationReq struct {
 	Type      string `query:"type" doc:"Type"`

@@ -1,4 +1,4 @@
-import type { MemoryAccess, CreateAPIKeyReqBody, CreateAPIKeyRsp, ListAPIKeysRsp } from "../types";
+import type { CreateAPIKeyReqBody, CreateAPIKeyRsp, ListAPIKeysRsp } from "../types";
 import { API_PREFIX, request } from "./core";
 
 export const apiKeyApi = {
@@ -19,13 +19,6 @@ export const apiKeyApi = {
     return request<CreateAPIKeyRsp>(`${API_PREFIX}/apikey`, {
       method: "POST",
       body: JSON.stringify(body),
-    });
-  },
-
-  async updateMemoryAccess(id: number, memoryAccess: MemoryAccess): Promise<void> {
-    await request(`${API_PREFIX}/apikey?id=${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ memoryAccess }),
     });
   },
 

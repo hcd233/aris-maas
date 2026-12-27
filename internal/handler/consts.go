@@ -9,6 +9,7 @@ const (
 )
 
 const (
+	legacyMemoryWrite     = "write"
 	memoryRequestFailed   = "request_failed"
 	memoryQuotaExceeded   = "quota_exceeded"
 	memoryDenied          = "permission_denied"

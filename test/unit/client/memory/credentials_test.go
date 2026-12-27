@@ -23,19 +23,13 @@ func TestMemoryCredentials(t *testing.T) {
 			return
 		}
 		switch r.Header.Get("Authorization") {
-		case "Bearer main":
-
-			if _, err := io.WriteString(w, `{"userId":1,"memoryAccess":"off"}`); err != nil {
-				t.Error(err)
-			}
-		case "Bearer read":
-
-			if _, err := io.WriteString(w, `{"userId":1,"memoryAccess":"read"}`); err != nil {
+		case "Bearer main", "Bearer dedicated":
+			if _, err := io.WriteString(w, `{"userId":1}`); err != nil {
 				t.Error(err)
 			}
 		case "Bearer another":
 
-			if _, err := io.WriteString(w, `{"userId":2,"memoryAccess":"write"}`); err != nil {
+			if _, err := io.WriteString(w, `{"userId":2}`); err != nil {
 				t.Error(err)
 			}
 		case "Bearer redirect":
@@ -48,9 +42,10 @@ func TestMemoryCredentials(t *testing.T) {
 		}
 	}))
 	defer h.Close()
-	for _, secret := range []string{"read", "another", "redirect", "bad"} {
+	for _, secret := range []string{"", "dedicated", "another", "redirect", "bad"} {
 		_, id, e := m.ResolveClient(t.Context(), config.Config{Host: h.URL, APIKey: "main", MemoryAPIKey: secret}, h.Client())
-		if (secret == "read") != (e == nil) || e == nil && id.MemoryAccess != "read" || e != nil && strings.Contains(e.Error(), "SECRET") {
+		wantOK := secret == "" || secret == "dedicated"
+		if wantOK != (e == nil) || e == nil && id.UserID != 1 || e != nil && strings.Contains(e.Error(), "SECRET") {
 			t.Fatal(id, e)
 		}
 	}

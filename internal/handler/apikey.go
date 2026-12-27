@@ -18,7 +18,6 @@ import (
 
 // APIKeyHandler API Key 处理器
 type APIKeyHandler interface {
-	HandleUpdateMemoryAccess(context.Context, *dto.UpdateMemoryAccessReq) (*dto.HTTPResponse[*dto.EmptyRsp], error)
 	HandleCreateAPIKey(ctx context.Context, req *dto.CreateAPIKeyReq) (*dto.HTTPResponse[*dto.CreateAPIKeyRsp], error)
 	HandleListAPIKeys(ctx context.Context, req *dto.ListAPIKeysReq) (*dto.HTTPResponse[*dto.ListAPIKeysRsp], error)
 	HandleDeleteAPIKey(ctx context.Context, req *dto.DeleteAPIKeyReq) (*dto.HTTPResponse[*dto.EmptyRsp], error)
@@ -26,14 +25,12 @@ type APIKeyHandler interface {
 
 // APIKeyDependencies APIKeyHandler 依赖项（用于依赖注入）
 type APIKeyDependencies struct {
-	Access port.UpdateMemoryAccessHandler
 	Issue  port.IssueAPIKeyHandler
 	Revoke port.RevokeAPIKeyHandler
 	List   port.ListAPIKeysHandler
 }
 
 type apiKeyHandler struct {
-	access port.UpdateMemoryAccessHandler
 	issue  port.IssueAPIKeyHandler
 	revoke port.RevokeAPIKeyHandler
 	list   port.ListAPIKeysHandler
@@ -45,7 +42,6 @@ type apiKeyHandler struct {
 func NewAPIKeyHandler(deps APIKeyDependencies) APIKeyHandler {
 	return &apiKeyHandler{
 		issue:  deps.Issue,
-		access: deps.Access,
 		revoke: deps.Revoke,
 		list:   deps.List,
 	}
@@ -99,12 +95,10 @@ func (h *apiKeyHandler) HandleListAPIKeys(ctx context.Context, req *dto.ListAPIK
 
 	rsp.Keys = lo.Map(views, func(v *port.APIKeyView, _ int) *dto.APIKeyItem {
 		item := &dto.APIKeyItem{
-			ID:                  v.ID,
-			Name:                v.Name,
-			Key:                 v.MaskedKey,
-			CreatedAt:           v.CreatedAt,
-			MemoryAccess:        v.MemoryAccess,
-			CanEditMemoryAccess: v.CanEditMemoryAccess,
+			ID:        v.ID,
+			Name:      v.Name,
+			Key:       v.MaskedKey,
+			CreatedAt: v.CreatedAt,
 		}
 		if v.User != nil {
 			item.User = &dto.APIKeyUser{
@@ -141,15 +135,4 @@ func (h *apiKeyHandler) HandleDeleteAPIKey(ctx context.Context, req *dto.DeleteA
 		return nil, response.NewHumaBizError(ctx, err, ierr.ErrInternal.BizError())
 	}
 	return response.WrapHTTPResponse(rsp, nil)
-}
-
-func (h *apiKeyHandler) HandleUpdateMemoryAccess(ctx context.Context, req *dto.UpdateMemoryAccessReq) (*dto.HTTPResponse[*dto.EmptyRsp], error) {
-	if req.Body == nil {
-		return nil, response.NewHumaBizErrorFromModel(ctx, ierr.ErrBadRequest.BizError())
-	}
-	err := h.access.Handle(ctx, port.UpdateMemoryAccessCommand{RequesterID: util.CtxValueUint(ctx, constant.CtxKeyUserID), KeyID: req.ID, Access: req.Body.MemoryAccess})
-	if err != nil {
-		return nil, response.NewHumaBizError(ctx, err, ierr.ErrInternal.BizError())
-	}
-	return response.WrapHTTPResponse(&dto.EmptyRsp{}, nil)
 }

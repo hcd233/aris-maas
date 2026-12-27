@@ -30,7 +30,7 @@ func TestMemoryReadCommands(t *testing.T) {
 	binary := buildClient(t, projectRoot(t), "")
 	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/cli/v1/memory/identity" {
-			if _, err := io.WriteString(w, `{"userId":1,"memoryAccess":"read"}`); err != nil {
+			if _, err := io.WriteString(w, `{"userId":1}`); err != nil {
 				t.Error(err)
 			}
 			return

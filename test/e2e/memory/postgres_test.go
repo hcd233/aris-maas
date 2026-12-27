@@ -55,12 +55,12 @@ func databaseFor(t *testing.T) *gorm.DB {
 	return db
 }
 
-func actor(t *testing.T, db *gorm.DB, access enum.MemoryAccess) m.Actor {
+func actor(t *testing.T, db *gorm.DB) m.Actor {
 	t.Helper()
 	k := uuid.NewString()
 	u := model.User{Name: k, GithubBindID: k, GoogleBindID: k, Permission: enum.PermissionUser}
 	must(t, db.Create(&u).Error)
-	key := model.ProxyAPIKey{UserID: u.ID, Key: k, Name: "test", MemoryAccess: access}
+	key := model.ProxyAPIKey{UserID: u.ID, Key: k, Name: "test"}
 	must(t, db.Create(&key).Error)
 	return m.Actor{UserID: u.ID, KeyID: key.ID}
 }
@@ -68,13 +68,20 @@ func actor(t *testing.T, db *gorm.DB, access enum.MemoryAccess) m.Actor {
 func TestMemoryMigration(t *testing.T) {
 	t.Parallel()
 	db := databaseFor(t)
-	a := actor(t, db, "")
+	// 旧表上残留的列不能再影响新版的读写。
+	must(t, db.Exec("ALTER TABLE proxy_api_keys ADD COLUMN IF NOT EXISTS memory_access text NOT NULL DEFAULT 'off'").Error)
+	a := actor(t, db)
 	must(t, database.AutoMigrate(t.Context(), db))
 	s := repo.NewMemoryStore(db)
-	id, e := s.Identity(t.Context(), a)
-	must(t, e)
-	if id.MemoryAccess != "off" {
-		t.Fatal(id)
+	for i, legacy := range []string{"off", "read"} {
+		must(t, db.Model(&model.ProxyAPIKey{}).Where("id = ?", a.KeyID).Update("memory_access", legacy).Error)
+		_, err := s.PutPreference(t.Context(), a, legacy, int64(i))
+		must(t, err)
+		pref, err := s.GetPreference(t.Context(), a)
+		must(t, err)
+		if pref.Body != legacy {
+			t.Fatal(pref)
+		}
 	}
 }
 
@@ -82,8 +89,8 @@ func TestMemoryAccess(t *testing.T) {
 	t.Parallel()
 	db := databaseFor(t)
 	s := repo.NewMemoryStore(db)
-	a := actor(t, db, "write")
-	b := actor(t, db, "read")
+	a := actor(t, db)
+	b := actor(t, db)
 	for _, bad := range []m.Actor{{}, {UserID: b.UserID, KeyID: a.KeyID}} {
 		if _, e := s.Identity(t.Context(), bad); e == nil {
 			t.Fatal(bad)

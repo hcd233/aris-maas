@@ -22,7 +22,7 @@ func ResolveClient(ctx context.Context, cfg config.Config, hc *http.Client) (*ap
 	if e != nil {
 		return nil, zero, e
 	}
-	if main.UserID == missingUserID || !main.MemoryAccess.Valid() {
+	if main.UserID == missingUserID {
 		return nil, zero, ierr.ErrUnauthorized
 	}
 	if cfg.MemoryAPIKey == emptyText {
@@ -33,7 +33,7 @@ func ResolveClient(ctx context.Context, cfg config.Config, hc *http.Client) (*ap
 	if e != nil {
 		return nil, zero, e
 	}
-	if other.UserID != main.UserID || !other.MemoryAccess.Valid() {
+	if other.UserID != main.UserID {
 		return nil, zero, Failure(accountMismatch)
 	}
 	return client, other.Identity, nil
