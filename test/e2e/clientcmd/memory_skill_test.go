@@ -14,7 +14,7 @@ import (
 
 func TestMemorySkillContract(t *testing.T) {
 	t.Parallel()
-	doc, e := os.ReadFile(filepath.Join(projectRoot(t), "skills", "aris-memory", "SKILL.md"))
+	doc, e := os.ReadFile(filepath.Join(projectRoot(t), "internal", "client", "skills", "catalog", "aris-memory", "SKILL.md"))
 	if e != nil {
 		t.Fatal(e)
 	}

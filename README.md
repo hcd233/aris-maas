@@ -255,6 +255,22 @@ After `aris update`, a running Agent switches to the new binary once active task
 
 **Upgrading from an empty `~/.aris/agent/autostart` file requires fresh authorization.** Pause new tasks and let active tasks finish. Run `aris agent stop`, `aris update`, then `aris agent start`. If the updated Agent has already stopped, run `aris agent start` once. Changing the server address, API key, or active configuration file also requires a fresh start.
 
+### Install Aris skills
+
+[aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) lists published project memories and reads selected entries. [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) checks connectivity, model configuration discovery and local Agent status. Installation requires no API key. Run `aris skill install` to select skills and agents with Space, continue with Enter and confirm the paths.
+
+```sh
+aris skill list
+aris skill install
+aris skills add -s aris-memory -a codex,claude-code -g -y
+aris skill install aris-cli aris-memory --agent pi --project ./demo --dry-run
+aris skill install --all --dir ./custom-skills --version latest -y
+```
+
+Scripts default to the current project. Set `--project` to a local project root or `-g` to install for your user. Repeat `--agent` or use comma-separated IDs from `aris skill list`. Some tools share `.agents/skills`. Use `--dir` alone to write `<directory>/<name>/SKILL.md` directly. `--all` selects every skill in the package. `-y` skips prompts. Replacing different content requires `--force`. Reload your agent after installation.
+
+The default bundle works offline. Use `--version latest` or pin a tag such as `--version vX.Y.Z` from [GitHub Releases](https://github.com/hcd233/aris-mass/releases) that contains `aris-skills.tar.gz`. Aris verifies its checksum before installing. Preview upgrades and rollbacks with `--dry-run`.
+
 ## API Overview
 
 All APIs are registered with Huma and generate OpenAPI; in development they can be explored interactively at `/docs`.

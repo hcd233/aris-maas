@@ -61,7 +61,7 @@ func TestLintCommandTree(t *testing.T) {
 func TestClientCommandTree(t *testing.T) {
 	t.Parallel()
 	out := runGo(t, "run", "./cmd/client", "--help")
-	for _, name := range []string{"init", "status", "model", "version", "update", "project", "memory", "preference"} {
+	for _, name := range []string{"init", "status", "model", "version", "update", "project", "memory", "preference", "skill"} {
 		if !strings.Contains(out, name) {
 			t.Errorf("client help missing %q:\n%s", name, out)
 		}

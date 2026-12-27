@@ -38,10 +38,18 @@ jobs:
             (cd "$dist" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
             rm "$binary"
           done
-      - name: Package the optional Aris memory skill
+
+      - name: Package Aris skills and generate checksums
         run: |
-          tar -czf build/client/aris-memory-skill.tar.gz -C skills aris-memory/SKILL.md
-          (cd build/client && sha256sum aris-memory-skill.tar.gz > aris-memory-skill.tar.gz.sha256)
+          dist="$PWD/build/client"
+          cd internal/client/skills/catalog
+          tar -czf "$dist/aris-skills.tar.gz" aris-*/SKILL.md
+          # 保留已发布的单 Skill 下载地址。
+          tar -czf "$dist/aris-memory-skill.tar.gz" aris-memory/SKILL.md
+          cd "$dist"
+          sha256sum aris-skills.tar.gz > aris-skills.tar.gz.sha256
+          sha256sum aris-memory-skill.tar.gz > aris-memory-skill.tar.gz.sha256
+
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v3
         with:

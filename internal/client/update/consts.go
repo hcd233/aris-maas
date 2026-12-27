@@ -35,6 +35,18 @@ const (
 )
 
 const (
+	skillsAsset            = "aris-skills.tar.gz"
+	skillsLatest           = "latest"
+	skillsVersionPattern   = `^v\d+\.\d+\.\d+$`
+	latestDownloadPath     = "/releases/latest/download"
+	releaseDownloadPath    = "/releases/download/"
+	maxSkillsArchiveBytes  = 4 << 20
+	maxSkillsChecksumBytes = 4 << 10
+	invalidSkillsVersionEN = "Skill version must be latest or vX.Y.Z."
+	invalidSkillsVersionZH = "Skill 版本必须是 latest 或 vX.Y.Z。"
+)
+
+const (
 	versionParts      = 3
 	versionSeparator  = "."
 	minVersionPart    = 0

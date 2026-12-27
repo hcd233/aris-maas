@@ -121,24 +121,18 @@ func Latest(ctx context.Context, base string, hc *http.Client) (string, error) {
 	if err != nil {
 		return noVersion, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodHead, base+pathSeparator+asset, http.NoBody)
+	return latestAsset(ctx, hc, base+pathSeparator+asset)
+}
+
+func latestAsset(ctx context.Context, hc *http.Client, target string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, target, http.NoBody)
 	if err != nil {
 		return noVersion, ierr.New(ierr.ErrBadRequest, i18n.Text(createProbeEN, createProbeZH))
 	}
 	var tag string
 	client := *hc
 	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
-		if len(via) >= arisClientUpdateMaxRedirects {
-			return sourceFailure(i18n.Text(redirectLimitEN, redirectLimitZH))
-		}
-		validateRedirect := func() error {
-			previous := via[len(via)-lastRequestOffset].URL
-			if previous.Scheme == constant.ArisClientSchemeHTTPS && next.URL.Scheme != constant.ArisClientSchemeHTTPS {
-				return rejectSource(next.URL)
-			}
-			return validateBaseURL(next.URL.Scheme + schemeSeparator + next.URL.Host)
-		}
-		if err := validateRedirect(); err != nil {
+		if err := validateRedirect(next, via); err != nil {
 			return err
 		}
 		var redirectErr error
@@ -147,7 +141,7 @@ func Latest(ctx context.Context, base string, hc *http.Client) (string, error) {
 			if redirectErr != nil && !errors.Is(redirectErr, http.ErrUseLastResponse) {
 				return redirectErr
 			}
-			if err := validateRedirect(); err != nil {
+			if err := validateRedirect(next, via); err != nil {
 				return err
 			}
 		}
@@ -168,6 +162,17 @@ func Latest(ctx context.Context, base string, hc *http.Client) (string, error) {
 		return noVersion, ierr.New(ierr.ErrValidation, i18n.Text(unknownVersionEN, unknownVersionZH))
 	}
 	return tag, nil
+}
+
+func validateRedirect(next *http.Request, via []*http.Request) error {
+	if len(via) >= arisClientUpdateMaxRedirects {
+		return sourceFailure(i18n.Text(redirectLimitEN, redirectLimitZH))
+	}
+	previous := via[len(via)-lastRequestOffset].URL
+	if previous.Scheme == constant.ArisClientSchemeHTTPS && next.URL.Scheme != constant.ArisClientSchemeHTTPS {
+		return rejectSource(next.URL)
+	}
+	return validateBaseURL(next.URL.Scheme + schemeSeparator + next.URL.Host)
 }
 
 // assetName 当前平台对应的 release 资产名；不支持的平台返回错误
@@ -204,7 +209,13 @@ func downloadAsset(ctx context.Context, base string, hc *http.Client, report fun
 	if err != nil {
 		return nil, err
 	}
-	return getBody(ctx, hc, base+pathSeparator+asset, report)
+	return getBody(
+		ctx,
+		hc,
+		base+pathSeparator+asset,
+		constant.ArisClientUpdateMaxArchiveBytes,
+		report,
+	)
 }
 
 // verifyChecksum 下载 .sha256 并比对归档摘要
@@ -214,10 +225,20 @@ func verifyChecksum(ctx context.Context, base string, hc *http.Client, archive [
 		return err
 	}
 	checksumURL := base + pathSeparator + asset + constant.ArisClientReleaseChecksumSuffix
-	data, err := getBody(ctx, hc, checksumURL, nil)
+	data, err := getBody(
+		ctx,
+		hc,
+		checksumURL,
+		constant.ArisClientUpdateMaxArchiveBytes,
+		nil,
+	)
 	if err != nil {
 		return err
 	}
+	return checkDigest(asset, archive, data)
+}
+
+func checkDigest(asset string, archive, data []byte) error {
 	expected, err := parseChecksum(string(data), asset)
 	if err != nil {
 		return err
@@ -263,7 +284,13 @@ func parseChecksum(content, asset string) (string, error) {
 }
 
 // getBody 发起 GET 并读取响应体，不为校验文件单独展示进度。
-func getBody(ctx context.Context, hc *http.Client, target string, report func(int64, int64)) ([]byte, error) {
+func getBody(
+	ctx context.Context,
+	hc *http.Client,
+	target string,
+	limit int64,
+	report func(int64, int64),
+) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, http.NoBody)
 	if err != nil {
 		return nil, ierr.New(ierr.ErrBadRequest, i18n.Text(createDownloadEN, createDownloadZH))
@@ -277,7 +304,7 @@ func getBody(ctx context.Context, hc *http.Client, target string, report func(in
 		return nil, ierr.Newf(ierr.ErrProxySend, i18n.Text(assetRejectedEN, assetRejectedZH), resp.StatusCode)
 	}
 	// 多读 1 字节用于区分「恰好等于上限」与「超过上限被截断」。
-	body := io.LimitReader(resp.Body, constant.ArisClientUpdateMaxArchiveBytes+overflowProbeBytes)
+	body := io.LimitReader(resp.Body, limit+overflowProbeBytes)
 	total := resp.ContentLength
 	showProgress := report != nil && total > noBytes
 	if showProgress {
@@ -288,11 +315,11 @@ func getBody(ctx context.Context, hc *http.Client, target string, report func(in
 	if err != nil {
 		return nil, ierr.New(ierr.ErrProxySend, i18n.Text(readFailedEN, readFailedZH))
 	}
-	if int64(len(data)) > constant.ArisClientUpdateMaxArchiveBytes {
+	if int64(len(data)) > limit {
 		return nil, ierr.Newf(
 			ierr.ErrProxySend,
 			i18n.Text(archiveTooLargeEN, archiveTooLargeZH),
-			constant.ArisClientUpdateMaxArchiveBytes,
+			limit,
 		)
 	}
 	if showProgress {
