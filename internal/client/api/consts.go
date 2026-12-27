@@ -58,3 +58,30 @@ const (
 	decodeModelsEN  = "invalid model list response"
 	decodeModelsZH  = "模型列表响应格式无效"
 )
+
+const (
+	emptyLength            = 0
+	querySeparator         = "?"
+	contentTypeHeader      = "Content-Type"
+	jsonContentType        = "application/json"
+	memoryRequestFailed    = "memory request failed"
+	memoryHTTPError        = "http_error"
+	memoryInvalidResponse  = "invalid_response"
+	memoryUnauthorizedCode = 10001
+	memoryUnauthorized     = "unauthorized"
+	memoryDeniedCode       = 10002
+	memoryDenied           = "permission_denied"
+	memoryUnknownError     = "request_failed"
+	operationQuery         = "type"
+	projectQuery           = "project"
+	requestIDQuery         = "requestId"
+	unsetQueryValue        = 0
+	limitQuery             = "limit"
+	cursorQuery            = "cursor"
+	nameQuery              = "name"
+	expectedVersionQuery   = "expectedVersion"
+	decimalBase            = 10
+	kindQuery              = "kind"
+	statusQuery            = "status"
+	entryIDQuery           = "id"
+)

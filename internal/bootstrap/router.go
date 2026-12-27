@@ -45,6 +45,7 @@ type routeParams struct {
 	MetricsHandler     handler.MetricsHandler
 	DatasetHandler     handler.DatasetHandler
 	ClientHandler      handler.ClientHandler
+	MemoryHandler      handler.MemoryHandler
 	AgentHandler       handler.AgentHandler
 	UpstreamHandler    handler.UpstreamHandler
 }
@@ -77,6 +78,7 @@ func registerRoutes(params routeParams) {
 		MetricsHandler:     params.MetricsHandler,
 		DatasetHandler:     params.DatasetHandler,
 		ClientHandler:      params.ClientHandler,
+		MemoryHandler:      params.MemoryHandler,
 		AgentHandler:       params.AgentHandler,
 		UpstreamHandler:    params.UpstreamHandler,
 	})

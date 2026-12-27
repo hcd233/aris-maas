@@ -28,7 +28,9 @@ import (
 var RepositoryModule = fx.Module(constant.DigNameRepositoryModule,
 	fx.Provide(
 		repository.NewUserRepository,
+		repository.NewMemoryStore,
 		repository.NewAPIKeyRepository,
+		repository.NewMemoryAccessWriter,
 		repository.NewSessionReadRepository,
 		repository.NewSessionRepository,
 		repository.NewAuditRepository,

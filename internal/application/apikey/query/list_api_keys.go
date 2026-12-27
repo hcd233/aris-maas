@@ -4,9 +4,6 @@ package query
 import (
 	"context"
 
-	"github.com/samber/lo"
-	"go.uber.org/zap"
-
 	"github.com/hcd233/aris-mass/internal/application/apikey/port"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
@@ -17,6 +14,8 @@ import (
 	"github.com/hcd233/aris-mass/internal/domain/identity"
 	identityaggregate "github.com/hcd233/aris-mass/internal/domain/identity/aggregate"
 	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/samber/lo"
+	"go.uber.org/zap"
 )
 
 var validSortFields = map[string]bool{
@@ -72,11 +71,13 @@ func (h *listAPIKeysHandler) Handle(ctx context.Context, q port.ListAPIKeysQuery
 
 	views := lo.Map(keys, func(k *aggregate.ProxyAPIKey, _ int) *port.APIKeyView {
 		return &port.APIKeyView{
-			ID:        k.AggregateID(),
-			Name:      k.Name().String(),
-			MaskedKey: k.Secret().Masked(),
-			CreatedAt: k.CreatedAt(),
-			User:      toUserView(usersByID[k.UserID()]),
+			ID:                  k.AggregateID(),
+			Name:                k.Name().String(),
+			MaskedKey:           k.Secret().Masked(),
+			CreatedAt:           k.CreatedAt(),
+			MemoryAccess:        k.MemoryAccess(),
+			CanEditMemoryAccess: q.RequesterID != 0 && k.UserID() == q.RequesterID,
+			User:                toUserView(usersByID[k.UserID()]),
 		}
 	})
 

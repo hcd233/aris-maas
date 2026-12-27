@@ -1,6 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { MemoryAccess } from "@/lib/types";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectItem,
+  SelectContent,
+} from "@/components/ui/select";
 import { usePaginatedList } from "@/hooks/use-paginated-list";
 import { api } from "@/lib/api-client";
 import { showErrorToast } from "@/lib/api-error-handler";
@@ -64,6 +72,28 @@ export default function APIKeysPage() {
   const [createdKey, setCreatedKey] = useState<APIKeyDetail | null>(null);
   const { copiedKey, copy } = useCopyFeedback();
   const copied = copiedKey !== null;
+  const [editing, setEditing] = useState<APIKeyItem | null>(null);
+  const [access, setAccess] = useState<MemoryAccess>("off");
+  const [saving, setSaving] = useState(false);
+  const choices = {
+    off: t("apikeys.memory_off"),
+    read: t("apikeys.memory_read"),
+    write: t("apikeys.memory_write"),
+  };
+  const memoryControl = (key: APIKeyItem) =>
+    key.canEditMemoryAccess ? (
+      <Button
+        variant="outline"
+        size="sm"
+        className="mt-1"
+        onClick={() => {
+          setAccess(key.memoryAccess ?? "off");
+          setEditing(key);
+        }}
+      >
+        {t("apikeys.memory")} · {choices[key.memoryAccess ?? "off"]}
+      </Button>
+    ) : null;
 
   const filterBar = useFilterBar({
     persistKey: "dashboard.apikeys",
@@ -122,6 +152,20 @@ export default function APIKeysPage() {
     onError: (err) => showErrorToast(err, { title: t("apikeys.delete_error") }),
   });
 
+  const saveAccess = async () => {
+    if (!editing || saving) return;
+    setSaving(true);
+    try {
+      await api.updateMemoryAccess(editing.id, access);
+      setEditing(null);
+      toast.success(t("apikeys.memory_saved"));
+      await fetchKeys(pageInfo.page, pageInfo.pageSize, queryParams.freeText || undefined);
+    } catch (error) {
+      showErrorToast(error, { title: t("apikeys.memory_failed") });
+    } finally {
+      setSaving(false);
+    }
+  };
   const handleCopy = (key: string) => {
     void copy(key).then((ok) => {
       if (ok) {
@@ -145,68 +189,115 @@ export default function APIKeysPage() {
           title={t("apikeys.title")}
           description={t("apikeys.subtitle")}
           actions={
-            <Dialog
-              open={createOpen}
-              onOpenChange={(open) => {
-                if (!open) closeCreateDialog();
-                else setCreateOpen(true);
-              }}
-            >
-              <DialogTrigger render={<Button />}>
-                <Plus className="mr-1 size-4" />
-                {t("apikeys.create_key")}
-              </DialogTrigger>
-              <DialogContent>
-                {createdKey ? (
-                  <>
-                    <DialogHeader>
-                      <DialogTitle>{t("apikeys.key_created")}</DialogTitle>
-                      <DialogDescription>{t("apikeys.copy_key_warning")}</DialogDescription>
-                    </DialogHeader>
-                    <div className="flex items-center gap-2 rounded-lg bg-muted p-3">
-                      <code className="flex-1 break-all text-sm">{createdKey.key}</code>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => handleCopy(createdKey.key)}
-                      >
-                        <StateSwap active={copied} off={<Copy />} on={<Check />} />
-                      </Button>
-                    </div>
-                    <DialogFooter showCloseButton>
-                      <Button onClick={closeCreateDialog}>{t("common.done")}</Button>
-                    </DialogFooter>
-                  </>
-                ) : (
-                  <>
-                    <DialogHeader>
-                      <DialogTitle>{t("apikeys.create")}</DialogTitle>
-                      <DialogDescription>{t("apikeys.create_description")}</DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-2">
-                      <Label htmlFor="key-name">{t("apikeys.create_name_label")}</Label>
-                      <Input
-                        id="key-name"
-                        placeholder={t("apikeys.create_name_placeholder")}
-                        value={newKeyName}
-                        onChange={(e) => setNewKeyName(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !creating) handleCreate();
-                        }}
-                      />
-                    </div>
-                    <DialogFooter>
-                      <Button variant="outline" onClick={closeCreateDialog}>
-                        {t("common.cancel")}
-                      </Button>
-                      <Button onClick={handleCreate} disabled={!newKeyName.trim() || creating}>
-                        {creating ? t("common.creating") : t("common.create")}
-                      </Button>
-                    </DialogFooter>
-                  </>
-                )}
-              </DialogContent>
-            </Dialog>
+            <>
+              <Dialog
+                open={!!editing}
+                onOpenChange={(open) => {
+                  if (!open && !saving) setEditing(null);
+                }}
+              >
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>
+                      {t("apikeys.memory")} · {editing?.name}
+                    </DialogTitle>
+                    <DialogDescription>{t("apikeys.memory_scope")}</DialogDescription>
+                  </DialogHeader>
+                  <Select
+                    value={access}
+                    disabled={saving}
+                    onValueChange={(value) => {
+                      if (value === "off" || value === "read" || value === "write")
+                        setAccess(value);
+                    }}
+                  >
+                    <SelectTrigger aria-label={t("apikeys.memory")}>
+                      <SelectValue>{choices[access]}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(["off", "read", "write"] as const).map((level) => (
+                        <SelectItem key={level} value={level}>
+                          {choices[level]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <DialogFooter>
+                    <Button variant="outline" disabled={saving} onClick={() => setEditing(null)}>
+                      {t("common.cancel")}
+                    </Button>
+                    <Button
+                      disabled={saving || access === editing?.memoryAccess}
+                      onClick={saveAccess}
+                    >
+                      {t("common.save")}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+              <Dialog
+                open={createOpen}
+                onOpenChange={(open) => {
+                  if (!open) closeCreateDialog();
+                  else setCreateOpen(true);
+                }}
+              >
+                <DialogTrigger render={<Button />}>
+                  <Plus className="mr-1 size-4" />
+                  {t("apikeys.create_key")}
+                </DialogTrigger>
+                <DialogContent>
+                  {createdKey ? (
+                    <>
+                      <DialogHeader>
+                        <DialogTitle>{t("apikeys.key_created")}</DialogTitle>
+                        <DialogDescription>{t("apikeys.copy_key_warning")}</DialogDescription>
+                      </DialogHeader>
+                      <div className="flex items-center gap-2 rounded-lg bg-muted p-3">
+                        <code className="flex-1 break-all text-sm">{createdKey.key}</code>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => handleCopy(createdKey.key)}
+                        >
+                          <StateSwap active={copied} off={<Copy />} on={<Check />} />
+                        </Button>
+                      </div>
+                      <DialogFooter showCloseButton>
+                        <Button onClick={closeCreateDialog}>{t("common.done")}</Button>
+                      </DialogFooter>
+                    </>
+                  ) : (
+                    <>
+                      <DialogHeader>
+                        <DialogTitle>{t("apikeys.create")}</DialogTitle>
+                        <DialogDescription>{t("apikeys.create_description")}</DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-2">
+                        <Label htmlFor="key-name">{t("apikeys.create_name_label")}</Label>
+                        <Input
+                          id="key-name"
+                          placeholder={t("apikeys.create_name_placeholder")}
+                          value={newKeyName}
+                          onChange={(e) => setNewKeyName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !creating) handleCreate();
+                          }}
+                        />
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={closeCreateDialog}>
+                          {t("common.cancel")}
+                        </Button>
+                        <Button onClick={handleCreate} disabled={!newKeyName.trim() || creating}>
+                          {creating ? t("common.creating") : t("common.create")}
+                        </Button>
+                      </DialogFooter>
+                    </>
+                  )}
+                </DialogContent>
+              </Dialog>
+            </>
           }
         />
 
@@ -259,6 +350,7 @@ export default function APIKeysPage() {
                           <TruncatedText render={<ItemTitle />} className="w-full">
                             {key.name}
                           </TruncatedText>
+                          {memoryControl(key)}
                           <TruncatedText render={<ItemDescription />} className="font-mono text-xs">
                             {key.key}
                           </TruncatedText>
@@ -310,6 +402,7 @@ export default function APIKeysPage() {
                             <TruncatedText className="block" align="start">
                               {key.name}
                             </TruncatedText>
+                            {memoryControl(key)}
                           </TableCell>
                           <TableCell>
                             {key.user ? (

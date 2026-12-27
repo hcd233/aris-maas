@@ -4,6 +4,7 @@ package aggregate
 import (
 	"time"
 
+	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 	"github.com/hcd233/aris-mass/internal/domain/apikey/vo"
 	"github.com/hcd233/aris-mass/internal/domain/common/aggregate"
@@ -15,10 +16,11 @@ import (
 type ProxyAPIKey struct {
 	aggregate.Base
 
-	userID    uint
-	name      vo.APIKeyName
-	secret    vo.APIKeySecret
-	createdAt time.Time
+	userID       uint
+	name         vo.APIKeyName
+	secret       vo.APIKeySecret
+	createdAt    time.Time
+	memoryAccess enum.MemoryAccess
 }
 
 // IssueProxyAPIKey 签发新的 API Key 聚合
@@ -64,6 +66,18 @@ func (k *ProxyAPIKey) UserID() uint { return k.userID }
 
 // Name 返回名称
 func (k *ProxyAPIKey) Name() vo.APIKeyName { return k.name }
+
+func (k *ProxyAPIKey) MemoryAccess() enum.MemoryAccess {
+	if !k.memoryAccess.Valid() {
+		return enum.MemoryOff
+	}
+	return k.memoryAccess
+}
+
+func RestoreWithMemoryAccess(key *ProxyAPIKey, access enum.MemoryAccess) *ProxyAPIKey {
+	key.memoryAccess = access
+	return key
+}
 
 // Secret 返回密钥值对象
 func (k *ProxyAPIKey) Secret() vo.APIKeySecret { return k.secret }

@@ -15,8 +15,9 @@ import time
 binary, host = sys.argv[1:]
 home = pathlib.Path.home()
 key = 'local-pty-fixture'
+memory_key = 'memory-only-pty-fixture'
 (home / '.aris').mkdir()
-(home / '.aris/config.json').write_text(json.dumps({'host': host, 'apiKey': key}))
+(home / '.aris/config.json').write_text(json.dumps({'host': host, 'apiKey': key, 'memoryApiKey': memory_key}))
 path = home / '.pi/agent/models.json'
 path.parent.mkdir(parents=True)
 provider = {'api': 'openai-responses', 'baseUrl': host + '/api/openai/v1', 'models': [{'id': 'local-only'}]}
@@ -49,7 +50,7 @@ def run(change, cancel=False):
             if not chunk:
                 raise AssertionError('process ended before ' + text)
             output.extend(chunk)
-            if key.encode() in output:
+            if key.encode() in output or memory_key.encode() in output:
                 raise AssertionError('credential in terminal output')
         offset = output.index(text.encode(), offset) + len(text.encode())
 
@@ -96,4 +97,5 @@ assert json.loads(path.read_text())['providers']['aris-mass']['api'] == 'anthrop
 run(False)
 current = json.loads(path.read_text())['providers']['aris-mass']
 assert current['api'] == 'anthropic-messages'
+assert memory_key not in path.read_text() and memory_key not in backup.read_text()
 assert {m['id'] for m in current['models']} == {'demo', 'local-only'}

@@ -49,6 +49,7 @@ type APIRouterDependencies struct {
 	MetricsHandler     handler.MetricsHandler
 	DatasetHandler     handler.DatasetHandler
 	ClientHandler      handler.ClientHandler
+	MemoryHandler      handler.MemoryHandler
 	AgentHandler       handler.AgentHandler
 	UpstreamHandler    handler.UpstreamHandler
 	HarnessHandler     handler.HarnessHandler

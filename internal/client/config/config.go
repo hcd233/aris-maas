@@ -42,8 +42,9 @@ func (p Paths) legacyConfigFile() string {
 
 // Config 客户端配置。
 type Config struct {
-	Host   string `json:"host"`
-	APIKey string `json:"apiKey"`
+	MemoryAPIKey string `json:"memoryApiKey,omitempty"`
+	Host         string `json:"host"`
+	APIKey       string `json:"apiKey"`
 }
 
 // Store 配置读写接口。

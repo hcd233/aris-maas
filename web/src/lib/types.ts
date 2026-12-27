@@ -349,7 +349,10 @@ export interface APIKeyUser {
   avatar: string;
 }
 
+export type MemoryAccess = "off" | "read" | "write";
 export interface APIKeyItem {
+  memoryAccess?: MemoryAccess;
+  canEditMemoryAccess?: boolean;
   id: number;
   name: string;
   key: string; // masked

@@ -1,0 +1,138 @@
+//go:build !windows
+
+package memory_test
+
+import (
+	"context"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/bytedance/sonic"
+	"github.com/google/uuid"
+	"github.com/hcd233/aris-mass/internal/client/config"
+	m "github.com/hcd233/aris-mass/internal/common/memoryview"
+	"github.com/hcd233/aris-mass/internal/infrastructure/database/model"
+	repo "github.com/hcd233/aris-mass/internal/infrastructure/repository"
+)
+
+func TestMemoryCrossDeviceHandoff(t *testing.T) {
+	t.Parallel()
+	db := databaseFor(t)
+	a := actor(t, db, "write")
+	b := model.ProxyAPIKey{UserID: a.UserID, Name: "reader", Key: uuid.NewString(), MemoryAccess: "read"}
+	must(t, db.Create(&b).Error)
+	other := actor(t, db, "write")
+	app := appFor(t, db)
+	l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	must(t, err)
+	go func() {
+		if err := app.Listener(l); err != nil {
+			t.Error(err)
+		}
+	}()
+	t.Cleanup(func() { must(t, app.Shutdown()) })
+	binary := filepath.Join(t.TempDir(), "aris")
+	build := exec.CommandContext(t.Context(), "go", "build", "-buildvcs=false")
+	build.Args = append(build.Args, "-o", binary, "./cmd/client")
+	build.Dir = "../../.."
+	if data, err := build.CombinedOutput(); err != nil {
+		t.Fatal(err, string(data))
+	}
+	device := func(key string) string {
+		home := t.TempDir()
+		must(t, config.NewStore(config.Paths{Root: filepath.Join(home, ".aris")}).Save(t.Context(), config.Config{Host: "http://" + l.Addr().String(), APIKey: key}))
+		return home
+	}
+	writer, reader, outsider := device(secret(t, db, a)), device(b.Key), device(secret(t, db, other))
+	run := func(home string, ok bool, args ...string) string {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "python3", "fixtures/memory_pty.py")
+		cmd.Args = append(cmd.Args, binary)
+		cmd.Args = append(cmd.Args, args...)
+		cmd.Args = append(cmd.Args, "--json")
+		cmd.Env = append(os.Environ(), "HOME="+home)
+		data, e := cmd.CombinedOutput()
+		if (e == nil) != ok || !sonic.Valid(data) || (!ok && strings.Contains(string(data), "私有正文")) {
+			t.Fatalf("%v: %v %s", args, e, data)
+		}
+		return string(data)
+	}
+	for _, home := range []string{writer, outsider} {
+		run(home, true, "project", "create", "demo", "--description", "跨设备")
+	}
+	if res := run(writer, false, "memory", "publish", "--project", "demo", "--kind", "task", "--interactive"); !strings.Contains(res, "canceled") {
+		t.Fatal(res)
+	}
+	var drafts int64
+	must(t, db.Model(&model.ProjectMemory{}).Count(&drafts).Error)
+	if drafts != 0 {
+		t.Fatal("a paste must not confirm its own publication")
+	}
+	entries := map[string]string{}
+	for _, kind := range []string{"knowledge", "task", "experience"} {
+		var item m.EntryMeta
+		data := run(writer, true, "memory", "publish", "--project", "demo", "--kind", kind, "--title", "连接排查", "--description", "超时", "--text", "私有正文"+kind)
+		must(t, sonic.UnmarshalString(data, &item))
+		if item.ID == "" || item.Version != 1 || strings.Contains(data, "私有正文") || strings.Contains(data, "超时") {
+			t.Fatal(data)
+		}
+		entries[kind] = item.ID
+	}
+	list := func() m.EntryMeta {
+		t.Helper()
+		data := run(reader, true, "memory", "list", "--project", "demo", "--kind", "experience")
+		var page m.EntryPage
+		must(t, sonic.UnmarshalString(data, &page))
+		if len(page.Items) != 1 || page.Items[0].ID != entries["experience"] || strings.Contains(data, "私有正文") || strings.Contains(data, `"body"`) {
+			t.Fatal(data)
+		}
+		return page.Items[0]
+	}
+	before := list()
+	get := []string{"memory", "get", before.ID, "--project", "demo", "--if-version", "1"}
+	if !strings.Contains(run(reader, true, get...), "私有正文experience") {
+		t.Fatal("missing body")
+	}
+	run(outsider, false, get...)
+	run(reader, false, "memory", "delete", before.ID, "--project", "demo", "--if-version", "1")
+	run(writer, true, "memory", "update", before.ID, "--project", "demo", "--description", "串读", "--if-version", "1")
+	if data := run(reader, false, get...); !strings.Contains(data, "version_conflict") {
+		t.Fatal(data)
+	}
+	after := list()
+	if after.Version != 2 || after.Description != "串读" || !after.UpdatedAt.After(before.UpdatedAt) {
+		t.Fatal(after)
+	}
+	run(writer, true, "memory", "update", entries["task"], "--project", "demo", "--status", "done", "--if-version", "1")
+	if res := run(writer, true, "preference", "set", "--if-version", "0", "--text", "中文"); strings.Contains(res, "中文") {
+		t.Fatal("preference body in receipt")
+	}
+	if prefs := run(reader, true, "preference", "get"); !strings.Contains(prefs, "中文") || !strings.Contains(prefs, `"usedChars":2`) || !strings.Contains(prefs, `"maxChars":1000`) {
+		t.Fatal("missing preference")
+	}
+	run(writer, true, "preference", "clear", "--if-version", "1")
+	access := repo.NewMemoryAccessWriter(db)
+	must(t, access.SetMemoryAccess(t.Context(), a.UserID, b.ID, "off"))
+	run(reader, false, "memory", "list", "--project", "demo")
+	must(t, access.SetMemoryAccess(t.Context(), a.UserID, b.ID, "read"))
+	if list().Version != 2 {
+		t.Fatal("lost data")
+	}
+	run(writer, true, "memory", "delete", after.ID, "--project", "demo", "--if-version", "2")
+	run(reader, false, "memory", "get", after.ID, "--project", "demo")
+	var project m.Project
+	must(t, sonic.UnmarshalString(run(reader, true, "project", "get", "demo"), &project))
+	must(t, sonic.UnmarshalString(run(writer, true, "project", "update", "demo", "--name", "新 项目", "--if-version", strconv.FormatInt(project.Version, 10)), &project))
+	run(reader, false, "project", "get", "demo")
+	run(writer, true, "project", "delete", "新 项目", "--if-version", strconv.FormatInt(project.Version, 10))
+	run(reader, false, "project", "get", "新 项目")
+	run(outsider, true, "project", "get", "demo")
+}

@@ -37,4 +37,5 @@ func RegisterCLIAPIRoutes(cliGroup huma.API, deps APIRouterDependencies) {
 	}, deps.ClientHandler.HandleCheckArisClient)
 
 	initAgentCLIRouter(newAgentGroup(cliGroup), deps.AgentHandler)
+	initMemoryCLIRouter(cliGroup, deps.MemoryHandler)
 }
