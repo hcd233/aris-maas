@@ -40,6 +40,9 @@ func AutoMigrate(ctx context.Context, db *gorm.DB) error {
 	if err := db.WithContext(ctx).AutoMigrate(model.Models...); err != nil {
 		return err
 	}
+	if err := migrateMemory(ctx, db); err != nil {
+		return err
+	}
 	if err := seedAgentHarnessRules(ctx, db); err != nil {
 		// 种子失败不阻塞启动：规则可由 admin 后台补建，缺失时全部 UA 归 Other。
 		logger.WithCtx(ctx).Warn("[Database] Seed harness rules failed", zap.Error(err))

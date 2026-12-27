@@ -64,6 +64,7 @@ var HandlerModule = fx.Module(constant.DigNameHandlerModule,
 		NewDatasetDependencies,
 		handler.NewDatasetHandler,
 		handler.NewClientHandler,
+		handler.NewMemoryHandler,
 		handler.NewAgentHandler,
 		NewUpstreamDependencies,
 		handler.NewUpstreamHandler,
@@ -112,8 +113,9 @@ func NewDemoDependencies(login demoport.DemoLoginHandler, status demoport.DemoSt
 	}
 }
 
-func NewAPIKeyDependencies(issue apikeyport.IssueAPIKeyHandler, revoke apikeyport.RevokeAPIKeyHandler, list apikeyport.ListAPIKeysHandler) handler.APIKeyDependencies {
+func NewAPIKeyDependencies(access apikeyport.UpdateMemoryAccessHandler, issue apikeyport.IssueAPIKeyHandler, revoke apikeyport.RevokeAPIKeyHandler, list apikeyport.ListAPIKeysHandler) handler.APIKeyDependencies {
 	return handler.APIKeyDependencies{
+		Access: access,
 		Issue:  issue,
 		Revoke: revoke,
 		List:   list,

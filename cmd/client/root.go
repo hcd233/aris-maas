@@ -30,7 +30,7 @@ func newRootCommand() *cobra.Command {
 		return ierr.Newf(ierr.ErrValidation, i18n.Text(invalidFlagEN, invalidFlagZH), cmd.CommandPath())
 	})
 	root.AddCommand(newInitCommand())
-	root.AddCommand(newStatusCommand())
+	root.AddCommand(newStatusCommand(), newProjectCommand(), newMemoryCommand(), newPreferenceCommand())
 	root.AddCommand(newAgentCommand())
 	root.AddCommand(newModelCommand())
 	root.AddCommand(newVersionCommand())
@@ -180,7 +180,7 @@ func runCompletion(cmd *cobra.Command, args []string) error {
 }
 
 func isUpdateCheckCommand(cmd *cobra.Command) bool {
-	if cmd.Hidden || cmd.HasSubCommands() {
+	if memoryCommand(cmd) || cmd.Hidden || cmd.HasSubCommands() {
 		return false
 	}
 	if cmd.Name() == helpCommand || cmd.Flags().Changed(jsonFlag) {

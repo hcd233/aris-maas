@@ -49,11 +49,13 @@ type UserView struct {
 
 // APIKeyView 只读 API Key 投影（列表响应）
 type APIKeyView struct {
-	ID        uint
-	Name      string
-	MaskedKey string
-	CreatedAt time.Time
-	User      *UserView
+	MemoryAccess        enum.MemoryAccess
+	CanEditMemoryAccess bool
+	ID                  uint
+	Name                string
+	MaskedKey           string
+	CreatedAt           time.Time
+	User                *UserView
 }
 
 // ListAPIKeysQuery 列出 API Keys 查询命令
@@ -67,4 +69,15 @@ type ListAPIKeysQuery struct {
 // ListAPIKeysHandler 查询处理器
 type ListAPIKeysHandler interface {
 	Handle(ctx context.Context, q ListAPIKeysQuery) ([]*APIKeyView, *model.PageInfo, error)
+}
+
+type MemoryAccessWriter interface {
+	SetMemoryAccess(context.Context, uint, uint, enum.MemoryAccess) error
+}
+type UpdateMemoryAccessCommand struct {
+	RequesterID, KeyID uint
+	Access             enum.MemoryAccess
+}
+type UpdateMemoryAccessHandler interface {
+	Handle(context.Context, UpdateMemoryAccessCommand) error
 }

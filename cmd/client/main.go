@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/hcd233/aris-mass/internal/client/agent"
+	"github.com/hcd233/aris-mass/internal/client/memory"
 	"github.com/hcd233/aris-mass/internal/client/ui"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
@@ -24,6 +25,10 @@ func main() {
 }
 
 func commandMessage(cmd *cobra.Command, err error) string {
+	if memoryCommand(cmd) {
+		jsonMode, flagErr := cmd.Flags().GetBool(jsonFlag)
+		return memory.Message(err, flagErr == nil && jsonMode)
+	}
 	if cmd.Name() == startCommand && cmd.HasParent() && cmd.Parent().Name() == agentCommand {
 		return agent.NewRenderer(cmd.ErrOrStderr()).StartFailure(ui.ErrorMessage(err))
 	}

@@ -76,3 +76,8 @@ const (
 	nextStepEN         = "Next: aris model export    # configure models for your agents"
 	nextStepZH         = "下一步：aris model export    # 为本机 Agent 配置模型"
 )
+
+const (
+	memoryKeyTitleEN = "Dedicated memory API key"
+	memoryKeyTitleZH = "专用记忆 API Key"
+)

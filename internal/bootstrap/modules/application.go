@@ -30,6 +30,7 @@ import (
 	identityquery "github.com/hcd233/aris-mass/internal/application/identity/query"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
+	memoryusecase "github.com/hcd233/aris-mass/internal/application/memory/usecase"
 	metricsport "github.com/hcd233/aris-mass/internal/application/metrics/port"
 	metricsquery "github.com/hcd233/aris-mass/internal/application/metrics/query"
 	modelcommand "github.com/hcd233/aris-mass/internal/application/model/command"
@@ -69,8 +70,10 @@ import (
 var ApplicationModule = fx.Module(constant.DigNameApplicationModule,
 	fx.Provide(
 		agentquery.NewSubscriber,
+		memoryusecase.NewService,
 		apikeycommand.NewUserExistenceChecker,
 		NewIssueAPIKeyHandler,
+		apikeycommand.NewUpdateMemoryAccessHandler,
 		NewRevokeAPIKeyHandler,
 		apikeyquery.NewListAPIKeysHandler,
 		endpointcommand.NewCreateEndpointHandler,

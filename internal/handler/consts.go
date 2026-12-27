@@ -7,3 +7,11 @@ const (
 	arisClientInstallGenErrorMessage    = "Failed to generate install script."
 	arisClientInstallScriptTmplName     = "install"
 )
+
+const (
+	memoryRequestFailed   = "request_failed"
+	memoryQuotaExceeded   = "quota_exceeded"
+	memoryDenied          = "permission_denied"
+	memoryInvalidInput    = "invalid_input"
+	memoryProjectRequired = "project_required"
+)

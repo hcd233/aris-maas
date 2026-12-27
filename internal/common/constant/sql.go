@@ -192,7 +192,7 @@ var (
 		FieldOAuthCredentialLastError, FieldOAuthCredentialQuotaSnapshot, FieldOAuthCredentialQuotaUpdatedAt,
 		FieldUpdatedAt}
 
-	ProxyAPIKeyRepoFieldsFull = []string{FieldID, FieldUserID, FieldName, FieldKey, FieldCreatedAt}
+	ProxyAPIKeyRepoFieldsFull = []string{FieldID, FieldUserID, FieldName, FieldKey, FieldCreatedAt, "memory_access"}
 
 	// ProxyAPIKeyRepoFieldsAuth 鉴权路径投影。
 	// FieldName 必须在列表内：APIKeyMiddleware 依赖 apiKey.Name 注入

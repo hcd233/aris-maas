@@ -2,6 +2,7 @@
 package dto
 
 import (
+	"github.com/hcd233/aris-mass/internal/common/enum"
 	"time"
 
 	"github.com/hcd233/aris-mass/internal/common/model"
@@ -38,11 +39,13 @@ type ListAPIKeysRsp struct {
 
 // APIKeyItem API Key 列表项（masked key）
 type APIKeyItem struct {
-	ID        uint        `json:"id" doc:"API Key ID"`
-	Name      string      `json:"name" doc:"API Key 名称"`
-	Key       string      `json:"key" doc:"Masked API Key 值"`
-	User      *APIKeyUser `json:"user,omitempty" doc:"所属用户信息（legacy key 或用户已删除时缺省）"`
-	CreatedAt time.Time   `json:"createdAt" doc:"创建时间"`
+	MemoryAccess        enum.MemoryAccess `json:"memoryAccess" doc:"Memory permission"`
+	CanEditMemoryAccess bool              `json:"canEditMemoryAccess" doc:"Requester owns this key"`
+	ID                  uint              `json:"id" doc:"API Key ID"`
+	Name                string            `json:"name" doc:"API Key 名称"`
+	Key                 string            `json:"key" doc:"Masked API Key 值"`
+	User                *APIKeyUser       `json:"user,omitempty" doc:"所属用户信息（legacy key 或用户已删除时缺省）"`
+	CreatedAt           time.Time         `json:"createdAt" doc:"创建时间"`
 }
 
 // APIKeyUser API Key 所属用户信息（列表嵌套展示）
@@ -63,4 +66,12 @@ type APIKeyDetail struct {
 // DeleteAPIKeyReq 删除 API Key 请求
 type DeleteAPIKeyReq struct {
 	ID uint `query:"id" required:"true" minimum:"1" doc:"API Key ID"`
+}
+
+type UpdateMemoryAccessReq struct {
+	ID   uint                       `query:"id" minimum:"1" required:"true" doc:"API key ID"`
+	Body *UpdateMemoryAccessReqBody `json:"body" doc:"Access settings"`
+}
+type UpdateMemoryAccessReqBody struct {
+	MemoryAccess enum.MemoryAccess `json:"memoryAccess" enum:"off,read,write" doc:"Memory permission"`
 }

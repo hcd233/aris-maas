@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/charmbracelet/huh"
-
 	"github.com/hcd233/aris-mass/internal/client/api"
 	clientconfig "github.com/hcd233/aris-mass/internal/client/config"
 	"github.com/hcd233/aris-mass/internal/client/i18n"
+	"github.com/hcd233/aris-mass/internal/client/memory"
 	"github.com/hcd233/aris-mass/internal/client/ui"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
@@ -24,11 +24,12 @@ import (
 
 // InitOptions aris init 运行参数
 type InitOptions struct {
-	Host       string
-	Paths      clientconfig.Paths
-	In         io.Reader
-	Out        io.Writer
-	HTTPClient *http.Client
+	ConfigureMemoryKey, ClearMemoryKey bool
+	Host                               string
+	Paths                              clientconfig.Paths
+	In                                 io.Reader
+	Out                                io.Writer
+	HTTPClient                         *http.Client
 }
 
 // RunInit 执行三步配置向导：连接检查 → API Key → 保存配置
@@ -70,6 +71,9 @@ func RunInit(ctx context.Context, opts InitOptions) error {
 		return err
 	}
 
+	if host != existing.Host {
+		existing = clientconfig.Config{}
+	}
 	printStep(out, connectStep, i18n.Text(connectTitleEN, connectTitleZH))
 	if err := checkHealthWithRetry(
 		ctx,
@@ -100,9 +104,13 @@ func RunInit(ctx context.Context, opts InitOptions) error {
 		return err
 	}
 
+	cfg := clientconfig.Config{Host: host, APIKey: apiKey, MemoryAPIKey: existing.MemoryAPIKey}
+	if err := configureMemoryKey(ctx, opts, &cfg, ttyIn, ttyOut); err != nil {
+		return err
+	}
 	printStep(out, saveStep, i18n.Text(saveTitleEN, saveTitleZH))
 	if err := ui.RunWithSpinner(ctx, ttyIn, ttyOut, i18n.Text(savingEN, savingZH), func(ctx context.Context) error {
-		return store.Save(ctx, clientconfig.Config{Host: host, APIKey: apiKey})
+		return store.Save(ctx, cfg)
 	}); err != nil {
 		return err
 	}
@@ -112,6 +120,29 @@ func RunInit(ctx context.Context, opts InitOptions) error {
 		fmt.Sprintf(i18n.Text(configFileEN, configFileZH), paths.ConfigFile()),
 		i18n.Text(nextStepEN, nextStepZH),
 	))
+	return nil
+}
+
+func configureMemoryKey(ctx context.Context, opts InitOptions, cfg *clientconfig.Config, ttyIn io.Reader, ttyOut io.Writer) error {
+	if opts.ClearMemoryKey {
+		cfg.MemoryAPIKey = emptyInput
+	}
+	if opts.ConfigureMemoryKey {
+		var key string
+		field := huh.NewInput().Title(i18n.Text(memoryKeyTitleEN, memoryKeyTitleZH)).EchoMode(huh.EchoModePassword).Value(&key)
+		if err := ui.NewForm(ttyIn, ttyOut, field).Run(); err != nil {
+			return formError(err)
+		}
+		cfg.MemoryAPIKey = strings.TrimSpace(key)
+		if cfg.MemoryAPIKey == emptyInput {
+			return ierr.ErrValidation
+		}
+	}
+	if cfg.MemoryAPIKey != emptyInput {
+		if _, _, err := memory.ResolveClient(ctx, *cfg, opts.HTTPClient); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

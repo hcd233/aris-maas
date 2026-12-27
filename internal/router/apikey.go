@@ -36,6 +36,16 @@ func initAPIKeyRouter(apikeyGroup huma.API, apiKeyHandler handler.APIKeyHandler,
 			middleware.LimitUserPermissionMiddleware("createAPIKey", enum.PermissionUser),
 		},
 	}, apiKeyHandler.HandleCreateAPIKey)
+	huma.Register(apikeyGroup, huma.Operation{
+		OperationID: "updateMemoryAccess",
+		Method:      http.MethodPatch,
+		Path:        "",
+		Summary:     "UpdateMemoryAccess",
+		Description: "Set memory access on a key owned by the current user",
+		Tags:        []string{constant.TagAPIKey},
+		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("updateMemoryAccess", enum.PermissionUser)},
+	}, apiKeyHandler.HandleUpdateMemoryAccess)
 
 	huma.Register(apikeyGroup, huma.Operation{
 		OperationID: "listAPIKeys",

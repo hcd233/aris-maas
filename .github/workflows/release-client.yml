@@ -38,6 +38,10 @@ jobs:
             (cd "$dist" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
             rm "$binary"
           done
+      - name: Package the optional Aris memory skill
+        run: |
+          tar -czf build/client/aris-memory-skill.tar.gz -C skills aris-memory/SKILL.md
+          (cd build/client && sha256sum aris-memory-skill.tar.gz > aris-memory-skill.tar.gz.sha256)
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v3
         with:
