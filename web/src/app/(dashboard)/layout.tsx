@@ -2,18 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useI18n, useT, type Locale } from "@/lib/i18n";
 import { useTheme, type ThemePreference } from "@/lib/theme";
-import {
-  NAV_GROUPS,
-  findActiveGroupKey,
-  isNavItemActive,
-  resolveNavGroups,
-  type NavGroup,
-  type ResolvedNavGroup,
-} from "@/lib/nav";
+import { useSidebarNav } from "@/hooks/use-sidebar-nav";
+import type { ResolvedNavItem } from "@/lib/nav";
 import { PermissionGuard } from "@/components/permission-guard";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -22,7 +15,6 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -37,15 +29,16 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from "@/components/ui/tooltip";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CapsuleSwitch, type CapsuleOption } from "@/components/capsule-switch";
 import { LOCALE_LIST } from "@/components/language-switcher";
 import { NavIndicator } from "@/components/motion/nav-indicator";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { NavCommandPalette, NavSearchButton } from "@/components/nav-command-palette";
+import { NavCommandPalette, useShortcutLabel } from "@/components/nav-command-palette";
 import {
-  ChevronDown,
+  Ellipsis,
+  Pin,
+  User,
   ChevronsUpDown,
   Lock,
   LogOut,
@@ -60,164 +53,140 @@ import {
 import { TruncatedText } from "@/components/truncated-text";
 import { cn } from "@/lib/utils";
 
-const OPEN_GROUPS_STORAGE_KEY = "sidebar-nav-open-groups";
-
 function SidebarNav({
-  groups,
-  openGroups,
-  onToggleGroup,
+  nav,
+  onMore,
 }: {
-  groups: NavGroup[];
-  openGroups: ReadonlySet<string>;
-  onToggleGroup: (key: string) => void;
+  nav: ReturnType<typeof useSidebarNav>;
+  onMore: () => void;
 }) {
-  const pathname = usePathname();
-  const { isAdmin, isDemo, isModuleOpen } = useAuth();
   const { state, isMobile, setOpenMobile, openMobile } = useSidebar();
-  // 移动端抽屉永远是展开形态，不继承桌面端的折叠态
   const collapsed = state === "collapsed" && !isMobile;
   const t = useT();
-
-  // demo 用户：全部显示，未开放的模块置灰锁定；其余按 admin 权限过滤（规则见 resolveNavGroups）
-  const visibleGroups = resolveNavGroups(groups, {
-    isAdmin: isAdmin(),
-    isDemo: isDemo(),
-    isModuleOpen,
-  });
-
-  // Anything that can move the active item re-targets the indicator.
-  const layoutKey = [
-    pathname,
-    collapsed ? "c" : "e",
-    visibleGroups
-      .map(
-        (g) =>
-          `${g.key}:${g.items.length}:${g.pinned || collapsed || openGroups.has(g.key) ? 1 : 0}`,
-      )
-      .join(","),
-  ].join("|");
-
-  // 视口较矮时侧栏会溢出：导航到新页面后把激活项滚进视口，
-  // 否则当前页可能落在用户卡片下方，wayfinding 完全失效。
-  // 只在 pathname / 移动端抽屉打开时滚动；同页展开/折叠分组不应把用户拽回激活项。
+  const shortcut = useShortcutLabel();
+  const { fixed, shortcuts, active, pinned } = nav;
+  const inMore = active && !fixed.includes(active) && !shortcuts.includes(active);
+  const more = inMore ? `${t("nav.more")} · ${t(active.labelKey)}` : t("nav.more");
+  const layoutKey = [active?.href, collapsed, ...shortcuts.map((item) => item.href)].join(":");
   const navRef = useRef<HTMLElement>(null);
-  const lastScrolledKey = useRef<string | null>(null);
-  const scrollKey = isMobile && openMobile ? `${pathname}|mobile-open` : pathname;
   useEffect(() => {
-    if (lastScrolledKey.current === scrollKey) return;
-    const active = navRef.current?.querySelector<HTMLElement>("[data-nav-item][data-active]");
-    if (!active) return;
-    active.scrollIntoView({ block: "nearest" });
-    lastScrolledKey.current = scrollKey;
-  }, [layoutKey, scrollKey]);
+    navRef.current
+      ?.querySelector<HTMLElement>("[data-nav-item][data-active]")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [layoutKey, openMobile]);
 
-  const renderItem = (item: ResolvedNavGroup["items"][number]) => {
-    const isActive = isNavItemActive(pathname, item.href);
+  const rowClass =
+    "h-9 gap-2.5 rounded-md px-2.5 text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:font-medium data-active:text-sidebar-foreground any-pointer-coarse:h-11";
+  function renderItem(item: ResolvedNavItem) {
     const label = t(item.labelKey);
-    const demoLocked = item.locked;
     const Icon = item.icon;
-
+    const current = item === active;
+    const title = item.locked ? `${label} · ${t("nav.demo_locked")}` : label;
     return (
       <SidebarMenuItem key={item.href}>
         <SidebarMenuButton
           variant="nav"
-          isActive={isActive}
+          isActive={current}
+          aria-label={title}
           data-nav-item=""
           render={
-            demoLocked ? (
-              <span aria-disabled="true" />
+            item.locked ? (
+              <button type="button" aria-disabled="true" />
             ) : (
               <Link
                 href={item.href}
-                onClick={() => {
+                aria-current={current ? "page" : undefined}
+                onNavigate={() => {
                   if (isMobile) setOpenMobile(false);
                 }}
               />
             )
           }
-          tooltip={
-            demoLocked ? { children: `${label} · ${t("nav.demo_locked")}`, hidden: false } : label
-          }
-          className="h-8 gap-2.5 rounded-md px-2.5 text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:font-medium data-active:text-sidebar-foreground"
+          tooltip={{ children: title, hidden: !collapsed && !item.locked }}
+          className={cn(
+            rowClass,
+            item.locked &&
+              "aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed aria-disabled:text-sidebar-foreground/65 aria-disabled:opacity-100",
+          )}
         >
           <Icon
-            className={cn(
-              "transition-colors",
-              isActive
+            aria-hidden="true"
+            className={
+              current
                 ? "text-sidebar-primary"
-                : "text-sidebar-foreground/60 group-hover/menu-button:text-sidebar-foreground",
-            )}
+                : "text-sidebar-foreground/60 group-hover/menu-button:text-sidebar-foreground"
+            }
           />
-          {/* 静态分析假阳性豁免：truncate 的 tooltip 由 SidebarMenuButton 的
-              tooltip prop 内部提供（collapsed/locked 时弹出），变量引用不构成
-              ESLint parent 链，规则无法静态判定。 */}
-          {/* eslint-disable-next-line truncate-requires-tooltip/truncate-requires-tooltip */}
-          <span className="min-w-0 truncate">
-            {label}
-            {demoLocked && <Lock className="ml-1 inline size-3.5 opacity-60" />}
-          </span>
+          {!collapsed && (
+            <>
+              <TruncatedText className="min-w-0 flex-1" side="right">
+                {label}
+              </TruncatedText>
+              {item.locked ? (
+                <Lock aria-hidden="true" />
+              ) : (
+                pinned.includes(item.href) && (
+                  <Pin aria-hidden="true" className="text-sidebar-foreground/60" />
+                )
+              )}
+            </>
+          )}
         </SidebarMenuButton>
       </SidebarMenuItem>
     );
-  };
+  }
 
   return (
     <TooltipProvider>
       <nav ref={navRef} className="relative flex flex-col px-2">
         <NavIndicator layoutKey={layoutKey} />
-        {visibleGroups.map((group, groupIndex) => {
-          // 置顶分组（仪表盘）：没有组头可折叠，条目直接铺在顶层，一次点击到达
-          if (group.pinned) {
-            return (
-              <SidebarMenu
-                key={group.key}
-                className={cn("nav-items flex flex-col gap-px", groupIndex > 0 && "mt-4")}
-              >
-                {group.items.map(renderItem)}
-              </SidebarMenu>
-            );
-          }
-          // 窄栏模式无组头，子项平铺不折叠
-          const groupOpen = collapsed || openGroups.has(group.key);
-          return (
-            <Collapsible
-              key={group.key}
-              open={groupOpen}
-              onOpenChange={() => onToggleGroup(group.key)}
-              className={cn(groupIndex > 0 && (collapsed ? "mt-2" : "mt-4"))}
+        <SidebarMenu className="nav-items gap-1">{fixed.map(renderItem)}</SidebarMenu>
+        <Separator className="my-3 bg-sidebar-border/70" />
+        <SidebarMenu className="nav-items gap-1">
+          {shortcuts.map(renderItem)}
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              variant="nav"
+              type="button"
+              data-nav-item=""
+              isActive={!!inMore}
+              aria-label={more}
+              aria-haspopup="dialog"
+              tooltip={`${more} · ${shortcut}`}
+              className={rowClass}
+              onClick={() => {
+                if (isMobile) setOpenMobile(false);
+                onMore();
+              }}
             >
-              {collapsed ? (
-                <Separator className="mx-2 mb-2 bg-sidebar-border/70" />
-              ) : (
-                // 组头做成小号大写的 eyebrow，与条目拉开层级；展开时箭头只在悬停/聚焦时出现，
-                // 收起的组常显右箭头，提示「这里还有内容」
-                <SidebarGroupLabel
-                  render={<CollapsibleTrigger />}
-                  className="group/label mb-0.5 h-7 w-full cursor-pointer gap-2 px-2.5 text-[11px] font-medium tracking-[0.08em] text-sidebar-foreground/70 uppercase hover:text-sidebar-foreground [&>svg]:size-3.5"
-                >
-                  <TruncatedText className="min-w-0 flex-1 text-left" side="right">
-                    {t(group.labelKey)}
+              <Ellipsis
+                aria-hidden="true"
+                className={inMore ? "text-sidebar-primary" : "text-sidebar-foreground/60"}
+              />
+              {!collapsed && (
+                <>
+                  <TruncatedText className="min-w-0 flex-1" side="right">
+                    {more}
                   </TruncatedText>
-                  <ChevronDown className="-rotate-90 transition-opacity in-data-panel-open:rotate-0 in-data-panel-open:opacity-0 in-data-panel-open:group-hover/label:opacity-100 in-data-panel-open:group-focus-visible/label:opacity-100" />
-                </SidebarGroupLabel>
+                  {!inMore && !isMobile && (
+                    <kbd className="rounded border border-sidebar-border px-1.5 font-mono text-[11px] leading-5 text-sidebar-foreground/75">
+                      {shortcut}
+                    </kbd>
+                  )}
+                </>
               )}
-              {/* data-instant：NavIndicator 在 layoutKey 变化时一次性测量激活项位置，
-                  高度过渡会让测量落在动画起点，所以侧栏分组不做展开动画 */}
-              <CollapsibleContent data-instant="">
-                <SidebarMenu className="nav-items flex flex-col gap-px">
-                  {group.items.map(renderItem)}
-                </SidebarMenu>
-              </CollapsibleContent>
-            </Collapsible>
-          );
-        })}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </nav>
     </TooltipProvider>
   );
 }
 
 function UserBar({ collapsed = false }: { collapsed?: boolean }) {
-  const { user, logout } = useAuth();
+  const { user, logout, isDemo } = useAuth();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const [accountOpen, setAccountOpen] = useState(false);
   const t = useT();
   const { locale, setLocale } = useI18n();
   const { theme, preference, setPreference } = useTheme();
@@ -269,7 +238,7 @@ function UserBar({ collapsed = false }: { collapsed?: boolean }) {
   // 底部只留一行身份；语言、主题、登出收进与侧栏同款的弹层。窄栏只剩头像，点开是同一个弹层。
   // 用 Popover 而非 Menu：胶囊是单选组，点选后弹层保持打开，Tab 能在控件间正常移动。
   return (
-    <Popover glass="stretch">
+    <Popover glass="stretch" open={accountOpen} onOpenChange={setAccountOpen}>
       <PopoverTrigger
         data-glass-skip=""
         aria-label={t("layout.account_menu")}
@@ -353,6 +322,19 @@ function UserBar({ collapsed = false }: { collapsed?: boolean }) {
             />
           </div>
           <Separator className="-mx-1 my-1 w-auto bg-sidebar-border/70" />
+          {!isDemo() && (
+            <Link
+              href="/profile/"
+              onNavigate={() => {
+                setAccountOpen(false);
+                if (isMobile) setOpenMobile(false);
+              }}
+              className="flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-sm text-sidebar-foreground/80 outline-hidden transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:text-sidebar-foreground/60"
+            >
+              <User aria-hidden="true" />
+              {t("nav.profile")}
+            </Link>
+          )}
           <button
             type="button"
             onClick={logout}
@@ -413,7 +395,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 }
 
 function DashboardShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+  const nav = useSidebarNav();
   const [collapsed, setCollapsed] = useState(false);
   const isMobile = useIsMobile();
 
@@ -432,36 +414,11 @@ function DashboardShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // 初始只展开当前页面所在组；用户手动切换后由 localStorage 接管
-  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => {
-    const active = findActiveGroupKey(pathname);
-    return active ? new Set([active]) : new Set();
-  });
-
-  // Persist collapsed state.
-  /* eslint-disable react-hooks/set-state-in-effect -- Reading localStorage requires setting state in effect on mount */
+  /* eslint-disable react-hooks/set-state-in-effect -- persisted rail width after hydration */
   useEffect(() => {
     const saved = localStorage.getItem("sidebar-collapsed");
     if (saved !== null) setCollapsed(saved === "true");
-
-    const savedGroups = localStorage.getItem(OPEN_GROUPS_STORAGE_KEY);
-    if (savedGroups) {
-      try {
-        const keys = JSON.parse(savedGroups);
-        if (Array.isArray(keys)) setOpenGroups(new Set(keys.filter((k) => typeof k === "string")));
-      } catch {
-        // 存储损坏时保持默认（仅当前组展开）
-      }
-    }
   }, []);
-
-  // 导航到收起组内的页面时自动展开该组
-  useEffect(() => {
-    const active = findActiveGroupKey(pathname);
-    if (active) {
-      setOpenGroups((prev) => (prev.has(active) ? prev : new Set(prev).add(active)));
-    }
-  }, [pathname]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // SidebarProvider 受控：桌面折叠态走 localStorage。
@@ -474,19 +431,6 @@ function DashboardShell({ children }: { children: ReactNode }) {
     () => handleOpenChange(collapsed),
     [handleOpenChange, collapsed],
   );
-
-  const toggleGroup = useCallback((key: string) => {
-    setOpenGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      localStorage.setItem(OPEN_GROUPS_STORAGE_KEY, JSON.stringify([...next]));
-      return next;
-    });
-  }, []);
 
   return (
     <SidebarProvider
@@ -539,11 +483,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
           )}
         </SidebarHeader>
         <SidebarContent className="overflow-y-auto! py-3">
-          <NavSearchButton
-            collapsed={collapsed && !isMobile}
-            onClick={() => setPaletteOpen(true)}
-          />
-          <SidebarNav groups={NAV_GROUPS} openGroups={openGroups} onToggleGroup={toggleGroup} />
+          <SidebarNav nav={nav} onMore={() => setPaletteOpen(true)} />
         </SidebarContent>
         <SidebarFooter className="border-t border-sidebar-border/60 p-2">
           <UserBar collapsed={collapsed && !isMobile} />
@@ -559,7 +499,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
           <div className="mx-auto max-w-[1600px]">{children}</div>
         </div>
       </SidebarInset>
-      <NavCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <NavCommandPalette nav={nav} open={paletteOpen} onOpenChange={setPaletteOpen} />
     </SidebarProvider>
   );
 }

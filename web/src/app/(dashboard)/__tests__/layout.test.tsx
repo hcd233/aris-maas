@@ -12,9 +12,14 @@ vi.mock("@/lib/motion/tier-store", () => ({ useMotionTier: () => "still" }));
 vi.mock("@/components/permission-guard", () => ({
   PermissionGuard: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@/components/nav-command-palette", () => ({
-  NavCommandPalette: () => null,
-  NavSearchButton: () => null,
+vi.mock("@/components/nav-command-palette", () => ({ NavCommandPalette: () => null }));
+vi.mock("@/lib/auth-context", () => ({
+  useAuth: () => ({
+    user: { id: 1, permission: "user" },
+    isAdmin: () => false,
+    isDemo: () => false,
+    isModuleOpen: () => false,
+  }),
 }));
 
 // 仅截取按钮与抽屉边界；DashboardLayout、Sidebar、状态和快捷键都走实际实现。

@@ -219,6 +219,193 @@ test("静态入口不再打包整套玻璃渲染器", () => {
   }
 });
 
+test("精简侧栏", async (t) => {
+  const browser = await chromium.launch({
+    channel: process.env.CHROME_CHANNEL || "chrome",
+  });
+  t.after(() => browser.close());
+  const rows = (p) => p.locator("nav [data-nav-item]");
+  const labels = (p) =>
+    rows(p).evaluateAll((items) =>
+      items.map((item) => item.getAttribute("aria-label")),
+    );
+  const defaults = [
+    "仪表盘",
+    "会话记录",
+    "模型调用审计",
+    "上游服务",
+    "智能体连接",
+    "更多",
+  ];
+
+  await t.test("六行直达、搜索、更多高亮及固定状态跨刷新保留", async (t) => {
+    const { page: p } = await open(t, browser, "sessions/", {
+      reducedMotion: "reduce",
+    });
+    assert.deepEqual(await labels(p), defaults);
+    await p.keyboard.press("Control+k");
+    const search = p.getByRole("combobox");
+    await search.fill("定时任务");
+    await search.press("Enter");
+    await p.waitForURL(/\/web\/cron\//);
+    const more = p.locator("nav button[data-nav-item][data-active]");
+    await more.waitFor();
+    assert.match(await more.innerText(), /定时任务/);
+    await more.click();
+    await p.getByRole("button", { name: "管理常用" }).click();
+    await p.getByRole("option", { name: /定时任务/ }).click();
+    await p.getByRole("button", { name: "完成" }).click();
+    await p.keyboard.press("Escape");
+    await p.reload({ waitUntil: "networkidle" });
+    assert.deepEqual(await labels(p), [
+      ...defaults.slice(0, 4),
+      "定时任务",
+      "更多",
+    ]);
+    await p.getByRole("button", { name: "更多", exact: true }).click();
+    await p.getByRole("button", { name: "管理常用" }).click();
+    const job = p.getByRole("option", { name: /定时任务/ });
+    assert.match(await job.innerText(), /已固定/);
+    await job.click();
+    assert.doesNotMatch(await job.innerText(), /已固定/);
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Control+b");
+    await p
+      .locator('[data-state="collapsed"][data-collapsible="icon"]')
+      .waitFor();
+    assert.equal(await rows(p).count(), 6);
+    assert.equal(await rows(p).last().getAttribute("aria-label"), "更多");
+  });
+
+  await t.test("按自然日学习，刷新不计数；切换账号不沿用旧常用位", async (t) => {
+    let id = 1;
+    const { page: p } = await open(t, browser, "sessions/", {
+      reducedMotion: "reduce",
+      respond: (key) => key === "user/current" && { json: { user: { ...user, id } } },
+    });
+    // 只模拟日历，保留浏览器原生 PerformanceNavigationTiming（Playwright Clock 会清空导航记录）。
+    await p.addInitScript(() => {
+      const NativeDate = Date;
+      window.Date = class extends NativeDate {
+        constructor(...args) {
+          if (args.length) super(...args);
+          else super(2027, 0, Number(sessionStorage.getItem("test-day")), 12);
+        }
+      };
+    });
+    const setDay = (day) => p.evaluate((n) => sessionStorage.setItem("test-day", String(n)), day);
+    const load = () => p.reload({ waitUntil: "networkidle" });
+    const jump = async (label, path) => {
+      await p.keyboard.press("Control+k");
+      const input = p.getByRole("combobox");
+      await input.fill(label);
+      await input.press("Enter");
+      await p.waitForURL(origin + "/web/" + path + "/");
+    };
+    await setDay(1);
+    await load();
+    await jump("定时任务", "cron");
+    await setDay(2);
+    await load();
+    await setDay(3);
+    await load();
+    assert.equal((await labels(p))[4], "智能体连接");
+    await jump("会话记录", "sessions");
+    await jump("定时任务", "cron");
+    assert.equal((await labels(p))[4], "智能体连接");
+    await setDay(4);
+    await load();
+    assert.equal((await labels(p))[4], "定时任务");
+    id = 2;
+    await load();
+    assert.equal((await labels(p))[4], "智能体连接");
+    id = 1;
+    await load();
+    assert.equal((await labels(p))[4], "定时任务");
+  });
+
+  await t.test("320px 下搜索与固定两个常用位不挤出面板", async (t) => {
+    const { page: p } = await open(t, browser, "sessions/", {
+      touch: true, reducedMotion: "reduce",
+    });
+    await p.setViewportSize({ width: 320, height: 720 });
+    await p.locator("header button").last().tap();
+    const panel = p.getByRole("dialog");
+    const fits = () => panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+    await p.getByRole("combobox").waitFor();
+    assert.ok(await fits());
+    await p.getByRole("button", { name: "管理常用" }).tap();
+    for (const name of [/API 密钥/, /定时任务/]) {
+      await p.getByRole("option", { name }).tap();
+    }
+    await panel.getByText("2/2").waitFor();
+    assert.ok(await fits());
+    assert.equal(await p.getByRole("option", { name: /上游服务/ }).isDisabled(), true);
+    await p.getByRole("option", { name: /API 密钥/ }).tap();
+    assert.equal(await p.getByRole("option", { name: /上游服务/ }).isEnabled(), true);
+  });
+
+  await t.test("移动端更多只列可访问页面，跳转后收起抽屉", async (t) => {
+    const { page: p } = await open(t, browser, "sessions/", {
+      touch: true,
+      reducedMotion: "reduce",
+      theme: "anthropic",
+      respond: (key) =>
+        key === "user/current" && {
+          json: { user: { ...user, permission: "user" } },
+        },
+    });
+    await p.locator("header button").first().tap();
+    await rows(p).last().waitFor();
+    assert.deepEqual(await labels(p), defaults);
+    await rows(p).last().tap();
+    await p.getByRole("option", { name: "个人中心" }).waitFor();
+    assert.equal(await p.getByRole("option", { name: "用户管理" }).count(), 0);
+    await p.getByRole("option", { name: "个人中心" }).tap();
+    await p.waitForURL(/\/web\/profile\//);
+    await p.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.equal(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+  });
+
+  await t.test(
+    "演示账号不学习、不显示固定控件，未开放模块不可跳转",
+    async (t) => {
+      const { page: p } = await open(t, browser, "sessions/", {
+        reducedMotion: "reduce",
+        respond(key) {
+          if (key === "user/current")
+            return { json: { user: { ...user, permission: "demo" } } };
+          if (key === "demo/config")
+            return {
+              json: { config: { loginEnabled: true, modules: ["sessions"] } },
+            };
+        },
+      });
+      assert.equal(await p.locator("nav a[data-nav-item]").count(), 1);
+      await rows(p).last().click();
+      await p.getByRole("option", { name: "会话记录" }).waitFor();
+      assert.equal(await p.getByRole("option").count(), 1);
+      assert.equal(
+        await p.getByRole("button", { name: "管理常用" }).count(),
+        0,
+      );
+      assert.equal(
+        await p.evaluate(() =>
+          Object.keys(localStorage).some((k) =>
+            k.startsWith("sidebar-nav.v1."),
+          ),
+        ),
+        false,
+      );
+    },
+  );
+});
+
 const callbackQuery = "?code=test-code&state=provider:github:test";
 const callbackView = "callback/" + callbackQuery;
 
@@ -883,7 +1070,10 @@ test("Harness 与审计页签", async (t) => {
       },
     });
     await page.getByText("所选时间内没有可评测的会话").waitFor();
-    await page.getByRole("link", { name: "Harness", exact: true }).waitFor();
+    await page.getByRole("button", { name: "更多 · Harness" }).click();
+    await page.getByRole("option", { name: "Harness", exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
     assert.equal(await page.getByRole("tab").count(), 0);
     assert.equal(
       await page.getByRole("button", { name: "新增规则" }).count(),

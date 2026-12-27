@@ -1,20 +1,15 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { Search, type LucideIcon } from "lucide-react";
-import { useAuth } from "@/lib/auth-context";
+import { Pin, Search, type LucideIcon } from "lucide-react";
+import type { useSidebarNav } from "@/hooks/use-sidebar-nav";
+import { useSidebar } from "@/components/ui/sidebar";
 import { useI18n } from "@/lib/i18n";
-import { NAV_GROUPS, matchesNavQuery, resolveNavGroups } from "@/lib/nav";
+import { matchesNavQuery } from "@/lib/nav";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import {
-  TooltipContent,
-  TooltipProvider,
-  TooltipRoot,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 
 interface PaletteItem {
   value: string;
@@ -38,172 +33,146 @@ export function useShortcutLabel(): string {
   return isMac ? "⌘K" : "Ctrl K";
 }
 
-/**
- * ⌘K / Ctrl+K 页面跳转面板：Dialog + Autocomplete inline（Base UI 官方 command palette 形态）。
- * 数据源与侧栏同一份 NAV_GROUPS，经 resolveNavGroups 按身份裁剪；demo 未开放的模块不可进入，不列出。
- * 面板内容在关闭时卸载，所以输入与高亮项每次打开都是干净的。
- */
+/** 「更多」和快捷键共享同一个目录。固定模式与跳转模式分开，选项内不嵌套按钮。 */
 export function NavCommandPalette({
+  nav,
   open,
   onOpenChange,
 }: {
+  nav: ReturnType<typeof useSidebarNav>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const router = useRouter();
-  const { isAdmin, isDemo, isModuleOpen } = useAuth();
-  const admin = isAdmin();
-  const demo = isDemo();
-
-  const groups = useMemo<PaletteGroup[]>(
-    () =>
-      resolveNavGroups(NAV_GROUPS, { isAdmin: admin, isDemo: demo, isModuleOpen }).flatMap(
-        (group) => {
-          const items = group.items
-            .filter((item) => !item.locked)
-            .map((item) => ({
-              value: item.href,
-              label: t(item.labelKey),
-              href: item.href,
-              group: t(group.labelKey),
-              icon: item.icon,
-            }));
-          return items.length > 0 ? [{ value: t(group.labelKey), items }] : [];
-        },
-      ),
-    // locale 驱动翻译文本刷新（t 引用稳定，见 lib/i18n.tsx）
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [admin, demo, isModuleOpen, locale, t],
-  );
-
-  const go = useCallback(
-    (href: string) => {
-      onOpenChange(false);
-      router.push(href);
-    },
-    [onOpenChange, router],
-  );
-
+  const { isMobile, setOpenMobile } = useSidebar();
+  function go(href: string) {
+    onOpenChange(false);
+    if (isMobile) setOpenMobile(false);
+    router.push(href);
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="top-[16%] max-h-[min(30rem,calc(100dvh-6rem))] -translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-lg"
+        className="top-[12%] max-h-[min(32rem,76dvh)] -translate-y-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-lg"
       >
         <DialogTitle className="sr-only">{t("nav.search.trigger")}</DialogTitle>
-        <Autocomplete.Root
-          open
-          inline
-          items={groups}
-          autoHighlight="always"
-          keepHighlight
-          filter={(item: PaletteItem, query: string) =>
-            matchesNavQuery(query, [item.label, item.href, item.group])
-          }
-          itemToStringValue={(item: PaletteItem) => item.label}
-        >
-          <div className="flex items-center gap-2 border-b border-border px-3">
-            <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <Autocomplete.Input
-              aria-label={t("nav.search.trigger")}
-              placeholder={t("nav.search.placeholder")}
-              className="h-12 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground any-pointer-coarse:text-base"
-            />
-          </div>
-          <div className="min-h-0 overflow-y-auto overscroll-contain py-1.5">
-            <Autocomplete.Empty>
-              <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-                {t("nav.search.empty")}
-              </p>
-            </Autocomplete.Empty>
-            <Autocomplete.List>
-              {(group: PaletteGroup) => (
-                <Autocomplete.Group key={group.value} items={group.items} className="px-1.5">
-                  <Autocomplete.GroupLabel className="px-2.5 pt-2 pb-1 text-xs text-muted-foreground select-none">
-                    {group.value}
-                  </Autocomplete.GroupLabel>
-                  <Autocomplete.Collection>
-                    {(item: PaletteItem) => {
-                      const Icon = item.icon;
-                      return (
-                        <Autocomplete.Item
-                          key={item.value}
-                          value={item}
-                          onClick={() => go(item.href)}
-                          className="flex min-h-10 cursor-default items-center gap-3 rounded-lg px-2.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-                        >
-                          <Icon
-                            className="size-4 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 flex-1">{item.label}</span>
-                        </Autocomplete.Item>
-                      );
-                    }}
-                  </Autocomplete.Collection>
-                </Autocomplete.Group>
-              )}
-            </Autocomplete.List>
-          </div>
-        </Autocomplete.Root>
+        <PaletteBody nav={nav} go={go} />
       </DialogContent>
     </Dialog>
   );
 }
 
-/** 侧栏顶部的搜索入口：展开态是带快捷键提示的整行按钮，折叠态收成图标按钮。 */
-export function NavSearchButton({
-  collapsed,
-  onClick,
+// 随 DialogContent 卸载：下次打开始终是全目录跳转。
+function PaletteBody({
+  nav,
+  go,
 }: {
-  collapsed: boolean;
-  onClick: () => void;
+  nav: ReturnType<typeof useSidebarNav>;
+  go: (href: string) => void;
 }) {
-  const { t } = useI18n();
-  const shortcut = useShortcutLabel();
-  const label = t("nav.search.trigger");
-
-  if (collapsed) {
-    return (
-      <div className="flex justify-center px-2 pb-3">
-        <TooltipProvider>
-          <TooltipRoot>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={onClick}
-                  aria-label={label}
-                  className="text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                />
-              }
-            >
-              <Search className="size-4" />
-            </TooltipTrigger>
-            <TooltipContent side="right">
-              {label} · {shortcut}
-            </TooltipContent>
-          </TooltipRoot>
-        </TooltipProvider>
-      </div>
-    );
-  }
-
+  const { t, locale } = useI18n();
+  const [editing, setEditing] = useState(false);
+  const { groups, pinned, onPin, shortcuts } = nav;
+  const full = pinned.length >= shortcuts.length;
+  const options = useMemo<PaletteGroup[]>(
+    () =>
+      groups.flatMap((group) => {
+        const items = group.items
+          .filter((item) => !item.locked && !(editing && item.fixed))
+          .map((item) => ({
+            value: item.href,
+            label: t(item.labelKey),
+            href: item.href,
+            group: t(group.labelKey),
+            icon: item.icon,
+          }));
+        return items.length ? [{ value: t(group.labelKey), items }] : [];
+      }),
+    // locale 驱动翻译文本刷新（t 引用稳定，见 lib/i18n.tsx）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [groups, editing, locale, t],
+  );
   return (
-    <div className="px-2 pb-3">
-      <Button
-        variant="outline"
-        onClick={onClick}
-        className="h-8 w-full justify-start gap-2.5 rounded-md border-sidebar-border bg-sidebar-accent/40 px-2.5 font-normal text-sidebar-foreground/70 shadow-none hover:bg-sidebar-accent hover:text-sidebar-foreground"
-      >
-        <Search className="size-4 shrink-0" />
-        <span className="min-w-0 flex-1 text-left">{label}</span>
-        <kbd className="shrink-0 rounded border border-sidebar-border px-1.5 font-mono text-[11px] leading-5 text-sidebar-foreground/75">
-          {shortcut}
-        </kbd>
-      </Button>
-    </div>
+    <Autocomplete.Root
+      open
+      inline
+      items={options}
+      autoHighlight="always"
+      keepHighlight
+      filter={(item: PaletteItem, query: string) =>
+        matchesNavQuery(query, [item.label, item.href, item.group])
+      }
+      itemToStringValue={(item: PaletteItem) => item.label}
+    >
+      <div className="min-w-0 border-b border-border">
+        <div className="flex items-center gap-2 px-3">
+          <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Autocomplete.Input
+            aria-label={t("nav.search.trigger")}
+            placeholder={t(editing ? "nav.search.trigger" : "nav.search.placeholder")}
+            className="h-12 min-w-0 flex-1 text-sm outline-none placeholder:text-muted-foreground any-pointer-coarse:text-base"
+          />
+          {onPin && (
+            <Button
+              type="button"
+              variant={editing ? "secondary" : "ghost"}
+              size="sm"
+              aria-pressed={editing}
+              onClick={() => setEditing(!editing)}
+            >
+              <Pin aria-hidden="true" />
+              {t(editing ? "nav.manage_done" : "nav.manage")}
+            </Button>
+          )}
+        </div>
+        {editing && (
+          <p role="status" className="px-3 pb-2 text-xs text-muted-foreground">
+            {t(full ? "nav.pin_full" : "nav.pin_hint")} · {pinned.length}/{shortcuts.length}
+          </p>
+        )}
+      </div>
+      <div className="min-h-0 min-w-0 overflow-y-auto overscroll-contain py-1.5">
+        <Autocomplete.Empty>
+          <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+            {t("nav.search.empty")}
+          </p>
+        </Autocomplete.Empty>
+        <Autocomplete.List>
+          {(group: PaletteGroup) => (
+            <Autocomplete.Group key={group.value} items={group.items} className="px-1.5">
+              <Autocomplete.GroupLabel className="px-2.5 pt-2 pb-1 text-xs text-muted-foreground select-none">
+                {group.value}
+              </Autocomplete.GroupLabel>
+              <Autocomplete.Collection>
+                {(item: PaletteItem) => {
+                  const Icon = item.icon;
+                  const isPinned = pinned.includes(item.href);
+                  return (
+                    <Autocomplete.Item
+                      key={item.href}
+                      value={item}
+                      disabled={editing && full && !isPinned}
+                      onClick={() => (editing ? onPin?.(item.href) : go(item.href))}
+                      className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-sm outline-none select-none data-disabled:cursor-not-allowed data-disabled:text-muted-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground any-pointer-coarse:min-h-11"
+                    >
+                      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1">{item.label}</span>
+                      {editing && (isPinned || !full) && (
+                        <span className="flex shrink-0 items-center gap-1 text-xs">
+                          {isPinned && <Pin className="size-3.5" aria-hidden="true" />}
+                          {t(isPinned ? "nav.pinned" : "nav.pin")}
+                        </span>
+                      )}
+                    </Autocomplete.Item>
+                  );
+                }}
+              </Autocomplete.Collection>
+            </Autocomplete.Group>
+          )}
+        </Autocomplete.List>
+      </div>
+    </Autocomplete.Root>
   );
 }

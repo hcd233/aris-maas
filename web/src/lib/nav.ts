@@ -43,6 +43,8 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   adminOnly?: boolean;
+  /** 固定在侧栏顶部，不参与个人常用位的竞争。 */
+  fixed?: boolean;
   /** demo 用户可配置开放的模块 key；无 key 的导航项对 demo 隐藏 */
   demoModule?: DemoModule;
 }
@@ -51,20 +53,22 @@ export interface NavGroup {
   key: string;
   labelKey: string;
   items: NavItem[];
-  /** 置顶分组：条目直接铺在导航顶层，没有可折叠的组头（避免「只有一项」的分组还要多点一次） */
-  pinned?: boolean;
 }
+
+const UPSTREAM_PATH = "/upstream/";
+const CONNECTIONS_PATH = "/agent/connections/";
+export const DEFAULT_SHORTCUTS = [UPSTREAM_PATH, CONNECTIONS_PATH];
 
 export const NAV_GROUPS: NavGroup[] = [
   {
     key: "overview",
     labelKey: "nav.group.overview",
-    pinned: true,
     items: [
       {
         labelKey: "nav.dashboard",
         href: DASHBOARD_HOME_PATH,
         icon: LayoutDashboard,
+        fixed: true,
         demoModule: "dashboard",
       },
     ],
@@ -73,23 +77,35 @@ export const NAV_GROUPS: NavGroup[] = [
     key: "data",
     labelKey: "nav.group.data",
     items: [
-      { labelKey: "nav.sessions", href: "/sessions/", icon: MessageSquare, demoModule: "sessions" },
+      {
+        labelKey: "nav.sessions",
+        href: "/sessions/",
+        icon: MessageSquare,
+        fixed: true,
+        demoModule: "sessions",
+      },
       { labelKey: "nav.shares", href: "/shares/", icon: Share2 },
-      { labelKey: "nav.audit", href: "/audit/model/", icon: ScrollText, demoModule: "audit" },
+      {
+        labelKey: "nav.audit",
+        href: "/audit/model/",
+        icon: ScrollText,
+        fixed: true,
+        demoModule: "audit",
+      },
       { labelKey: "nav.dataset", href: "/dataset/", icon: Database },
     ],
   },
   {
     key: "agent",
     labelKey: "nav.group.agent",
-    items: [{ labelKey: "nav.agent_connections", href: "/agent/connections/", icon: Cable }],
+    items: [{ labelKey: "nav.agent_connections", href: CONNECTIONS_PATH, icon: Cable }],
   },
   {
     key: "gateway",
     labelKey: "nav.group.gateway",
     items: [
       { labelKey: "nav.api_keys", href: "/apikeys/", icon: Key },
-      { labelKey: "nav.upstream", href: "/upstream/", icon: Layers, demoModule: "upstream" },
+      { labelKey: "nav.upstream", href: UPSTREAM_PATH, icon: Layers, demoModule: "upstream" },
       {
         labelKey: "nav.trigger",
         href: "/trigger/",
@@ -138,13 +154,6 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ];
-
-/** 当前页面所在的可折叠分组 key；置顶分组没有组头，不参与展开逻辑。 */
-export function findActiveGroupKey(pathname: string): string | undefined {
-  return NAV_GROUPS.find(
-    (group) => !group.pinned && group.items.some((item) => isNavItemActive(pathname, item.href)),
-  )?.key;
-}
 
 export interface NavAccess {
   isAdmin: boolean;

@@ -142,8 +142,9 @@ describe("③ 组合修正", () => {
     expect(read("components/permission-guard.tsx")).toContain("<Empty");
   });
 
-  it("侧栏分组标题用 SidebarGroupLabel", () => {
-    expect(read("app/(dashboard)/layout.tsx")).toContain("<SidebarGroupLabel");
+  it("侧栏直达与更多复用 SidebarMenuButton，分组标题归页面跳转面板", () => {
+    expect(read("app/(dashboard)/layout.tsx")).toContain("<SidebarMenuButton");
+    expect(read("components/nav-command-palette.tsx")).toContain("<Autocomplete.GroupLabel");
   });
 
   it.each(["app/(dashboard)/upstream/grouped-view.tsx"])("%s 复用 CopyButton", (p) => {

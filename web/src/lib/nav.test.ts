@@ -3,7 +3,6 @@ import {
   DASHBOARD_HOME_PATH,
   DASHBOARD_HOME_URL,
   NAV_GROUPS,
-  findActiveGroupKey,
   isNavItemActive,
   matchesNavQuery,
   resolveNavGroups,
@@ -41,10 +40,14 @@ describe("isNavItemActive", () => {
 });
 
 describe("NAV_GROUPS", () => {
-  it("pins the dashboard at the top level instead of hiding it in a one-item group", () => {
-    const first = NAV_GROUPS[0];
-    expect(first.pinned).toBe(true);
-    expect(first.items.map((i) => i.href)).toEqual([DASHBOARD_HOME_PATH]);
+  it("按顺序固定三个常驻入口，其余页面都可以在目录中找到", () => {
+    const items = resolveNavGroups(NAV_GROUPS, access()).flatMap((g) => g.items);
+    expect(items.filter((item) => item.fixed).map((item) => item.href)).toEqual([
+      "/dashboard/",
+      "/sessions/",
+      "/audit/model/",
+    ]);
+    expect(items.some((item) => item.href === "/apikeys/" && !item.fixed)).toBe(true);
   });
 
   it("has unique hrefs", () => {
@@ -53,25 +56,9 @@ describe("NAV_GROUPS", () => {
   });
 });
 
-describe("findActiveGroupKey", () => {
-  it("returns the collapsible group that owns the current page", () => {
-    expect(findActiveGroupKey("/sessions/detail/")).toBe("data");
-    expect(findActiveGroupKey("/audit/cron/")).toBe("ops");
-  });
-
-  it("never reports a pinned group: it has no header to expand", () => {
-    expect(findActiveGroupKey(DASHBOARD_HOME_PATH)).toBeUndefined();
-  });
-
-  it("returns undefined for unknown paths", () => {
-    expect(findActiveGroupKey("/nope/")).toBeUndefined();
-  });
-});
-
 describe("resolveNavGroups", () => {
   it("agent connections layout shares an unlocked destination with the command palette only for members", () => {
     const href = "/agent/connections/";
-    expect(findActiveGroupKey(href)).toBe("agent");
     for (const role of [
       access(),
       access({ isAdmin: true }),
