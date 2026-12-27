@@ -1,0 +1,303 @@
+package skills
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/samber/lo"
+
+	"github.com/hcd233/aris-mass/internal/client/i18n"
+	"github.com/hcd233/aris-mass/internal/client/ui"
+	"github.com/hcd233/aris-mass/internal/common/ierr"
+)
+
+// Options 对应安装参数。Project 为项目根，Dir 为不附加工具路径的技能目录。
+type Options struct {
+	Names, Agents                   []string
+	Project, Dir                    string
+	All, Global, Yes, DryRun, Force bool
+}
+
+type agent struct {
+	id, label, command, project, global string
+}
+
+type change struct {
+	path string
+	data []byte
+	info fs.FileInfo
+	same bool
+}
+
+func invalidSelection() error {
+	return ierr.New(ierr.ErrValidation, i18n.Text(invalidSelectionEN, invalidSelectionZH))
+}
+
+func (o Options) validate() error {
+	if o.Dir != empty && (len(o.Agents) != none || o.Project != empty || o.Global) || o.Global && o.Project != empty {
+		return ierr.New(ierr.ErrValidation, i18n.Text(invalidScopeEN, invalidScopeZH))
+	}
+	if o.All && len(o.Names) != none {
+		return invalidSelection()
+	}
+	return nil
+}
+
+func (o Options) destination() (root string, dirs []string, err error) {
+	base := cmp.Or(o.Dir, o.Project, currentDir)
+	if o.Global || base == homeAlias || strings.HasPrefix(base, homeAlias+separator) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return empty, nil, err
+		}
+		base = filepath.Join(home, strings.TrimPrefix(base, homeAlias))
+	}
+	root, err = filepath.Abs(base)
+	if err != nil || strings.TrimSpace(base) == empty || strings.IndexFunc(root, unicode.IsControl) >= none {
+		return empty, nil, invalidSelection()
+	}
+	if o.Dir != empty {
+		return root, []string{currentDir}, nil
+	}
+	for _, id := range o.Agents {
+		a, found := lo.Find(agents, func(a agent) bool { return a.id == id })
+		if !found {
+			return empty, nil, invalidSelection()
+		}
+		dirs = append(dirs, lo.Ternary(o.Global, a.global, a.project))
+	}
+	if len(dirs) == none {
+		return empty, nil, invalidSelection()
+	}
+	return root, lo.Uniq(dirs), nil
+}
+
+func (o Options) selectSkills(c catalog) ([]skill, error) {
+	if o.All {
+		return c.Skills, nil
+	}
+	var picked []skill
+	for _, name := range lo.Uniq(o.Names) {
+		s, found := lo.Find(c.Skills, func(s skill) bool { return s.Name == name })
+		if !found {
+			return nil, invalidSelection()
+		}
+		picked = append(picked, s)
+	}
+	if len(picked) == none {
+		return nil, invalidSelection()
+	}
+	return picked, nil
+}
+
+// Install 共用交互和脚本的预检，任何文件冲突都在创建目录前报告。
+func Install(ctx context.Context, in io.Reader, out io.Writer, requested, build string, o Options) error {
+	if err := o.validate(); err != nil {
+		return err
+	}
+	c, err := load(ctx, requested, build)
+	if err != nil {
+		return err
+	}
+	w := wizard{in: in, out: out}
+	interactive := !o.Yes && w.interactive()
+	if interactive {
+		if err := w.choose(ctx, c, &o); err != nil {
+			return err
+		}
+	}
+	picked, err := o.selectSkills(c)
+	if err != nil {
+		return err
+	}
+	base, dirs, err := o.destination()
+	if err != nil {
+		return err
+	}
+	root, subdir, err := openDestination(base)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }() //nolint:errcheck // 文件已在提交前关闭
+	changes, err := plan(root, subdir, dirs, picked)
+	if err != nil {
+		return err
+	}
+	ui.PrintLines(out, ui.SectionTitle(packageLabel+c.Version))
+	for _, item := range changes {
+		action := i18n.Text(newEN, newZH)
+		switch {
+		case item.same:
+			action = i18n.Text(sameEN, sameZH)
+		case item.info != nil:
+			action = i18n.Text(replaceEN, replaceZH)
+		}
+		ui.PrintLines(out, action+gap+filepath.Join(root.Name(), item.path))
+	}
+	if o.DryRun {
+		return nil
+	}
+	if !o.Force && slices.ContainsFunc(changes, func(item change) bool { return item.info != nil && !item.same }) {
+		return ierr.New(ierr.ErrValidation, i18n.Text(conflictEN, conflictZH))
+	}
+	if interactive {
+		if err := w.confirm(ctx); err != nil {
+			return err
+		}
+	}
+	return apply(ctx, root, changes, out)
+}
+
+func targetError(file string) error {
+	return ierr.Newf(ierr.ErrValidation, i18n.Text(invalidTargetEN, invalidTargetZH), file)
+}
+
+// 锁定最近的已有目录。预览和写入复用同一目录句柄，缺失的后缀留到确认后创建。
+func openDestination(base string) (root *os.Root, subdir string, err error) {
+	anchor := base
+	for {
+		info, statErr := os.Stat(anchor)
+		if !errors.Is(statErr, fs.ErrNotExist) {
+			if statErr != nil || !info.IsDir() {
+				return nil, empty, targetError(base)
+			}
+			break
+		}
+		anchor = filepath.Dir(anchor)
+	}
+	root, err = os.OpenRoot(anchor)
+	if err != nil {
+		return nil, empty, targetError(base)
+	}
+	subdir, err = filepath.Rel(anchor, base)
+	if err != nil || !stableRoot(root) {
+		_ = root.Close() //nolint:errcheck // 预检失败
+		return nil, empty, targetError(base)
+	}
+	return root, subdir, nil
+}
+
+func stableRoot(root *os.Root) bool {
+	path := root.Name()
+	resolved, err := filepath.EvalSymlinks(path)
+	// macOS 的 /var 和 /tmp 是系统级 /private 别名。
+	systemAlias := runtime.GOOS == darwin && resolved == privatePrefix+path
+	if err != nil || resolved != path && !systemAlias {
+		return false
+	}
+	pinned, err := root.Stat(currentDir)
+	if err != nil {
+		return false
+	}
+	current, err := os.Stat(path)
+	return err == nil && os.SameFile(pinned, current)
+}
+
+func plan(root *os.Root, subdir string, dirs []string, picked []skill) ([]change, error) {
+	var changes []change
+	for _, dir := range dirs {
+		for _, s := range picked {
+			item := change{path: filepath.Join(subdir, dir, s.Name, skillFile), data: s.data}
+			if err := item.inspect(root); err != nil {
+				return nil, targetError(filepath.Join(root.Name(), item.path))
+			}
+			changes = append(changes, item)
+		}
+	}
+	return changes, nil
+}
+
+func (item *change) inspect(root *os.Root) error {
+	for dir := filepath.Dir(item.path); dir != currentDir; dir = filepath.Dir(dir) {
+		st, err := root.Lstat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil || !st.IsDir() {
+			return fs.ErrInvalid
+		}
+	}
+	st, err := root.Lstat(item.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil || !st.Mode().IsRegular() {
+		return fs.ErrInvalid
+	}
+	item.info = st
+	if st.Size() != int64(len(item.data)) {
+		return nil
+	}
+	data, err := root.ReadFile(item.path)
+	item.same = bytes.Equal(data, item.data)
+	return err
+}
+
+func (item change) stable(root *os.Root) bool {
+	check := change{path: item.path, data: item.data}
+	if err := check.inspect(root); err != nil || item.same != check.same {
+		return false
+	}
+	if item.info == nil || check.info == nil {
+		return item.info == check.info
+	}
+	return os.SameFile(item.info, check.info) && item.info.Size() == check.info.Size() && item.info.ModTime().Equal(check.info.ModTime())
+}
+
+func apply(ctx context.Context, root *os.Root, changes []change, out io.Writer) error {
+	if !stableRoot(root) || slices.ContainsFunc(changes, func(item change) bool { return !item.stable(root) }) {
+		return ierr.New(ierr.ErrValidation, i18n.Text(changedEN, changedZH))
+	}
+	var written int
+	for _, item := range changes {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if item.same {
+			continue
+		}
+		if err := item.write(root); err != nil {
+			return targetError(filepath.Join(root.Name(), item.path))
+		}
+		written++
+	}
+	ui.PrintLines(out, fmt.Sprintf(i18n.Text(doneEN, doneZH), written, len(changes)-written))
+	return nil
+}
+
+func (item change) write(root *os.Root) error {
+	dir := filepath.Dir(item.path)
+	if err := root.MkdirAll(dir, folderMode); err != nil {
+		return err
+	}
+	tmp := filepath.Join(dir, tempPrefix+rand.Text())
+	file, err := root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, fileMode)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Remove(tmp) }() //nolint:errcheck // 提交后清理临时文件
+	_, writeErr := file.Write(item.data)
+	if err := file.Close(); err != nil {
+		return err
+	}
+	if writeErr != nil {
+		return writeErr
+	}
+	if item.info != nil {
+		return root.Rename(tmp, item.path)
+	}
+	// 新装用 Link 原子提交，预检后出现的同名文件也不会被覆盖。
+	return root.Link(tmp, item.path)
+}

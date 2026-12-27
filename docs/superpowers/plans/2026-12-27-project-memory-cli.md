@@ -39,7 +39,7 @@
 | 4–6 | `internal/infrastructure/repository/`、`internal/application/memory/` | 事务内复核、项目与偏好、发布与并发、目录与详情 |
 | 7 | `internal/dto/`、`internal/handler/`、`internal/router/`、`internal/bootstrap/` | 暴露 CLI API，验证真实鉴权链 |
 | 8–10 | `internal/client/`、`cmd/client/` | 独立凭据、读取、确认、崩溃恢复 |
-| 11–12 | `skills/aris-memory/`、`test/e2e/memory/`、`.github/workflows/release-client.yml` | Skill、独立分发、跨设备验收 |
+| 11–12 | `internal/client/skills/catalog/aris-memory/`、`test/e2e/memory/`、`.github/workflows/release-client.yml` | Skill、独立分发、跨设备验收 |
 
 任务 1 → 2，随后 3 和 4 可并行。4 → 5 → 6 → 7 → 8 → 9 → 10 → 11。任务 12 等待两条线完成。下文接口使用类型简写，`ctx` 均为首参 `context.Context`。测试断言用契约示例表达。路径从工作树根计算。
 
@@ -254,9 +254,9 @@ preference get → 无 project 参数，空偏好版本为 0
 
 ### 任务 11　发布 Skill 和演练按需读取
 
-**文件**　新增 `skills/aris-memory/SKILL.md`、`test/e2e/clientcmd/memory_skill_test.go`、`test/e2e/clientcmd/fixtures/memory_catalog.json`。修改 `.github/workflows/release-client.yml`。产品 Skill 与仓库开发用的 `.agents/skills/` 分开。
+**文件**　新增 `internal/client/skills/catalog/aris-memory/SKILL.md`、`test/e2e/clientcmd/memory_skill_test.go`、`test/e2e/clientcmd/fixtures/memory_catalog.json`。修改 `.github/workflows/release-client.yml`。产品 Skill 与仓库开发用的 `.agents/skills/` 分开。
 
-**接口**　Skill 名 `aris-memory`，消费任务 9 的 CLI JSON。发行包 `aris-memory-skill.tar.gz` 内仅含 `aris-memory/SKILL.md`，随附同名 `.sha256`。安装由用户选择目标 Agent 的 Skill 目录。
+**接口**　Skill 名 `aris-memory`，消费任务 9 的 CLI JSON。发行包 `aris-memory-skill.tar.gz` 内仅含 `aris-memory/SKILL.md`，随附同名 `.sha256`。新版安装器见 [Aris Skill 安装计划](2026-12-27-aris-skill-install.md)，同时保留旧单包。
 
 - [x] 写 `TestMemorySkillContract`。用假服务验证文档中的只读命令与 JSON 字段，校验 R1 的调用记录，明确自动测试仅验证协议和示例序列。
 

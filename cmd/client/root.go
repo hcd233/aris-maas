@@ -32,7 +32,7 @@ func newRootCommand() *cobra.Command {
 	root.AddCommand(newInitCommand())
 	root.AddCommand(newStatusCommand(), newProjectCommand(), newMemoryCommand(), newPreferenceCommand())
 	root.AddCommand(newAgentCommand())
-	root.AddCommand(newModelCommand())
+	root.AddCommand(newModelCommand(), newSkillCommand())
 	root.AddCommand(newVersionCommand())
 	root.AddCommand(newUpdateCommand())
 
@@ -186,7 +186,7 @@ func isUpdateCheckCommand(cmd *cobra.Command) bool {
 	if cmd.Name() == helpCommand || cmd.Flags().Changed(jsonFlag) {
 		return false
 	}
-	if parent := cmd.Parent(); parent != nil && parent.Name() == completionCommand {
+	if parent := cmd.Parent(); parent != nil && (parent.Name() == completionCommand || parent.Name() == skillGroup) {
 		return false
 	}
 	_, path, _ := strings.Cut(cmd.CommandPath(), commandSeparator)

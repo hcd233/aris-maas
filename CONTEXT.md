@@ -453,6 +453,10 @@ _Avoid_: state store, snapshot store, resume store
 agent-runtime 通过 gRPC stream 返回给 aris-mass 的实时事件。包含：assistant 文本消息（流式分块）、reasoning/thinking 内容、工具调用开始、工具调用结果、interrupt（如询问用户）、turn 完成通知、错误、状态变更。aris-mass 接收到后通过 WebSocket 推送到 Web 前端 channel。
 _Avoid_: agent message, execution event, agent update
 
+## Aris 官方 Skill
+
+`internal/client/skills/catalog/aris-*/SKILL.md` 是产品 Skill 的唯一来源。仓库开发用的 `.agents/skills/` 不参与打包。`aris skill list` 与 `aris skill install` 默认读取内嵌副本。选用 `--version latest` 时固定 Release 标签，再从同一标签下载归档与 SHA-256。显式版本使用 `vX.Y.Z`。安装过程无需 API Key。`aris-memory` 只按需读取已发布数据，`aris-cli` 只做客户端与本地 Agent 诊断。路径与覆盖规则见[安装设计](docs/superpowers/specs/2026-12-27-aris-skill-install-design.md)。
+
 ## Agent Connections（Agent 连接）
 
 **本机 Agent（Local Agent）**

@@ -251,6 +251,22 @@ cd web && npm ci && npm run dev   # http://localhost:3000
 
 服务端 CLI：`server start`、`database migrate`、`object migrate`（`cmd/server`）；规范与静态分析：`lint conv/static`（`cmd/lint`）；`aris` 客户端 CLI：`aris init`、`aris model export`、`aris status`、`aris update`（`cmd/client`）。
 
+### 安装 Aris Skill
+
+[aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) 按项目列出记忆，再读取需要的条目。[aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) 只读检查 CLI 版本、服务连接、模型配置发现和本机 Agent。安装不需要 API Key。运行 `aris skill install` 打开向导，空格多选，回车继续，核对路径后确认。
+
+```sh
+aris skill list
+aris skill install
+aris skills add -s aris-memory -a codex,claude-code -g -y
+aris skill install aris-cli aris-memory --agent pi --project ./demo --dry-run
+aris skill install --all --dir ./custom-skills --version latest -y
+```
+
+- `--all` 选择包里的所有 Skill。`--agent` 可重复或用逗号分隔，标识见 `aris skill list`。脚本默认安装到当前项目，`--project` 指定本地项目根目录，`-g` 安装到当前用户。部分 Agent 共用 `.agents/skills`，其他兼容工具也可能发现它们。
+- `--dir` 将文件直接放在 `<目录>/<名称>/SKILL.md`，不再拼接工具目录。`--dry-run` 只预览。`-y` 跳过交互，内容不同仍需显式 `--force`。安装后重新加载 Agent。
+- 默认使用 CLI 自带的离线包。`--version latest` 或 `--version vX.Y.Z` 从 [GitHub Releases](https://github.com/hcd233/aris-mass/releases) 下载并校验 `aris-skills.tar.gz`。替换 `vX.Y.Z` 为包含此资产的实际标签。升级或回退时先预览，再用同一标签安装。
+
 ### 从网页连接本机 Codex 和 Pi
 
 1. 在目标机器用 `aris init` 配置当前账号。已有有效配置可跳过。

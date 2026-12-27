@@ -109,6 +109,9 @@ jobs:
           go test -count=1 -v -run '^TestCacheSavingsAggregation$' ./test/e2e/cache_savings/ |
             awk '{ print } /^--- PASS: TestCacheSavingsAggregation / { ok=1 } END { exit !ok }'
 
+      - name: Test Aris skill installation and release packages
+        run: go test -count=1 -run '^Test(Skill|MemorySkill)' ./test/e2e/clientcmd/
+
       # 使用独立 overlay 注入 EXDEV，不改变默认归档测试的文件系统行为。
       - name: Test cross-device archive rejection
         env:
