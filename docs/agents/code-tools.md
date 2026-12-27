@@ -1,4 +1,4 @@
-# CodeGraph 与 Serena
+# CodeGraph、Serena 与 `aris memory`
 
 > **使用场景**：代码搜索、代码理解、跨文件符号重构，以及开发经验的读取和沉淀。
 
@@ -26,13 +26,12 @@ CodeGraph 是代码知识图谱工具，负责建立项目结构、符号和调�
 - 命令行搜索仅用于 CodeGraph 不覆盖的非代码文件、配置文本、日志或已知字符串的精确检查。
 - 推荐顺序：`mcp__codegraph__codegraph_explore` → 必要时 `mcp__codegraph__codegraph_search` / `mcp__codegraph__codegraph_node` / `mcp__codegraph__codegraph_callers` / `mcp__codegraph__codegraph_callees` / `mcp__codegraph__codegraph_impact` → Serena 精确修改。拿到 `explore` 返回的源码后视为已读取，不要再用 grep/read 复验。
 
-## Serena：语义级编辑与工程记忆
+## Serena：语义级编辑与诊断
 
 Serena 是基于语言服务的代码浏览、诊断和语义编辑工具。
 
 ### 工具选择
 
-- `mcp__serena__list_memories`、`mcp__serena__read_memory`：读取已有工程经验。
 - `mcp__serena__get_symbols_overview`、`mcp__serena__find_symbol`、`mcp__serena__find_declaration`：按文件或符号定位代码。
 - `mcp__serena__find_referencing_symbols`、`mcp__serena__find_implementations`：查找引用和接口实现。
 - `mcp__serena__rename_symbol`：跨文件语义重命名并更新引用。
@@ -41,20 +40,34 @@ Serena 是基于语言服务的代码浏览、诊断和语义编辑工具。
 - `mcp__serena__insert_before_symbol`、`mcp__serena__insert_after_symbol`：围绕符号插入代码。
 - `mcp__serena__safe_delete_symbol`：确认无引用后删除符号。
 - `mcp__serena__get_diagnostics_for_file`：检查语法、类型和语言服务诊断。
-- `mcp__serena__write_memory`：沉淀可复用的工程经验。
 
 ### 强制使用规则
 
 - 跨文件代码或符号重构必须使用 Serena，不得通过手工逐文件替换规避语义工具。
-- 开发、排障或重构开始前，必须先使用 `mcp__serena__list_memories`，再用相关的 `mcp__serena__read_memory` 读取历史经验。
-- 准备提交代码前，必须使用 `mcp__serena__write_memory` 沉淀稳定、可复用的经验，包括架构决策、约束、坑点、验证方式或排障结论。
-- 没有相关历史经验时可以继续工作，但任务完成前应判断是否产生了值得沉淀的新经验。
-- 不得把凭据、个人信息、生产敏感数据或仅对当前临时状态有用的内容写入 memory。
+
+## `aris memory`：工程经验
+
+工程经验统一存放在用户确认的 Aris 项目的 `experience` 分区。项目名未指定时，用 `aris project list --json` 列出项目供用户选择，不从仓库名或工作树路径推断。
+
+### 开发前读取
+
+1. 开发、排障或重构前，先用 `aris memory list --project "$project" --kind experience --json` 查看目录，按标题和描述筛选相关条目。
+2. 用目录中的 ID 和版本执行 `aris memory get --project "$project" "$id" --if-version "$version" --json`，只读取需要的正文。版本冲突时重新列目录核对。
+3. 没有相关记录时继续工作，任务结束前评估是否有新经验需要补充。权限不足或服务不可用时说明原因，不把读取失败当作空目录。详见只读的 [aris-memory 技能](../../internal/client/skills/catalog/aris-memory/SKILL.md)。
+
+### 提交前沉淀
+
+提交前必须整理可复用的架构决策、约束、坑点、验证方式或排障结论，提供标题、简述和正文。不得包含凭据、个人信息、生产敏感数据或临时状态。
+
+用户须在独立的本机终端中使用具有写权限的 Aris CLI 输入内容、预览并确认。Agent 不得代为确认或把未发布的草稿视为已写入。
+
+- 新增经验：`aris memory publish --project "$project" --kind experience --interactive`。
+- 修订已有经验：核对原条目后使用 `aris memory update --project "$project" "$id" --if-version "$version" --interactive`。
 
 ## 推荐工作流
 
 ```text
-mcp__serena__list_memories / mcp__serena__read_memory
+aris memory list / get 按需读取工程经验
     ↓
 CodeGraph 搜索并理解代码
     ↓
@@ -64,7 +77,7 @@ Serena 执行跨文件重构
     ↓
 测试、lint 和诊断验证
     ↓
-mcp__serena__write_memory 沉淀工程经验
+用户通过 aris memory publish / update 预览并确认写入工程经验
     ↓
 提交代码
 ```
@@ -72,5 +85,6 @@ mcp__serena__write_memory 沉淀工程经验
 ## 与基础工具的边界
 
 - CodeGraph 负责“代码在哪里、如何关联、修改会影响什么”。
-- Serena 负责“按语义查找、重命名、重构、诊断和记录经验”。
+- Serena 负责按语义查找、重命名、重构和诊断。
+- `aris memory` 负责按项目读取、发布和修订工程经验。
 - `read`、`edit`、`bash` 等基础工具仍可用于读取和修改文档、配置、脚本，以及不涉及跨文件符号语义的简单改动。

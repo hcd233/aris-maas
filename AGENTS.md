@@ -18,7 +18,7 @@
 | [docs/agents/go-backend.md](docs/agents/go-backend.md) | Skill 建议冲突时的硬约束、测试契约、代码契约、Context 契约、DTO与API契约、API路由命名 | 编写或修改 Go 后端代码时 |
 | [docs/agents/repo-ci.md](docs/agents/repo-ci.md) | 仓库管理、CI workflow、K8s 部署、技术债清理 | 涉及 git/CI/部署时 |
 | [docs/agents/web-frontend.md](docs/agents/web-frontend.md) | Web 前端项目模型、目录结构、开发契约、联调发布 | 修改 `web/` 前端代码时 |
-| [docs/agents/code-tools.md](docs/agents/code-tools.md) | CodeGraph 与 Serena 的代码搜索、符号分析、重构和工程经验沉淀规范 | 代码搜索、重构或开发任务开始/结束时 |
+| [docs/agents/code-tools.md](docs/agents/code-tools.md) | CodeGraph 代码搜索、Serena 语义重构与 `aris memory` 工程经验读写规范 | 代码搜索、重构或开发任务开始/结束时 |
 
 ## 加载顺序
 
@@ -31,14 +31,14 @@
    - 排障/bugfix → `workflow.md` 中的 CLS 排障步骤
 
 <!-- code-tools-instructions -->
-# CodeGraph 与 Serena 指令
+# CodeGraph、Serena 与 `aris memory` 指令
 
 ## 强制规则
 
 - **代码搜索必须使用 CodeGraph**：代码理解、符号/路由/调用链/影响范围搜索统一优先使用 `mcp__codegraph__codegraph_explore`（一次调用返回带行号源码、调用路径和影响范围）；需要精确定位时再用 `mcp__codegraph__codegraph_search`、`mcp__codegraph__codegraph_node`、`mcp__codegraph__codegraph_callers`、`mcp__codegraph__codegraph_callees`、`mcp__codegraph__codegraph_impact`。不要用 `grep`、`rg` 或 `find` 替代 CodeGraph 的代码符号搜索。
 - **跨文件代码/符号重构必须使用 Serena**：跨文件重命名、查找引用、替换符号实现、批量修改和安全删除时，使用 `mcp__serena__rename_symbol`、`mcp__serena__find_referencing_symbols`、`mcp__serena__replace_symbol_body`、`mcp__serena__replace_in_files`、`mcp__serena__safe_delete_symbol` 等语义工具。
-- **开发前读取工程经验**：开始开发、排障或重构前，必须先使用 `mcp__serena__list_memories` 和相关的 `mcp__serena__read_memory` 读取历史沉淀；没有相关记录时继续执行，并在任务结束时补充沉淀。
-- **提交前沉淀工程经验**：准备提交代码前，必须使用 `mcp__serena__write_memory` 记录本次可复用的架构决策、关键约束、踩坑、验证方式或排障结论；不要记录临时状态、凭据或敏感信息。
+- **开发前读取工程经验**：开始开发、排障或重构前，必须先用 `aris memory list` 查看已确认项目的 `experience` 目录，再用 `aris memory get` 按需读取相关条目。没有相关记录时继续工作，任务结束前整理值得补充的经验。
+- **提交前沉淀工程经验**：提交前必须整理可复用的架构决策、关键约束、踩坑、验证方式或排障结论，交由用户在独立本机终端通过 `aris memory publish` 或 `aris memory update` 预览并确认写入 `experience`。不得记录临时状态、凭据或敏感信息。
 
 详细工具说明、推荐流程和例外情况见 [docs/agents/code-tools.md](docs/agents/code-tools.md)。
 <!-- /code-tools-instructions -->
