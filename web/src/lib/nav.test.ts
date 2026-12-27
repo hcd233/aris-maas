@@ -57,6 +57,21 @@ describe("NAV_GROUPS", () => {
 });
 
 describe("resolveNavGroups", () => {
+  it("offers memory under Agent without changing shortcuts or granting demo access", () => {
+    for (const role of [
+      access(),
+      access({ isAdmin: true }),
+      access({ isDemo: true, isModuleOpen: () => true }),
+    ]) {
+      const item = resolveNavGroups(NAV_GROUPS, role)
+        .find((group) => group.key === "agent")
+        ?.items.find((item) => item.labelKey === "nav.memory");
+      expect(item?.href).toBe("/memory/");
+      expect(item?.locked).toBe(role.isDemo);
+      expect(item?.fixed).toBeUndefined();
+      expect(item?.demoModule).toBeUndefined();
+    }
+  });
   it("agent connections layout shares an unlocked destination with the command palette only for members", () => {
     const href = "/agent/connections/";
     for (const role of [
@@ -139,7 +154,7 @@ describe("resolveNavGroups", () => {
     expect(groups.map((g) => g.items.map((i) => i.href))).toEqual([
       ["/dashboard/"],
       ["/sessions/", "/audit/model/", "/shares/", "/dataset/"],
-      ["/agent/connections/"],
+      ["/agent/connections/", "/memory/"],
       ["/upstream/", "/trigger/", "/apikeys/", "/harness/", "/playground/"],
       ["/cron/", "/audit/cron/", "/monitor/", "/audit/demo/"],
       ["/users/", "/demo/", "/profile/"],

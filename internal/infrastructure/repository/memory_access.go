@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
@@ -17,19 +18,28 @@ type memoryStore struct{ db *gorm.DB }
 
 func NewMemoryStore(db *gorm.DB) rules.Store { return &memoryStore{db} }
 
-// withAccess 在事务内复查用户和 Key，避免鉴权缓存让已吊销的凭据继续生效。
+// withAccess 在事务内复查账号状态，CLI 还须复查 Key 归属和吊销状态。
 func (s *memoryStore) withAccess(ctx context.Context, a m.Actor, work func(*gorm.DB) error) error {
-	if a.UserID == 0 || a.KeyID == 0 {
+	// JWT 登录态与 API Key 必须且只能有一种，不能因缺少 Key 放宽授权。
+	hasKey := a.KeyID != 0
+	if a.UserID == 0 || a.WebSession == hasKey {
 		return ierr.ErrNoPermission
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var u dbm.User
 		lock := clause.Locking{Strength: shareLock}
 		if err := tx.Clauses(lock).Select(permissionField).Where(activeByID, a.UserID).Take(&u).Error; err != nil {
+			// Web 失权会清空草稿，查询故障不能视为撤权。CLI 保留原有拒绝语义。
+			if a.WebSession && !errors.Is(err, gorm.ErrRecordNotFound) {
+				return ierr.ErrInternal
+			}
 			return ierr.ErrNoPermission
 		}
 		if u.Permission != enum.PermissionUser && u.Permission != enum.PermissionAdmin {
 			return ierr.ErrNoPermission
+		}
+		if a.WebSession {
+			return work(tx)
 		}
 		var k dbm.ProxyAPIKey
 		key := tx.Clauses(lock).Select(constant.FieldID).Where(activeUserKey, a.KeyID, a.UserID)
@@ -41,6 +51,9 @@ func (s *memoryStore) withAccess(ctx context.Context, a m.Actor, work func(*gorm
 }
 
 func (s *memoryStore) Identity(ctx context.Context, a m.Actor) (out m.Identity, err error) {
+	if a.WebSession {
+		return m.Identity{}, ierr.ErrNoPermission
+	}
 	err = s.withAccess(ctx, a, func(_ *gorm.DB) error {
 		out = m.Identity{UserID: a.UserID}
 		return nil

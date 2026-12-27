@@ -2,7 +2,10 @@ package memoryview
 
 import "github.com/hcd233/aris-mass/internal/common/enum"
 
-type Actor struct{ UserID, KeyID uint }
+type Actor struct {
+	UserID, KeyID uint
+	WebSession    bool // 仅由 JWT 路由标记；零值仍要求有效的 API Key。
+}
 type PublishInput struct {
 	RequestID              string
 	ExpectedProjectVersion int64

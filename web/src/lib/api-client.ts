@@ -13,8 +13,10 @@ import { cronApi } from "./api/cron";
 import { metricsApi } from "./api/metrics";
 import { datasetApi } from "./api/dataset";
 import { agentApi } from "./api/agent";
+import { memoryApi } from "./api/memory";
 
 export { AUTH_EXPIRED_EVENT, ApiError } from "./api/core";
+export { memoryDiagnostic } from "./api/memory";
 
 /**
  * 浏览器端调用后端的唯一入口：请求、鉴权刷新与错误契约在 ./api/core，
@@ -36,4 +38,5 @@ export const api = {
   ...metricsApi,
   ...datasetApi,
   ...agentApi,
+  ...memoryApi,
 };

@@ -2,6 +2,7 @@ import {
   Activity,
   Ban,
   Bot,
+  Brain,
   Cable,
   Database,
   Footprints,
@@ -98,7 +99,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     key: "agent",
     labelKey: "nav.group.agent",
-    items: [{ labelKey: "nav.agent_connections", href: CONNECTIONS_PATH, icon: Cable }],
+    items: [
+      { labelKey: "nav.agent_connections", href: CONNECTIONS_PATH, icon: Cable },
+      { labelKey: "nav.memory", href: "/memory/", icon: Brain },
+    ],
   },
   {
     key: "gateway",
