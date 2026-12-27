@@ -84,4 +84,5 @@ func RegisterWebAPIRoutes(webRoot huma.API, deps APIRouterDependencies) {
 	initDatasetRouter(datasetGroup, deps.DatasetHandler)
 
 	initAgentWebRouter(newAgentGroup(jwtGroup), deps.AgentHandler)
+	initMemoryWebRouter(jwtGroup, deps.MemoryHandler)
 }

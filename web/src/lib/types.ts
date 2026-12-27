@@ -1352,3 +1352,182 @@ export type AgentEvent = { taskId: string; seq: number } & (
   | { type: "done"; sessionId: string; title?: string; routedModel?: string }
   | { type: "error"; reason: AgentTaskReason; routedModel?: string }
 );
+
+// ─── Project Memory ────────────────────────────────────────────────────────────
+
+export type MemoryKind = "knowledge" | "task" | "experience";
+export type MemoryTaskStatus = "active" | "done";
+
+export const MEMORY_DIAGNOSTIC_REASONS = [
+  "request_failed",
+  "permission_denied",
+  "invalid_input",
+  "project_required",
+  "project_not_found",
+  "project_name_conflict",
+  "memory_not_found",
+  "invalid_cursor",
+  "version_conflict",
+  "quota_exceeded",
+] as const;
+
+export interface MemoryDiagnostic {
+  reason: (typeof MEMORY_DIAGNOSTIC_REASONS)[number];
+  kind?: MemoryKind;
+  dimension?: "itemChars" | "count" | "totalChars";
+  used?: number;
+  delta?: number;
+  limit?: number;
+  remaining?: number;
+  overBy?: number;
+}
+
+interface MemoryResult extends CommonRsp {
+  diagnostic?: MemoryDiagnostic;
+}
+
+interface MemoryWriteStamp {
+  version: number;
+  updatedAt: string;
+}
+
+export interface MemoryProject extends MemoryWriteStamp {
+  name: string;
+  description: string;
+}
+
+export interface MemoryText {
+  title: string;
+  description: string;
+  body: string;
+}
+
+export interface MemoryEntryMeta extends MemoryWriteStamp, Omit<MemoryText, "body"> {
+  id: string;
+  kind: MemoryKind;
+  status?: MemoryTaskStatus;
+}
+
+export type MemoryEntry = MemoryEntryMeta & MemoryText;
+
+interface MemoryUsage {
+  count: number;
+  chars: number;
+}
+
+export interface MemoryPartition {
+  limit: MemoryUsage & { kind: MemoryKind; perItem: number };
+  used: MemoryUsage;
+  remaining: MemoryUsage;
+}
+
+export interface MemoryListProjectsReq {
+  limit?: number;
+  cursor?: string | null;
+}
+export interface MemoryListProjectsRsp extends MemoryResult {
+  items: MemoryProject[];
+  nextCursor: string | null;
+}
+
+export interface MemoryGetProjectReq {
+  name: string;
+}
+export type MemoryGetProjectRsp = MemoryResult & MemoryProject;
+
+export interface MemoryCreateProjectReq {
+  requestId: string;
+  name: string;
+  description: string;
+}
+export interface MemoryCreateProjectRsp extends MemoryResult, MemoryWriteStamp {
+  name: string;
+}
+
+export interface MemoryUpdateProjectReq {
+  name: string;
+  expectedVersion: number;
+  newName?: string;
+  description?: string;
+}
+export type MemoryUpdateProjectRsp = MemoryCreateProjectRsp;
+
+export interface MemoryDeleteProjectReq {
+  name: string;
+  expectedVersion: number;
+}
+export type MemoryDeleteProjectRsp = MemoryResult;
+
+export interface MemoryQuotaReq {
+  project: string;
+}
+export interface MemoryQuotaRsp extends MemoryResult {
+  projectVersion: number;
+  partitions: MemoryPartition[];
+}
+
+export interface MemoryListReq extends MemoryListProjectsReq {
+  project: string;
+  kind: MemoryKind;
+  status?: MemoryTaskStatus | "all";
+}
+export interface MemoryListRsp extends MemoryResult {
+  project: string;
+  items: MemoryEntryMeta[];
+  nextCursor: string | null;
+}
+
+export interface MemoryGetReq {
+  project: string;
+  id: string;
+  expectedVersion: number;
+}
+export interface MemoryGetRsp extends MemoryResult, MemoryEntry {
+  project: string;
+}
+
+export interface MemoryPublishReq extends MemoryText {
+  project: string;
+  requestId: string;
+  expectedProjectVersion: number;
+  kind: MemoryKind;
+}
+export interface MemoryPublishRsp extends MemoryResult, MemoryWriteStamp {
+  project: string;
+  id: string;
+}
+
+export interface MemoryUpdateReq extends MemoryGetReq, Partial<MemoryText> {
+  status?: MemoryTaskStatus;
+}
+export type MemoryUpdateRsp = MemoryPublishRsp;
+export type MemoryDeleteReq = MemoryGetReq;
+export type MemoryDeleteRsp = MemoryResult;
+
+export type MemoryGetPreferenceReq = Record<string, never>;
+export interface MemoryGetPreferenceRsp extends MemoryResult, MemoryWriteStamp {
+  body: string;
+  usedChars: number;
+  maxChars: number;
+}
+
+export interface MemoryPutPreferenceReq {
+  body: string;
+  expectedVersion: number;
+}
+export type MemoryPutPreferenceRsp = MemoryResult & MemoryWriteStamp;
+export interface MemoryClearPreferenceReq {
+  expectedVersion: number;
+}
+export type MemoryClearPreferenceRsp = MemoryPutPreferenceRsp;
+
+export interface MemoryCreationReq {
+  type: "project" | "memory";
+  project: string;
+  requestId: string;
+}
+export interface MemoryCreationRsp extends MemoryResult {
+  state: string;
+  id?: string;
+  version?: number;
+}
