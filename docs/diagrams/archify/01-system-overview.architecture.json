@@ -7,29 +7,29 @@
     "quality_profile": "showcase",
     "animation": "trace",
     "repository": {
-      "url": "https://github.com/hcd233/aris-mass",
-      "revision": "e5fb3cc437465f373c2a87d0945be63f7716ded2"
+      "url": "https://github.com/hcd233/aris-proxy-api",
+      "revision": "2b1df9366c5c1f2ae20a184c0684a12d9a36574a"
     },
     "viewBox": [1390, 800],
     "views": [
       { "id": "main-path", "label": "Main Request Path", "focus": ["agentic-clients", "interface", "application", "domain", "infra", "maas"], "note": "The complete LLM proxy path from client to upstream." },
       { "id": "dip", "label": "Dependency Inversion", "focus": ["domain", "infra", "application"], "note": "The domain declares repository ports; infrastructure implements them." },
-      { "id": "crosscut", "label": "Cross-cutting Concerns", "focus": ["cron", "bootstrap", "application", "infra"], "note": "Six Cron jobs and the Fx lifecycle drive the application and infrastructure." },
-      { "id": "admin-plane", "label": "Admin Plane", "focus": ["web-admin", "trace-cli", "interface", "postgres"], "note": "Web Admin and aris CLI enter through separate authentication partitions." }
+      { "id": "crosscut", "label": "Cross-cutting Concerns", "focus": ["cron", "bootstrap", "application", "infra"], "note": "Fx manages startup and shutdown. The registry defines seven configurable maintenance jobs." },
+      { "id": "admin-plane", "label": "Admin Plane", "focus": ["web-admin", "trace-cli", "interface", "postgres"], "note": "The console and CLI share account data, not credentials. Only the local daemon runs Codex or Pi." }
     ]
   },
   "components": [
-    { "id": "web-admin", "type": "frontend", "label": "Web Admin", "sublabel": "Next.js 16 static export · 15 admin + 4 public pages", "tag": "JWT", "pos": [40, 30], "size": [400, 96], "sources": [{ "path": "web/src/app/layout.tsx", "label": "App Router" }] },
-    { "id": "trace-cli", "type": "frontend", "label": "aris CLI", "sublabel": "init · status · model export · update · 4 platforms", "tag": "API Key", "pos": [480, 30], "size": [400, 96], "sources": [{ "path": "internal/client/api/client.go" }] },
+    { "id": "web-admin", "type": "frontend", "label": "Web Admin", "sublabel": "Next.js · Memory · Agent Connector · Sessions", "tag": "JWT", "pos": [40, 30], "size": [400, 96], "sources": [{ "path": "web/src/app/layout.tsx", "label": "App Router" }] },
+    { "id": "trace-cli", "type": "frontend", "label": "aris CLI", "sublabel": "Skill install · Memory · Agent daemon · models", "tag": "API Key", "pos": [480, 30], "size": [400, 96], "sources": [{ "path": "internal/client/skills/catalog.go" }, { "path": "internal/client/agent/daemon.go" }, { "path": "internal/client/api/memory.go" }] },
     { "id": "agentic-clients", "type": "external", "label": "Agentic Clients", "sublabel": "Claude Code · Codex · OpenCode · Pi · OpenAI / Anthropic APIs", "tag": "SSE", "pos": [920, 30], "size": [400, 96] },
     { "id": "interface", "type": "backend", "label": "Interface Layer", "sublabel": "Router: web/cli/proxy/ops · Trace→Compress→Log→Recover→Metrics→Inflight→Guard→CORS→Locale · handler → DTO", "tag": "4 partitions", "pos": [40, 170], "size": [1280, 80], "sources": [{ "path": "internal/router/router.go" }, { "path": "internal/middleware/jwt.go" }, { "path": "internal/handler/session.go" }] },
-    { "id": "application", "type": "backend", "label": "Application Layer", "sublabel": "17 use-case modules · command/query/port · 7 protocol paths + native Decision · tokens & pricing", "tag": "port", "pos": [40, 294], "size": [720, 96], "sources": [{ "path": "internal/application/llmproxy/usecase/openai_chat.go" }] },
-    { "id": "cron", "type": "backend", "label": "Cron Maintenance", "sublabel": "Terminal cleanup · purge · think · hit sync · blob retry · OAuth", "tag": "6 jobs · Redis lock", "pos": [840, 294], "size": [480, 96], "sources": [{ "path": "internal/cron/cron.go" }] },
-    { "id": "domain", "type": "backend", "label": "Domain Layer", "sublabel": "session · conversation · modelcall · identity · apikey · llmproxy · blob · harness · repository ports", "tag": "core", "pos": [40, 434], "size": [720, 96], "sources": [{ "path": "internal/domain/session/repository.go" }] },
-    { "id": "bootstrap", "type": "backend", "label": "bootstrap · Fx", "sublabel": "container.go wiring · 5 module groups · 9 lifecycle hooks · startup & shutdown", "tag": "9 hooks", "pos": [840, 434], "size": [480, 96], "sources": [{ "path": "internal/bootstrap/container.go" }] },
+    { "id": "application", "type": "backend", "label": "Application Layer", "sublabel": "Model routing · Session curation · Project Memory · Agent Connector · command/query/port", "tag": "port", "pos": [40, 294], "size": [720, 96], "sources": [{ "path": "internal/application/llmproxy/usecase/openai_chat.go" }] },
+    { "id": "cron", "type": "backend", "label": "Cron Maintenance", "sublabel": "Cleanup · purge · Think · hits · blobs · OAuth · model probes", "tag": "7 jobs · Redis lock", "pos": [840, 294], "size": [480, 96], "sources": [{ "path": "internal/cron/cron.go" }] },
+    { "id": "domain", "type": "backend", "label": "Domain Layer", "sublabel": "session · conversation · modelcall · identity · llmproxy · memory · repository ports", "tag": "core", "pos": [40, 434], "size": [720, 96], "sources": [{ "path": "internal/domain/session/repository.go" }] },
+    { "id": "bootstrap", "type": "backend", "label": "bootstrap · Fx", "sublabel": "container.go wiring · dependency injection · HTTP binding · startup & shutdown", "tag": "Fx", "pos": [840, 434], "size": [480, 96], "sources": [{ "path": "internal/bootstrap/container.go" }] },
     { "id": "infra", "type": "backend", "label": "Infrastructure Layer", "sublabel": "GORM · Redis · HTTP/SSE · Pond · OAuth · Blob/Object Store · Models.dev · Metrics Flusher · DIP adapters", "tag": "DIP", "pos": [40, 574], "size": [1280, 80], "sources": [{ "path": "internal/infrastructure/database/dao/base.go" }] },
-    { "id": "postgres", "type": "database", "label": "PostgreSQL", "sublabel": "Sessions · messages · audit · config · blobs", "brand": "postgresql", "pos": [40, 710], "size": [300, 64] },
-    { "id": "redis", "type": "database", "label": "Redis", "sublabel": "Cache · rate limits · locks · shares · Pub/Sub", "brand": "redis", "pos": [370, 710], "size": [300, 64] },
+    { "id": "postgres", "type": "database", "label": "PostgreSQL", "sublabel": "Sessions · audits · projects · preferences", "brand": "postgresql", "pos": [40, 710], "size": [300, 64] },
+    { "id": "redis", "type": "database", "label": "Redis", "sublabel": "Cache · limits · Agent tasks and replay", "brand": "redis", "pos": [370, 710], "size": [300, 64] },
     { "id": "maas", "type": "external", "label": "Upstreams & Subscriptions", "sublabel": "MaaS API · Claude / Codex OAuth", "pos": [700, 710], "size": [300, 64] },
     { "id": "oauth2", "type": "external", "label": "External Services", "sublabel": "OAuth2 · S3 · CLS · models.dev", "pos": [1030, 710], "size": [300, 64] }
   ],
@@ -39,9 +39,9 @@
     { "kind": "region", "label": "External Dependencies", "wraps": ["postgres", "redis", "maas", "oauth2"] }
   ],
   "connections": [
-    { "id": "web-jwt", "from": "web-admin", "to": "interface", "label": "JWT · /web/*", "fromSide": "bottom", "toSide": "top", "labelAt": [280, 148] },
-    { "id": "cli-report", "from": "trace-cli", "to": "interface", "label": "X-API-Key · models & checks", "fromSide": "bottom", "toSide": "top", "labelAt": [790, 162] },
-    { "id": "agents-forward", "from": "agentic-clients", "to": "interface", "label": "Forward X-API-Key", "variant": "emphasis", "fromSide": "bottom", "toSide": "top", "labelAt": [1060, 148] },
+    { "id": "web-jwt", "from": "web-admin", "to": "interface", "label": "JWT · /api/web/v1", "fromSide": "bottom", "toSide": "top", "labelAt": [280, 148] },
+    { "id": "cli-report", "from": "trace-cli", "to": "interface", "label": "API key · device for Agent", "fromSide": "bottom", "toSide": "top", "labelAt": [790, 162] },
+    { "id": "agents-forward", "from": "agentic-clients", "to": "interface", "label": "Model requests", "variant": "emphasis", "fromSide": "bottom", "toSide": "top", "labelAt": [1060, 148] },
     { "id": "iface-to-app", "from": "interface", "to": "application", "label": "handler → port", "fromSide": "bottom", "toSide": "top" },
     { "id": "app-to-domain", "from": "application", "to": "domain", "label": "Aggregates & domain ports", "fromSide": "bottom", "toSide": "top", "labelAt": [455, 412] },
     { "id": "infra-implements", "from": "infra", "to": "domain", "label": "Implement repository ports · DIP", "variant": "dashed", "fromSide": "top", "toSide": "bottom" },
@@ -54,7 +54,7 @@
   ],
   "cards": [
     { "dot": "cyan", "title": "DDD Layers", "items": ["Dependencies point inward: Interface → Application → Domain", "Infrastructure implements domain ports (DIP)"] },
-    { "dot": "emerald", "title": "Application & Cross-cutting", "items": ["17 use-case modules · command/query/port", "7 protocol paths + Decision · 6 Cron · 9 hooks"] },
-    { "dot": "rose", "title": "Entry Points & External Services", "items": ["Web Admin · aris CLI · Agentic clients", "web/cli/proxy/ops · PostgreSQL + Redis + objects"] }
+    { "dot": "emerald", "title": "Application & Cross-cutting", "items": ["Memory is published explicitly, never mined from sessions", "Connector tasks run on the online device, not in a server pod"] },
+    { "dot": "rose", "title": "Entry Points & External Services", "items": ["Web console · aris CLI · Agentic clients", "Bundled skills install locally without credentials"] }
   ]
 }

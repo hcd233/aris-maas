@@ -2,9 +2,9 @@
 
 [English](README.md) | **简体中文**
 
-面向个人大模型使用场景的 **MaaS 模型服务聚合网关 + 使用数据沉淀平台**。
+Aris 是面向个人的 **MaaS 模型聚合网关**。用一个网关地址和模型别名调用不同供应商的模型，在 Web 控制台审计用量、整理对话并导出训练数据。
 
-Aris 将多个 MaaS 平台、多种模型和多种 API 协议统一接入，通过模型别名、上游端点管理、协议转换、鉴权、限流、审计和可视化管理，客户端只需面向统一网关地址和模型别名发起请求，无需感知供应商、真实模型名和上游接口差异。
+换设备继续工作时，可以用 **Memory** 查阅自己发布的项目资料，也可以用 **Agent Connector** 从浏览器接着操作原电脑上的 Codex 或 Pi 会话。给常用工具安装 **Aris Skill** 后，Agent 还能按需查阅记忆、诊断 CLI。三项能力可以独立使用。
 
 ## 核心能力
 
@@ -13,104 +13,137 @@ Aris 将多个 MaaS 平台、多种模型和多种 API 协议统一接入，通�
 - **审计与运行监控**：每次调用记录 Token 四类用量、首 Token 延迟、流式时长、上游状态码和 Trace ID；提供趋势/成功率/吞吐/用量统计、Cron 审计，以及跨 Pod 的 QPS、CPU、内存、协程和网络收发监控。
 - **订阅账号 OAuth 接入（Claude Code / Codex）**：订阅账号以独立的端点类型（`oauth_anthropic` / `oauth_openai`）经官方 OAuth 授权接入。access token 自动刷新（请求路径 3 分钟提前量 + 维护 Cron），凭据以 AES-256-GCM 密文存储；熔断键使用端点级稳定身份，token 轮换不会重置熔断状态。模型别名像普通端点一样绑定——调度、fallback、审计、计价与数据治理零改动复用；订阅窗口用量（Claude 5h/7d、Codex primary/secondary）由 Cron 探测并在管理端展示。
 - **客户端配置导出**：`aris model export` 从服务端启用模型列表生成 OpenCode、Claude Code、Codex、Pi、DSH、Qoder、MiniMax Code 的接入配置，幂等 patch、`.bak` 备份、原子替换、凭证文件 `0600`。
+- **官方 Skill**：`aris skill install` 将 [aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) 和 [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) 安装到 Codex、Claude Code、Pi 等 12 种工具。前者按项目查资料，后者检查版本、连接、配置发现和本机 Agent 状态。两者都只读，安装不需要 API Key。
+- **项目记忆（Memory）**：通过 Web 或 CLI 发布项目知识、任务进度和工程经验，个人偏好跨项目共用。换设备后先看目录，再按 ID 和版本读取所需正文。网关不会把会话自动写成记忆，也不会把记忆自动注入模型请求。
+- **本机连接（Agent Connector）**：从控制台选择在线设备、工作目录和原生会话，在本机 Codex 或 Pi 中新建、续聊、改名或归档。按工具上报的能力选择模型和推理强度，实时查看回复和工具调用。关页不中断任务，重连后可补读。
 - **安全与治理**：GitHub/Google OAuth2 登录 + JWT 管理鉴权，Proxy API Key 调用鉴权，`pending`/`demo`/`user`/`admin` 四级权限与用户审核（demo 演示账户：模块白名单 + 会话白名单/全量脱敏双视角 + 一键登录 + 访问审计），Aho-Corasick 触发词拦截，Redis 令牌桶请求限流与 Token 用量限流。
 
 ## 同类项目横向对比
 
-对比四个主流 MaaS 开源项目（快照 **2026-10-19**）：[new-api](https://github.com/QuantumNous/new-api)（Go/Gin + React；AGPLv3 + 第 7 条附加条款）、[LiteLLM](https://github.com/BerriAI/litellm)（Python + React；MIT + 商业企业授权）、[OmniRoute](https://github.com/diegosouzapw/OmniRoute)（Node/TypeScript + SQLite；MIT）、[sub2api](https://github.com/Wei-Shaw/sub2api)（Go/Gin + Vue；LGPL-3.0）。只对比技术侧能力，不含产品与运营侧功能。
+**2026-12-28 核对**：以 [New API v1.0.0-rc.53](https://github.com/QuantumNous/new-api/tree/v1.0.0-rc.53)（Go / React，AGPLv3 及第 7 条附加条款）、[LiteLLM v1.115.1](https://github.com/BerriAI/litellm/tree/v1.115.1)（Python / React，MIT 及企业授权）、[OmniRoute v3.8.56](https://github.com/cheaper-inference/OmniRoute/tree/v3.8.56)（TypeScript / SQLite，MIT）和 [Sub2API v0.2.33](https://github.com/Wei-Shaw/sub2api/tree/v0.2.33)（Go / Vue，LGPLv3）为版本基线。另参考各项目持续更新的官方文档和独立 Skill 仓库。以下是文档与源码对照，不是实机横评。
 
-三点结构性差异：
+选择时，先区分三种需求：
 
-- **对话正文是数据模型选择，不是路线图排期。** Aris 落库，因此内容寻址去重、评分与 ShareGPT/SFT 导出是结构性能力；其余四家没有会话聚合——LiteLLM 可显式开启，但数据仍是 spend-log 形态，其数据集导出面向评测。
-- **「配额强控」与「成本估算」是两种设计。** new-api 与 sub2api 走配额/余额扣减（预扣 → 结算、窗口软上限）；LiteLLM 的预算族依赖数据库，**无 DB 时 fail open**；Aris 只做成本估算，没有预算闸门。
+- **整理训练数据**：Aris 按会话评分并导出 ShareGPT。LiteLLM Lens 从调用轨迹整理评测样本，OmniRoute 可以导出带正文的调用日志。三者导出的数据单位不同。
+- **控制费用**：New API 和 Sub2API 管理配额与订阅，LiteLLM 可设置多级预算，OmniRoute 可按 Key 设置消费上限。Aris 记录估算费用，限流不等于按金额停用。
+- **跨设备继续工作**：取回项目资料看记忆的归属与检索方式；继续原电脑上的对话则要看能否选择在线设备和已有会话。安装 Skill 本身不授予远程访问权。
 
-标记：✅ 有 · ◐ 部分 · — 无。评分依据各项目在快照时点的自身 README/官方文档；带编号的单元格见下方[说明](#说明)。
+标记：✅ 覆盖该项 · ◐ 只覆盖部分流程或适用范围有限 · — 在所列版本和官方资料中未找到对应入口，不代表所有版本均不支持。编号见下方[说明](#说明)。
 
 | 维度 | Aris | new-api | LiteLLM | OmniRoute | sub2api |
 | --- | --- | --- | --- | --- | --- |
-| **协议入口覆盖** | ◐[1] | ✅[1] | ✅[1] | ✅ | ◐[1] |
-| **跨协议转换** | ✅ | ✅[2] | ✅ | ✅ | ◐[2] |
-| **上游渠道类型（API Key / 订阅 OAuth）** | ✅[3] | ◐[3] | ✅[3] | ✅[3] | ✅[3] |
-| **模型别名与多端点绑定** | ✅ | ✅ | ✅ | ✅ | ◐[4] |
-| **路由与调度** | ✅[5] | ✅[5] | ✅[5] | ✅[5] | ✅[5] |
-| **熔断 / 隔离 / 降级** | ✅[6] | ◐[6] | ◐[6] | ✅[6] | ✅[6] |
-| **多租户与权限** | ✅ | ✅ | ✅ | —[7] | ✅ |
-| **认证与登录** | ✅[8] | ✅ | ✅[8] | ◐[8] | ✅ |
-| **限流与并发控制** | ✅[9] | ✅ | ✅[9] | ✅ | ✅ |
-| **用量计量与配额强控** | ◐[10] | ✅[10] | ✅[10] | ◐[10] | ✅[10] |
-| **调用审计与用量统计** | ✅[11] | ✅[11] | ✅ | ◐ | ◐[11] |
-| **对话正文落库** | ✅[12] | —[12] | ◐[12] | — | — |
-| **对话数据集导出（ShareGPT/SFT）** | ✅[13] | — | ◐[13] | — | — |
-| **内容安全与脱敏** | ✅[14] | ◐[14] | ✅[14] | ✅ | ◐ |
-| **可观测性与运行时监控** | ✅ | ◐[15] | ✅[15] | ◐[15] | ◐[15] |
-| **Token 压缩** | ✅[16] | — | ◐[16] | ✅[16] | — |
-| **MCP / A2A** | — | ◐[17] | ✅[17] | ✅[17] | ◐[17] |
-| **部署与水平扩展** | ✅[18] | ✅[18] | ✅[18] | ◐[18] | ✅ |
-| **扩展机制** | ◐[19] | ✅[19] | ✅[19] | ✅[19] | ✅[19] |
+| **协议入口覆盖** [1] | ◐ | ✅ | ✅ | ✅ | ✅ |
+| **跨协议转换** [2] | ✅ | ✅ | ✅ | ✅ | ◐ |
+| **上游渠道类型（API Key / 订阅 OAuth）** [3] | ✅ | ◐ | ✅ | ✅ | ✅ |
+| **模型别名与多端点绑定** [4] | ✅ | ✅ | ✅ | ✅ | ◐ |
+| **路由与调度** [5] | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **熔断 / 隔离 / 降级** [6] | ✅ | ◐ | ◐ | ✅ | ◐ |
+| **多租户与权限** [7] | ✅ | ✅ | ✅ | ◐ | ✅ |
+| **认证与登录** [8] | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **限流与并发控制** [9] | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **用量计量与配额强控** [10] | ◐ | ✅ | ✅ | ✅ | ✅ |
+| **调用审计与用量统计** [11] | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **对话正文落库** [12] | ✅ | — | ◐ | ◐ | — |
+| **对话数据集导出（ShareGPT/SFT）** [13] | ✅ | — | ◐ | — | — |
+| **内容安全与脱敏** [14] | ✅ | ✅ | ✅ | ✅ | ◐ |
+| **可观测性与运行时监控** [15] | ✅ | ◐ | ✅ | ◐ | ◐ |
+| **Token 压缩** [16] | ✅ | — | ◐ | ✅ | — |
+| **MCP / A2A** [17] | — | — | ✅ | ✅ | ◐ |
+| **部署与水平扩展** [18] | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **扩展机制** [19] | ◐ | ✅ | ✅ | ✅ | ✅ |
+| **官方 Skill 安装与版本分发** [20] | ✅ 离线包 / Release | ◐ 官方仓库 | ✅ Skills Hub | ◐ 技能目录 | ◐ 管理技能 |
+| **跨设备项目记忆与个人偏好** [21] | ✅ 项目 / 账号 | — | ◐ 用户 / 团队 | ◐ API Key | — |
+| **在线设备的原生会话连接** [22] | ✅ 设备与会话 | — | ◐ SDK 会话 | ◐ 主机 CLI | — |
 
 ### 说明
 
-**1 · 协议入口覆盖** — Aris ◐：仅文本协议（Chat/Responses/Messages + Decision 原生透传）。new-api：四种文本协议 + Realtime/Responses WebSocket + 媒体 + 任务插件路由，约 60 种渠道类型。LiteLLM：面最广——batches/files/fine-tuning/evals/realtime/videos/ocr/search/memory、Bedrock/Vertex 原生、MCP + A2A。sub2api ◐：面向订阅客户端（Responses 含 `/backend-api/codex/responses`、Messages、Chat、`/v1/systemone`、Antigravity）。
+**1 · 协议入口覆盖** — Aris 提供 Chat、Responses、Messages、Decisions 和 Google Interactions。此项也考察独立的媒体生成等接口。New API、LiteLLM 和 OmniRoute 覆盖多类媒体接口；[Sub2API 路由](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/internal/server/routes/gateway.go)还包括图片生成、编辑和异步任务。
 
-**2 · 跨协议转换** — Aris 为 Chat、Responses 和 Messages 提供 9 条转发路径（3 条原生、6 条转换），包括 Chat → Responses 与 Messages → Responses。转换覆盖 SSE 流式事件。new-api：RelayKit 转换四种文本协议，但提示协议特有工具/字段可能无法精确映射。LiteLLM：`/v1/messages` 覆盖全部支持的提供商，Rust 核心仅少量路由。sub2api ◐：按提供商定向转换（Anthropic → xAI Responses、Codex Responses ← Chat、Antigravity）。
+**2 · 跨协议转换** — Aris 在 Chat、Responses 和 Messages 间提供 3 条原生、6 条转换路径，支持 SSE；Google 单独转发。New API 使用 RelayKit，LiteLLM 和 OmniRoute 按目标提供商转换。Sub2API 的转换取决于所选平台和请求入口。
 
-**3 · 上游渠道类型** — Aris ✅：`api_key` + 订阅 OAuth 端点（`oauth_anthropic` / `oauth_openai`，AES-256-GCM，3 分钟提前量刷新），共用同一转发链路。new-api ◐：约 60 种 API-Key 渠道 + `ChannelTypeCodex = 57 "ChatGPT Subscription (Codex)"`（OAuth key JSON，仅 `/v1/responses`）；Claude Code OAuth 渠道（原 type 53）**已被回滚**。LiteLLM ✅：API Key + ChatGPT 订阅 device flow + Copilot 逐用户 OAuth，前者无 cost map 价（spend 恒为 $0），Anthropic Pro/Max 未文档化。OmniRoute ✅：四层 fallback（Subscription → API Key → Cheap → Free）+ PKCE 登录。sub2api ✅：OAuth 订阅账号池（Claude/Codex/Grok/Antigravity）+ 粘性会话。
+**3 · 上游渠道类型** — Aris 将 Claude Code 和 Codex 订阅作为独立端点类型。New API 的 [Codex 适配器](https://github.com/QuantumNous/new-api/blob/v1.0.0-rc.53/relay/channel/codex/adaptor.go)支持订阅凭据，但不直接接收 Chat Completions 或 Messages。[LiteLLM](https://docs.litellm.ai/docs/subscriptions)、OmniRoute 和 Sub2API 均有订阅接入路径。登录控制台的 OAuth 不计入此项。
 
-**4 · 模型别名与多端点绑定** — sub2api ◐：Composite Groups 把模型解析到具体提供商；其余四家为一等公民的「别名 → N 端点」绑定（带优先级与权重）。
+**4 · 模型别名与多端点绑定** — Aris 的一个别名可绑定多个带优先级和权重的端点。New API 通过渠道映射，LiteLLM 通过模型组，OmniRoute 通过组合路由；Sub2API 的 [Composite Groups](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/docs/COMPOSITE_GROUPS.md) 先确定平台，再选择账号。
 
-**5 · 路由与调度** — Aris：优先级分档 + 档内 A-Res 加权洗牌；同档内订阅账号按实时额度重排（最先重置的先用，接近用尽与被 429 沉底的排后，忙的排在空闲之后）；会话亲和按各客户端原生会话头识别，并按缓存是否仍有价值决定粘不粘（工具回合内必粘，跨轮需上次缓存 ≥1024 token；5 分钟 / 1 小时 TTL；fail-open）。new-api：加权随机 + 可拖拽优先级 + 渠道亲和 + `auto` 跨分组重试。LiteLLM：5 种策略（默认 `simple-shuffle`）+ 四类专用路由器 + Auto Router。OmniRoute：19 种 combo 策略 + 16 因子打分。sub2api：粘性会话 + 分组内选号。
+**5 · 路由与调度** — Aris 按租户与优先级筛选，结合加权洗牌、订阅额度和缓存亲和排序。New API 支持权重及渠道亲和；[LiteLLM Router](https://docs.litellm.ai/docs/routing) 在部署间负载均衡；OmniRoute 支持组合策略；Sub2API 支持粘性会话。
 
-**6 · 熔断 / 隔离 / 降级** — Aris ✅：重试循环外 `Guard`——按 `BaseURL\|hash(APIKey)` 或订阅端点稳定身份的三态熔断（60s 窗口，≥10 请求且 ≥50% 错误打开，30s → 半开 1 次探测）+ 按 Key 信号量（≤32、1s）→ 503 + `Retry-After`；429 不计入，SSE body 租约持续占槽并上报断流。new-api ◐：定时健康探测 + 自动禁用/恢复，无阈值熔断。LiteLLM ◐：仅 router cooldown。OmniRoute ✅：提供商熔断（仅 408/5xx，8×/12×/2× → 半开 60/30/15s）+ 连接冷却（×2 退避，遵循 `Retry-After`）+ 单模型锁死 + 过载排队。sub2api ✅：账号错误策略 + 临时不可调度 + failover。
+**6 · 熔断 / 隔离 / 降级** — Aris 的 `Guard` 组合三态熔断、并发隔离和跨端点回退，流式请求在读取响应体期间仍占用并发槽。New API 有[渠道探测和自动停用](https://github.com/QuantumNous/new-api/blob/v1.0.0-rc.53/controller/channel-test.go)，LiteLLM 有冷却和回退，Sub2API 有[账号冷却及有限次切换](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/deploy/config.example.yaml)。OmniRoute 支持按提供商熔断、按连接冷却和按模型隔离。
 
-**7 · 多租户与权限** — OmniRoute —：单运营者，仅 API-Key 作用域、IP 过滤与 33 个 MCP scope。Aris：用户级多租户。new-api：用户/分组/令牌 + 细粒度管理权限。LiteLLM：Organizations → Teams → Users → Virtual Keys（企业版组织/团队管理员）。sub2api：用户/分组 + 用户级与账号级并发。
+**7 · 多租户与权限** — Aris 按账号隔离自有端点、记忆和设备。New API 与 Sub2API 按用户和分组授权；LiteLLM 区分组织、团队、用户和虚拟 Key。OmniRoute 的 [Team](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/guides/TEAM_COST_CENTERS.md) 汇总费用，Key 分组管理模型访问，两者不能直接推定为独立用户工作区。
 
-**8 · 认证与登录** — Aris ✅：OAuth2 + JWT + API Key，**无 2FA 与 passkey**。LiteLLM ✅：SSO（OIDC/SAML，≤5 用户免费）+ JWT-OIDC 懒注册 + SCIM（企业版）+ 登录失败限流。OmniRoute ◐：密码登录 + 可选 OIDC 网关。
+**8 · 认证与登录** — Aris 使用 GitHub / Google OAuth2 和 JWT。New API 支持 OIDC、通行密钥和双因素认证；LiteLLM 支持 SSO；OmniRoute 区分[控制台会话、管理令牌和推理 Key](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/guides/MANAGEMENT-AUTH.md)；Sub2API 提供[双因素和通行密钥登录](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/internal/server/routes/auth.go)。
 
-**9 · 限流与并发控制** — Aris ✅：按 IP/API Key 100 次/分钟；Token 维度中间件存在但 **TPM 刻意等效不限**（`LimitCallProxyLLMToken = 1e8`，源码注释为设计决定）。LiteLLM ✅：四级 RPM/TPM，`enforce_model_rate_limits` 升级为硬限制（429 + `retry-after: 60`）；多实例必须共享 Redis，否则按进程各算。
+**9 · 限流与并发控制** — Aris 按 IP / Key 限制请求，另有上游并发保护；[Token 默认阈值](internal/common/constant/ratelimit.go)为每分钟一亿，实际通常不构成限制。New API 支持模型请求限流，LiteLLM 和 OmniRoute 支持请求与 Token 限制，Sub2API 另有用户和账号并发上限。
 
-**10 · 用量计量与配额强控** — Aris ◐：按模型定价（微单位、时段窗口 + 上下文分档 + 缓存创建 5m/1h 分档、调用时刻快照），但**只估算不拦截**，配额是每 Key 请求数上限。new-api ✅：配额点数（1 USD = 500,000）预扣 → 结算 → 差额调整 + 分组/令牌配额 + 订阅额度与重置周期。LiteLLM ✅：预算族（Key/用户/团队/团队成员/Tag/全局），**依赖数据库——无 DB 时 `max_budget` fail open**。OmniRoute ◐：按 Key 的 USD 花费配额 + 成本分析（订阅类提供商显示 $0）。sub2api ✅：Token 级成本 + 余额/订阅扣减 + 5h/1d/7d 窗口（**请求后软上限**，在途可超出）。
+**10 · 用量计量与配额强控** — Aris 按调用时的模型定价估算成本，不按余额拦截。New API 和 Sub2API 以额度或订阅结算。[LiteLLM 预算](https://docs.litellm.ai/docs/proxy/proxy_budget)可覆盖代理、团队和 Key；[OmniRoute](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/guides/USAGE_QUOTA_GUIDE.md) 区分告警阈值与超限返回 429 的硬限制。预算拦截不保证并发请求零超支。
 
-**11 · 调用审计与用量统计** — Aris ✅：逐调用 `ModelCallAudit`（Token 四维、首 Token 与流式两段延迟、上游状态码、UA、Trace ID、估算费用），协程池异步落库。new-api ✅：使用/绘图/任务日志含 Token、费用、耗时与首字时间、请求 ID/上游请求 ID，管理员另有重试链、请求转换与计费路径。sub2api ◐：仅看板级请求/Token/费用与账号状态。
+**11 · 调用审计与用量统计** — Aris 逐次记录 Token、首 Token 延迟、流式时长、上游状态、Trace ID 和估算费用。其他项目也有请求级数据，见 [New API 用量日志](https://docs.newapi.ai/en/docs/guide/console/usage-log)、[LiteLLM 成本追踪](https://docs.litellm.ai/docs/proxy/cost_tracking)、[OmniRoute 用量记录](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/guides/USAGE_QUOTA_GUIDE.md)和 [Sub2API 的 UsageLog](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/ent/schema/usage_log.go)。
 
-**12 · 对话正文落库** — Aris ✅：每次调用的完整历史落 Session 聚合，Message/Tool 按 checksum 去重、协议无关存储，同前缀快照实时合并（例外：触发词 `omit` 与 Playground）。new-api —：日志字段只有 Token/费用/延迟/ID，请求记录 prompt 的 issue #924/#2721/#2982/#4852 全部 closed。LiteLLM ◐：默认关闭，需 `store_prompts_in_spend_logs` 开启，另有 `turn_off_message_logging`、`no-log` 脱敏开关。
+**12 · 对话正文落库** — 此项看能否按完整对话回读。Aris 按 Session 聚合消息与工具调用，触发 `omit` 或使用 Playground 时不入库。LiteLLM 可[开启请求与响应日志](https://docs.litellm.ai/docs/proxy/ui_logs)，OmniRoute 的[调用日志](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/LOG-EXPORT.md)可附带正文。New API 用量日志和 Sub2API 提示审计事件不能证明会保存完整对话。
 
-**13 · 对话数据集导出** — Aris ✅：ShareGPT NDJSON 流式导出（一会话一行，`X-Total-Sessions` 校验完整性），保留多轮对话、`<think>` 思维链、工具调用与内联图片，支持评分/模型/时间窗筛选与导出前统计预览。LiteLLM ◐：Lens datasets（Export JSONL）面向**评测**，需独立 Lens 服务 + ClickHouse，无 ShareGPT/SFT 格式。
+**13 · 对话数据集导出** — Aris 支持按评分、模型和时间筛选，一行一个会话导出 ShareGPT NDJSON，保留工具调用和内联图片。[LiteLLM Lens](https://docs.litellm.ai/docs/proxy/lens/datasets) 从轨迹创建评测集。通用日志外发不计为训练集导出。
 
+**14 · 内容安全与脱敏** — Aris 用触发词执行 `deny`、`omit`、`capture`，并限制 Demo 可见内容。New API 提供[请求脱敏和审核](https://docs.newapi.ai/en/docs/guide/feature-guide/admin/request-processing)；[LiteLLM](https://docs.litellm.ai/docs/proxy/guardrails/quick_start) 和 [OmniRoute](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/security/GUARDRAILS.md) 支持个人信息保护与提示注入检查。Sub2API 有[内容审核和提示审计](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/internal/server/routes/admin.go)，未据此推定具备通用正文脱敏。
 
+**15 · 可观测性与运行时监控** — Aris 提供跨 Pod 运行指标和 Prometheus，LiteLLM 提供 [Prometheus 指标](https://docs.litellm.ai/docs/proxy/prometheus)。另三者的依据分别是 New API 性能统计、[OmniRoute 监控与审计](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/architecture/MONITORING_SECTIONS.md)及 Sub2API 运维看板；不能仅凭管理页推定指标采集范围相同。
 
-**14 · 内容安全与脱敏** — Aris ✅：Aho-Corasick 触发词三动作（`deny`/`omit`/`capture`），Redis pub/sub + 版本轮询热更新。LiteLLM ✅：约 50 个 guardrail 集成、四种模式，但**流式输出上改写不生效**，且 `llmguard`/`llamaguard`/`hide_secrets`/`lakera` 需企业授权。new-api ◐：仅有渠道额外设置与上游 Header 覆盖。
+**16 · Token 压缩** — Aris 在转发前压缩工具输出。OmniRoute 支持[多种压缩引擎与组合](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/compression/COMPRESSION_ENGINES.md)；LiteLLM 提供 [SDK 提示压缩函数](https://docs.litellm.ai/docs/completion/prompt_compression)。图片缩放、HTTP 压缩和提示缓存不计入。
 
-**15 · 可观测性与运行时监控** — LiteLLM ✅：指标族最完整（TTFT、overhead、预算余量、准入/拒绝、数据库队列）、2 个官方 Grafana 面板，专用指标端口绕过虚拟 Key 鉴权（勿暴露公网）。new-api ◐：看板 + 健康探测 + Webhook 告警 + pprof/Pyroscope，仅自定义 `/api/perf-metrics`，**无 Prometheus 依赖**。sub2api ◐：管理台 + 渠道监控，`go.mod` 无 Prometheus 依赖。OmniRoute ◐：看板 + `X-OmniRoute-*` 头 + SQLite 审计轨迹，无 `/metrics`。
+**17 · MCP / A2A** — LiteLLM 提供 MCP 与 [A2A 网关](https://docs.litellm.ai/docs/a2a)；[OmniRoute](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/AGENT_PROTOCOLS_GUIDE.md) 同时提供两种协议。Sub2API 提供默认关闭、需 OAuth 授权的[平台管理 MCP](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/docs/mcp.md)。普通插件或 Aris 的设备轮询协议均不算 MCP / A2A。
 
-**16 · Token 压缩** — Aris ✅：转发前对 tool output 做确定性压缩，typed DTO 就地修改，策略 `smart_crusher`/`log_compressor`/`search_compressor`/`passthrough` 并记录压缩前后。OmniRoute ✅：12 引擎流水线（RTK、Caveman、LLMLingua-2、GCF v3.2、OmniGlyph）+ 默认开启膨胀保护。LiteLLM ◐：`compress()`（beta）。
+**18 · 部署与水平扩展** — Aris 通过 PostgreSQL 与 Redis 共享状态。New API 多节点共用主库与认证密钥；[LiteLLM](https://docs.litellm.ai/docs/proxy/deploy) 提供 Helm 与自动扩缩指引；[OmniRoute](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/architecture/cluster-decisions.md) 有多副本方案，共享向量状态需要额外配置。Sub2API 的[部署配置](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/deploy/config.example.yaml)要求对驻留单机内存的临时媒体保持请求亲和。
 
-**17 · MCP / A2A** — LiteLLM ✅：MCP Gateway（按 Key 的 server/tool 权限、MCP 成本追踪、`/mcp` 可被 Cursor 接入）+ A2A Agent Gateway。OmniRoute ✅：内置 MCP 服务端 110 工具（stdio/HTTP/SSE，33 scope）+ A2A v0.3。new-api ◐：仅 JS 任务插件 + 市场。sub2api ◐：仅 `hashicorp/go-plugin` 插件体系。
+**19 · 扩展机制** — Aris 通过 models.dev 导入和 Fx 装配扩展，Skill 位于客户端。New API 支持 JavaScript 插件，LiteLLM 支持[自定义回调](https://docs.litellm.ai/docs/observability/custom_callback)，OmniRoute 提供插件市场，Sub2API 提供[版本化插件清单](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/docs/PLUGIN_DEVELOPMENT.md)。
 
-**18 · 部署与水平扩展** — Aris ✅：Compose/K8s（`preStop` + `terminationGracePeriodSeconds: 480`）+ 9 个 Fx 生命周期 Hook 排空请求、SSE 和协程池，跨 Pod 状态走 Redis。new-api ✅：多节点需共享主库 + 统一 `SESSION_SECRET`/`CRYPTO_SECRET`，共享限流需 Redis。LiteLLM ✅：Helm（HPA/KEDA）+ AWS/GCP 官方 Terraform（无 Azure）+ cosign 签名 + Prisma 迁移，多实例必须 Redis。OmniRoute ◐：单节点 SQLite，远程模式用作用域 token 驱动另一实例。
+**20 · 官方 Skill 安装与版本分发** — 此项看外部工具能否安装官方 `SKILL.md`，以及是否有面向用户的版本分发机制。只提供源码或目录计为部分支持。Aris 可离线安装或按 Release 校验下载；LiteLLM 的 [Skills Hub](https://docs.litellm.ai/docs/skills_gateway) 支持安装和[版本管理](https://docs.litellm.ai/docs/skills_gateway/api)。New API 用 `npx skills add` 安装[官方技能](https://github.com/QuantumNous/skills)；OmniRoute 提供 [Agent Skills 目录](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/AGENT-SKILLS.md)，与[网关内执行的 Skills](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/SKILLS.md)不同；Sub2API 随源码提供 [sub2api-admin](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/skills/sub2api-admin/SKILL.md)。
 
-**19 · 扩展机制** — Aris ◐：无插件体系，扩展点是 models.dev 导入与 Fx 装配。new-api ✅：JS 任务插件（文档化 API + 市场）+ 自定义 OAuth 提供商。LiteLLM ✅：8 个 `CustomLogger` 挂载点 + 任意语言 guardrail API + 自定义认证/SSO/密钥管理 + 改一个 JSON 注册提供商 + `s3://`/`gcs://` 加载回调。OmniRoute ✅：插件框架、市场与 skills 框架。sub2api ✅：`hashicorp/go-plugin` 与模块化 skills。
+**21 · 跨设备项目记忆与个人偏好** — Aris 的 Web 和 CLI 共享按项目发布的知识、任务和经验，个人偏好跨项目通用。仅支持通用记忆、未见项目分区和账号偏好两者齐备的，计为部分支持。LiteLLM 支持[用户或团队记忆](https://docs.litellm.ai/docs/memory_management)和[个人偏好](https://docs.litellm.ai/docs/proxy/memory)；OmniRoute 的[持久记忆](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/MEMORY.md)按 API Key 隔离，可提取和注入上下文。在 [New API](https://github.com/QuantumNous/new-api/blob/v1.0.0-rc.53/router/api-router.go) 和 [Sub2API](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/internal/server/routes/user.go) 的账号路由中未找到对应的项目记忆入口。
+
+**22 · 在线设备的原生会话连接** — 完整流程指从浏览器选择在线设备、发现已有原生会话、续聊并补读事件。Aris 用本机守护进程连接 Codex / Pi。[LiteLLM Harness](https://docs.litellm.ai/docs/harness/sessions) 可恢复由 SDK 管理的[沙箱会话](https://docs.litellm.ai/docs/harness/sandboxes)；[OmniRoute ACP](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/ACP.md) 可启动服务主机上的 CLI，[Remote Mode](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/guides/REMOTE-MODE.md) 则是本地 CLI 访问远端网关。二者都只计部分能力。[New API 的 Codex 配置](https://docs.newapi.ai/en/docs/apps/codex-cli)和 Sub2API 的粘性路由不等于设备会话接管。
 
 ## 系统架构
 
-架构图按 MECE 分为五个互斥视角，每张图只回答一个问题；静态结构、同步主链、异步数据流和发布生命周期不再混画。
+以下 16 张图分为五组。查看 Agent 相关流程时，可从 02 的身份认证、06 的数据归属、13 的在线交互和 15 的 Skill 分发读起。
 
 | 视角 | 图号 | 关注问题 |
 | --- | --- | --- |
-| 系统与接入 | 01–02 | 系统由什么组成，请求如何完成认证 |
+| 系统与接入 | 01–02 | Web、CLI、本机守护进程和模型客户端分别如何接入 |
 | 代理与上游 | 03–05 | 调用如何转发，端点如何调度，订阅凭据如何维护 |
-| 数据资产 | 06–08 | 会话与图片如何建模、落库并导出 |
-| 治理与观测 | 09–12 | 权限、内容、安全和后台维护如何运行 |
-| 交付与生命周期 | 13–16 | 前端如何运行和交付，服务如何发布与退出 |
+| 数据资产 | 06–08 | 如何区分项目记忆、原生会话与网关会话，哪些内容可导出 |
+| 治理与观测 | 09–12 | 谁能读写记忆、操作设备，如何审计和维护服务 |
+| 交付与生命周期 | 13–16 | 网页如何续读回复，CLI 和 Skill 如何发布，服务端如何下线 |
 
 ### 系统与接入
 
-**01 · 系统总览**：后端按 DDD 分层组织，17 个应用用例模块通过 `command` / `query` / `port` 依赖领域抽象，基础设施反向实现仓储接口；全局中间件为 Trace → Compress → Log → Recover → Metrics → Inflight → Guard → CORS → Locale，Fx 管理 9 个生命周期 Hook，6 个 Cron 负责后台维护。[交互 HTML](docs/diagrams/archify/aris-arch-01.html)
+**01 · 系统总览**：后端按 DDD 分层，Fiber / Huma 将请求交给应用用例，领域层定义接口，基础设施层实现存储和上游访问。Fx 负责装配与生命周期。Skill 安装在本地，只有工具调用 `aris` 查询服务时才经过 CLI API。[Archify 图源](docs/diagrams/archify/01-system-overview.architecture.json)
 
-![系统总览 · DDD 分层](docs/diagrams/archify/aris-arch-01.gif)
+```mermaid
+flowchart TB
+    Skills["aris-memory / aris-cli"] -->|调用只读命令| CLI["aris CLI"]
+    CLI -->|API Key| API["Fiber / Huma"]
+    Web["Web 控制台"] -->|JWT| API
+    Clients["模型客户端"] -->|代理请求| API
+    API --> Cases["应用用例与领域接口"]
+    Cases --> Gateway["LLM 代理"] --> Upstream["上游模型"]
+    Cases --> Records["网关会话 / Memory"] --> DB[(PostgreSQL)]
+    Cases --> Connector["Agent Connector"] --> Bus[(Redis)]
+    Local["本机 aris Agent"] -->|轮询与回传| API
+    Local -->|本机执行| Tools["Codex / Pi"]
+```
 
-**02 · 接入分区与认证**：路由分为 Web / CLI / Proxy / Ops 四区。Web 的 `publicGroup` 与 `jwtGroup` 平行，避免公开 OAuth2、刷新、Demo 登录和分享被 JWT 中间件误伤；CLI 与 LLM Proxy 分别注册但共用 `X-API-Key` 认证；Ops 仅开放探活、指标和安装脚本。本图只讲认证，权限与归属见 09。[交互 HTML](docs/diagrams/archify/aris-arch-02.html)
+**02 · 接入分区与认证**：Web 公开路由与 JWT 路由分开注册。浏览器凭登录态管理本人的记忆和设备；CLI 使用 Bearer API Key，本机守护进程还要提供设备凭据。Proxy 按协议认证，Ops 提供探针、指标和安装脚本。[Archify 图源](docs/diagrams/archify/02-access-authentication.architecture.json)
 
-![接入分区与认证边界](docs/diagrams/archify/aris-arch-02.gif)
+```mermaid
+flowchart LR
+    Browser["Web"] -->|公开| Public["登录、刷新、分享"]
+    Browser -->|JWT| User["Web API"]
+    CLI["aris CLI"] -->|Bearer API Key| Key["CLI API"]
+    Daemon["本机守护进程"] -->|API Key + X-Aris-Device| Device["设备校验"]
+    User --> Memory["Memory"]
+    Key --> Memory
+    User --> Agent["Agent Connector"]
+    Device --> Agent
+```
 
 ### 代理与上游
 
@@ -122,15 +155,23 @@ Aris 将多个 MaaS 平台、多种模型和多种 API 协议统一接入，通�
 
 ![上游调度与容错](docs/diagrams/archify/aris-arch-04.gif)
 
-**05 · 订阅 OAuth 生命周期**：Claude Code / Codex 通过 PKCE + 一次性 state 绑定，verifier 仅保存在服务端，端点与 AES-256-GCM 凭据同事务创建。请求路径提前 3 分钟刷新 access token，维护 Cron 主动刷新并按 30 分钟节流探测额度；授权、刷新、探测与模型请求可共用 `OAUTH_SUBSCRIPTION_PROXY`。token 轮换不改变熔断身份，额度快照只展示、不参与调度。[交互 HTML](docs/diagrams/archify/aris-arch-05.html)
+**05 · 订阅 OAuth 生命周期**：Claude Code / Codex 通过 PKCE + 一次性 state 绑定，verifier 仅保存在服务端，端点与 AES-256-GCM 凭据同事务创建。请求路径提前 3 分钟刷新 access token，维护 Cron 主动刷新并按 30 分钟节流探测额度；授权、刷新、探测与模型请求可共用 `OAUTH_SUBSCRIPTION_PROXY`。token 轮换不改变熔断身份，额度快照可用于同优先级订阅端点的排序。[交互 HTML](docs/diagrams/archify/aris-arch-05.html)
 
 ![订阅账号 OAuth 凭据生命周期](docs/diagrams/archify/aris-arch-05.gif)
 
 ### 数据资产
 
-**06 · 会话与内容模型**：Session 以 `api_key_id` 鉴权归属，Message / Tool 按 checksum 全局去重，Blob 按原始字节 sha256 去重。续写合并在独立短事务中以 `FOR UPDATE` 保持会话 ID、评分和分享稳定，并精确失效缓存；ModelCallAudit 是独立的调用事实。[交互 HTML](docs/diagrams/archify/aris-arch-06.html)
+**06 · 会话与内容模型**：网关 Session 按 `api_key_id` 确定归属，Message / Tool 按 checksum 去重，图片按 SHA-256 去重。续写合并保留会话 ID、评分和分享。Memory 只保存用户明确发布的内容；原生会话由本机工具维护。三者的 ID 和访问权限不能互换。[Archify 图源](docs/diagrams/archify/06-session-data-model.architecture.json)
 
-![会话与内容数据模型](docs/diagrams/archify/aris-arch-06.gif)
+```mermaid
+flowchart TB
+    Proxy["模型调用"] --> Session["网关 Session"] --> Export["评分、分享、ShareGPT 导出"]
+    Publish["Web / CLI 确认发布"] --> Account["账号 Memory"]
+    Account --> Project["按项目：知识、任务、经验"]
+    Account --> Pref["跨项目：个人偏好"]
+    Tool["本机 Codex / Pi"] --> Native["原生会话与归档"]
+    Tool -->|守护进程回传| Replay["Redis 任务与限时回放"]
+```
 
 **07 · 异步持久化**：`MessageStoreTask`、`ModelCallAuditTask`、`DemoAccessAuditTask` 共用有界 `Pond storePool`，但不共用持久化路径。会话事务完成引用清洗、图片外置、引用锁定和 checksum 去重，提交后再合并前缀；审计按终局结果记录 4 维 token、2 段延迟、上游状态与估算费用。[交互 HTML](docs/diagrams/archify/aris-arch-07.html)
 
@@ -142,9 +183,17 @@ Aris 将多个 MaaS 平台、多种模型和多种 API 协议统一接入，通�
 
 ### 治理与观测
 
-**09 · 权限、归属与 Demo**：`pending < demo < user < admin`，写接口要求 user 及以上；普通用户按 UserID / APIKeyID 隔离，空 scope 必须返回空结果。public Endpoint 仅 admin 可维护。Demo 采用模块白名单 fail-closed、会话白名单与全量脱敏双视角，并记录登录及模块访问审计。[交互 HTML](docs/diagrams/archify/aris-arch-09.html)
+**09 · 权限、归属与 Demo**：`pending < demo < user < admin`。Demo 受模块白名单、会话白名单或全量脱敏限制，并记录访问审计。记忆与设备仅向 `user`、`admin` 开放，管理员也不能跨账号访问。Memory 在事务中复核身份、版本和配额；Agent 在领取任务和回传时复核授权。[Archify 图源](docs/diagrams/archify/09-access-governance.architecture.json)
 
-![权限、归属与 Demo 治理](docs/diagrams/archify/aris-arch-09.gif)
+```mermaid
+flowchart LR
+    Who{"账号角色"} -->|pending| Wait["等待审核"]
+    Who -->|demo| Demo["白名单与脱敏"]
+    Who -->|user / admin| Own["校验本人身份"]
+    Own -->|账号归属| Memory["项目记忆与偏好"]
+    Own -->|设备在线且清单有效| Agent["原生会话操作与回放"]
+    Demo --> Block["不可访问记忆或设备"]
+```
 
 **10 · 触发词热更新**：DB 变更通过 `Publish(trigger:changed)`、`INCR(trigger:version)`、2 秒轮询和 5 分钟兜底驱动各 Pod 全量重建 Aho-Corasick。`deny` 返回协议原生拦截响应，`omit` 只跳过会话存储，`capture` 保存此前上下文且不请求上游；混合命中优先级为 deny > capture > omit。[交互 HTML](docs/diagrams/archify/aris-arch-10.html)
 
@@ -154,34 +203,70 @@ Aris 将多个 MaaS 平台、多种模型和多种 API 协议统一接入，通�
 
 ![日志、审计与运行时指标](docs/diagrams/archify/aris-arch-11.gif)
 
-**12 · 后台任务**：`CronManager` 支持热重载与手动触发，`cron:reload` 跨 Pod 同步，Redis 锁保证单实例执行并记录 `CronCallAudit`。当前 6 项任务为终态清理、软删清理、Think 提取、触发词命中回写、图片补传和 OAuth 维护；Session 前缀合并在每次存储提交后实时执行，不占 Cron。[交互 HTML](docs/diagrams/archify/aris-arch-12.html)
+**12 · 后台任务**：`CronManager` 支持热重载与手动触发，Redis 锁协调跨 Pod 执行。注册表包含终态清理、软删清理、Think 提取、触发词命中回写、图片补传、OAuth 维护和模型健康探测。会话前缀合并在存储提交后执行；本机 Agent 主动轮询，不靠 Cron 派单。[Archify 图源](docs/diagrams/archify/12-cron-execution.workflow.json)
 
-![定时任务触发与执行](docs/diagrams/archify/aris-arch-12.gif)
+```mermaid
+flowchart LR
+    Admin["管理端"] -->|配置或触发| Cron["CronManager"]
+    Cron -->|cron:reload| Peers["其他 Pod"]
+    Cron --> Lock["Redis 锁"] --> Job["执行已启用的任务"] --> Audit["CronCallAudit"]
+```
 
 ### 交付与生命周期
 
-**13 · Web 前端运行时**：Next.js 静态导出，根布局包含 I18n / Theme / Auth、InteractionLayer 与首帧主题和动效脚本；当前为 15 个后台页面、4 个公开页面及 12 个共享 hooks。`src/lib` 统一后端访问，Playground 使用 SSE，Dataset 使用 NDJSON。[交互 HTML](docs/diagrams/archify/aris-arch-13.html)
+**13 · Web 前端运行时**：Next.js 静态导出控制台，`src/lib` 统一调用 API。记忆管理按 ID 和版本展开正文；连接页用 NDJSON 接收消息与工具事件。短断网后从最后已应用序号续读，重开页面从头回放；设备离线时停止读取，不会重发提问。Playground 使用 SSE，数据集导出使用 NDJSON。[Archify 图源](docs/diagrams/archify/13-web-frontend.architecture.json)
 
-![Web 管理后台前端架构](docs/diagrams/archify/aris-arch-13.gif)
+```mermaid
+sequenceDiagram
+    participant W as 连接页
+    participant A as Aris API
+    participant D as 本机守护进程
+    participant T as Codex / Pi
+    D->>A: 注册设备，上报工具与会话清单
+    W->>A: 选择目标并提交任务
+    D->>A: 主动轮询
+    A-->>D: 在轮询响应中交付任务
+    D->>T: 调用原生工具
+    T-->>D: 回复与工具事件
+    D->>A: 按序回传事件
+    A-->>W: NDJSON 事件流
+    W->>A: 在线续读，after 为已应用序号
+    A-->>W: 只返回后续事件
+```
 
 **14 · 前端构建与内嵌交付**：`next build` 输出 `/web` 静态产物，`make web-build` 拷贝并逐文件 `gzip -9`，再由 `embed.FS` 随服务端二进制发布。`/web/*` 显式协商 gzip，静态资源未命中返回 404，页面路径回落 `index.html`；Maple Mono CN 字体由 Cloudflare R2 托管，不进入二进制。[交互 HTML](docs/diagrams/archify/aris-arch-14.html)
 
 ![前端构建与内嵌交付](docs/diagrams/archify/aris-arch-14.gif)
 
-**15 · 部署与发布**：master / tag 构建前端与 Go 二进制，通过 buildx 发布 linux/amd64 GHCR 镜像；master 或手动触发按 digest 滚动部署并验收 `/health` 与 `/web/`。K8s 运行 2 副本，`maxUnavailable: 0`，资源 limit 为 512Mi / 1000m；tag 同时发布 aris 四平台客户端。[交互 HTML](docs/diagrams/archify/aris-arch-15.html)
+**15 · 部署与发布**：服务端构建将 Web 静态资源嵌入 Go 二进制，发布 linux/amd64 镜像到 GHCR。生产按 digest 滚动部署，检查 `/health` 与 `/web/`。版本标签还触发独立的客户端发布：四个平台的 CLI 和官方 Skill 包来自同一版本。[Archify 图源](docs/diagrams/archify/15-deploy-topology.architecture.json)
 
-![部署与发布拓扑](docs/diagrams/archify/aris-arch-15.gif)
+```mermaid
+flowchart TB
+    Server["服务端构建"] --> GHCR["GHCR 镜像"] -->|digest| K8s["Kubernetes 滚动发布"]
+    Catalog["官方 SKILL.md 目录"] --> CLI["四平台 aris CLI"]
+    Catalog --> Pack["aris-skills.tar.gz + SHA-256"]
+    CLI -->|默认离线安装| Install["aris skill install"]
+    Pack -->|指定版本并校验| Install
+    Install --> Target["项目、用户或自定义目录"]
+```
 
-**16 · 优雅退出**：Fx 逆序执行 9 个 Hook：Cron → Inflight → Pond → Metrics Flusher → HTTP → Logger → TriggerService → DB → Redis。Inflight 先于 Pond，确保被截断流仍能完成计量和存储；Pond 内部按 store → 图片上传 → agent 停止。K8s 以 `preStop sleep 10` 和 `terminationGracePeriodSeconds: 480` 配合滚动摘流。[交互 HTML](docs/diagrams/archify/aris-arch-16.html)
+**16 · 优雅退出**：Pod 的 480 秒宽限期含 10 秒 `preStop`。收到 SIGTERM 后，服务端拒绝新业务请求、停止 Cron、排空在途请求，再关闭 HTTP 和协程池；Fx 总时限为 450 秒。这个流程不负责停止用户设备上的守护进程；`aris agent restart` 等当前任务结束，`aris agent stop` 则中断任务。[Archify 图源](docs/diagrams/archify/16-graceful-shutdown.workflow.json)
 
-![优雅退出序列](docs/diagrams/archify/aris-arch-16.gif)
+```mermaid
+flowchart TB
+    Sig["服务端 SIGTERM"] --> Drain["拒绝新请求、停止 Cron"] --> Wait["在途请求 300 秒 + 取消收尾 30 秒"]
+    Wait --> HTTP["关闭 HTTP"] --> Pool["停止协程池与指标"] --> DB["同步日志、停止触发词同步、关闭 DB 和 Redis"]
+    Local["本机 aris Agent"] -->|restart| Finish["等任务完成后换版或重启"]
+    Local -->|stop| Stop["中断任务并停止自启"]
+```
 
 ## 技术栈
 
 | 层 | 技术 |
 | --- | --- |
 | 后端 | Go 1.25 · Fiber v3 · Huma v2 · Cobra · Viper · Uber Fx |
-| 数据 | PostgreSQL + GORM · Redis（缓存/令牌桶/Cron 锁）· SQLite（单测）· Pond 协程池 |
+| 数据 | PostgreSQL + GORM（会话、项目记忆与偏好）· Redis（缓存、限流、Cron 锁、设备清单与任务回放）· SQLite（测试）· Pond 协程池 |
+| 客户端 | `aris` CLI · 内嵌 `SKILL.md` · 本机守护进程 · Codex app-server / Pi RPC · NDJSON 事件流 |
 | 可观测 | Zap + Lumberjack · 腾讯云 CLS · Prometheus · fgprof · `X-Trace-Id` 链路追踪 |
 | 前端 | Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Base UI/shadcn · Recharts · Mermaid |
 | 交付 | 前端静态产物 gzip 预压缩 + `embed.FS` 内嵌 · Docker 多阶段构建（Distroless nonroot）· Docker Compose · Kubernetes · GitHub Actions |
@@ -192,6 +277,7 @@ Aris 将多个 MaaS 平台、多种模型和多种 API 协议统一接入，通�
 
 - Go 1.25+、Node.js 22+（仅前端开发/构建需要）
 - PostgreSQL、Redis（可用 Docker Compose 启动）
+- 可选：在 macOS 或 Linux 上安装 `aris`。只有连接本机会话时，目标设备才需要安装并配置 Codex 或 Pi；管理记忆不需要启动守护进程。
 
 ### 启动依赖与配置
 
@@ -229,7 +315,15 @@ go run ./cmd/server server start --host localhost --port 8080
 - 健康检查 `/health` · 就绪检查 `/ready` · SSE 健康检查 `/ssehealth`
 - 开发环境 API 文档 `/docs`、OpenAPI `/openapi.json`（生产环境自动关闭）
 
-首次使用：通过 OAuth2 登录管理后台 → 管理员审核用户 → 创建 Proxy API Key → 配置 Endpoint 和 Model → 即可用 OpenAI/Anthropic 兼容接口调用。
+首次调用模型：通过 OAuth2 登录管理后台 → 管理员审核用户 → 创建 Proxy API Key → 配置 Endpoint 和 Model → 使用模型别名调用兼容接口。
+
+已有账号时，按目标选择入口，不必依次完成以下步骤。CLI 可从 [Releases](https://github.com/hcd233/aris-mass/releases) 下载，或用 `make build-client` 在本机构建。
+
+| 想做什么 | 从哪里开始 | 需要什么 |
+| --- | --- | --- |
+| 给工具安装官方 Skill | [运行安装向导](#安装-aris-skill)，确认目标工具和目录 | 仅需 `aris`，默认离线安装 |
+| 在多台设备间交接项目 | 「更多 → 智能体 → 记忆管理」`/web/memory/`，或用 [CLI 发布与读取](#常用命令) | Web 使用登录态；CLI 用 `aris init` 配置同一账号的 API Key |
+| 从网页继续本机会话 | 在目标设备的工作目录执行 `aris agent start`，再[从网页连接](#从网页连接本机-codex-和-pi)（`/web/agent/connections/`） | 可信服务、已配置的 CLI、在线设备与受支持的本机工具 |
 
 ### 前端独立开发
 
@@ -248,48 +342,82 @@ cd web && npm ci && npm run dev   # http://localhost:3000
 | `make lint` | 自定义规范 lint（`lint conv`）+ 静态检查（vet/staticcheck/golangci-lint） |
 | `make web-lint` / `make web-format` | 前端 ESLint / Prettier |
 | `make fgprof` | 拉取远程 fgprof profile 并打开火焰图 |
+| `aris init` · `aris status --json` · `aris model export` · `aris update` | 配置服务和 Key、检查连接与配置发现、导出模型配置、升级客户端 |
+| `aris skill list` · `aris skill install` | 查看官方 Skill 及支持的工具，预览或安装到所选目录 |
+| `aris project list --limit 10 --json` · `aris project get demo --json` | 列出账号下的项目，按名称查看指定项目 |
+| `aris memory quota --project demo --json` | 查看项目知识、任务记忆、工程经验三个分区的条数和字符用量 |
+| `aris preference get --json` · `aris preference set --interactive --if-version 0` | 读取或首次设置跨项目偏好；修改已有偏好时使用读取到的版本 |
+| `aris agent start` · `aris agent status` · `aris agent logs -n 20` | 连接本机，核对进程、连接与清单同步状态，查看最近 20 条事件 |
+| `aris agent restart` · `aris agent stop` | 等待当前任务完成再重启，或中断任务并下线 |
 
-服务端 CLI：`server start`、`database migrate`、`object migrate`（`cmd/server`）；规范与静态分析：`lint conv/static`（`cmd/lint`）；`aris` 客户端 CLI：`aris init`、`aris model export`、`aris status`、`aris update`（`cmd/client`）。
+服务端命令：`server start`、`database migrate`、`object migrate`（`cmd/server`）；规范与静态分析：`lint conv/static`（`cmd/lint`）。
+
+**用 Memory 交接一项任务。** 在控制台新建项目，选择「项目知识」`knowledge`、「任务记忆」`task` 或「工程经验」`experience`，预览后确认发布。换台设备登录同一账号，展开目录中的一条记录即可查看正文。任务可标记完成或重新开启；已完成的任务仍占用配额。「个人偏好」不属于某个项目。
+
+也可以在独立的本机终端操作。以下用 `demo` 举例，两台设备均已通过 `aris init` 配置同一账号。`--project` 是服务端项目名，不从当前目录推断。
+
+```sh
+# 设备 A：已有项目可跳过 create；按终端提示输入、预览并确认
+aris project create demo --interactive
+aris memory publish --project demo --kind task --interactive
+
+# 设备 B：先看进行中的任务，再用列表中同一条记录的 id 和 version 读取
+aris memory list --project demo --kind task --status active --json
+aris memory get --project demo m3 --if-version 2 --json
+```
+
+请把 `m3` 和 `2` 换成实际 ID 和版本。完成任务后，可用 `aris memory update --project demo m3 --status done --if-version 2` 预览并确认状态变更。遇到版本冲突，重新列出目录并核对内容。查阅工程经验用 `--kind experience`，查项目知识用 `--kind knowledge`，两者都不带 `--status`。
+
+**权限提醒：** 本账号的任一有效 API Key 都能读写和删除本人所有项目记忆与偏好。官方 Skill 只执行读取，并不把 Key 变成只读凭据。请勿把密钥写入项目记忆。
 
 ### 安装 Aris Skill
 
-[aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) 按项目列出记忆，再读取需要的条目。[aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) 只读检查 CLI 版本、服务连接、模型配置发现和本机 Agent。安装不需要 API Key。运行 `aris skill install` 打开向导，空格多选，回车继续，核对路径后确认。
+`aris skill install` 打开向导，空格多选，回车继续，核对安装路径后确认。安装后重新加载目标工具。`aris skill list` 列出当前版本支持的工具标识；能安装 Skill 不代表能通过 Agent Connector 远程操作该工具。
+
+| 官方 Skill | 调用场景 | 只读范围 |
+| --- | --- | --- |
+| [aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) | 查架构约束、接续任务、参考排障经验 | 先确认项目名，列目录，再按 ID 和版本取所需条目；单独读取个人偏好 |
+| [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) | 排查客户端配置、鉴权或 Agent 离线 | `aris version`、`aris status --json`、`aris agent status`；不导出配置、不启停进程 |
 
 ```sh
 aris skill list
 aris skill install
+aris skill install --all --agent codex,pi --project . --dry-run
 aris skills add -s aris-memory -a codex,claude-code -g -y
-aris skill install aris-cli aris-memory --agent pi --project ./demo --dry-run
-aris skill install --all --dir ./custom-skills --version latest -y
+aris skill install --all --dir ./custom-skills --version latest --dry-run
 ```
 
-- `--all` 选择包里的所有 Skill。`--agent` 可重复或用逗号分隔，标识见 `aris skill list`。脚本默认安装到当前项目，`--project` 指定本地项目根目录，`-g` 安装到当前用户。部分 Agent 共用 `.agents/skills`，其他兼容工具也可能发现它们。
-- `--dir` 将文件直接放在 `<目录>/<名称>/SKILL.md`，不再拼接工具目录。`--dry-run` 只预览。`-y` 跳过交互，内容不同仍需显式 `--force`。安装后重新加载 Agent。
-- 默认使用 CLI 自带的离线包。`--version latest` 或 `--version vX.Y.Z` 从 [GitHub Releases](https://github.com/hcd233/aris-mass/releases) 下载并校验 `aris-skills.tar.gz`。替换 `vX.Y.Z` 为包含此资产的实际标签。升级或回退时先预览，再用同一标签安装。
+- `aris skills add` 是 `aris skill install` 的别名。用 `--all` 选择包中全部 Skill，或用名称、`-s` 选择部分。`--agent` 可重复或用逗号分隔。部分工具共用 `.agents/skills`。
+- 安装默认面向当前项目。此处 `--project` 指**本地项目根目录**；`-g` 指当前用户；`--dir` 直接写入 `<目录>/<名称>/SKILL.md`，无需选工具。三种范围互斥。`--dry-run` 只预览，`-y` 跳过交互，覆盖不同内容还需 `--force`。
+- 默认使用 CLI 内嵌的 `bundled` 包。`--version latest` 先确定发布标签；也可用 `--version vX.Y.Z` 固定版本。安装器从同一标签下载 `aris-skills.tar.gz` 与 `.sha256` 并校验。升级或回退前先预览，再用同一标签安装。
 
 ### 从网页连接本机 Codex 和 Pi
 
-1. 在目标机器用 `aris init` 配置当前账号。已有有效配置可跳过。
-2. 进入工作目录，运行 `aris agent start`。用 `aris agent status` 检查上报状态。
-3. 在同一账号的控制台打开「Agent → 连接」，依次选择设备、工具和会话。会话按工作目录分组。可在目录旁新建会话，在会话行尾的「…」中改名或确认归档。
-4. 关页后任务继续执行，重新打开可补读回复。运行 `aris agent stop` 会中断本机守护进程执行的任务，重新启动不会自动重发。
+1. 在目标机器配置好 Codex 或 Pi，用 `aris init` 连接可信的 Aris 服务。已有有效配置可跳过初始化。
+2. 进入工作目录，运行 `aris agent start`。用 `aris agent status` 确认设备已连接、工具清单已同步；异常时用 `aris agent logs --level warn -n 20` 查看最近的警告和错误。
+3. 在同一账号的控制台打开「更多 → 智能体 → 连接」，选择设备、工具和工作目录。打开现有会话，或选择新建并发送第一条消息。可跟随本机设置，或从设备上报的列表选择模型和推理强度。会话菜单支持改名和归档，实际操作以工具能力为准。
+4. 关页只断开订阅。设备在线时重开页面可回放回复；设备离线后不能继续读取清单、历史或回放。`aris agent stop` 会中断执行并停止自启，重开不会自动重发任务。结果不明时先检查本机会话与文件。
 
 **升级与重启**　运行 `aris update` 后，运行中的 Agent 会自动切换到新版本，已停止的 Agent 不会被唤醒。也可以用 `aris agent restart` 手动重启，它使用已安装的版本，不重新下载；未运行时等同于 `aris agent start`。两种切换都会等当前任务结束。看到「已安排重启」后可关闭终端，用 `aris agent status` 查看进度和版本。其间执行 `aris agent stop` 会取消重启。
 
-**首次升级需要重新授权。** 如果旧版的 `~/.aris/agent/autostart` 是空文件，请暂停派发新任务，等当前任务完成，再依次执行 `aris agent stop`、`aris update` 和 `aris agent start`。已升级并停机的设备直接执行 `aris agent start` 即可。更换服务地址、API Key 或实际读取的配置文件后，也需要重新启动授权。
+**旧版授权迁移。** 如果旧版的 `~/.aris/agent/autostart` 是空文件，需要重新授权。请暂停派发新任务，等当前任务完成，再依次执行 `aris agent stop`、`aris update` 和 `aris agent start`。已升级并停机的设备直接执行 `aris agent start` 即可。更换服务地址、API Key 或实际读取的配置文件后，也需要重新启动授权。
 
-**授权范围**　启动后，账号可使用本机工具的权限访问已发现会话和启动目录。目录选择不能限制工具访问其他文件。请只连接可信服务。详见[本机授权与归档恢复](docs/superpowers/specs/2026-12-23-agent-connections-cli-design.md)和[三端联调](test/e2e/agent_connection/README.md)。
+**授权范围**　`start` 会尝试安装用户级自启服务（macOS LaunchAgent / Linux systemd user）。连接后，同一账号可以使用本机工具的权限操作文件，工作目录不是沙箱。归档只移动本机原生会话，不会删除网关会话或项目记忆。详见[本机授权](docs/superpowers/specs/2026-12-23-agent-connections-cli-design.md)与[兼容范围、归档恢复及联调](test/e2e/agent_connection/README.md)。
 
 ## API 概览
 
-所有 API 由 Huma 注册并生成 OpenAPI，开发环境可在 `/docs` 交互查看。
+开发环境可在 `/docs` 查看 Huma 生成的 OpenAPI。下表中的 Bearer API Key 指 `Authorization: Bearer <API Key>`，与 Web 登录用的 JWT 不通用。安装官方 Skill 是本地文件操作，不需要调用 Aris 服务端。
 
 | 前缀 | 认证 | 说明 |
 | --- | --- | --- |
-| `/api/openai/v1` · `/api/anthropic/v1` | `X-API-Key` | LLM 兼容入口：chat/completions、responses、messages、count_tokens、models |
-| `/api/cli/v1/model/list` · `/aris/client/check` | `X-API-Key` | `aris` 客户端模型分发与客户端 Key 检查 |
-| `/api/cli/v1/agent` | Bearer API Key + `X-Aris-Device` | [设备登记、清单上报、任务领取、事件确认和下线](docs/superpowers/specs/2026-12-24-agent-connections-flows.md#1-接口总表) |
-| `/api/web/v1/agent` | JWT | [本账号的设备、工作目录、原生会话操作与流式回放](docs/superpowers/specs/2026-12-24-agent-connections-flows.md#1-接口总表) |
+| `/api/openai/v1` · `/api/anthropic/v1` | Bearer API Key | Chat Completions、Responses、Decisions、Messages、Token 计数和模型列表 |
+| `/api/google/v1beta` | `x-goog-api-key` | [Google Interactions 原生入口](docs/google/gateway.md) |
+| `/api/cli/v1/model/list` · `/api/cli/v1/aris/client/check` | Bearer API Key | CLI 获取可用模型、校验客户端 Key |
+| `/api/cli/v1/project` · `/api/cli/v1/preference` | Bearer API Key | 项目列表与管理、跨项目个人偏好的读取、设置和清空 |
+| `/api/cli/v1/memory` | Bearer API Key | 记忆目录、按版本读取、发布、更新、删除、配额与创建回执；`/identity` 仅 CLI 提供 |
+| `/api/web/v1/memory` | JWT，仅本人 | [记忆管理](docs/superpowers/specs/2026-12-28-web-memory-design.md)：与 CLI 共用数据，项目和偏好分别挂在此路径下的 `/project` 和 `/preference` |
+| `/api/cli/v1/agent` | Bearer API Key + `X-Aris-Device` | [守护进程](internal/router/agent.go)：`register`、`report`、`poll`、`event`、`offline` |
+| `/api/web/v1/agent` | JWT，仅本人 | 设备、清单、提交与查询任务；`GET /task/stream` 通过 `after` 续读 NDJSON 事件 |
 | `/api/web/v1/oauth2` · `/token` | 公开（限流） | OAuth2 登录/回调、Token 刷新 |
 | `/api/web/v1/user` | JWT | 个人资料；管理员可列表、审核（approve/demote）、删除用户 |
 | `/api/web/v1/apikey` · `/session` · `/dataset` | JWT + Owner 隔离 | API Key、会话/分享、数据集导出 |
@@ -301,37 +429,44 @@ aris skill install --all --dir ./custom-skills --version latest -y
 ## 部署
 
 - **单机 Compose**：`docker compose -f docker/docker-compose-single.yml up -d`（需 `env/api.env`、`IMAGE_TAG` 和外部网络 `1panel-network`，迁移容器成功后 API 才启动，宿主机 `7070` → 容器 `8080`）；开发环境用 `docker-compose-dev-single.yml`（`7060` 端口）。
-- **Kubernetes**：Deployment + Service + ConfigMap/Secret，滚动更新；`preStop` + draining + `terminationGracePeriodSeconds` 支持 SSE 长连接无损下线。
-- **CI**：GitHub Actions 构建 GHCR 镜像并发布 `aris` 客户端 Release（tar.gz + sha256），服务端 `/install.sh` 提供自包含安装脚本。
+- **Kubernetes**：滚动更新期间，多个副本共用 PostgreSQL 和 Redis。Memory 持久化到 PostgreSQL；设备清单、任务与回放事件经 Redis 跨副本共享。服务端排空受退出时限约束，原生工具仍运行在用户设备上。
+- **CI**：GitHub Actions 发布 GHCR 镜像。`v*.*.*` 标签另由 [release-client.yml](.github/workflows/release-client.yml) 发布 macOS / Linux（amd64、arm64）客户端、`aris-skills.tar.gz`、兼容单包 `aris-memory-skill.tar.gz` 和各自的 SHA-256 校验文件。服务端 `/install.sh` 提供 CLI 安装脚本。
 
 ## 项目结构
 
 ```text
 cmd/server        服务端入口（start / database migrate / object migrate）
 cmd/lint          规范与静态分析入口
-cmd/client        aris 客户端入口
+cmd/client        aris CLI（模型配置、Skill、项目记忆、偏好、Agent 连接）
 internal/
   router/         路由注册（Huma Operation + 中间件绑定）
   handler/        HTTP 适配层
-  application/    用例编排（identity/session/llmproxy/...）
+  application/    用例编排（identity / session / llmproxy / memory / agentconnection 等）
+  client/         aris 客户端实现
+    skills/       版本解析、校验、安装；catalog/ 存放官方 SKILL.md
+    memory/       项目、记忆与偏好的读取、预览和确认
+    agent/        守护进程、设备同步、Codex 与 Pi 适配器
   domain/         领域模型与规则
   infrastructure/ GORM Repository、Redis、JWT、LLM Transport、OAuth、对象存储、协程池
-  cron/           6 个维护任务（会话、Think、触发词、图片、OAuth）
+  cron/           维护任务（清理、Think、触发词、图片、OAuth、模型健康探测）
   bootstrap/      Fx 依赖注入与生命周期
   web/dist        前端构建产物（embed.FS）
 web/              Next.js 管理后台源码
-  src/app/        App Router 路由组（(dashboard) 15 页 · 门户 / login / callback / share）
-  src/components/ 基础与业务组件（ui / charts / chat / dataset / playground / motion）
+  src/app/        App Router（含 (dashboard)/memory 与 (dashboard)/agent/connections）
+  src/components/ 记忆目录和编辑器、原生会话阅读器、聊天、图表、数据集与 Playground
   src/lib/        api-client · auth-context · i18n · theme · types（后端 DTO 镜像）
 docker/           Dockerfile 与 Compose 配置
 env/              环境变量模板
 docs/             设计文档与架构图
-test/             单元测试与 E2E 测试
+test/             单元测试与 E2E（含 e2e/memory、e2e/agent_connection）
 ```
 
 ## 文档
 
-- 架构图集：[docs/diagrams/](docs/diagrams/)
+- 架构图集：[Archify 图源](docs/diagrams/archify/)。本文直接展示更新后的 Mermaid 图；同编号的旧 GIF / HTML 是历史快照。
+- 官方 Skill：[安装目标与路径](docs/superpowers/specs/2026-12-27-aris-skill-install-design.md) · [发布目录](internal/client/skills/catalog/)
+- Memory：[Web 管理与权限](docs/superpowers/specs/2026-12-28-web-memory-design.md) · [CLI 读取示例](internal/client/skills/catalog/aris-memory/SKILL.md) · [两端路由](internal/router/memory.go)
+- Agent Connector：[原生模型与消息](docs/superpowers/specs/2026-12-25-agent-connections-models-messages-design.md) · [后台自启](docs/superpowers/specs/2026-12-25-agent-autostart-design.md) · [联调与恢复](test/e2e/agent_connection/README.md)
 - 设计与排障文档：[docs/](docs/)
 - 开发规范（面向贡献者与 AI Agent）：[AGENTS.md](AGENTS.md) 与 [docs/agents/](docs/agents/)
 

@@ -2,9 +2,9 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-A **MaaS model aggregation gateway + usage-data curation platform** for personal large-model usage.
+Aris is a **MaaS gateway for personal use**. Call models from different providers through one gateway URL and model alias, then use the web console to audit usage, curate conversations and export training data.
 
-Aris unifies access to multiple MaaS platforms, models, and API protocols. Through model aliases, upstream endpoint management, protocol translation, authentication, rate limiting, auditing, and a visual admin console, clients only need to talk to a single gateway address and a model alias — they never need to know the vendor, the real model name, or the upstream API differences.
+When switching devices, use **Memory** to look up project notes you published, or **Agent Connector** to continue a Codex or Pi session on the original machine. Install **Aris skills** to let your tools read selected notes or diagnose the CLI. The three features work independently.
 
 ## Core Capabilities
 
@@ -13,102 +13,137 @@ Aris unifies access to multiple MaaS platforms, models, and API protocols. Throu
 - **Audit & runtime monitoring**: every call records four categories of token usage, time to first token, streaming duration, upstream status code, and Trace ID. Provides trend / success-rate / throughput / usage statistics and cron auditing, plus cross-pod runtime monitoring of QPS, CPU, memory, goroutines, and network I/O.
 - **Subscription account OAuth (Claude Code / Codex)**: subscription accounts join as a dedicated endpoint type (`oauth_anthropic` / `oauth_openai`) via official OAuth flows. Access tokens refresh automatically (request-path with a 3-minute skew, plus a maintenance cron) and credentials are stored AES-256-GCM encrypted; the breaker key uses a stable per-endpoint identity, so token rotation never resets circuit state. Model aliases bind them like any endpoint — scheduling, fallback, auditing, pricing, and data curation apply unchanged — and subscription quota windows (Claude 5h/7d, Codex primary/secondary) are probed on a cron and shown in the console.
 - **Client config export**: `aris model export` generates OpenCode, Claude Code, Codex, Pi, DSH, Qoder, and MiniMax Code connection configs from the server's enabled model list — idempotent patching, `.bak` backups, atomic replacement, credential files at `0600`.
+- **Official skills**: `aris skill install` installs [aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) and [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) for 12 tools including Codex, Claude Code and Pi. The former reads selected project notes; the latter checks versions, connectivity, configuration discovery and local Agent status. Both are read-only. Installation needs no API key.
+- **Project Memory**: publish knowledge, task handoffs and engineering experience from the web console or CLI. Personal preferences apply across projects. On another device, list summaries and fetch the entry you need by ID and version. Aris neither turns sessions into memories automatically nor injects memories into model requests.
+- **Agent Connector**: select an online device, workspace and native session in the console. Create, resume, rename or archive Codex and Pi sessions on that machine. Choose a model and reasoning effort when the tool supports them, follow replies and tool calls, and catch up after closing the tab without stopping the task.
 - **Security & governance**: GitHub/Google OAuth2 login + JWT admin auth, Proxy API Key call auth, four-tier `pending`/`demo`/`user`/`admin` permissions with user approval (demo account: module whitelist + session-whitelist / full-masking dual views + one-click login + access auditing), Aho-Corasick trigger-word blocking, and Redis token-bucket request rate limiting plus token-usage limiting.
 
 ## Comparison with Similar Projects
 
-Four mainstream open-source MaaS gateways are compared below (snapshot **2026-10-19**): [new-api](https://github.com/QuantumNous/new-api) (Go/Gin + React; AGPLv3 + Section 7 terms), [LiteLLM](https://github.com/BerriAI/litellm) (Python + React; MIT + commercial enterprise licence), [OmniRoute](https://github.com/diegosouzapw/OmniRoute) (Node/TypeScript + SQLite; MIT) and [sub2api](https://github.com/Wei-Shaw/sub2api) (Go/Gin + Vue; LGPL-3.0). Only engineering capability is compared — product and go-to-market features are out of scope.
+**Reviewed 2026-12-28** against [New API v1.0.0-rc.53](https://github.com/QuantumNous/new-api/tree/v1.0.0-rc.53) (Go / React, AGPLv3 with Section 7 terms), [LiteLLM v1.115.1](https://github.com/BerriAI/litellm/tree/v1.115.1) (Python / React, MIT and enterprise licensing), [OmniRoute v3.8.56](https://github.com/cheaper-inference/OmniRoute/tree/v3.8.56) (TypeScript / SQLite, MIT) and [Sub2API v0.2.33](https://github.com/Wei-Shaw/sub2api/tree/v0.2.33) (Go / Vue, LGPLv3). The tagged repositories are the baseline, supplemented by current official documentation and separately maintained skill repositories. This is a documentation and source review, not a deployment benchmark.
 
-Three structural differences stand out:
+Three distinctions matter when choosing a gateway:
 
-- **Conversation bodies are a data-model choice, not a roadmap item.** Aris persists them, so checksum deduplication, scoring and ShareGPT/SFT export are structural capabilities. The other four have no conversation aggregate — LiteLLM can opt in, but its payload stays spend-log-shaped and its dataset export targets evaluation.
-- **Quota enforcement and cost estimation are different designs.** new-api and sub2api deduct from quotas and balances (pre-deduct → settle, window soft caps); LiteLLM's budget family requires a database and **fails open without one**; Aris only estimates cost, with no budget gate.
+- **Curating training data**: Aris rates and exports whole sessions in ShareGPT format. LiteLLM Lens builds evaluation cases from traces. OmniRoute can export individual call logs with payloads. These exports have different units of analysis.
+- **Controlling spend**: New API and Sub2API manage quotas and subscriptions. LiteLLM supports layered budgets and OmniRoute can cap spend per key. Aris estimates cost; a request rate limit is not a spending cap.
+- **Continuing work on another device**: retrieving project notes depends on memory ownership and lookup. Resuming a conversation on the original computer requires access to an online device and its existing sessions. Installing a skill alone grants no remote access.
 
-Legend: ✅ yes · ◐ partial · — no. Ratings follow each project's own README/official docs at the snapshot date; numbered cells are explained under [Notes](#notes).
+Legend: ✅ covers the capability · ◐ covers part of the workflow or a narrower scope · — no matching entry point found in the cited versions and documentation, not a claim about all versions. Numbers refer to [Notes](#notes).
 
 | Dimension | Aris | new-api | LiteLLM | OmniRoute | sub2api |
 | --- | --- | --- | --- | --- | --- |
-| **Ingress protocols** | ◐[1] | ✅[1] | ✅[1] | ✅ | ◐[1] |
-| **Cross-protocol translation** | ✅ | ✅[2] | ✅ | ✅ | ◐[2] |
-| **Upstream channel types (API key / subscription OAuth)** | ✅[3] | ◐[3] | ✅[3] | ✅[3] | ✅[3] |
-| **Model alias & multi-endpoint binding** | ✅ | ✅ | ✅ | ✅ | ◐[4] |
-| **Routing & scheduling** | ✅[5] | ✅[5] | ✅[5] | ✅[5] | ✅[5] |
-| **Circuit breaking / isolation / degradation** | ✅[6] | ◐[6] | ◐[6] | ✅[6] | ✅[6] |
-| **Multi-tenancy & permissions** | ✅ | ✅ | ✅ | —[7] | ✅ |
-| **Authentication & login** | ✅[8] | ✅ | ✅[8] | ◐[8] | ✅ |
-| **Rate limiting & concurrency** | ✅[9] | ✅ | ✅[9] | ✅ | ✅ |
-| **Usage metering & quota enforcement** | ◐[10] | ✅[10] | ✅[10] | ◐[10] | ✅[10] |
-| **Call audit & usage stats** | ✅[11] | ✅[11] | ✅ | ◐ | ◐[11] |
-| **Conversation body persisted** | ✅[12] | —[12] | ◐[12] | — | — |
-| **Conversation dataset export (ShareGPT/SFT)** | ✅[13] | — | ◐[13] | — | — |
-| **Content safety & masking** | ✅[14] | ◐[14] | ✅[14] | ✅ | ◐ |
-| **Observability & runtime monitoring** | ✅ | ◐[15] | ✅[15] | ◐[15] | ◐[15] |
-| **Token compression** | ✅[16] | — | ◐[16] | ✅[16] | — |
-| **MCP / A2A** | — | ◐[17] | ✅[17] | ✅[17] | ◐[17] |
-| **Deployment & horizontal scaling** | ✅[18] | ✅[18] | ✅[18] | ◐[18] | ✅ |
-| **Extensibility** | ◐[19] | ✅[19] | ✅[19] | ✅[19] | ✅[19] |
+| **Ingress protocols** [1] | ◐ | ✅ | ✅ | ✅ | ✅ |
+| **Cross-protocol translation** [2] | ✅ | ✅ | ✅ | ✅ | ◐ |
+| **Upstream channel types (API key / subscription OAuth)** [3] | ✅ | ◐ | ✅ | ✅ | ✅ |
+| **Model alias & multi-endpoint binding** [4] | ✅ | ✅ | ✅ | ✅ | ◐ |
+| **Routing & scheduling** [5] | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Circuit breaking / isolation / degradation** [6] | ✅ | ◐ | ◐ | ✅ | ◐ |
+| **Multi-tenancy & permissions** [7] | ✅ | ✅ | ✅ | ◐ | ✅ |
+| **Authentication & login** [8] | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Rate limiting & concurrency** [9] | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Usage metering & quota enforcement** [10] | ◐ | ✅ | ✅ | ✅ | ✅ |
+| **Call audit & usage stats** [11] | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Conversation body persisted** [12] | ✅ | — | ◐ | ◐ | — |
+| **Conversation dataset export (ShareGPT/SFT)** [13] | ✅ | — | ◐ | — | — |
+| **Content safety & masking** [14] | ✅ | ✅ | ✅ | ✅ | ◐ |
+| **Observability & runtime monitoring** [15] | ✅ | ◐ | ✅ | ◐ | ◐ |
+| **Token compression** [16] | ✅ | — | ◐ | ✅ | — |
+| **MCP / A2A** [17] | — | — | ✅ | ✅ | ◐ |
+| **Deployment & horizontal scaling** [18] | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Extensibility** [19] | ◐ | ✅ | ✅ | ✅ | ✅ |
+| **Official skill installation and versioned distribution** [20] | ✅ Bundle / Release | ◐ Official repo | ✅ Skills Hub | ◐ Catalog | ◐ Admin skill |
+| **Cross-device project memory and personal preferences** [21] | ✅ Project / account | — | ◐ User / team | ◐ API key | — |
+| **Native sessions on connected devices** [22] | ✅ Device and session | — | ◐ SDK sessions | ◐ Host CLI | — |
 
 ### Notes
 
-**1 · Ingress protocols** — Aris ◐: text only (Chat/Responses/Messages + native Decision passthrough). new-api: four text protocols + Realtime/Responses WebSocket + media + task-plugin routes, ~60 channel types. LiteLLM: widest — batches, files, fine-tuning, evals, realtime, videos, ocr, search, memory, native Bedrock/Vertex, MCP + A2A. sub2api ◐: subscription-client shaped (Responses incl. `/backend-api/codex/responses`, Messages, Chat, `/v1/systemone`, Antigravity).
+**1 · Ingress protocols** — Aris serves Chat, Responses, Messages, Decisions and Google Interactions. This row also considers separate media generation APIs. New API, LiteLLM and OmniRoute offer several media endpoints. [Sub2API routes](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/internal/server/routes/gateway.go) include image generation, edits and async jobs.
 
-**2 · Cross-protocol translation** — Aris supports nine forwarding paths across Chat, Responses and Messages (three native, six translated), including Chat → Responses and Messages → Responses. Translation covers SSE events. new-api: RelayKit converts the four text protocols, warning that protocol-specific tools/fields may not map exactly. LiteLLM: `/v1/messages` for all supported providers, but its Rust core covers only a few routes. sub2api ◐: provider-targeted conversions (Anthropic → xAI Responses, Codex Responses ← Chat, Antigravity).
+**2 · Cross-protocol translation** — Aris has three native and six translated paths across Chat, Responses and Messages, including SSE. Google is native only. New API uses RelayKit. LiteLLM and OmniRoute translate for the target provider. Sub2API conversions depend on the selected platform and endpoint.
 
-**3 · Upstream channel types** — Aris ✅: `api_key` plus subscription OAuth endpoints (`oauth_anthropic` / `oauth_openai`, AES-256-GCM, refreshed with a 3-minute skew) sharing one forwarding path. new-api ◐: ~60 API-key types plus `ChannelTypeCodex = 57 "ChatGPT Subscription (Codex)"` (OAuth key JSON, `/v1/responses` only); the Claude Code OAuth channel (former type 53) was **reverted**. LiteLLM ✅: API keys plus ChatGPT-subscription device flow and per-user Copilot OAuth — the former has no cost-map price (spend stays $0); Anthropic Pro/Max undocumented. OmniRoute ✅: four-tier fallback (Subscription → API Key → Cheap → Free) with PKCE logins. sub2api ✅: pooled OAuth subscription accounts (Claude/Codex/Grok/Antigravity) with sticky sessions.
+**3 · Upstream channel types** — Aris represents Claude Code and Codex subscriptions as endpoint types. New API’s [Codex adapter](https://github.com/QuantumNous/new-api/blob/v1.0.0-rc.53/relay/channel/codex/adaptor.go) accepts subscription credentials but does not directly accept Chat Completions or Messages. [LiteLLM](https://docs.litellm.ai/docs/subscriptions), OmniRoute and Sub2API also support subscription accounts. Console OAuth does not count here.
 
-**4 · Model alias & multi-endpoint binding** — sub2api ◐: Composite Groups resolve a model to concrete providers; the others have first-class alias → N-endpoint binding with priority and weight.
+**4 · Model alias & multi-endpoint binding** — An Aris alias can bind multiple prioritized, weighted endpoints. New API uses channel mappings, LiteLLM model groups and OmniRoute combos. Sub2API [Composite Groups](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/docs/COMPOSITE_GROUPS.md) resolve the platform before selecting an account.
 
-**5 · Routing & scheduling** — Aris: priority tiers + in-tier A-Res weighted shuffle; subscription accounts are reordered within their tier by live quota (soonest renewal first, nearly-spent and 429-sunk accounts last, busy accounts after idle ones); cache-aware session affinity keyed by each client's native session header (sticks within a tool turn, or while the last call's cache is worth ≥1024 tokens; 5 min / 1 h TTL; fail-open). new-api: weighted random, draggable priority, channel affinity, `auto` cross-group retry. LiteLLM: 5 strategies (default `simple-shuffle`) + four specialised routers + Auto Router. OmniRoute: 19 combo strategies + 16-factor scoring. sub2api: sticky sessions with per-group account selection.
+**5 · Routing & scheduling** — Aris filters by tenant and priority, then combines weighted ordering, subscription quota and cache affinity. New API uses weights and channel affinity, [LiteLLM Router](https://docs.litellm.ai/docs/routing) balances deployments, OmniRoute supports routing combos and Sub2API offers sticky sessions.
 
-**6 · Circuit breaking / isolation / degradation** — Aris ✅: `Guard` outside the retry loop — a three-state breaker keyed by `BaseURL\|hash(APIKey)` or stable OAuth endpoint identity (60s window, opens at ≥10 req and ≥50% errors, 30s → half-open with 1 probe) + per-key semaphore (≤32, 1s) → 503 + `Retry-After`; 429 never trips it, while SSE body leases retain slots and report mid-stream failures. new-api ◐: scheduled health probes with auto-disable/recover, no threshold breaker. LiteLLM ◐: router cooldowns only. OmniRoute ✅: provider breaker (408/5xx only, 8×/12×/2× → half-open 60/30/15s) + connection cooldown (×2 backoff, honours `Retry-After`) + per-model lockout + admission queueing. sub2api ✅: account error policy, temporary-unschedulable rules and failover.
+**6 · Circuit breaking / isolation / degradation** — Aris `Guard` combines a three-state breaker, concurrency isolation and endpoint fallback. Streaming calls hold their slots while the body is read. New API has [channel checks and automatic disabling](https://github.com/QuantumNous/new-api/blob/v1.0.0-rc.53/controller/channel-test.go), LiteLLM has cooldowns and fallback, and Sub2API has [account cooldowns and bounded failover](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/deploy/config.example.yaml). OmniRoute combines provider breakers, connection cooldown and model lockout.
 
-**7 · Multi-tenancy & permissions** — OmniRoute —: single-operator, only API-key scoping, IP filtering and 33 MCP scopes. Aris: user-level multi-tenancy. new-api: users/groups/tokens with fine-grained admin permissions. LiteLLM: Organizations → Teams → Users → Virtual Keys (enterprise org/team admins). sub2api: users/groups with per-user and per-account concurrency.
+**7 · Multi-tenancy & permissions** — Aris scopes private endpoints, memory and devices to the account. New API and Sub2API use users and groups. LiteLLM distinguishes organizations, teams, users and virtual keys. OmniRoute [Teams](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/guides/TEAM_COST_CENTERS.md) attribute costs while key groups control model access. This alone does not establish separate user workspaces.
 
-**8 · Authentication & login** — Aris ✅: OAuth2 + JWT + API key, **no 2FA or passkeys**. LiteLLM ✅: SSO (OIDC/SAML, free ≤5 users) + JWT-OIDC lazy key registration + SCIM (enterprise) + failed-login rate limiting. OmniRoute ◐: password login plus an optional OIDC gate.
+**8 · Authentication & login** — Aris uses GitHub / Google OAuth2 and JWT. New API supports OIDC, passkeys and two-factor authentication. LiteLLM supports SSO. OmniRoute separates [dashboard sessions, management tokens and inference keys](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/guides/MANAGEMENT-AUTH.md). Sub2API supports [two-factor and passkey login](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/internal/server/routes/auth.go).
 
-**9 · Rate limiting & concurrency** — Aris ✅: 100 req/min per IP or API key; the token-dimension limiter exists but **TPM is deliberately effectively unlimited** (`LimitCallProxyLLMToken = 1e8`, documented as a design decision). LiteLLM ✅: four-level RPM/TPM made hard by `enforce_model_rate_limits` (429 + `retry-after: 60`); multi-instance must share Redis or limits are counted per process.
+**9 · Rate limiting & concurrency** — Aris limits requests by IP / key and protects upstream concurrency. Its [default token threshold](internal/common/constant/ratelimit.go) of 100 million TPM rarely binds. New API supports model request limits, LiteLLM and OmniRoute support request and token limits, and Sub2API also caps concurrency per user and account.
 
-**10 · Usage metering & quota enforcement** — Aris ◐: per-model pricing (micro-units, time windows + context tiers + 5m/1h cache-creation split, snapshotted at call time) but **estimation only, no interception**; quota is a per-key request cap. new-api ✅: quota points (1 USD = 500,000) with pre-deduct → settle → adjust, plus group/token quotas and subscription quota with reset periods. LiteLLM ✅: budget family (key/user/team/team-member/tag/global) that **requires a database — without one `max_budget` fails open**. OmniRoute ◐: per-key USD spend quotas and cost analytics (subscription providers read $0). sub2api ✅: token-level cost with balance/subscription debit and 5h/1d/7d windows (a **post-request soft cap**, so in-flight requests can overshoot).
+**10 · Usage metering & quota enforcement** — Aris estimates cost from pricing at call time without blocking on balances. New API and Sub2API settle against quotas or subscriptions. [LiteLLM budgets](https://docs.litellm.ai/docs/proxy/proxy_budget) can cover the proxy, a team or a key. [OmniRoute](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/guides/USAGE_QUOTA_GUIDE.md) separates warning thresholds from hard limits returning 429. Budget checks do not guarantee zero overshoot under concurrency.
 
-**11 · Call audit & usage stats** — Aris ✅: per-call `ModelCallAudit` (four token dimensions, first-token vs stream latency, upstream status, user agent, Trace ID, estimated cost) written asynchronously. new-api ✅: usage/drawing/task logs with tokens, cost, duration and first-byte time, request and upstream request IDs; admins also see the retry chain, request conversion and billing path. sub2api ◐: dashboard-level request/token/cost and account state only.
+**11 · Call audit & usage stats** — Aris records tokens, time to first token, streaming duration, upstream status, trace ID and estimated cost per call. The other projects also record request-level data: [New API usage logs](https://docs.newapi.ai/en/docs/guide/console/usage-log), [LiteLLM cost tracking](https://docs.litellm.ai/docs/proxy/cost_tracking), [OmniRoute usage records](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/guides/USAGE_QUOTA_GUIDE.md) and [Sub2API UsageLog](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/ent/schema/usage_log.go).
 
-**12 · Conversation body persisted** — Aris ✅: every call's history lands in the Session aggregate, Messages/Tools deduplicated by checksum and stored protocol-neutrally, same-prefix snapshots merged in real time (exceptions: trigger `omit` and the Playground). new-api —: log fields are tokens/cost/latency/IDs only; the issues requesting prompt logging (#924, #2721, #2982, #4852) are all closed. LiteLLM ◐: off by default, opt in with `store_prompts_in_spend_logs`, with `turn_off_message_logging` / `no-log` for redaction.
+**12 · Conversation body persisted** — Full credit requires reading back a complete conversation. Aris aggregates messages and tool calls by session, excluding `omit` and Playground requests. LiteLLM can [retain requests and responses](https://docs.litellm.ai/docs/proxy/ui_logs), and OmniRoute [call logs](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/LOG-EXPORT.md) can include payloads. New API usage logs and Sub2API prompt audit events alone do not establish full conversation retention.
 
-**13 · Conversation dataset export** — Aris ✅: ShareGPT NDJSON streaming export (one session per line, `X-Total-Sessions` completeness check) preserving multi-turn context, `<think>` reasoning, tool calls and inlined images, with score/model/time filters and pre-export statistics. LiteLLM ◐: Lens datasets (Export JSONL) are **evaluation**-oriented, need the separate Lens service + ClickHouse and have no ShareGPT/SFT format.
+**13 · Conversation dataset export** — Aris filters by rating, model and time, then exports one ShareGPT conversation per NDJSON line with tool calls and inline images. [LiteLLM Lens](https://docs.litellm.ai/docs/proxy/lens/datasets) creates evaluation datasets from traces. General log forwarding is not a training dataset export.
 
-**14 · Content safety & masking** — Aris ✅: Aho-Corasick trigger words with `deny` / `omit` / `capture` actions, hot-reloaded via Redis pub/sub and version polling. LiteLLM ✅: ~50 guardrail integrations in four modes, but masking does **not** apply to streamed output and `llmguard` / `llamaguard` / `hide_secrets` / `lakera` need the enterprise licence. new-api ◐: per-channel extra settings and upstream header overrides only.
+**14 · Content safety & masking** — Aris supports `deny`, `omit` and `capture` plus restricted Demo views. New API supports [redaction and moderation](https://docs.newapi.ai/en/docs/guide/feature-guide/admin/request-processing). [LiteLLM](https://docs.litellm.ai/docs/proxy/guardrails/quick_start) and [OmniRoute](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/security/GUARDRAILS.md) offer PII and prompt injection controls. Sub2API exposes [content moderation and prompt audits](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/internal/server/routes/admin.go); these do not establish general payload masking.
 
-**15 · Observability & runtime monitoring** — LiteLLM ✅: the fullest metric families (TTFT, overhead, budget remaining, admission/rejection, DB queues), two official Grafana dashboards and a dedicated metrics port that bypasses virtual-key auth (do not expose publicly). new-api ◐: dashboards, health probes with webhook alerts, pprof/Pyroscope, and a custom `/api/perf-metrics` route — but **no Prometheus dependency**. sub2api ◐: dashboard and channel monitor, no Prometheus dependency in `go.mod`. OmniRoute ◐: dashboards, `X-OmniRoute-*` headers and a SQLite audit trail, but no `/metrics`.
+**15 · Observability & runtime monitoring** — Aris provides cross-pod metrics and Prometheus. LiteLLM exposes [Prometheus metrics](https://docs.litellm.ai/docs/proxy/prometheus). For the other projects we found New API performance statistics, [OmniRoute monitoring and audit views](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/architecture/MONITORING_SECTIONS.md) and Sub2API operations dashboards. A dashboard alone does not establish equivalent metrics coverage.
 
-**16 · Token compression** — Aris ✅: deterministic tool-output compression applied in place on typed DTOs before forwarding, with `smart_crusher` / `log_compressor` / `search_compressor` / `passthrough` strategies and before/after records. OmniRoute ✅: a 12-engine pipeline (RTK, Caveman, LLMLingua-2, GCF v3.2, OmniGlyph) with a default-on inflation guard. LiteLLM ◐: `compress()` (beta).
+**16 · Token compression** — Aris compresses tool output before forwarding. OmniRoute offers [multiple compression engines and combinations](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/compression/COMPRESSION_ENGINES.md). LiteLLM exposes the [SDK prompt compression function](https://docs.litellm.ai/docs/completion/prompt_compression). Image resizing, HTTP compression and prompt caching do not count.
 
-**17 · MCP / A2A** — LiteLLM ✅: MCP Gateway (per-key server/tool permissions, MCP cost tracking, `/mcp` usable from Cursor) + A2A Agent Gateway. OmniRoute ✅: built-in MCP server with 110 tools (stdio/HTTP/SSE, 33 scopes) + A2A v0.3. new-api ◐: JS task plugins and a marketplace only. sub2api ◐: a `hashicorp/go-plugin` system only.
+**17 · MCP / A2A** — LiteLLM offers MCP and [A2A gateways](https://docs.litellm.ai/docs/a2a). [OmniRoute](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/AGENT_PROTOCOLS_GUIDE.md) serves both protocols. Sub2API offers an opt-in [management MCP server with OAuth](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/docs/mcp.md). General plugins and Aris device polling are neither MCP nor A2A.
 
-**18 · Deployment & horizontal scaling** — Aris ✅: Compose/K8s with `preStop` + `terminationGracePeriodSeconds: 480` and nine Fx lifecycle hooks that drain requests, SSE and worker pools; cross-pod state in Redis. new-api ✅: multi-node needs a shared main DB and identical `SESSION_SECRET`/`CRYPTO_SECRET`, plus Redis for shared rate limits. LiteLLM ✅: Helm (HPA/KEDA), official AWS/GCP Terraform (no Azure), cosign-signed images, Prisma migrations, Redis required for multi-instance. OmniRoute ◐: single-node SQLite, with a remote mode driven by scoped tokens.
+**18 · Deployment & horizontal scaling** — Aris shares state via PostgreSQL and Redis. New API nodes share a database and auth secrets. [LiteLLM](https://docs.litellm.ai/docs/proxy/deploy) documents Helm and autoscaling. [OmniRoute](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/architecture/cluster-decisions.md) supports multiple replicas; shared vector state requires additional setup. [Sub2API configuration](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/deploy/config.example.yaml) calls for affinity for temporary media held in one instance’s memory.
 
-**19 · Extensibility** — Aris ◐: no plugin system — extension points are models.dev import and Fx wiring. new-api ✅: JS task plugins with a documented API and marketplace, plus custom OAuth providers. LiteLLM ✅: eight `CustomLogger` hooks, guardrail APIs in any language, custom auth/SSO/secret managers, provider registration by editing one JSON, callbacks from `s3://`/`gcs://`. OmniRoute ✅: plugin framework, marketplace and skills frameworks. sub2api ✅: `hashicorp/go-plugin` and module skills.
+**19 · Extensibility** — Aris uses models.dev imports and Fx wiring; skills run on the client. New API supports JavaScript plugins, LiteLLM supports [custom callbacks](https://docs.litellm.ai/docs/observability/custom_callback), OmniRoute has a plugin marketplace and Sub2API supports [versioned plugin manifests](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/docs/PLUGIN_DEVELOPMENT.md).
+
+**20 · Official skill installation and versioned distribution** — This row checks installation of official `SKILL.md` files into external tools and user-facing version distribution. Source files or a catalog alone count as partial support. Aris offers offline or checksum-verified release bundles. LiteLLM [Skills Hub](https://docs.litellm.ai/docs/skills_gateway) supports installation and [version management](https://docs.litellm.ai/docs/skills_gateway/api). New API distributes [official skills](https://github.com/QuantumNous/skills) via `npx skills add`. OmniRoute’s [Agent Skills catalog](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/AGENT-SKILLS.md) is distinct from its [in-gateway Skills runtime](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/SKILLS.md). Sub2API ships [sub2api-admin](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/skills/sub2api-admin/SKILL.md) in its source tree.
+
+**21 · Cross-device project memory and personal preferences** — Aris Web and CLI share explicitly published knowledge, tasks and experience per project, plus account-wide preferences. General memory without evidence of both project partitions and shared preferences counts as partial support. LiteLLM supports [user or team memory](https://docs.litellm.ai/docs/memory_management) and [personal preferences](https://docs.litellm.ai/docs/proxy/memory). OmniRoute [persistent memory](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/MEMORY.md) is scoped by API key and can extract and inject context. The account routes reviewed for [New API](https://github.com/QuantumNous/new-api/blob/v1.0.0-rc.53/router/api-router.go) and [Sub2API](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/internal/server/routes/user.go) did not expose an equivalent project memory interface.
+
+**22 · Native sessions on connected devices** — Full coverage means selecting an online device in a browser, discovering existing native sessions, continuing one and catching up on events. Aris connects Codex / Pi via a local daemon. [LiteLLM Harness](https://docs.litellm.ai/docs/harness/sessions) resumes SDK-managed [sandbox sessions](https://docs.litellm.ai/docs/harness/sandboxes). [OmniRoute ACP](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/ACP.md) can launch CLIs on the server host; [Remote Mode](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/guides/REMOTE-MODE.md) lets a local CLI manage a remote gateway. Both cover part of the workflow. [New API’s Codex configuration](https://docs.newapi.ai/en/docs/apps/codex-cli) and Sub2API sticky routing do not confer control over device sessions.
 
 ## System Architecture
 
-The diagram set follows MECE: each diagram answers one question, while static structure, synchronous request paths, asynchronous data flows, and delivery lifecycles stay separate.
+The 16 diagrams cover five perspectives. For Agent workflows, start with credentials in 02, data ownership in 06, the live interaction in 13 and skill distribution in 15.
 
 | Perspective | Diagrams | Question |
 | --- | --- | --- |
-| System & access | 01–02 | What exists, and how are callers authenticated? |
+| System & access | 01–02 | How do the console, CLI, local daemon and model clients connect? |
 | Proxy & upstream | 03–05 | How are calls forwarded, endpoints scheduled, and subscription credentials maintained? |
-| Data assets | 06–08 | How are sessions and images modeled, persisted, and exported? |
-| Governance & observability | 09–12 | How do authorization, content safety, telemetry, and maintenance work? |
-| Delivery & lifecycle | 13–16 | How is the frontend delivered, and how does the service deploy and stop? |
+| Data assets | 06–08 | How do project memory, native sessions and gateway sessions differ? What can be exported? |
+| Governance & observability | 09–12 | Who can modify memory or control a device? How is the service monitored and maintained? |
+| Delivery & lifecycle | 13–16 | How do web streams resume, CLI builds and skills ship, and the server drain? |
 
 ### System & access
 
-**01 · System overview**: the backend uses DDD layering, with 17 application modules depending on domain abstractions through `command` / `query` / `port`; infrastructure implements repository interfaces in reverse. The global middleware chain is Trace → Compress → Log → Recover → Metrics → Inflight → Guard → CORS → Locale, Fx owns 9 lifecycle hooks, and 6 Cron jobs perform maintenance. [Interactive HTML](docs/diagrams/archify/aris-arch-01.html)
+**01 · System overview**: Fiber and Huma route requests to application use cases. The domain defines ports, infrastructure implements storage and upstream access, and Fx manages wiring and lifecycle. Skills live on the client. Only commands that contact Aris use its API. [Archify source](docs/diagrams/archify/01-system-overview.architecture.json)
 
-![System overview · DDD layering](docs/diagrams/archify/aris-arch-01.gif)
+```mermaid
+flowchart TB
+    Skills["aris-memory / aris-cli"] -->|Read-only commands| CLI["aris CLI"]
+    CLI -->|API key| API["Fiber / Huma"]
+    Web["Web console"] -->|JWT| API
+    Clients["Model clients"] -->|Proxy calls| API
+    API --> Cases["Use cases and domain ports"]
+    Cases --> Gateway["LLM proxy"] --> Upstream["Upstream models"]
+    Cases --> Records["Gateway sessions / Memory"] --> DB[(PostgreSQL)]
+    Cases --> Connector["Agent Connector"] --> Bus[(Redis)]
+    Local["Local aris Agent"] -->|Poll and report| API
+    Local -->|Run locally| Tools["Codex / Pi"]
+```
 
-**02 · Access partitions & authentication**: routes are partitioned into Web / CLI / Proxy / Ops. Web `publicGroup` and `jwtGroup` are parallel, keeping OAuth2, refresh, Demo login, and public shares outside JWT middleware; CLI and LLM Proxy routes are registered separately but share `X-API-Key` authentication; Ops exposes only probes, metrics, and the install script. Authorization is covered separately in 09. [Interactive HTML](docs/diagrams/archify/aris-arch-02.html)
+**02 · Access partitions & authentication**: Public and authenticated web routes are separate. The browser uses its login session for memory and devices. The CLI sends a bearer API key; the daemon also presents a device credential. Proxy authentication depends on the protocol. Ops serves probes, metrics and the installer. [Archify source](docs/diagrams/archify/02-access-authentication.architecture.json)
 
-![Access partitions and authentication boundaries](docs/diagrams/archify/aris-arch-02.gif)
+```mermaid
+flowchart LR
+    Browser["Web"] -->|Public| Public["Login, refresh, shares"]
+    Browser -->|JWT| User["Web API"]
+    CLI["aris CLI"] -->|Bearer API key| Key["CLI API"]
+    Daemon["Local daemon"] -->|API key + X-Aris-Device| Device["Device check"]
+    User --> Memory["Memory"]
+    Key --> Memory
+    User --> Agent["Agent Connector"]
+    Device --> Agent
+```
 
 ### Proxy & upstream
 
@@ -120,15 +155,23 @@ The diagram set follows MECE: each diagram answers one question, while static st
 
 ![Upstream scheduling and resilience](docs/diagrams/archify/aris-arch-04.gif)
 
-**05 · Subscription OAuth lifecycle**: Claude Code / Codex accounts bind through PKCE and one-time state; the verifier stays server-side, while the endpoint and AES-256-GCM credential are created in one transaction. Request-path refresh uses a 3-minute skew, and the maintenance Cron refreshes proactively and probes quota with 30-minute throttling. Authorization, refresh, probing, and model calls can share `OAUTH_SUBSCRIPTION_PROXY`; token rotation does not reset breaker identity, and quota snapshots never affect scheduling. [Interactive HTML](docs/diagrams/archify/aris-arch-05.html)
+**05 · Subscription OAuth lifecycle**: Claude Code / Codex accounts bind through PKCE and one-time state; the verifier stays server-side, while the endpoint and AES-256-GCM credential are created in one transaction. Request-path refresh uses a 3-minute skew, and the maintenance Cron refreshes proactively and probes quota with 30-minute throttling. Authorization, refresh, probing, and model calls can share `OAUTH_SUBSCRIPTION_PROXY`; token rotation does not reset breaker identity. Quota snapshots can reorder subscription endpoints within a priority tier. [Interactive HTML](docs/diagrams/archify/aris-arch-05.html)
 
 ![Subscription OAuth credential lifecycle](docs/diagrams/archify/aris-arch-05.gif)
 
 ### Data assets
 
-**06 · Session & content model**: Sessions authorize by `api_key_id`; Messages/Tools deduplicate globally by checksum, and Blobs by raw-byte sha256. A separate `FOR UPDATE` transaction merges continuations while preserving session ID, score, and shares, with targeted cache invalidation. ModelCallAudit remains an independent call fact. [Interactive HTML](docs/diagrams/archify/aris-arch-06.html)
+**06 · Session & content model**: Gateway sessions belong to an `api_key_id`. Messages and tools deduplicate by checksum and images by SHA-256. Merging continuations preserves IDs, ratings and shares. Memory stores only explicit publications. Local tools own native sessions. The three stores do not share IDs or access rights. [Archify source](docs/diagrams/archify/06-session-data-model.architecture.json)
 
-![Session and content data model](docs/diagrams/archify/aris-arch-06.gif)
+```mermaid
+flowchart TB
+    Proxy["Model traffic"] --> Session["Gateway session"] --> Export["Rate, share, export to ShareGPT"]
+    Publish["Confirm in Web / CLI"] --> Account["Account Memory"]
+    Account --> Project["Per project: knowledge, tasks, experience"]
+    Account --> Pref["Personal preferences across projects"]
+    Tool["Local Codex / Pi"] --> Native["Native history and archive"]
+    Tool -->|Daemon events| Replay["Redis tasks and limited replay"]
+```
 
 **07 · Asynchronous persistence**: `MessageStoreTask`, `ModelCallAuditTask`, and `DemoAccessAuditTask` share the bounded `Pond storePool` but keep distinct persistence paths. The session transaction neutralizes forged references, externalizes images, locks references, and deduplicates by checksum before post-commit prefix merging. Audits record the final outcome with four token dimensions, two latency phases, upstream status, and estimated cost. [Interactive HTML](docs/diagrams/archify/aris-arch-07.html)
 
@@ -140,9 +183,17 @@ The diagram set follows MECE: each diagram answers one question, while static st
 
 ### Governance & observability
 
-**09 · Permissions, ownership & Demo**: `pending < demo < user < admin`; writes require user or above, ordinary resources are scoped by UserID / APIKeyID, and an empty scope yields an empty result. Only admins maintain public Endpoints. Demo uses fail-closed module allowlists, a session allowlist plus full-masking views, and login/module access auditing. [Interactive HTML](docs/diagrams/archify/aris-arch-09.html)
+**09 · Permissions, ownership & Demo**: `pending < demo < user < admin`. Demo access is audited and limited by module allowlists and session restrictions or masking. Only users and admins can use Memory and Agent Connector, and only for their own account. Memory checks identity, versions and quotas in a transaction. Agent authorization is rechecked on delivery and event upload. [Archify source](docs/diagrams/archify/09-access-governance.architecture.json)
 
-![Permissions, ownership, and Demo governance](docs/diagrams/archify/aris-arch-09.gif)
+```mermaid
+flowchart LR
+    Who{"Account role"} -->|pending| Wait["Await approval"]
+    Who -->|demo| Demo["Allowlists and masking"]
+    Who -->|user / admin| Own["Verify account ownership"]
+    Own -->|Own data| Memory["Project memory and preferences"]
+    Own -->|Online device and valid catalog| Agent["Native sessions and replay"]
+    Demo --> Block["No memory or device access"]
+```
 
 **10 · Trigger-word hot reload**: database changes drive full Aho-Corasick rebuilds through `Publish(trigger:changed)`, `INCR(trigger:version)`, 2-second polling, and a 5-minute fallback. `deny` returns a protocol-native refusal, `omit` skips session storage only, and `capture` saves prior context without calling upstream; mixed hits resolve as deny > capture > omit. [Interactive HTML](docs/diagrams/archify/aris-arch-10.html)
 
@@ -152,34 +203,70 @@ The diagram set follows MECE: each diagram answers one question, while static st
 
 ![Logs, audits, and runtime metrics](docs/diagrams/archify/aris-arch-11.gif)
 
-**12 · Background jobs**: `CronManager` supports hot reload and manual triggers, `cron:reload` synchronizes pods, and Redis locks enforce single-instance execution with `CronCallAudit`. The 6 jobs are terminal cleanup, soft-delete purge, Think extraction, trigger-hit sync, blob upload retry, and OAuth maintenance. Session prefix merging runs after each store commit instead of occupying a Cron job. [Interactive HTML](docs/diagrams/archify/aris-arch-12.html)
+**12 · Background jobs**: `CronManager` supports hot reload and manual runs. Redis locks coordinate execution across pods. The registry covers terminal cleanup, soft-delete purge, Think extraction, trigger-hit sync, blob retries, OAuth maintenance and model health probes. Prefix merging runs after session commits. Local Agents poll for tasks independently of Cron. [Archify source](docs/diagrams/archify/12-cron-execution.workflow.json)
 
-![Scheduled task trigger and execution](docs/diagrams/archify/aris-arch-12.gif)
+```mermaid
+flowchart LR
+    Admin["Console"] -->|Configure or run| Cron["CronManager"]
+    Cron -->|cron:reload| Peers["Other pods"]
+    Cron --> Lock["Redis lock"] --> Job["Run enabled job"] --> Audit["CronCallAudit"]
+```
 
 ### Delivery & lifecycle
 
-**13 · Web frontend runtime**: Next.js statically exports the console; the root layout contains I18n / Theme / Auth, InteractionLayer, and first-frame theme/motion scripts. It currently has 15 dashboard pages, 4 public pages, and 12 shared hooks. `src/lib` is the sole backend gateway; Playground uses SSE and Dataset uses NDJSON. [Interactive HTML](docs/diagrams/archify/aris-arch-13.html)
+**13 · Web frontend runtime**: Next.js statically exports the console. `src/lib` handles backend access. Memory loads entries by ID and version. Connections reads NDJSON events, resuming after the last applied sequence on a short disconnect or replaying from zero on a fresh page. Reads stop when the device goes offline. Resuming never resubmits a prompt. Playground uses SSE and dataset export uses NDJSON. [Archify source](docs/diagrams/archify/13-web-frontend.architecture.json)
 
-![Web frontend architecture](docs/diagrams/archify/aris-arch-13.gif)
+```mermaid
+sequenceDiagram
+    participant W as Connections
+    participant A as Aris API
+    participant D as Local daemon
+    participant T as Codex / Pi
+    D->>A: Register device and report catalog
+    W->>A: Select target and submit task
+    D->>A: Poll for work
+    A-->>D: Return task in poll response
+    D->>T: Invoke native tool
+    T-->>D: Reply and tool events
+    D->>A: Upload events in order
+    A-->>W: NDJSON event stream
+    W->>A: Resume online after last applied sequence
+    A-->>W: Return only subsequent events
+```
 
 **14 · Frontend build & embedded delivery**: `next build` emits `/web` assets, `make web-build` copies and pre-compresses each file with `gzip -9`, and `embed.FS` ships them in the server binary. `/web/*` negotiates gzip explicitly, returns 404 for missing assets, and falls back to `index.html` for pages. Maple Mono CN is hosted on Cloudflare R2 rather than embedded. [Interactive HTML](docs/diagrams/archify/aris-arch-14.html)
 
 ![Frontend build and embedded delivery](docs/diagrams/archify/aris-arch-14.gif)
 
-**15 · Deployment & release**: master / tag builds produce frontend assets and a Go binary, then publish a linux/amd64 image to GHCR through buildx. Master or manual runs deploy by digest and verify both `/health` and `/web/`. Kubernetes runs 2 replicas with `maxUnavailable: 0` and 512Mi / 1000m limits; tags also publish the four-platform aris client. [Interactive HTML](docs/diagrams/archify/aris-arch-15.html)
+**15 · Deployment & release**: The server build embeds the web assets and publishes a linux/amd64 image to GHCR. Rolling deployments use the image digest and check `/health` and `/web/`. A version tag also starts a separate client release: all four CLI builds and the official skill bundle come from that tag. [Archify source](docs/diagrams/archify/15-deploy-topology.architecture.json)
 
-![Deployment and release topology](docs/diagrams/archify/aris-arch-15.gif)
+```mermaid
+flowchart TB
+    Server["Server build"] --> GHCR["GHCR image"] -->|Digest| K8s["Kubernetes rollout"]
+    Catalog["Official SKILL.md catalog"] --> CLI["Four aris CLI builds"]
+    Catalog --> Pack["aris-skills.tar.gz + SHA-256"]
+    CLI -->|Offline by default| Install["aris skill install"]
+    Pack -->|Select and verify release| Install
+    Install --> Target["Project, user or custom directory"]
+```
 
-**16 · Graceful shutdown**: Fx runs 9 hooks in reverse: Cron → Inflight → Pond → Metrics Flusher → HTTP → Logger → TriggerService → DB → Redis. Inflight drains before Pond stops so truncated streams can still record usage and persistence; Pond stops store → image upload → agent pools in order. Kubernetes coordinates rollout draining with `preStop sleep 10` and `terminationGracePeriodSeconds: 480`. [Interactive HTML](docs/diagrams/archify/aris-arch-16.html)
+**16 · Graceful shutdown**: The 480-second pod grace period includes a 10-second `preStop`. On SIGTERM the server rejects new work, stops Cron and drains requests before closing HTTP and its worker pools. Fx limits shutdown to 450 seconds. The local daemon is separate: `aris agent restart` waits for active tasks, whereas `aris agent stop` interrupts them. [Archify source](docs/diagrams/archify/16-graceful-shutdown.workflow.json)
 
-![Graceful shutdown sequence](docs/diagrams/archify/aris-arch-16.gif)
+```mermaid
+flowchart TB
+    Sig["Server SIGTERM"] --> Drain["Reject new work and stop Cron"] --> Wait["Drain 300s + 30s for cancellation"]
+    Wait --> HTTP["Close HTTP"] --> Pool["Stop pools and metrics"] --> DB["Flush logs, stop trigger sync, close DB and Redis"]
+    Local["Local aris Agent"] -->|restart| Finish["Wait for tasks, then restart"]
+    Local -->|stop| Stop["Interrupt tasks and disable autostart"]
+```
 
 ## Tech Stack
 
 | Layer | Technology |
 | --- | --- |
 | Backend | Go 1.25 · Fiber v3 · Huma v2 · Cobra · Viper · Uber Fx |
-| Data | PostgreSQL + GORM · Redis (cache / token bucket / Cron locks) · SQLite (unit tests) · Pond goroutine pool |
+| Data | PostgreSQL + GORM (sessions, project memory and preferences) · Redis (cache, limits, Cron locks, device catalogs and task replay) · SQLite (tests) · Pond worker pools |
+| Client | `aris` CLI · embedded `SKILL.md` files · local daemon · Codex app-server / Pi RPC · NDJSON events |
 | Observability | Zap + Lumberjack · Tencent Cloud CLS · Prometheus · fgprof · `X-Trace-Id` request tracing |
 | Frontend | Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Base UI/shadcn · Recharts · Mermaid |
 | Delivery | Frontend static assets gzip pre-compressed + `embed.FS` embedding · Docker multi-stage build (Distroless nonroot) · Docker Compose · Kubernetes · GitHub Actions |
@@ -190,6 +277,7 @@ The diagram set follows MECE: each diagram answers one question, while static st
 
 - Go 1.25+, Node.js 22+ (only needed for frontend development/building)
 - PostgreSQL, Redis (can be started via Docker Compose)
+- Optional: install `aris` on macOS or Linux. Only the machine hosting native sessions needs a configured Codex or Pi installation. Memory works without the daemon.
 
 ### Start dependencies & configure
 
@@ -227,7 +315,15 @@ After startup:
 - Health `/health` · Readiness `/ready` · SSE health `/ssehealth`
 - Dev-only API docs `/docs`, OpenAPI `/openapi.json` (auto-disabled in production)
 
-First use: log in to the admin console via OAuth2 → admin approves the user → create a Proxy API Key → configure an Endpoint and a Model → then call the OpenAI/Anthropic compatible APIs.
+First model call: sign in via OAuth2 → get admin approval → create a Proxy API Key → configure an Endpoint and a Model → call a compatible API using the alias.
+
+Already have an account? Choose the entry point you need. Download the CLI from [Releases](https://github.com/hcd233/aris-mass/releases) or build it with `make build-client`.
+
+| Goal | Start here | Requirements |
+| --- | --- | --- |
+| Install official skills | [Run the installer](#install-aris-skills) and confirm the target tools and paths | Just `aris` for the offline bundle |
+| Hand off a project between devices | Open Memory at `/web/memory/` or [publish and read with the CLI](#common-commands) | Web login, or `aris init` with an API key for the same account |
+| Continue a native session from the browser | Run `aris agent start` in the target workspace and open `/web/agent/connections/` | Trusted server, configured CLI, online machine and supported local tool |
 
 ### Frontend standalone development
 
@@ -246,41 +342,82 @@ cd web && npm ci && npm run dev   # http://localhost:3000
 | `make lint` | Custom convention lint (`lint conv`) + static checks (vet/staticcheck/golangci-lint) |
 | `make web-lint` / `make web-format` | Frontend ESLint / Prettier |
 | `make fgprof` | Pull a remote fgprof profile and open the flame graph |
+| `aris init` · `aris status --json` · `aris model export` · `aris update` | Configure the service and key, check connectivity and config discovery, export model settings, update the CLI |
+| `aris skill list` · `aris skill install` | List official skills and supported tools, preview paths or install |
+| `aris project list --limit 10 --json` · `aris project get demo --json` | List projects in your account and look up one by name |
+| `aris memory quota --project demo --json` | Check entry counts and character usage for knowledge, tasks and experience |
+| `aris preference get --json` · `aris preference set --interactive --if-version 0` | Read or first set shared preferences. Use the returned version for later edits |
+| `aris agent start` · `aris agent status` · `aris agent logs -n 20` | Connect this machine, check the process, connection and catalog sync, and read the last 20 events |
+| `aris agent restart` · `aris agent stop` | Wait for active tasks and restart, or interrupt them and disconnect |
 
-Server CLI: `server start`, `database migrate`, `object migrate` (`cmd/server`); convention/static analysis: `lint conv/static` (`cmd/lint`); `aris` client CLI: `aris init`, `aris model export`, `aris status`, `aris update` (`cmd/client`).
+Server CLI: `server start`, `database migrate`, `object migrate` (`cmd/server`); convention and static checks: `lint conv/static` (`cmd/lint`).
 
-[Connect Codex or Pi to the dashboard](README.zh-CN.md#从网页连接本机-codex-和-pi) with `aris agent start`. Run `aris agent status` to check the connection and `aris agent stop` to interrupt active tasks and disconnect. This grants your account access to the local tools and their permissions.
+**Hand off a task with Memory.** Create a project in the console. Choose project knowledge (`knowledge`), a task (`task`) or engineering experience (`experience`), then preview and confirm publication. Sign in on another device and expand a directory entry to read it. Tasks can be completed or reopened; completed tasks still count toward quota. Personal preferences belong to the account, not a project.
+
+Alternatively, work in a local terminal. This example uses a project named `demo` and assumes `aris init` points to the same account on both machines. `--project` names a server-side project and is never inferred from the working directory.
+
+```sh
+# Device A: skip create for an existing project. Enter, preview and confirm at the prompts.
+aris project create demo --interactive
+aris memory publish --project demo --kind task --interactive
+
+# Device B: select an active task and use its id and version from the same list entry.
+aris memory list --project demo --kind task --status active --json
+aris memory get --project demo m3 --if-version 2 --json
+```
+
+Replace `m3` and `2` with the actual ID and version. When the task is complete, use `aris memory update --project demo m3 --status done --if-version 2` to preview and confirm the status change. On a version conflict, list again and review the entry. For past fixes use `--kind experience`; for project knowledge use `--kind knowledge`. Omit `--status` for both.
+
+**Key permissions:** Any valid API key for your account can read, modify and delete all of its project memory and preferences. The official skills only read data; they do not turn the key into a read-only credential. Never publish secrets in Memory.
+
+**Agent Connector: connect local Codex or Pi to the dashboard.**
+
+1. Configure Codex or Pi on the target machine. Run `aris init` for a trusted Aris server unless already configured.
+2. Run `aris agent start` in the workspace. Check the connection and catalog sync with `aris agent status`. For recent warnings and errors, run `aris agent logs --level warn -n 20`.
+3. Sign in with the same account at `/web/agent/connections/`. Choose a device, tool and workspace. Open an existing session or send the first message to create one. Follow native settings or select an available model and reasoning effort. Rename and archive actions depend on the tool's reported capabilities.
+4. Closing the tab stops the subscription, not the task. Reopen it while the device is online to catch up. Catalogs, history and replay are unavailable offline. `aris agent stop` interrupts tasks and disables autostart. Restarting never resends the prompt. Check the local session and files if the outcome is uncertain.
 
 After `aris update`, a running Agent switches to the new binary once active tasks finish. `aris agent restart` reloads the installed version without downloading it, or starts a stopped Agent. Check progress with `aris agent status`; `aris agent stop` cancels a pending restart.
 
 **Upgrading from an empty `~/.aris/agent/autostart` file requires fresh authorization.** Pause new tasks and let active tasks finish. Run `aris agent stop`, `aris update`, then `aris agent start`. If the updated Agent has already stopped, run `aris agent start` once. Changing the server address, API key, or active configuration file also requires a fresh start.
 
+**Access scope:** `start` tries to install a per-user service (macOS LaunchAgent or Linux systemd user service). Your account can act with the local tool's permissions. A workspace is not a sandbox. Archiving moves the native session on the device; it does not delete gateway sessions or project memories. See [local authorization](docs/superpowers/specs/2026-12-23-agent-connections-cli-design.md) and [compatibility, archive recovery and integration tests](test/e2e/agent_connection/README.md).
+
 ### Install Aris skills
 
-[aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) lists published project memories and reads selected entries. [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) checks connectivity, model configuration discovery and local Agent status. Installation requires no API key. Run `aris skill install` to select skills and agents with Space, continue with Enter and confirm the paths.
+Run `aris skill install`, select skills and tools with Space, continue with Enter and confirm the paths. Reload the target tools after installation. `aris skill list` shows the tool IDs supported by this version. Installing a skill does not imply that Agent Connector can control that tool.
+
+| Official skill | Use it to | Read-only scope |
+| --- | --- | --- |
+| [aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) | Check constraints, resume work or find past fixes | Confirm the project, list summaries and fetch selected entries by ID and version. Read preferences separately |
+| [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) | Diagnose CLI settings, authentication or an offline Agent | `aris version`, `aris status --json`, `aris agent status`. No config exports or process changes |
 
 ```sh
 aris skill list
 aris skill install
+aris skill install --all --agent codex,pi --project . --dry-run
 aris skills add -s aris-memory -a codex,claude-code -g -y
-aris skill install aris-cli aris-memory --agent pi --project ./demo --dry-run
-aris skill install --all --dir ./custom-skills --version latest -y
+aris skill install --all --dir ./custom-skills --version latest --dry-run
 ```
 
-Scripts default to the current project. Set `--project` to a local project root or `-g` to install for your user. Repeat `--agent` or use comma-separated IDs from `aris skill list`. Some tools share `.agents/skills`. Use `--dir` alone to write `<directory>/<name>/SKILL.md` directly. `--all` selects every skill in the package. `-y` skips prompts. Replacing different content requires `--force`. Reload your agent after installation.
-
-The default bundle works offline. Use `--version latest` or pin a tag such as `--version vX.Y.Z` from [GitHub Releases](https://github.com/hcd233/aris-mass/releases) that contains `aris-skills.tar.gz`. Aris verifies its checksum before installing. Preview upgrades and rollbacks with `--dry-run`.
+- `aris skills add` aliases `aris skill install`. Select the whole bundle with `--all` or name individual skills with positional arguments or `-s`. Repeat `--agent` or use comma-separated IDs. Some tools share `.agents/skills`.
+- Installation defaults to the current project. Here `--project` means a **local project root**. Use `-g` for your user account, or `--dir` to write `<directory>/<name>/SKILL.md` without selecting a tool. These three scopes are mutually exclusive. `--dry-run` only previews, `-y` skips prompts and replacing different content still requires `--force`.
+- The CLI uses its embedded `bundled` package by default. `--version latest` resolves a release tag first; `--version vX.Y.Z` pins one. The installer retrieves `aris-skills.tar.gz` and `.sha256` from the same tag and verifies the checksum. Preview upgrades and rollbacks before installing the same tag.
 
 ## API Overview
 
-All APIs are registered with Huma and generate OpenAPI; in development they can be explored interactively at `/docs`.
+In development, explore the Huma-generated OpenAPI at `/docs`. Bearer API key means `Authorization: Bearer <API Key>`; a web login JWT is not interchangeable with an API key. Skill installation writes local files and does not call the Aris server.
 
 | Prefix | Auth | Description |
 | --- | --- | --- |
-| `/api/openai/v1` · `/api/anthropic/v1` | `X-API-Key` | LLM-compatible entry points: chat/completions, responses, messages, count_tokens, models |
-| `/api/cli/v1/model/list` · `/aris/client/check` | `X-API-Key` | `aris` client model distribution and client key check |
-| `/api/cli/v1/agent` | Bearer API Key + `X-Aris-Device` | [Agent daemon](docs/superpowers/specs/2026-12-24-agent-connections-flows.md#1-接口总表) |
-| `/api/web/v1/agent` | JWT | [Agent connections](docs/superpowers/specs/2026-12-24-agent-connections-flows.md#1-接口总表) |
+| `/api/openai/v1` · `/api/anthropic/v1` | Bearer API key | Chat Completions, Responses, Decisions, Messages, token counting and model lists |
+| `/api/google/v1beta` | `x-goog-api-key` | [Native Google Interactions](docs/google/gateway.md) |
+| `/api/cli/v1/model/list` · `/api/cli/v1/aris/client/check` | Bearer API key | List available models and check the client key |
+| `/api/cli/v1/project` · `/api/cli/v1/preference` | Bearer API key | List and manage projects; read, set or clear account-wide preferences |
+| `/api/cli/v1/memory` | Bearer API key | List entries, read by version, publish, update, delete, check quota or retrieve creation receipts. Only the CLI has `/identity` |
+| `/api/web/v1/memory` | JWT, owner only | [Memory management](docs/superpowers/specs/2026-12-28-web-memory-design.md) shares data with the CLI. Web nests `/project` and `/preference` under this prefix |
+| `/api/cli/v1/agent` | Bearer API key + `X-Aris-Device` | [Daemon](internal/router/agent.go): `register`, `report`, `poll`, `event`, `offline` |
+| `/api/web/v1/agent` | JWT, owner only | Devices, catalog, task submission and lookup. `GET /task/stream` resumes NDJSON events with `after` |
 | `/api/web/v1/oauth2` · `/token` | Public (rate-limited) | OAuth2 login/callback, token refresh |
 | `/api/web/v1/user` | JWT | Profile; admins can list, approve/demote, and delete users |
 | `/api/web/v1/apikey` · `/session` · `/dataset` | JWT + owner isolation | API keys, sessions/sharing, dataset export |
@@ -292,37 +429,44 @@ All APIs are registered with Huma and generate OpenAPI; in development they can 
 ## Deployment
 
 - **Single-host Compose**: `docker compose -f docker/docker-compose-single.yml up -d` (requires `env/api.env`, `IMAGE_TAG`, and the external network `1panel-network`; the API starts only after the migration container succeeds; host `7070` → container `8080`). Use `docker-compose-dev-single.yml` for development (port `7060`).
-- **Kubernetes**: Deployment + Service + ConfigMap/Secret, rolling updates; `preStop` + draining + `terminationGracePeriodSeconds` support lossless shutdown of long-lived SSE connections.
-- **CI**: GitHub Actions builds GHCR images and publishes the `aris` client Release (tar.gz + sha256); the server's `/install.sh` provides a self-contained install script.
+- **Kubernetes**: replicas share PostgreSQL and Redis during rolling upgrades. Memory persists in PostgreSQL. Redis shares device catalogs, tasks and replay events across replicas. Server draining has a deadline; native tools run on user devices.
+- **CI**: GitHub Actions publishes images to GHCR. On `v*.*.*` tags, [release-client.yml](.github/workflows/release-client.yml) also publishes macOS and Linux binaries (amd64 and arm64), `aris-skills.tar.gz`, the legacy `aris-memory-skill.tar.gz` and their SHA-256 checksums. The server provides a CLI installer at `/install.sh`.
 
 ## Project Structure
 
 ```text
 cmd/server        Server entry (start / database migrate / object migrate)
 cmd/lint          Convention and static-analysis entry
-cmd/client        aris client entry
+cmd/client        aris CLI (model settings, skills, projects, memory, preferences and Agent connections)
 internal/
   router/         Route registration (Huma Operation + middleware binding)
   handler/        HTTP adaptation layer
-  application/    Use-case orchestration (identity/session/llmproxy/...)
+  application/    Use cases (identity / session / llmproxy / memory / agentconnection / ...)
+  client/         aris client implementation
+    skills/       Resolve, verify and install bundles; catalog/ contains official SKILL.md files
+    memory/       Read, preview and confirm project, memory and preference changes
+    agent/        Daemon, device sync, Codex and Pi adapters
   domain/         Domain models and rules
   infrastructure/ GORM Repository, Redis, JWT, LLM Transport, OAuth, object storage, goroutine pool
-  cron/           6 maintenance jobs (session, Think, trigger, blob, OAuth)
+  cron/           Maintenance (cleanup, Think, triggers, images, OAuth, model health probes)
   bootstrap/      Fx dependency injection & lifecycle
   web/dist        Frontend build output (embed.FS)
 web/              Next.js admin console source
-  src/app/        App Router route groups ((dashboard) 15 pages · portal / login / callback / share)
-  src/components/ Base & business components (ui / charts / chat / dataset / playground / motion)
+  src/app/        App Router, including (dashboard)/memory and (dashboard)/agent/connections
+  src/components/ Memory directory and editor, native session reader, chat, charts, dataset and Playground
   src/lib/        api-client · auth-context · i18n · theme · types (backend DTO mirrors)
 docker/           Dockerfile and Compose configs
 env/              Environment variable templates
 docs/             Design docs and architecture diagrams
-test/             Unit tests and E2E tests
+test/             Unit and E2E tests, including e2e/memory and e2e/agent_connection
 ```
 
 ## Documentation
 
-- Architecture diagram set: [docs/diagrams/](docs/diagrams/)
+- Architecture: [Archify sources](docs/diagrams/archify/). Updated diagrams appear inline as Mermaid. Older GIF and HTML exports with the same numbers are historical snapshots.
+- Official skills: [installation targets and paths](docs/superpowers/specs/2026-12-27-aris-skill-install-design.md) · [release catalog](internal/client/skills/catalog/)
+- Memory: [web management and permissions](docs/superpowers/specs/2026-12-28-web-memory-design.md) · [CLI read examples](internal/client/skills/catalog/aris-memory/SKILL.md) · [shared routes](internal/router/memory.go)
+- Agent Connector: [native models and messages](docs/superpowers/specs/2026-12-25-agent-connections-models-messages-design.md) · [autostart](docs/superpowers/specs/2026-12-25-agent-autostart-design.md) · [integration and recovery](test/e2e/agent_connection/README.md)
 - Design & troubleshooting docs: [docs/](docs/)
 - Development standards (for contributors and AI agents): [AGENTS.md](AGENTS.md) and [docs/agents/](docs/agents/)
 

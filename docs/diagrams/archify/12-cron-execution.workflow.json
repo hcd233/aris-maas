@@ -17,7 +17,7 @@
     { "id": "mgr", "lane": "exec", "col": 1, "type": "backend", "label": "CronManager", "sublabel": "Restart · RLock", "width": 132 },
     { "id": "lock", "lane": "exec", "col": 2, "type": "security", "label": "Redis Lock", "sublabel": "cron:lock:{name} · renew", "width": 132 },
     { "id": "wrap", "lane": "exec", "col": 3, "type": "backend", "label": "wrapCronFunc", "sublabel": "trace · recover" },
-    { "id": "jobs", "lane": "exec", "col": 4, "type": "backend", "label": "6 Cron Jobs", "sublabel": "Sessions · blobs · OAuth", "width": 150 },
+    { "id": "jobs", "lane": "exec", "col": 4, "type": "backend", "label": "7 Cron Jobs", "sublabel": "Cleanup · OAuth · probes", "width": 150 },
     { "id": "audit", "lane": "exec", "col": 5, "type": "database", "label": "CronCallAudit", "sublabel": "status · timing", "width": 136 },
     { "id": "pubsub", "lane": "sync", "col": 2, "type": "database", "label": "Redis pub/sub", "sublabel": "cron:reload" },
     { "id": "other", "lane": "sync", "col": 3, "type": "backend", "label": "Other Pods", "sublabel": "hot reload" }
@@ -33,7 +33,7 @@
   ],
   "cards": [
     { "dot": "cyan", "title": "Hot Reload", "items": ["Admin updates spec / enabled (core jobs cannot be disabled) or calls CronManager.Trigger manually", "Redis pub/sub broadcasts cron:reload and every other Pod reloads in handleMessage", "Configuration changes take effect within seconds across two Pods"] },
-    { "dot": "emerald", "title": "Single-node Execution", "items": ["Each run acquires cron:lock:{name} with a default 5min TTL and ticker renewal", "wrapCronFunc injects traceID, checks enabled and recovers panics", "terminal-cleanup hourly scans 24h · purge Sunday 04:00 · think daily 00:00", "hit-sync and blob-upload-retry every 5min · oauth-maintenance every 10min refreshes and probes quota"] },
+    { "dot": "emerald", "title": "Single-node Execution", "items": ["Each run acquires cron:lock:{name} with a default 5min TTL and ticker renewal", "wrapCronFunc injects traceID, checks enabled and recovers panics", "Terminal cleanup · soft-delete purge · Think extraction · trigger-hit sync", "Blob retries · OAuth maintenance · model health probes when enabled"] },
     { "dot": "rose", "title": "Observability & Boundaries", "items": ["Every run writes CronCallAudit: status · duration · trigger source", "Admin shows execution history and manual reruns; a manual run without the lock is skipped and not audited", "Session prefix merges are not Cron jobs; they run after every storage transaction commits"] }
   ]
 }
