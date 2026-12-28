@@ -813,9 +813,9 @@ test("agent connections layout", async (t) => {
   });
   for (const width of [1440, 320, 390, 768, 1024, 1280]) {
     for (const [locale, label] of [
-      ["zh", "连接"],
-      ["en", "Connections"],
-      ["ja", "接続"],
+      ["zh", "智能体连接"],
+      ["en", "Agent Connections"],
+      ["ja", "エージェント接続"],
     ]) {
       for (const theme of ["anthropic", "moonshot"]) {
         await t.test([width, locale, theme].join(" "), async (t) => {
@@ -861,7 +861,7 @@ test("agent connections layout", async (t) => {
             await page.keyboard.press("Control+k");
             const palette = page.getByRole("dialog");
             await palette.getByRole("combobox").fill("agent/connections");
-            await palette.getByText("连接", { exact: true }).waitFor();
+            await palette.getByText(label, { exact: true }).waitFor();
             await page.keyboard.press("Escape");
             await palette.waitFor({ state: "hidden" });
           }
