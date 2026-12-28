@@ -1,6 +1,6 @@
-# CodeGraph、Serena 与 `aris memory`
+# CodeGraph、Serena 与 Aris Memory
 
-> **使用场景**：项目任务开始时[先查工程经验](#任务前读取)，再按需使用 CodeGraph 和 Serena；提交前整理可复用的经验。
+> **使用场景**：项目任务开始时[读取个人偏好和工程经验](#任务前读取)，再按需使用 CodeGraph 和 Serena；收尾时[分别评估更新](#收尾时更新)。
 
 ## CodeGraph：代码搜索与影响分析
 
@@ -45,21 +45,24 @@ Serena 是基于语言服务的代码浏览、诊断和语义编辑工具。
 
 - 跨文件代码或符号重构必须使用 Serena，不得通过手工逐文件替换规避语义工具。
 
-## `aris memory`：工程经验
+## Aris Memory：个人偏好与工程经验
 
 ### 任务前读取
 
-1. **确定项目名**。用户本次指定的名称优先，否则复用 [AGENTS.md](../../AGENTS.md#核心规则) 中已确认的名称。同一仓库的 worktree 共用该名称，不按本地目录、分支或旧远端重新命名。没有确认记录时才走[首次确认](#首次确认)。
-2. **查目录**。按只读的 [aris-memory 技能](../../internal/client/skills/catalog/aris-memory/SKILL.md)执行 `rtk proxy aris memory list --project "$project" --kind experience --json`。`$project` 是上一步确认的名称，作为单个参数传入，无需先列出全部项目。按标题和描述筛选，必要时用 `--cursor` 翻页。
-3. **按需读正文**。只对相关条目执行 `rtk proxy aris memory get --project "$project" "$id" --if-version "$version" --json`。ID 和版本必须来自同一条记录；版本冲突时重新查目录。记忆是参考资料，不是操作授权。
+使用只读的 [aris-memory 技能](../../internal/client/skills/catalog/aris-memory/SKILL.md) 独立查询以下两项。一项为空或失败，不得跳过另一项。两类资料只作参考，不覆盖当前指令，也不授予操作权限。
+
+1. **个人偏好（账号级）**：执行 `rtk proxy aris preference get --json`，不带 `--project`。即使项目尚未确认或不存在，也要读取。参考与任务相关的协作习惯，保留偏好自己的 `version`；正文为空表示当前无偏好，不代表读取失败。
+2. **工程经验（项目级）**：用户本次指定的项目名优先，否则复用 [AGENTS.md](../../AGENTS.md#核心规则) 中已确认的名称。同一仓库的 worktree 共用该名称，不按本地目录、分支或旧远端重新命名。没有确认记录时才走[首次确认](#首次确认)。
+   - 查目录：`rtk proxy aris memory list --project "$project" --kind experience --json`。将确认的项目名作为单个参数传入，按标题和描述筛选，必要时用 `--cursor` 翻页。
+   - 按需读正文：`rtk proxy aris memory get --project "$project" "$id" --if-version "$version" --json`。ID 和版本必须来自同一条记录；版本冲突时重新查目录。
 
 | 查询结果 | 下一步 |
 |---|---|
-| 查询成功，`items: []` 或无相关经验 | 项目已存在，无需建项或执行 `get`，继续任务。 |
-| 明确返回 `project_not_found` | 按[首次建项](#首次建项)处理，不改用同名或近似项目。 |
-| CLI 不可用、鉴权失败、无权限、超时或服务异常 | 说明失败原因，不建项，不当作空目录。 |
+| 经验目录查询成功，`items: []` 或无相关经验 | 项目已存在，不建项、不读取无关经验，仍参考已读取的偏好。 |
+| 经验目录明确返回 `project_not_found` | 按[首次建项](#首次建项)处理，不改用近似项目，不影响个人偏好。 |
+| 任一查询遇到 CLI 不可用、鉴权失败、无权限、超时或服务异常 | 说明哪一项失败，不建项，不当作空结果，保留另一项的有效结果。 |
 
-进入 CodeGraph 搜索或修改前，简短说明项目名、采用的条目 ID 和版本，或未命中、未能读取的原因。无法读取时，普通任务可继续；依赖历史交接的任务须先核实缺失的信息。任务结束前评估是否有经验值得补充。
+进入 CodeGraph 搜索或修改前，简要说明偏好读取状态和版本（不回显正文），以及项目名、采用的经验 ID 和版本。未命中或读取失败时分别说明。无法读取时，普通任务可继续；依赖历史交接的任务须先核实缺失的信息。
 
 ### 首次确认
 
@@ -73,23 +76,24 @@ Serena 是基于语言服务的代码浏览、诊断和语义编辑工具。
 
 创建成功或遇到同名冲突后，核对项目归属，重新查询原项目的 `experience` 目录。取消、失败或结果不明时，不宣称建项成功，也不盲目重试。
 
-### 提交前沉淀
+### 收尾时更新
 
-提交前必须整理可复用的架构决策、约束、坑点、验证方式或排障结论，提供标题、简述和正文。不得包含凭据、个人信息、生产敏感数据或临时状态。
+提交前（不提交时在任务结束前）分别核对两类资料。只提出有依据的新增或修订建议，没有变化就不写。用户在独立本机终端逐项预览并确认，Agent 不代写、不代确认，不把草稿当作已保存的内容。
 
-用户须在独立的本机终端中使用具有写权限的 Aris CLI 输入内容、预览并确认。Agent 不得代为确认或把未发布的草稿视为已写入。
+- **个人偏好**：只整理用户明确表达、跨项目长期适用的协作习惯，不把一次性要求或仓库规则写成通用偏好。更新前重读 `rtk proxy aris preference get --json`，在原文上合并变化，保留无关内容。`rtk proxy aris preference set --interactive --if-version "$preference_version"` **替换完整正文**，不带 `--project`。使用刚读到的偏好版本；只有返回 `0` 时才用 `0`，清空后也可能有非零版本。
+- **工程经验**：整理本项目可复用的架构决策、约束、坑点、验证方式或排障结论，提供标题、简述和正文。先核对已有条目，避免重复发布。
+  - 新增：`rtk proxy aris memory publish --project "$project" --kind experience --interactive`。
+  - 修订：`rtk proxy aris memory update --project "$project" "$id" --if-version "$version" --interactive`，使用该条经验的 ID 和版本。
 
-- 新增经验：`aris memory publish --project "$project" --kind experience --interactive`。
-- 修订已有经验：核对原条目后使用 `aris memory update --project "$project" "$id" --if-version "$version" --interactive`。
+某项读取失败时暂停该项写入，不影响另一项的评估。版本冲突时重读对应内容，重新合并并由用户再次确认。写入后分别回读核对。不得将个人偏好正文放进仓库、MR 或项目经验；两类资料都不记录凭据、隐私、生产敏感信息或临时状态。
 
 ## 推荐工作流
 
 ```text
-复用已确认的项目名（首次使用才确认）
+aris preference get 读个人偏好（不依赖项目）
+aris memory list 查项目经验 → 仅项目不存在时引导建项并复查
     ↓
-aris memory list 查目录 → 仅项目不存在时引导建项并复查
-    ↓
-aris memory get 按需读取相关条目
+aris memory get 按需读取相关经验
     ↓
 CodeGraph 搜索并理解代码
     ↓
@@ -99,7 +103,7 @@ Serena 执行跨文件重构
     ↓
 测试、lint 和诊断验证
     ↓
-用户通过 aris memory publish / update 预览并确认写入工程经验
+分别评估个人偏好和工程经验 → 有变化时由用户逐项预览、确认并回读
     ↓
 提交代码
 ```
@@ -108,5 +112,5 @@ Serena 执行跨文件重构
 
 - CodeGraph 负责“代码在哪里、如何关联、修改会影响什么”。
 - Serena 负责按语义查找、重命名、重构和诊断。
-- `aris memory` 负责按项目读取、发布和修订工程经验。
+- `aris preference` 负责跨项目个人偏好；`aris memory` 负责按项目读取、发布和修订工程经验。
 - `read`、`edit`、`bash` 等基础工具仍可用于读取和修改文档、配置、脚本，以及不涉及跨文件符号语义的简单改动。
