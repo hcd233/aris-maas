@@ -117,7 +117,7 @@
 列多到需要左右滑动的数据表，改用 `<Table fit>`：`table-layout: fixed` + 单元格 `overflow: hidden`，列宽由表头 `w-*` 声明，**只留主列不声明**（fixed 布局把剩余空间全给未声明列，实测 Chrome 行为：声明宽度之和小于表格宽度时余量归未声明列）。
 
 - **列宽预算**：声明宽度之和 ≥ 容器宽度时会溢出成横向滚动，增删列前后都要核对。1280 视口下控制台主体容器（`max-w-[1600px]`）的实测可用宽度约 900px（侧栏 256 + 页面内边距）。
-- **表头也要算进预算（Header Budget）**：`fit` 只给 `td` 加 `overflow-hidden`，`th` 没有；声明宽度不足时表头文字会直接压到相邻列。声明宽度必须 ≥「三语里最宽的表头文字 + 排序箭头 16px + 左右内边距 24px」。`src/lib/table-fit-headers.test.ts` 用 Maple Mono 的等宽度量（ASCII 0.6125em / CJK 1.225em / letter-spacing 0.08em）自动扫描所有 `<Table fit>` 表头，放不下即 fail；实测 `MESSAGES` en 65.3 / zh 46.1 / ja 76.8px，`TOOLS` en 40.8 / zh 30.7 / ja 46.1px。
+- **表头也要算进预算（Header Budget）**：`fit` 只给 `td` 加 `overflow-hidden`，`th` 没有；声明宽度不足时表头文字会直接压到相邻列。声明宽度必须 ≥「三语里最宽的表头文字 + 排序箭头 16px + 左右内边距 24px」。`src/lib/table-fit-headers.test.ts` 用保守的列宽预算（ASCII 0.6125em / CJK 1.225em / letter-spacing 0.08em）自动扫描所有 `<Table fit>` 表头，放不下即 fail；实测 `MESSAGES` en 65.3 / zh 46.1 / ja 76.8px，`TOOLS` en 40.8 / zh 30.7 / ja 46.1px。
 - **固定列宽的表头不要用 Button 包裸字符串**：`Button` 会把直接字符串子节点交给 `LocaleStableText`，按「所有共享译文」的最宽值预留（`Status` 会把 audit 的日文「ステータス」也算进来），在 `table-layout: fixed` 的窄列里必然溢出。`SortableHead` 的 label 用 `<span>` 包一层，并按「文字 + 42px chrome」单独算预算。
 - **不可截断内容按实测给足**：时间戳这类等宽文本（`YYYY/MM/DD HH:mm:ss` 在 `text-xs` 下实测 175.6px，含 `p-2` 内边距）宽度不足会被单元格裁掉且无提示，统一用 `w-[11rem]`；其余一律按 `td.scrollWidth` 实测值给。**操作列同属不可截断内容**：按钮是 `shrink-0`，行内 flex 又是 `justify-end`，宽度不足时溢出部分从**左侧**被裁掉，最左的按钮整颗消失（既无省略号也不出现滚动条）。预算按最宽语言实测（upstream 操作列：编辑/定价两个 `icon-sm` + 带文字 `DeleteButton`，zh 10rem、en 10.5rem）。
 - **可截断内容一律 `truncate` + Tooltip**（lint 强制）；实测「静默裁掉」的方法：遍历 `tbody td`，`td.scrollWidth > td.clientWidth + 1` 且不在 `TooltipTrigger` 子树内即为不合格。**注意 `scrollWidth` 只看得见右侧溢出**，`justify-end` 的 flex 从左侧裁掉时该判据失效，需另比单元格内容盒与子元素包围盒的左右边界（任一侧溢出 > 1px 即不合格）。
@@ -130,15 +130,11 @@
 
 ### 首屏字体替换不位移
 
-**字体来源**：Maple Mono CN 的 456 个 woff2（400/700 各 228 个 `unicode-range` 分片）托管在 Cloudflare R2 —— 自定义域 `static.lvlvko.top`、桶 `web-storage`、键前缀 `fonts/maple-mono-cn/{regular,bold}/`，上传时带 `Cache-Control: public, max-age=31536000, immutable`（边缘命中后 `cf-cache-status: HIT`）。构建只产出 `web/src/styles/maple-mono-cn.css`（由 `npm run fonts:css` 从 `@chinese-fonts/maple-mono-cn` 生成，**勿手改**，prettier 已忽略），根布局再 `preconnect` 到该域；这份声明约 100 KB gzip，由 `components/maple-font-loader.tsx` 在挂载后动态 `import()`，**不要改回根布局的静态 import**，否则它会成为每个页面阻塞首帧的样式表；`_next/static/media` 只剩 Source Serif 4 的 6 个子集。换字体版本或换域名：`npm run fonts:css` + `script/upload-fonts-r2.sh`；**不要把包里的 `result.css` 直接 import 回来**，那会把 18 MB 字体重新打进 `_next/static/media` 与 Go 二进制。`src/lib/maple-mono-cn-css.test.ts` 守护以上约束。
+正文和代码共用 Maple Mono 拉丁可变字体，标题保留 Source Serif 4。根布局通过 `next/font/local` 只加载 `@fontsource-variable/maple-mono` 的 `maple-mono-latin-wght-normal.woff2`（100–800，约 49 KiB），由 Next 同源预加载。不要导入包的整份 CSS 或重新引入远端中日文字体分片。
 
-Maple Mono CN 每个字重 228 个 `unicode-range` 分片、`font-display: swap`，首屏一定先用回退字体渲染、分片到达后再替换。回退链必须**按度量对齐**，否则替换瞬间整页宽度回流（曾用 `Avenir Next` + 系统 PingFang 作回退，实测 30 字符的行宽差 15–64px）。
-
-- Maple 实测度量：U+2E80 以下一律 0.6em，CJK（U+2E80–9FFF 与全角符号）1.2em；ascent 1.02em、descent 0.30em、无 line gap。
-- `src/styles/font-fallback.css` 按来源字体各声明一个 family（`size-adjust` 是 per-face 的）：Menlo/DejaVu 99.66%、Liberation/Courier New 99.98%、Consolas 109.13%、CJK（PingFang/冬青/雅黑/Noto CJK）120%；ascent/descent-override 取 `102% / sa`、`30% / sa`。只声明 400/700 两档，与 Maple 一致。
-- `--font-sans` / `--font-mono` 必须是 `"Maple Mono CN"` 紧跟这四个回退 family，**不要再插入比例字体**；`src/lib/font-fallback.test.ts` 守护。
-- PingFang/雅黑带 `halt`/`chws`，Chrome 默认 `text-spacing-trim` 会挤压相邻全角标点而 Maple 不会，所以 `:root` 设 `text-spacing-trim: space-all`（衬线标题 `.font-display/.font-heading` 恢复 `normal`）。
-- 验证：无头 Chrome 同页对比「仅回退 family」与「Maple 加载后」的 span 宽度，中英日混排 × 400/500/600/700 偏差应 ≤ 0.2px、行高一致。
+- `--font-sans` 和 `--font-mono` 先用 `var(--font-maple)`，随后是 `src/styles/font-fallback.css` 中按 0.6em 字宽对齐的三组本地等宽回退。保留 `adjustFontFallback: false`，避免 Next 插入比例字体。
+- 中日文使用系统字体（苹方、微软雅黑、Noto Sans CJK SC 等），按原生字宽显示。无需放大到 120% 或强制全角标点间距。
+- `src/lib/font-fallback.test.ts` 守护字体栈和回退度量。改动时在 Chrome 检查三语混排和 400/500/600/700 字重，确认仅有一个 Maple 请求，字体替换前后的行宽偏差不超过 0.2px、行高一致。
 
 ### 字号（三语同一套）
 

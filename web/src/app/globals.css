@@ -14,14 +14,12 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* Maple Mono CN swaps in per subset; the metric-matched fallbacks
-   * (styles/font-fallback.css) keep widths identical until it arrives. */
   --font-sans:
-    "Maple Mono CN", "Maple Mono CN Fallback Menlo", "Maple Mono CN Fallback Liberation",
-    "Maple Mono CN Fallback Consolas", "Maple Mono CN Fallback CJK", ui-monospace, monospace;
+    var(--font-maple), "Maple Mono Fallback Menlo", "Maple Mono Fallback Liberation",
+    "Maple Mono Fallback Consolas", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-mono:
-    "Maple Mono CN", "Maple Mono CN Fallback Menlo", "Maple Mono CN Fallback Liberation",
-    "Maple Mono CN Fallback Consolas", "Maple Mono CN Fallback CJK", ui-monospace, monospace;
+    var(--font-maple), "Maple Mono Fallback Menlo", "Maple Mono Fallback Liberation",
+    "Maple Mono Fallback Consolas", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-heading: var(--font-source-serif), "Georgia", "Noto Serif SC", "Noto Serif JP", serif;
   --font-display: var(--font-source-serif), "Georgia", "Noto Serif SC", "Noto Serif JP", serif;
   --color-sidebar-ring: var(--sidebar-ring);

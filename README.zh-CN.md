@@ -508,7 +508,7 @@ sequenceDiagram
 
 **14 · 前端构建与内嵌交付**
 
-`next build` 输出 `/web` 静态产物，`make web-build` 拷贝并逐文件 `gzip -9`，再由 `embed.FS` 随服务端二进制发布。`/web/*` 显式协商 gzip，静态资源未命中返回 404，页面路径回落 `index.html`。Maple Mono CN 字体由 Cloudflare R2 托管，不进入二进制。[交互 HTML](docs/diagrams/archify/aris-arch-14.html)
+`next build` 输出 `/web` 静态产物，`make web-build` 拷贝并逐文件 `gzip -9`，再由 `embed.FS` 随服务端二进制发布。`/web/*` 显式协商 gzip，静态资源未命中返回 404，页面路径回落 `index.html`。前端仅内嵌 Maple Mono 的拉丁子集，中日文使用系统字体。[交互 HTML](docs/diagrams/archify/aris-arch-14.html)
 
 ![前端构建与内嵌交付](docs/diagrams/archify/aris-arch-14.gif)
 

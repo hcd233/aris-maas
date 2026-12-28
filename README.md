@@ -508,7 +508,7 @@ sequenceDiagram
 
 **14 · Frontend build & embedded delivery**
 
-`next build` emits `/web` assets, `make web-build` copies and pre-compresses each file with `gzip -9`, and `embed.FS` ships them in the server binary. `/web/*` negotiates gzip explicitly, returns 404 for missing assets, and falls back to `index.html` for pages. Maple Mono CN is hosted on Cloudflare R2 and served separately. [Interactive HTML](docs/diagrams/archify/aris-arch-14.html)
+`next build` emits `/web` assets, `make web-build` copies and pre-compresses each file with `gzip -9`, and `embed.FS` ships them in the server binary. `/web/*` negotiates gzip explicitly, returns 404 for missing assets, and falls back to `index.html` for pages. The export includes one Maple Mono Latin subset. Chinese and Japanese use system fonts. [Interactive HTML](docs/diagrams/archify/aris-arch-14.html)
 
 ![Frontend build and embedded delivery](docs/diagrams/archify/aris-arch-14.gif)
 
