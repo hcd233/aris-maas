@@ -26,13 +26,11 @@ export function checkEntryBudget(
   { limit, used }: MemoryPartition,
   next: MemoryText,
   previous?: MemoryText,
-): { dimension: "itemChars" | "count" | "totalChars"; overBy: number } | null {
+): { dimension: "itemChars" | "count"; overBy: number } | null {
   const chars = entryChars(next);
   if (chars > limit.perItem) return { dimension: "itemChars", overBy: chars - limit.perItem };
   const count = used.count + (previous ? 0 : 1);
   if (count > limit.count) return { dimension: "count", overBy: count - limit.count };
-  const total = used.chars + chars - (previous ? entryChars(previous) : 0);
-  if (total > limit.chars) return { dimension: "totalChars", overBy: total - limit.chars };
   return null;
 }
 

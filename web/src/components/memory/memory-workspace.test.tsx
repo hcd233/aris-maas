@@ -62,9 +62,9 @@ it("uses the theme progress track with the exact quota range", () => {
   const html = render(
     <QuotaMeter
       part={{
-        used: { count: 2, chars: 12 },
-        remaining: { count: 8, chars: 88 },
-        limit: { kind: "task", count: 10, chars: 100, perItem: 20 },
+        used: { count: 2 },
+        remaining: { count: 8 },
+        limit: { kind: "task", count: 10, perItem: 20 },
       }}
     />,
   );

@@ -17,9 +17,9 @@ const entry = {
   updatedAt: "",
 };
 const part = {
-  limit: { kind: "task" as const, count: 10, perItem: 100, chars: 500 },
-  used: { count: 2, chars: 8 },
-  remaining: { count: 8, chars: 492 },
+  limit: { kind: "task" as const, count: 10, perItem: 100 },
+  used: { count: 2 },
+  remaining: { count: 8 },
 };
 const quota = { error: null, projectVersion: 2, partitions: [part] };
 const stamp = { error: null, version: 3, updatedAt: "" };

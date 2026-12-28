@@ -84,7 +84,6 @@
   "memory.chars": "characters",
   "memory.count": "entries",
   "memory.itemChars": "Characters per entry",
-  "memory.totalChars": "Total characters",
   "memory.limit": "Limit",
   "memory.excess": "Over by",
   "memory.preview": "Preview",

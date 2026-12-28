@@ -84,7 +84,6 @@
   "memory.chars": "字符",
   "memory.count": "条",
   "memory.itemChars": "单条字符数",
-  "memory.totalChars": "累计字符数",
   "memory.limit": "上限",
   "memory.excess": "超出",
   "memory.preview": "预览",

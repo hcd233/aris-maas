@@ -1,9 +1,9 @@
 // 只模拟 HTTP 边界。每页独立，允许测试延迟、拒绝或丢弃某次响应。
 const updatedAt = "2026-12-28T01:00:00+08:00";
 const limits = [
-  { kind: "task", count: 10, perItem: 2000, chars: 12000 },
-  { kind: "experience", count: 50, perItem: 1200, chars: 30000 },
-  { kind: "knowledge", count: 20, perItem: 1000, chars: 12000 },
+  { kind: "task", count: 10, perItem: 5000 },
+  { kind: "experience", count: 50, perItem: 5000 },
+  { kind: "knowledge", count: 20, perItem: 5000 },
 ];
 const failure = (reason) => ({
   error: { code: 400, message: "不可展示的原始错误" },
@@ -61,16 +61,11 @@ function memory(names = ["星河"], items = []) {
         return {
           projectVersion: project.version,
           partitions: limits.map((limit) => {
-            const entries = rows.filter((e) => e.kind === limit.kind);
-            const chars = entries.reduce(
-              (sum, e) => sum + [...(e.title + e.description + e.body)].length,
-              0,
-            );
-            const count = entries.length;
+            const count = rows.filter((e) => e.kind === limit.kind).length;
             return {
               limit,
-              used: { count, chars },
-              remaining: { count: limit.count - count, chars: limit.chars - chars },
+              used: { count },
+              remaining: { count: limit.count - count },
             };
           }),
         };
@@ -84,7 +79,7 @@ function memory(names = ["星河"], items = []) {
         if (!item) return failure("memory_not_found");
         return String(item.version) === q.expectedVersion ? item : failure("version_conflict");
       case "GET /preference":
-        return { ...db.preference, usedChars: [...db.preference.body].length, maxChars: 1000 };
+        return { ...db.preference, usedChars: [...db.preference.body].length, maxChars: 10000 };
       case "PUT /preference":
       case "DELETE /preference":
         db.preference.body = body?.body ?? "";

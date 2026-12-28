@@ -40,9 +40,9 @@ describe("memory scope", () => {
   });
   it("matches a quota by kind, not index, and never invents a missing partition", () => {
     const part = {
-      limit: { kind: "task" as const, count: 10, chars: 400, perItem: 100 },
-      used: { count: 3, chars: 40 },
-      remaining: { count: 7, chars: 360 },
+      limit: { kind: "task" as const, count: 10, perItem: 100 },
+      used: { count: 3 },
+      remaining: { count: 7 },
     };
     const quota = { error: null, projectVersion: 5, partitions: [part] };
     expect(partitionFor(quota, "task")).toBe(part);

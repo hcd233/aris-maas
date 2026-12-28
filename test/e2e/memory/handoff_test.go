@@ -126,7 +126,7 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 	if res := run(writer, true, "preference", "set", "--if-version", "0", "--text", "中文"); strings.Contains(res, "中文") {
 		t.Fatal("preference body in receipt")
 	}
-	if prefs := run(reader, true, "preference", "get"); !strings.Contains(prefs, "中文") || !strings.Contains(prefs, `"usedChars":2`) || !strings.Contains(prefs, `"maxChars":1000`) {
+	if prefs := run(reader, true, "preference", "get"); !strings.Contains(prefs, "中文") || !strings.Contains(prefs, `"usedChars":2`) || !strings.Contains(prefs, `"maxChars":10000`) {
 		t.Fatal("missing preference")
 	}
 	run(writer, true, "preference", "clear", "--if-version", "1")

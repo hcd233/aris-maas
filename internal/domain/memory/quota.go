@@ -8,9 +8,9 @@ import (
 
 func Limits() []view.Limit {
 	return []view.Limit{
-		{Kind: enum.MemoryKnowledge, Usage: view.Usage{Count: knowledgeCount, Chars: standardTotalChars}, PerItem: knowledgeItemChars},
-		{Kind: enum.MemoryTask, Usage: view.Usage{Count: taskCount, Chars: standardTotalChars}, PerItem: taskItemChars},
-		{Kind: enum.MemoryExperience, Usage: view.Usage{Count: experienceCount, Chars: experienceTotalChars}, PerItem: experienceItemChars},
+		{Kind: enum.MemoryKnowledge, Usage: view.Usage{Count: knowledgeCount}, PerItem: knowledgeItemChars},
+		{Kind: enum.MemoryTask, Usage: view.Usage{Count: taskCount}, PerItem: taskItemChars},
+		{Kind: enum.MemoryExperience, Usage: view.Usage{Count: experienceCount}, PerItem: experienceItemChars},
 	}
 }
 
@@ -27,18 +27,16 @@ func CheckQuota(kind enum.MemoryKind, u view.Usage, before, after *view.Text) (v
 		next := u
 		if before != nil {
 			next.Count--
-			next.Chars -= before.Chars()
 		}
 		if after != nil {
 			next.Count++
-			next.Chars += after.Chars()
 		}
 		item := 0
 		if after != nil {
 			item = after.Chars()
 		}
 		for _, c := range []quotaDimension{
-			{itemDimension, 0, item, l.PerItem}, {countDimension, u.Count, next.Count, l.Count}, {totalDimension, u.Chars, next.Chars, l.Chars},
+			{itemDimension, 0, item, l.PerItem}, {countDimension, u.Count, next.Count, l.Count},
 		} {
 			if c.total > c.limit {
 				return u, ierr.Wrap(ierr.ErrQuotaExceeded, &view.QuotaViolation{Kind: kind, Dimension: c.dim, Used: c.used, Delta: c.total - c.used, Limit: c.limit, Remaining: c.limit - c.used, OverBy: c.total - c.limit}, "quota_exceeded")

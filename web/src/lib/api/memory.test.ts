@@ -180,7 +180,7 @@ describe("记忆 API 只发送各操作允许的查询和扁平 JSON 字段", ()
       version: 8,
       updatedAt: "2026-12-01T00:00:00Z",
       usedChars: 4,
-      maxChars: 1000,
+      maxChars: 10000,
     };
     fetchMock.mockResolvedValueOnce(Response.json(reply));
     await expect(api.memoryGetPreference({})).resolves.toEqual(reply);
@@ -274,7 +274,7 @@ describe("记忆错误不携带原始响应", () => {
     const quota = {
       reason: "quota_exceeded",
       kind: "task",
-      dimension: "totalChars",
+      dimension: "itemChars",
       used: 100,
       delta: 5,
       limit: 100,

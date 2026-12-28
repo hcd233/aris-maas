@@ -32,31 +32,28 @@ func TestTextRules(t *testing.T) {
 func TestQuotaDelta(t *testing.T) {
 	t.Parallel()
 	note := func(n int) *m.Text { return &m.Text{Title: "A", Description: "B", Body: strings.Repeat("中", n-2)} }
-	u := m.Usage{Count: 9, Chars: 11200}
-	_, e := rules.CheckQuota("task", u, nil, note(950))
-	var v *m.QuotaViolation
-	if !errors.As(e, &v) || v.OverBy != 150 || v.Remaining != 800 {
-		t.Fatal(e)
-	}
-	r, e := rules.CheckQuota("task", u, note(1000), note(1500))
-	if e != nil || r.Chars != 11700 {
-		t.Fatal(r, e)
-	}
 	for _, l := range rules.Limits() {
-		full := m.Usage{Count: l.Count, Chars: l.Chars}
-		if _, e := rules.CheckQuota(l.Kind, full, nil, note(5)); e == nil {
+		if l.PerItem != 5000 {
 			t.Fatal(l)
+		}
+		full := m.Usage{Count: l.Count}
+		var v *m.QuotaViolation
+		if _, e := rules.CheckQuota(l.Kind, full, nil, note(5)); !errors.As(e, &v) || v.Dimension != "count" || v.OverBy != 1 {
+			t.Fatal(l, e, v)
 		}
 		if _, e := rules.CheckQuota(l.Kind, full, note(4), note(3)); e != nil {
-			t.Fatal(e)
+			t.Fatal(l, e)
 		}
-		if _, e := rules.CheckQuota(l.Kind, full, note(3), note(4)); e == nil {
-			t.Fatal(l)
-		}
-		if _, e := rules.CheckQuota(l.Kind, m.Usage{}, nil, note(l.PerItem+1)); e == nil {
-			t.Fatal(l)
+		if _, e := rules.CheckQuota(l.Kind, m.Usage{}, nil, note(l.PerItem+1)); !errors.As(e, &v) || v.Dimension != "itemChars" || v.OverBy != 1 {
+			t.Fatal(l, e, v)
 		}
 		if _, e := rules.CheckQuota(l.Kind, m.Usage{}, nil, note(l.PerItem)); e != nil {
+			t.Fatal(l, e)
+		}
+	}
+	for n := range 2 {
+		_, e := rules.NormalizePreference(strings.Repeat("甲", 10000+n))
+		if (e == nil) != (n == 0) {
 			t.Fatal(e)
 		}
 	}

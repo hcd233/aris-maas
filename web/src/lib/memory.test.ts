@@ -24,14 +24,14 @@ describe("记忆文本预览", () => {
 
 describe("记忆分区用量预检", () => {
   const full: MemoryPartition = {
-    limit: { kind: "knowledge", perItem: 6, count: 2, chars: 10 },
-    used: { count: 2, chars: 10 },
-    remaining: { count: 0, chars: 0 },
+    limit: { kind: "knowledge", perItem: 6, count: 2 },
+    used: { count: 2 },
+    remaining: { count: 0 },
   };
   const short = { title: " 甲 ", description: " 乙 ", body: "😀" };
   const longer = { ...short, body: "丙\r\n😀" };
 
-  it("先查三字段合计单条字符，再查条数，最后查累计字符", () => {
+  it("先查三字段合计单条字符，再查条数", () => {
     expect(checkEntryBudget(full, { ...short, body: "123456" })).toEqual({
       dimension: "itemChars",
       overBy: 2,
@@ -39,21 +39,15 @@ describe("记忆分区用量预检", () => {
     expect(checkEntryBudget(full, short)).toEqual({ dimension: "count", overBy: 1 });
   });
 
-  it("满额仍能编辑，累计只计算相对旧条目的差额", () => {
+  it("满额仍能编辑既有条目，不受累计字符限制", () => {
     expect(checkEntryBudget(full, short, longer)).toBeNull();
     expect(checkEntryBudget(full, short, short)).toBeNull();
-    expect(checkEntryBudget(full, longer, short)).toEqual({ dimension: "totalChars", overBy: 2 });
+    expect(checkEntryBudget(full, longer, short)).toBeNull();
   });
 
-  it("恰好用尽服务端给出的单条、总量和条数额度可以新增", () => {
-    const partition = { ...full, used: { count: 1, chars: 4 }, remaining: { count: 1, chars: 6 } };
+  it("恰好用尽服务端给出的单条和条数额度可以新增", () => {
+    const partition = { ...full, used: { count: 1 }, remaining: { count: 1 } };
     expect(checkEntryBudget(partition, { ...short, body: "1234" })).toBeNull();
-    expect(
-      checkEntryBudget(
-        { ...partition, used: { count: 1, chars: 9 }, remaining: { count: 1, chars: 1 } },
-        short,
-      ),
-    ).toEqual({ dimension: "totalChars", overBy: 2 });
   });
 });
 

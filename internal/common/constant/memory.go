@@ -5,7 +5,7 @@ const (
 	MemoryProjectDescriptionLimit = 200
 	MemoryTitleLimit              = 80
 	MemoryDescriptionLimit        = 120
-	MemoryPreferenceLimit         = 1000
+	MemoryPreferenceLimit         = 10000
 	MemoryPageDefault             = 10
 	MemoryPageMax                 = 20
 )

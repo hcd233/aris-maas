@@ -19,7 +19,7 @@ export function memoryDiagnostic(error: unknown): MemoryDiagnostic | undefined {
   if (raw.reason !== "quota_exceeded") return diagnostic;
   const { kind, dimension } = raw;
   if (kind === "knowledge" || kind === "task" || kind === "experience") diagnostic.kind = kind;
-  if (dimension === "itemChars" || dimension === "count" || dimension === "totalChars") {
+  if (dimension === "itemChars" || dimension === "count") {
     diagnostic.dimension = dimension;
   }
   for (const key of ["used", "delta", "limit", "remaining", "overBy"] as const) {

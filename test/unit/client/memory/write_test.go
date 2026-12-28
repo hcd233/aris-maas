@@ -45,7 +45,7 @@ func TestMemoryConfirmation(t *testing.T) {
 				t.Error(err)
 			}
 		case "/api/cli/v1/memory/quota":
-			if _, err := io.WriteString(w, `{"projectVersion":42,"partitions":[{"limit":{"kind":"task","perItem":2000,"count":10,"chars":12000}}]}`); err != nil {
+			if _, err := io.WriteString(w, `{"projectVersion":42,"partitions":[{"limit":{"kind":"task","perItem":5000,"count":10}}]}`); err != nil {
 				t.Error(err)
 			}
 		case "/api/cli/v1/memory":

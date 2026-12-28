@@ -37,7 +37,7 @@ func (s *memoryStore) Quota(ctx context.Context, a m.Actor, name string) (out m.
 			if e != nil {
 				return e
 			}
-			out.Partitions = append(out.Partitions, m.Partition{Limit: l, Used: u, Remaining: m.Usage{Count: l.Count - u.Count, Chars: l.Chars - u.Chars}})
+			out.Partitions = append(out.Partitions, m.Partition{Limit: l, Used: u, Remaining: m.Usage{Count: l.Count - u.Count}})
 		}
 		return nil
 	})

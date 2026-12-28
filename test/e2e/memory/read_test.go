@@ -60,19 +60,13 @@ func TestDescriptionAtQuota(t *testing.T) {
 	t.Parallel()
 	s, a, p := setup(t)
 	c := t.Context()
-	var x m.Entry
-	for range 8 {
-		i := input(p.Version)
-		i.Text.Body = strings.Repeat("甲", 1500-i.Text.Chars()+2)
-		var e error
-		x, e = s.Publish(c, a, p.Name, i)
-		must(t, e)
-		p, e = s.GetProject(c, a, p.Name)
-		must(t, e)
-	}
-	d := x.Description + "\u0301"
+	i := input(p.Version)
+	i.Text.Body = strings.Repeat("甲", 4993)
+	x, e := s.Publish(c, a, p.Name, i)
+	must(t, e)
+	d := x.Description + "\u0301\u0301"
 	var quota *m.QuotaViolation
-	if _, e := s.Update(c, a, p.Name, x.ID, x.Version, m.EntryPatch{Description: &d}); !errors.As(e, &quota) || quota.Dimension != "totalChars" || quota.Delta != 1 || quota.OverBy != 1 {
+	if _, e := s.Update(c, a, p.Name, x.ID, x.Version, m.EntryPatch{Description: &d}); !errors.As(e, &quota) || quota.Dimension != "itemChars" || quota.OverBy != 1 {
 		t.Fatal("quota", e, quota)
 	}
 	after, e := s.Get(c, a, p.Name, x.ID, &x.Version)

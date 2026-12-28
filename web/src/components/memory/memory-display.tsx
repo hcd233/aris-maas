@@ -67,9 +67,6 @@ export function QuotaMeter({ part }: { part: MemoryPartition }) {
         className="hidden w-20 sm:flex [&_[data-slot=progress-indicator]]:rounded-full"
         aria-label={t("memory.count")}
       />
-      <span>
-        {formatInteger(used.chars)} / {formatInteger(limit.chars)} {t("memory.chars")}
-      </span>
     </div>
   );
 }

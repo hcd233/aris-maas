@@ -64,7 +64,6 @@ type Limit struct {
 
 type Usage struct {
 	Count int `json:"count"`
-	Chars int `json:"chars"`
 }
 
 func (*QuotaViolation) Error() string { return quotaExceeded }

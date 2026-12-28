@@ -43,7 +43,7 @@ const (
 	projectByOwnerAndID   = "id=? AND user_id=?"
 	stateRenamed          = "renamed"
 	stateCreated          = "created"
-	memoryUsageProjection = "count(*) AS count, coalesce(sum(char_length(title)+char_length(description)+char_length(body)),0) AS chars"
+	memoryUsageProjection = "count(*) AS count"
 	memoryByID            = "id=?"
 	memoryNotFound        = "memory_not_found"
 	taskStatusField       = "task_status"

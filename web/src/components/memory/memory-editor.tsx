@@ -148,7 +148,6 @@ function Budget({ target, preview }: { target: Target; preview: Preview }) {
   if (target.action !== "publish" && target.action !== "edit") return null;
   const part = partitionFor(quota, target.action === "publish" ? target.kind : target.entry.kind)!;
   const chars = entryChars(values);
-  const total = part.used.chars + chars - entryChars(initialDraft(target));
   return (
     <div className="flex flex-col gap-1 text-sm tabular-nums">
       <QuotaMeter part={part} />
@@ -157,7 +156,7 @@ function Budget({ target, preview }: { target: Target; preview: Preview }) {
       </span>
       <span>
         {t("memory.after")} {formatInteger(part.used.count + (target.action === "publish" ? 1 : 0))}{" "}
-        {t("memory.count")} · {formatInteger(total)} {t("memory.chars")}
+        {t("memory.count")}
       </span>
     </div>
   );

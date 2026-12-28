@@ -1374,7 +1374,7 @@ export const MEMORY_DIAGNOSTIC_REASONS = [
 export interface MemoryDiagnostic {
   reason: (typeof MEMORY_DIAGNOSTIC_REASONS)[number];
   kind?: MemoryKind;
-  dimension?: "itemChars" | "count" | "totalChars";
+  dimension?: "itemChars" | "count";
   used?: number;
   delta?: number;
   limit?: number;
@@ -1412,7 +1412,6 @@ export type MemoryEntry = MemoryEntryMeta & MemoryText;
 
 interface MemoryUsage {
   count: number;
-  chars: number;
 }
 
 export interface MemoryPartition {

@@ -84,7 +84,6 @@
   "memory.chars": "文字",
   "memory.count": "件",
   "memory.itemChars": "1 件あたりの文字数",
-  "memory.totalChars": "合計文字数",
   "memory.limit": "上限",
   "memory.excess": "超過分",
   "memory.preview": "プレビュー",
