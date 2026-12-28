@@ -39,6 +39,9 @@ func TestMemoryReadCommands(t *testing.T) {
 			t.Error("wrong Key")
 		}
 		switch r.URL.Path {
+		case "/api/cli/v1/project/list":
+			// 连接在响应头之前断开，CLI 应报告请求失败且不得返回原始网络错误。
+			panic(http.ErrAbortHandler)
 		case "/api/cli/v1/memory/list":
 			if r.URL.Query().Get("project") != "中文 项目" || r.URL.Query().Get("status") != "active" {
 				t.Error(r.URL)
@@ -65,6 +68,7 @@ func TestMemoryReadCommands(t *testing.T) {
 	}{
 		{[]string{"memory", "list", "--kind", "task", "--status", "active", "--project", "中文 项目"}, "描述", false},
 		{[]string{"memory", "quota"}, "project_required", true},
+		{[]string{"project", "list"}, `{"reason":"request_failed"}`, true},
 		{[]string{"memory", "get", "m1", "--project", "demo", "--if-version", "1"}, "version_conflict", true},
 	} {
 		cmd := exec.CommandContext(t.Context(), binary, append(tc.args, "--json")...)

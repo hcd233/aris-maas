@@ -1,6 +1,9 @@
 import { readOAuthCallback, type OAuthCallback } from "./oauth";
+import { cleanAuthUrl } from "./motion/login-flow";
 
 const POPUP_KEY = "login.popup.v1";
+const RECEIVED = "received";
+const RECEIPT_TIMEOUT_MS = 3000;
 
 // 必须在点击事件中打开窗口。跳转前切断 opener，第三方页面不能操作原页面。
 export function openLoginPopup(title: string, onReturn: (callback: OAuthCallback | null) => void) {
@@ -51,8 +54,11 @@ export function openLoginPopup(title: string, onReturn: (callback: OAuthCallback
         if (popup.closed) return onReturn(null);
         const state = target.searchParams.get("state");
         if (!state || !channel) return onReturn({ kind: "invalid" });
-        channel.onmessage = ({ data }) => {
+        const receiver = channel;
+        receiver.onmessage = ({ data }) => {
           if (typeof data !== "string") return;
+          // onReturn 会关闭通道，先确认已接管回调（包括拒绝或无效参数）。
+          receiver.postMessage(RECEIVED);
           const callback = readOAuthCallback(data);
           if (callback.kind === "exchange" && callback.body.state !== state)
             return onReturn({ kind: "invalid" });
@@ -74,17 +80,41 @@ export function openLoginPopup(title: string, onReturn: (callback: OAuthCallback
 }
 
 // 仅子窗口保留随机通道名。两个回调入口都先交回一次性参数，令牌只在原页面兑换。
-export function returnToLoginPage() {
+export function returnToLoginPage(): Promise<boolean> | null {
+  let name: string | null;
   try {
-    const name = sessionStorage.getItem(POPUP_KEY);
-    if (!name) return false;
-    sessionStorage.removeItem(POPUP_KEY);
-    const channel = new BroadcastChannel(name);
-    channel.postMessage(location.search);
-    channel.close();
-    window.close();
-    return true;
+    name = sessionStorage.getItem(POPUP_KEY);
   } catch {
-    return false;
+    return null;
   }
+  if (!name) return null;
+
+  // postMessage 成功不代表原页还在。先清理地址，避免等待时刷新导致本地重复兑换。
+  const query = location.search;
+  let channel: BroadcastChannel;
+  try {
+    history.replaceState(history.state, "", cleanAuthUrl(location.pathname, query));
+    sessionStorage.removeItem(POPUP_KEY);
+    channel = new BroadcastChannel(name);
+  } catch {
+    return Promise.resolve(false);
+  }
+
+  return new Promise((resolve) => {
+    const finish = (received: boolean) => {
+      window.clearTimeout(timer);
+      channel.close();
+      if (received) window.close();
+      resolve(received);
+    };
+    const timer = window.setTimeout(() => finish(false), RECEIPT_TIMEOUT_MS);
+    channel.onmessage = ({ data }) => {
+      if (data === RECEIVED) finish(true);
+    };
+    try {
+      channel.postMessage(query);
+    } catch {
+      finish(false);
+    }
+  });
 }

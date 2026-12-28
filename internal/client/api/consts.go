@@ -64,14 +64,13 @@ const (
 	querySeparator         = "?"
 	contentTypeHeader      = "Content-Type"
 	jsonContentType        = "application/json"
-	memoryRequestFailed    = "memory request failed"
 	memoryHTTPError        = "http_error"
 	memoryInvalidResponse  = "invalid_response"
 	memoryUnauthorizedCode = 10001
 	memoryUnauthorized     = "unauthorized"
 	memoryDeniedCode       = 10002
 	memoryDenied           = "permission_denied"
-	memoryUnknownError     = "request_failed"
+	memoryRequestFailed    = "request_failed"
 	operationQuery         = "type"
 	projectQuery           = "project"
 	requestIDQuery         = "requestId"

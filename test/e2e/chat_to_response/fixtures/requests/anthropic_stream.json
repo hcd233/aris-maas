@@ -1,0 +1,6 @@
+{
+  "model": "c2r-alias",
+  "max_tokens": 64,
+  "messages": [{"role": "user", "content": "hi"}],
+  "stream": true
+}

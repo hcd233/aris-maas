@@ -113,16 +113,16 @@ func readAutostart(dir string) string {
 	return string(data)
 }
 
-// v1 是主线已签发的授权；v2 在相同的配置身份上增加随机世代，与状态文件的 ConfigID 分域。
+// 旧 v2 仅绑定源站，根路径的摘要保持兼容，非根路径须重新授权。
 func (s startup) grantDigest(generation string) string {
-	return s.configDigest(autostartVersion2+generation, strings.ToLower(s.origin))
+	return s.configDigest(autostartVersion2+generation, strings.ToLower(s.origin)+s.basePath)
 }
 
 // 普通监督启动不接受旧空标记。服务的工作目录和版本可以改变。
 func (s startup) matchesGrant(grant string) bool {
 	if digest, ok := strings.CutPrefix(grant, autostartVersion); ok {
 		want := s.configDigest(autostartVersion, strings.ToLower(s.origin))
-		return hmac.Equal([]byte(digest), []byte(want))
+		return s.basePath == emptyField && hmac.Equal([]byte(digest), []byte(want))
 	}
 	value, ok := strings.CutPrefix(grant, autostartVersion2)
 	if !ok {

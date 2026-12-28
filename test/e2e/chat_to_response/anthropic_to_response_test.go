@@ -4,12 +4,70 @@ import (
 	"bytes"
 	"io"
 	"net/http"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/bytedance/sonic"
 
 	"github.com/hcd233/aris-mass/internal/dto"
 )
+
+func TestAnthropicStreamMissingTerminal(t *testing.T) {
+	t.Parallel()
+	request, err := os.ReadFile("fixtures/requests/anthropic_stream.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		stream string
+	}{
+		{name: "chat", stream: `data: {"choices":[{"index":0,"delta":{"content":"Hello"}}]}` + "\n\n"},
+		{name: "responses", stream: "event: response.output_text.delta\n" + `data: {"item_id":"msg_1","delta":"Hello"}` + "\n\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t, tc.name == "chat", func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = io.WriteString(w, tc.stream)
+			})
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
+				f.baseURL+"/api/anthropic/v1/messages", bytes.NewReader(request))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Authorization", "Bearer "+testAPIKey)
+			req.Header.Set("X-Api-Key", testAPIKey)
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := f.client.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			data, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := string(data)
+			before, payload, ok := strings.Cut(body, "event: error\ndata: ")
+			if !ok || !strings.Contains(before, "Hello") || strings.Contains(body, "message_stop") {
+				t.Fatalf("unexpected stream: %s", body)
+			}
+			var frame dto.AnthropicErrorResponse
+			if err := sonic.UnmarshalString(payload, &frame); err != nil || frame.Type != "error" ||
+				frame.Error == nil || frame.Error.Type != "api_error" || !strings.Contains(frame.Error.Message, "incomplete") {
+				t.Fatalf("invalid Anthropic error frame: %s", payload)
+			}
+			f.submitter.mu.Lock()
+			defer f.submitter.mu.Unlock()
+			if len(f.submitter.storeTasks) != 0 || len(f.submitter.auditTasks) != 1 ||
+				f.submitter.auditTasks[0].UpstreamStatusCode == http.StatusOK {
+				t.Fatal("incomplete stream must only submit a failed audit")
+			}
+		})
+	}
+}
 
 const anthropicSSE = `event: response.output_text.delta
 data: {"item_id":"msg_1","delta":"Hello"}

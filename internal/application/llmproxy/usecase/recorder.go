@@ -117,16 +117,17 @@ func (u decisionTokenUsage) reportable() int64 {
 // responseStatus 仅在 Response API native 路径下设置，用于注入 HTTP 200 但
 // status=failed/incomplete 的 in-band 失败原因。
 type callOutcome struct {
-	model               *aggregate.Model
-	endpoint            string
-	upstreamProtocol    enum.ProtocolType
-	apiProtocol         enum.ProtocolType
-	firstTokenLatencyMs int64
-	streamDurationMs    int64
-	usage               tokenUsage
-	successStatus       bool
-	err                 error
-	responseStatus      *dto.OpenAICreateResponseRsp
+	model                 *aggregate.Model
+	endpoint              string
+	upstreamProtocol      enum.ProtocolType
+	apiProtocol           enum.ProtocolType
+	firstTokenLatencyMs   int64
+	streamDurationMs      int64
+	usage                 tokenUsage
+	successStatus         bool
+	downstreamWriteFailed bool
+	err                   error
+	responseStatus        *dto.OpenAICreateResponseRsp
 }
 
 // recordModelCall 立即上报每次上游尝试的 token 用量，回退时只提交终局审计。
@@ -174,7 +175,7 @@ func finishModelCall(ctx context.Context, submitter TaskSubmitter, task *dto.Mod
 		task.SetErrorFromResponseStatus(out.responseStatus)
 	}
 
-	PriceModelCall(task, out.model.Pricing())
+	priceModelCall(task, out.model.Pricing(), out.downstreamWriteFailed)
 
 	log := logger.WithCtx(ctx)
 	outcome, level := constant.LogOutcomeSuccess, zap.InfoLevel
@@ -231,9 +232,15 @@ func finishModelCall(ctx context.Context, submitter TaskSubmitter, task *dto.Mod
 //   - task：审计任务（token 计数已就位）
 //   - pricing：模型定价
 func PriceModelCall(task *dto.ModelCallAuditTask, pricing vo.Pricing) {
+	priceModelCall(task, pricing, false)
+}
+
+func priceModelCall(task *dto.ModelCallAuditTask, pricing vo.Pricing, downstreamWriteFailed bool) {
 	nativeChat := task.APIProtocol == enum.ProtocolOpenAIChatCompletion && task.UpstreamProtocol == enum.ProtocolOpenAIChatCompletion
 	hasUsage := task.InputTokens+task.OutputTokens+task.CacheReadInputTokens+task.CacheCreationInputTokens > 0
-	meteredDisconnect := nativeChat && hasUsage && task.UpstreamStatusCode == enum.CallStatusConnectionError
+	// 下游写失败仍保留用量估价，不能把它归类为上游连接错误。
+	disconnected := downstreamWriteFailed || task.UpstreamStatusCode == enum.CallStatusConnectionError
+	meteredDisconnect := nativeChat && hasUsage && disconnected
 	if !pricing.IsPriced() || (task.UpstreamStatusCode != http.StatusOK && !meteredDisconnect) {
 		return
 	}

@@ -48,6 +48,7 @@ func TestAgentRunner(t *testing.T) {
 		"事件确认不延长租约":        runnerDeadline,
 		"租约迟到或缺失不启动":       runnerInvalidLease,
 		"主配置消失不得回退旧文件":     runnerConfig,
+		"只改记忆密钥继续领取任务":     runnerMemoryKey,
 		"历史实际编码与游标作用域":     runnerHistory,
 		"连续退避时不改变领取参数":     runnerBackoff,
 		"配置变化只按原身份收尾":      runnerConfigDrain,
@@ -578,6 +579,23 @@ func runnerInvalidLease(t *testing.T) {
 	f.respond(&in, in.TaskID)
 	if len(f.starts) != 0 {
 		t.Fatal("无有效租约仍执行任务")
+	}
+}
+
+func runnerMemoryKey(t *testing.T) {
+	t.Helper()
+	f := newRunnerCase(t)
+	f.start(t)
+	<-f.polls
+	next := f.cfg
+	next.MemoryAPIKey = uuid.NewString()
+	if err := config.NewStore(f.paths).Save(t.Context(), next); err != nil {
+		t.Fatal(err)
+	}
+	task := f.task("codex")
+	f.respond(&task, task.TaskID)
+	if len(f.starts) != 1 || <-f.starts != task || len(f.polls) != 1 {
+		t.Fatal("更新记忆密钥后应继续执行任务并轮询")
 	}
 }
 

@@ -95,7 +95,7 @@ func (r *Runner) checkConfig(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if err != nil || source == emptyField || source != r.input.Source || cfg != r.input.Config {
+	if err != nil || source == emptyField || source != r.input.Source || !sameAgentIdentity(cfg, r.input.Config) {
 		r.configNotice.Do(func() {
 			r.input.Events.Record(LogEntry{Level: enum.AgentLogWarn, Event: enum.AgentLogConfigChanged})
 		})

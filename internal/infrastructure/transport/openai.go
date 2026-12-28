@@ -81,6 +81,9 @@ func (p *openAIProxy) ReadChatCompletionStream(ctx context.Context, stream io.Re
 		payload := strings.TrimSpace(data)
 		switch {
 		case field == constant.SSEEventField && payload == constant.SSEErrorEvent:
+			if readErr == nil {
+				agg.Add(&dto.OpenAIChatCompletionChunk{Usage: readChatErrorUsage(reader)})
+			}
 			return agg.Completion(), &model.UpstreamConnectionError{Cause: ierr.New(ierr.ErrProxyRequest, "upstream chat error event")}
 		case field == constant.SSEDataField && payload == constant.SSEDoneSignal:
 			// 标记本身即为终态，不能等上游关闭长连接。
@@ -105,6 +108,32 @@ func (p *openAIProxy) ReadChatCompletionStream(ctx context.Context, stream io.Re
 			return agg.Completion(), &model.UpstreamConnectionError{Cause: readErr}
 		}
 	}
+}
+
+type chatErrorFrame struct {
+	Usage *dto.OpenAICompletionUsage `json:"usage"`
+}
+
+// readChatErrorUsage 只合并当前错误事件的多行 data，避免读入下一事件或透出错误正文。
+func readChatErrorUsage(reader *bufio.Reader) *dto.OpenAICompletionUsage {
+	scanner := bufio.NewScanner(io.LimitReader(reader, constant.MaxUpstreamErrorBodyBytes))
+	scanner.Buffer(nil, int(constant.MaxUpstreamErrorBodyBytes))
+	var payload strings.Builder
+	for scanner.Scan() {
+		line := scanner.Text()
+		if line == "" {
+			break
+		}
+		if data, ok := strings.CutPrefix(line, constant.SSEDataField+":"); ok {
+			payload.WriteString(data)
+			payload.WriteByte('\n')
+		}
+	}
+	var frame chatErrorFrame
+	if scanner.Err() != nil || sonic.UnmarshalString(payload.String(), &frame) != nil {
+		return nil
+	}
+	return frame.Usage
 }
 
 // 部分兼容上游只发 finish_reason。等到 EOF 再核对所有选项，以保留后置 usage。

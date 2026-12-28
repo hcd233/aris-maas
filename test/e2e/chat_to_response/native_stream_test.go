@@ -27,6 +27,9 @@ func TestNativeChatStreamTermination(t *testing.T) {
 		{name: "error finish", body: delta + `data: {"choices":[{"index":0,"delta":{},"finish_reason":"error"}]}` + "\n\n" + done + "\n\n"},
 		{name: "missing index zero", body: `data: {"choices":[{"index":1,"delta":{"content":"hi"},"finish_reason":"stop"}]}` + "\n\n"},
 		{name: "event error", body: delta + "event: error\n\n" + done + "\n\n"},
+		{name: "event error with usage", body: delta + "event: error\r\n" +
+			`data: {"error":{"message":"private detail"},"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}` +
+			"\r\n\r\n" + done, failedUsage: true},
 		{name: "partial no usage", body: delta},
 		{name: "empty done", body: done + "\n\n"},
 		{name: "truncated", body: delta + usage + "\n\n", metered: true},
@@ -70,6 +73,9 @@ func TestNativeChatStreamTermination(t *testing.T) {
 			}
 			if tc.metered && !strings.Contains(body, `"total_tokens":15`) {
 				t.Error("missing usage frame")
+			}
+			if strings.Contains(body, "private detail") || (tc.failedUsage && strings.Contains(body, `"total_tokens":15`)) {
+				t.Errorf("upstream error payload leaked: %s", body)
 			}
 			f.capture.mu.Lock()
 			calls := f.capture.called

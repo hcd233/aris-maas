@@ -38,19 +38,20 @@ func (c *Client) memoryRequest(ctx context.Context, method, path string, q url.V
 	}
 	transport := *c.http
 	transport.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	rsp, err := transport.Do(req)
-	if err != nil {
-		return ierr.New(ierr.ErrInternal, memoryRequestFailed)
-	}
-	defer func() {
-		if closeErr := rsp.Body.Close(); closeErr != nil && err == nil {
-			err = ierr.ErrInternal
-		}
-	}()
-	trace := responseTraceID(rsp.Header)
+	var trace string
 	failure := func(reason string) error {
 		return &MemoryError{MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: reason}, TraceID: trace}
 	}
+	rsp, err := transport.Do(req)
+	if err != nil {
+		return failure(memoryRequestFailed)
+	}
+	trace = responseTraceID(rsp.Header)
+	defer func() {
+		if closeErr := rsp.Body.Close(); closeErr != nil && err == nil {
+			err = failure(memoryRequestFailed)
+		}
+	}()
 	if rsp.StatusCode < http.StatusOK || rsp.StatusCode >= http.StatusMultipleChoices {
 		return failure(memoryHTTPError)
 	}
@@ -69,7 +70,7 @@ func (c *Client) memoryRequest(ctx context.Context, method, path string, q url.V
 		case memoryDeniedCode:
 			return failure(memoryDenied)
 		}
-		return failure(memoryUnknownError)
+		return failure(memoryRequestFailed)
 	}
 	return nil
 }

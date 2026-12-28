@@ -463,7 +463,7 @@ _Avoid_: agent message, execution event, agent update
 `aris agent start` 在连接前告知服务器地址、账号可见范围、本机工具权限及后台持续运行的影响。仅完成注册并保存状态后确认连接，重复启动显示已有实例。`aris agent status` 以守护锁和启动批次判断已停止、注册中或运行中；连接、清单同步、工具扫描与最近任务异常是相互独立的状态。正在重连不等于进程已停止，最近清单同步时间不代表所有工具都已恢复。`aris agent stop` 只请求停止原批次，未运行时也成功，等待超时不报成功。它不同于普通 `aris status` 的客户端检查和服务端 Agent Runtime。
 
 **本机 Agent 开机自启与自愈（Local Agent Autostart）**
-`aris agent start` 会写入私有、带版本的 `~/.aris/agent/autostart` 授权标记，绑定规范化服务地址、配置来源、凭据身份及授权世代，不保存明文密钥。已有绑定配置的 v1 标记在持锁核实后迁移。改用另一份配置或更换凭据须重新授权。普通自启拒绝旧空标记；不能证明原进程同身份交接时，须显式执行 `aris agent start`。该命令会幂等安装用户级服务（macOS `~/Library/LaunchAgents/top.lvlvko.aris.agent.plist`、Linux `~/.config/systemd/user/aris-agent.service`），并尽力立即激活；激活不可用时降级为原后台模式并告警。服务以 `ARIS_AGENT_FOREGROUND=1 aris agent start` 前台运行守护进程，服务单元携带经过过滤的绝对 PATH 目录，不含密钥。意外退出、注册网络失败与崩溃由 OS 监督者按节流重启；显式停止、认证失败、配置变更、设备或配置异常以退出码 0 结束，不触发重启循环。`aris agent stop` 删除 `autostart` 标记并写停止标志，跨重启保持停止直到再次 `start`。Linux 未登录时自启需用户自行执行 `loginctl enable-linger "$USER"`。
+`aris agent start` 会写入私有、带版本的 `~/.aris/agent/autostart` 授权标记，绑定服务基址（含区分大小写的路径）、配置来源、Agent 凭据及授权世代，不保存明文密钥。仅绑定源站的旧授权只适用于根路径，符合条件的 v1 标记在持锁核实后迁移。改用另一份配置、切换服务基址或更换 Agent 凭据须重新授权。单独更新记忆密钥不会中断 Agent。普通自启拒绝旧空标记；不能证明原进程同身份交接时，须显式执行 `aris agent start`。该命令会幂等安装用户级服务（macOS `~/Library/LaunchAgents/top.lvlvko.aris.agent.plist`、Linux `~/.config/systemd/user/aris-agent.service`），并尽力立即激活；激活不可用时降级为原后台模式并告警。服务以 `ARIS_AGENT_FOREGROUND=1 aris agent start` 前台运行守护进程，服务单元携带经过过滤的绝对 PATH 目录，不含密钥。意外退出、注册网络失败与崩溃由 OS 监督者按节流重启；显式停止、认证失败、配置变更、设备或配置异常以退出码 0 结束，不触发重启循环。`aris agent stop` 删除 `autostart` 标记并写停止标志，跨重启保持停止直到再次 `start`。Linux 未登录时自启需用户自行执行 `loginctl enable-linger "$USER"`。
 
 **本机 Agent 换版与重启（Local Agent Restart）**
 

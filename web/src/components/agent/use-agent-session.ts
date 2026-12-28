@@ -350,6 +350,20 @@ export function createAgentSession(userId: number) {
   }
 
   function resolvePending(task: AgentTaskSummary, input?: PendingInput) {
+    if (
+      input?.action === "create" &&
+      task.taskId !== view.selection.taskId &&
+      !task.sessionId &&
+      task.state === "failed" &&
+      task.reason === "target_changed" &&
+      task.lastSeq === 1
+    ) {
+      // 切走后没有会话可供回放。只迁回临时行的现稿，保留等回执时的改写或清空。
+      const submitted = { ...input, sessionId: null };
+      drafts.select({ ...submitted, taskId: null }, submitted);
+      generationOrigins.delete(generationKey(input));
+      return;
+    }
     if (input && "text" in input) acceptGeneration(input, task.sessionId);
     if (task.state === "succeeded") confirmCreation(task);
     observeCreation(task);

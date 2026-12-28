@@ -36,21 +36,21 @@ func WriteAnthropicMessageStop(sink port.EventSink) error {
 //   - protocol：客户端侧 API 协议（决定错误帧形态）
 func WriteUpstreamSSEError(ctx context.Context, sink port.EventSink, err error, protocol enum.ProtocolKind) {
 	log := logger.WithCtx(ctx)
+	writeFrame := func(openAIData, anthropicData string) error {
+		if protocol == enum.ProtocolKindAnthropic {
+			return sink.WriteEvent(enum.AnthropicSSEEventTypeError, []byte(anthropicData))
+		}
+		return sink.WriteEvent("", []byte(openAIData))
+	}
 	if errors.Is(err, context.Canceled) {
 		log.Warn("[WriteUpstreamSSEError] Upstream canceled by drain or client disconnect", logger.ErrorFields(err)...)
-		var writeErr error
-		if protocol == enum.ProtocolKindAnthropic {
-			writeErr = sink.WriteEvent(enum.AnthropicSSEEventTypeError, []byte(constant.SSEAnthropicShuttingDownData))
-		} else {
-			writeErr = sink.WriteEvent("", []byte(constant.SSEOpenAIShuttingDownData))
-		}
-		if writeErr != nil {
+		if writeErr := writeFrame(constant.SSEOpenAIShuttingDownData, constant.SSEAnthropicShuttingDownData); writeErr != nil {
 			log.Debug("[WriteUpstreamSSEError] Failed to write shutting down frame", logger.ErrorFields(writeErr)...)
 		}
 		return
 	}
-	if protocol == enum.ProtocolKindOpenAI && errors.Is(err, io.ErrUnexpectedEOF) {
-		if writeErr := sink.WriteEvent("", []byte(constant.SSEOpenAIIncompleteData)); writeErr != nil {
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		if writeErr := writeFrame(constant.SSEOpenAIIncompleteData, constant.SSEAnthropicIncompleteData); writeErr != nil {
 			log.Debug("[WriteUpstreamSSEError] Failed to write incomplete frame", logger.ErrorFields(writeErr)...)
 		}
 		return
@@ -58,7 +58,7 @@ func WriteUpstreamSSEError(ctx context.Context, sink port.EventSink, err error, 
 	var upstreamErr *model.UpstreamError
 	if !errors.As(err, &upstreamErr) {
 		log.Error("[WriteUpstreamSSEError] Non-upstream error in SSE stream", logger.ErrorFields(err)...)
-		if writeErr := sink.WriteEvent("", []byte(constant.SSEOpenAIInternalErrorData)); writeErr != nil {
+		if writeErr := writeFrame(constant.SSEOpenAIInternalErrorData, constant.SSEAnthropicInternalErrorData); writeErr != nil {
 			log.Debug("[WriteUpstreamSSEError] Failed to write internal error frame", logger.ErrorFields(writeErr)...)
 		}
 		return

@@ -52,3 +52,35 @@ func TestChatCompatibilityRequiresAllFinishes(t *testing.T) {
 		}
 	}
 }
+
+func TestChatErrorEventOnlyMergesSameEventUsage(t *testing.T) {
+	t.Parallel()
+	const payload = `data: {"choices":[{"index":0,"delta":{"content":"secret"}}],"usage":{"prompt_tokens":7}}`
+	const multiline = "event:error\r\n" + `data: {"error":{"message":"secret"},` + "\r\n" +
+		`data:"usage":{"prompt_tokens":7}}` + "\r\n\r\n"
+	for _, tc := range []struct {
+		name, body string
+		hasUsage   bool
+	}{
+		{name: "empty event", body: "event: error\n\n" + payload},
+		{name: "empty at eof", body: "event:error"},
+		{name: "usage at eof", body: "event:error\n:comment\n" + payload, hasUsage: true},
+		{name: "multiline data", body: multiline + payload, hasUsage: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			proxy := transport.NewOpenAIProxy(inflight.NewTracker(), transport.NewEndpointGuard(nil))
+			stream := io.NopCloser(strings.NewReader(tc.body))
+			c, err := proxy.ReadChatCompletionStream(t.Context(), stream, func(*dto.OpenAIChatCompletionChunk) error {
+				t.Error("forwarded error payload")
+				return nil
+			})
+			if err == nil || strings.Contains(err.Error(), "secret") || len(c.Choices) != 0 {
+				t.Fatalf("error event returned choices=%v err=%v", c.Choices, err)
+			}
+			if (c.Usage != nil) != tc.hasUsage || c.Usage != nil && c.Usage.PromptTokens != 7 {
+				t.Fatalf("unexpected usage: %+v", c.Usage)
+			}
+		})
+	}
+}

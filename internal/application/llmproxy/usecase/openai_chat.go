@@ -223,6 +223,7 @@ type openAIChatNativeStream struct {
 
 func (s *openAIChatNativeStream) Read(ctx context.Context, sink port.EventSink) error {
 	toolCallIDs := make(map[int]string)
+	var writeErr error
 	completion, err := s.u.openAIProxy.ReadChatCompletionStream(ctx, s.stream, func(chunk *dto.OpenAIChatCompletionChunk) error {
 		if proxyutil.HasNonEmptyDelta(chunk) {
 			s.timer.markFirstToken()
@@ -234,18 +235,19 @@ func (s *openAIChatNativeStream) Read(ctx context.Context, sink port.EventSink) 
 			logger.WithCtx(ctx).Error("[OpenAIUseCase] Failed to marshal chunk", logger.ErrorFields(marshalErr)...)
 			return marshalErr
 		}
-		return sink.WriteEvent("", chunkData)
+		writeErr = sink.WriteEvent("", chunkData)
+		return writeErr
 	})
 	s.timer.finish()
 	if err == nil && (completion == nil || len(completion.Choices) < max(1, lo.FromPtr(s.req.Body.N))) {
 		err = &model.UpstreamConnectionError{Cause: io.ErrUnexpectedEOF}
 	}
 	if err == nil {
-		if writeErr := sink.WriteEvent("", []byte(constant.SSEDoneSignal)); writeErr != nil {
+		if writeErr = sink.WriteEvent("", []byte(constant.SSEDoneSignal)); writeErr != nil {
 			err = writeErr
 			logger.WithCtx(ctx).Debug("[OpenAIUseCase] Failed to write SSE done signal", logger.ErrorFields(writeErr)...)
 		}
-	} else {
+	} else if writeErr == nil {
 		proxyutil.WriteUpstreamSSEError(ctx, sink, err, enum.ProtocolKindOpenAI)
 	}
 
@@ -256,14 +258,15 @@ func (s *openAIChatNativeStream) Read(ctx context.Context, sink port.EventSink) 
 		usage = completion.Usage
 	}
 	recordModelCall(s.ctx, s.u.taskSubmitter, s.u.tokenMetrics, callOutcome{
-		model:               s.m,
-		endpoint:            s.ep.Name(),
-		upstreamProtocol:    enum.ProtocolOpenAIChatCompletion,
-		apiProtocol:         enum.ProtocolOpenAIChatCompletion,
-		firstTokenLatencyMs: s.timer.firstLatencyMs,
-		streamDurationMs:    s.timer.durationMs,
-		usage:               openAITokenUsage{usage},
-		err:                 err,
+		model:                 s.m,
+		endpoint:              s.ep.Name(),
+		upstreamProtocol:      enum.ProtocolOpenAIChatCompletion,
+		apiProtocol:           enum.ProtocolOpenAIChatCompletion,
+		firstTokenLatencyMs:   s.timer.firstLatencyMs,
+		streamDurationMs:      s.timer.durationMs,
+		usage:                 openAITokenUsage{usage},
+		downstreamWriteFailed: writeErr != nil,
+		err:                   err,
 	})
 	return err
 }

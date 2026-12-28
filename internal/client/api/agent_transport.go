@@ -59,16 +59,22 @@ func NewAgentClient(host, key string, device [agentDeviceBytes]byte) (*AgentClie
 
 // AgentOrigin 与出站请求共用配置校验，供启动提示显示，不返回路径或凭据。
 func AgentOrigin(host, key string) (*url.URL, error) {
+	origin, _, err := AgentEndpoint(host, key)
+	return origin, err
+}
+
+// AgentEndpoint 分别返回可展示的源站和授权使用的基址路径。尾斜杠与 New 一致，路径保留大小写和转义。
+func AgentEndpoint(host, key string) (*url.URL, string, error) {
 	host = strings.TrimSpace(host)
-	u, err := url.Parse(host)
+	u, err := url.Parse(strings.TrimRight(host, pathSeparator))
 	if err != nil || strings.ContainsAny(host, agentURLSuffixes) || !validAgentHost(u) {
-		return nil, ierr.New(ierr.ErrValidation, i18n.Text(invalidAgentOriginEN, invalidAgentOriginZH))
+		return nil, emptyField, ierr.New(ierr.ErrValidation, i18n.Text(invalidAgentOriginEN, invalidAgentOriginZH))
 	}
 	if strings.TrimSpace(key) == emptyField || strings.IndexFunc(key, unicode.IsControl) >= firstByteIndex {
-		return nil, ierr.New(ierr.ErrValidation, i18n.Text(invalidAgentKeyEN, invalidAgentKeyZH))
+		return nil, emptyField, ierr.New(ierr.ErrValidation, i18n.Text(invalidAgentKeyEN, invalidAgentKeyZH))
 	}
 
-	return &url.URL{Scheme: u.Scheme, Host: u.Host}, nil
+	return &url.URL{Scheme: u.Scheme, Host: u.Host}, u.EscapedPath(), nil
 }
 
 func validAgentHost(u *url.URL) bool {

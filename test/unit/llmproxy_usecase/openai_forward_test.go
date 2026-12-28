@@ -72,14 +72,16 @@ func (p *mockOpenAIProxy) OpenChatCompletionStream(_ context.Context, _ vo.Upstr
 func (p *mockOpenAIProxy) ReadChatCompletionStream(_ context.Context, _ io.ReadCloser, onChunk func(*dto.OpenAIChatCompletionChunk) error) (*dto.OpenAIChatCompletion, error) {
 	p.readChatStreamCalled = true
 	chunk := &dto.OpenAIChatCompletionChunk{
-		ID: "chatcmpl-test",
+		ID:    "chatcmpl-test",
+		Usage: &dto.OpenAICompletionUsage{PromptTokens: 1, CompletionTokens: 1, TotalTokens: 2},
 		Choices: []*dto.OpenAIChatCompletionChunkChoice{{
 			Index: 0,
 			Delta: &dto.OpenAIChatCompletionChunkDelta{Content: lo.ToPtr("ok")},
 		}},
 	}
+	var err error
 	if onChunk != nil {
-		_ = onChunk(chunk)
+		err = onChunk(chunk)
 	}
 	return &dto.OpenAIChatCompletion{
 		ID: "chatcmpl-test",
@@ -87,8 +89,8 @@ func (p *mockOpenAIProxy) ReadChatCompletionStream(_ context.Context, _ io.ReadC
 			Message:      &dto.OpenAIChatCompletionMessageParam{Role: enum.RoleAssistant, Content: &dto.OpenAIMessageContent{Text: "ok"}},
 			FinishReason: enum.FinishReasonStop,
 		}},
-		Usage: &dto.OpenAICompletionUsage{PromptTokens: 1, CompletionTokens: 1, TotalTokens: 2},
-	}, nil
+		Usage: chunk.Usage,
+	}, err
 }
 
 func (p *mockOpenAIProxy) ForwardCreateResponse(ctx context.Context, _ vo.UpstreamEndpoint, _ []byte) ([]byte, error) {
@@ -271,6 +273,58 @@ func TestOpenAICreateChatCompletion_NativeStream(t *testing.T) {
 	}
 	if proxy.readChatStreamCalled {
 		t.Fatal("ReadChatCompletionStream must not be called until adapter invokes Stream.Read")
+	}
+}
+
+type failingChatSink struct{ failDone bool }
+
+func (s failingChatSink) WriteEvent(_ string, data []byte) error {
+	if (string(data) == "[DONE]") == s.failDone {
+		return io.ErrClosedPipe
+	}
+	return nil
+}
+
+func TestNativeChatWriteFailureKeepsCost(t *testing.T) {
+	t.Parallel()
+	pricing, err := vo.NewPricing(enum.CurrencyUSD, []vo.PricingRule{{InputMicro: 1_000_000, OutputMicro: 2_000_000}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range []string{"chunk", "done"} {
+		t.Run(stage, func(t *testing.T) {
+			t.Parallel()
+			m := buildTestModel()
+			m.UpdatePricing(pricing)
+			resolver := &mockResolver{resolveEndpoint: buildTestEndpoint(), resolveModel: m}
+			tasks := &captureTaskSubmitter{}
+			uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, &mockOpenAIProxy{}, nil, tasks, nil, nil, nil, nil)
+			result, err := uc.CreateChatCompletion(t.Context(), &dto.OpenAIChatCompletionRequest{Body: &dto.OpenAIChatCompletionReq{
+				Model: "test-alias", Stream: lo.ToPtr(true),
+				Messages: []*dto.OpenAIChatCompletionMessageParam{{Role: enum.RoleUser, Content: &dto.OpenAIMessageContent{Text: "hi"}}},
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			stream, err := result.(*port.StreamResult).Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stream.Close()
+			if err := stream.Read(t.Context(), failingChatSink{failDone: stage == "done"}); !errors.Is(err, io.ErrClosedPipe) {
+				t.Fatalf("write error = %v", err)
+			}
+			if len(tasks.storeTasks) != 0 || len(tasks.auditTasks) != 1 {
+				t.Fatalf("stores=%d audits=%d", len(tasks.storeTasks), len(tasks.auditTasks))
+			}
+			a := tasks.auditTasks[0]
+			if a.UpstreamStatusCode != enum.CallStatusUnknownError || a.ErrorMessage == "" {
+				t.Errorf("downstream failure status=%d error=%q", a.UpstreamStatusCode, a.ErrorMessage)
+			}
+			if a.InputTokens != 1 || a.OutputTokens != 1 || a.CostMicro == nil || *a.CostMicro != 3 {
+				t.Errorf("lost usage or cost: %+v", a)
+			}
+		})
 	}
 }
 

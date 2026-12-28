@@ -732,6 +732,18 @@ test("登录面板与进度交接", async (t) => {
     await page.waitForURL("**/web/dashboard/");
   });
 
+  await t.test("原登录页刷新后小窗提示重试且不兑换授权码", async (t) => {
+    const { page, child, writes } = await openAuthorization(t, "github");
+    await page.reload({ waitUntil: "networkidle" });
+    await child.getByRole("link").click({ noWaitAfter: true });
+    await child.getByText("无法联系原登录页，请重新登录。").waitFor({ timeout: 6500 });
+    assert.equal(new URL(child.url()).search, "");
+    assert.deepEqual(writes, []);
+    await child.getByRole("link", { name: "返回登录" }).click();
+    await child.getByRole("button", { name: /GitHub/ }).waitFor();
+    await child.close();
+  });
+
   await t.test("隔离窗口返回后深色滑轨可见", async (t) => {
     const { page, child, writes } = await openAuthorization(
       t,
@@ -743,6 +755,7 @@ test("登录面板与进度交接", async (t) => {
     await page.waitForTimeout(750); // 让原页观察到隔离后失效的窗口引用
     await child.getByRole("link").click({ noWaitAfter: true });
     await page.getByRole("slider").waitFor({ timeout: 3500 });
+    if (!child.isClosed()) await child.waitForEvent("close", { timeout: 3500 });
     assert.deepEqual(writes, ["oauth2/callback"]);
     const bed = page.locator('[data-glass-slide="bed"]');
     assert.ok(

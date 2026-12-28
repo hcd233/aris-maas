@@ -88,8 +88,15 @@ export function useLoginCompletion() {
   useEffect(() => {
     if (started.current || callback.kind === "none") return;
     started.current = true;
+    const receipt = returnToLoginPage();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 挂载后一次性处理回调
-    if (!returnToLoginPage()) completeOAuth(callback);
+    if (!receipt) return completeOAuth(callback);
+    setPhase("processing");
+    void receipt.then((received) => {
+      if (received) return;
+      setErrorKey("callback.popup_unavailable");
+      setPhase("failed");
+    });
   }, [callback, completeOAuth]);
 
   // 跨标签复核保留原用户以恢复草稿，只有已确认的身份才能交给滑块。

@@ -463,6 +463,49 @@ describe("恢复与选模的跨刷新边界", () => {
     );
   });
 
+  it.each([
+    ["target_changed", 1, undefined, "原稿"],
+    ["target_changed", 1, "另写", "另写"],
+    ["target_changed", 1, "", ""],
+    ["target_changed", 2, undefined, ""],
+    ["interrupted", 1, undefined, ""],
+  ] as const)(
+    "新建等回执时切到另一目录，后台核实 %s 第 %i 帧后只迁回未执行任务的当前草稿 %s",
+    async (reason, lastSeq, edit, expected) => {
+      const fresh = { ...directory, sessionId: null, taskId: null };
+      const next = { ...fresh, workspaceId: "w2" };
+      const create = buildTask(fresh, { action: "create", text: "原稿" }, "r1", choice);
+      const late = Promise.withResolvers<AgentTaskSummary>();
+      net.page.mockResolvedValue({
+        ...withModels,
+        workspaces: [...catalog.workspaces, { workspaceId: "w2", path: "/other", available: true }],
+      });
+      net.post.mockReturnValueOnce(late.promise);
+      net.get.mockResolvedValue({ ...summary(create), state: "failed", reason, lastSeq });
+      const { view } = open(fresh);
+      await tick();
+      view().setDraft("原稿");
+      view().setModelChoice(choice);
+      const sent = expect(view().submit(create)).rejects.toMatchObject({ name: "AbortError" });
+      if (edit !== undefined) view().setDraft(edit);
+      view().select(next);
+      view().setDraft("另一目录");
+      await tick();
+      expect(snapshot()).toEqual(next);
+      expect(view()).toMatchObject({ selection: next, draft: "另一目录" });
+      late.resolve(summary(create));
+      await sent;
+
+      view().select(fresh);
+      await tick();
+      expect(view()).toMatchObject({ selection: fresh, draft: expected });
+      if (expected) expect(view().modelChoice).toEqual(choice);
+      expect(view().recoverDraft).toBeUndefined();
+      expect(net.post).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify([...net.storage])).not.toMatch(/原稿|另写|另一目录|modelKey/);
+    },
+  );
+
   it.each(["改写并重选", "清空", "只改正文", "只重选", "无提交来源", "未另写"])(
     "从同目录新建返回未绑定的旧任务，首帧拒绝后保留最新草稿和设置：%s",
     async (mode) => {

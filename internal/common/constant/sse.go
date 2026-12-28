@@ -29,7 +29,9 @@ const (
 	SSEOpenAIShuttingDownData  = `{"error":{"message":"server is restarting, please retry","type":"server_error","code":"server_shutting_down"}}`
 	// SSEAnthropicShuttingDownData Anthropic error 帧 data：overloaded_error 语义
 	// 提示客户端服务发布中可重试（与 OpenAI 版 server_shutting_down 对应）。
-	SSEAnthropicShuttingDownData = `{"type":"error","error":{"type":"overloaded_error","message":"server is restarting, please retry"}}`
+	SSEAnthropicShuttingDownData  = `{"type":"error","error":{"type":"overloaded_error","message":"server is restarting, please retry"}}`
+	SSEAnthropicIncompleteData    = `{"type":"error","error":{"type":"api_error","message":"incomplete upstream stream"}}`
+	SSEAnthropicInternalErrorData = `{"type":"error","error":{"type":"api_error","message":"internal server error"}}`
 
 	SSEProviderOpenAI    = "openai"
 	SSEProviderAnthropic = "anthropic"

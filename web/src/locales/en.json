@@ -880,6 +880,7 @@
   "models.upstream_model": "Upstream Model",
   "models.upstream_model_placeholder": "e.g. gpt-4o-2024-08-06",
   "models.click_to_copy": "Click to copy",
+  "callback.popup_unavailable": "Could not reach the original sign-in page. Please sign in again.",
   "callback.invalid_state": "Invalid OAuth state parameter",
   "lang.ja": "日本語",
   "cron.trigger": "Run now",

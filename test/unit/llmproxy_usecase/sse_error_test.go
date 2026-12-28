@@ -2,13 +2,32 @@ package llmproxy_usecase
 
 import (
 	"context"
+	"io"
 	"testing"
+
+	"github.com/bytedance/sonic"
 
 	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/model"
+	"github.com/hcd233/aris-mass/internal/dto"
 )
+
+func TestWriteUpstreamSSEErrorAnthropicReadFailure(t *testing.T) {
+	t.Parallel()
+	sink := &captureSink{}
+	err := &model.UpstreamConnectionError{Cause: io.ErrClosedPipe}
+	proxyutil.WriteUpstreamSSEError(t.Context(), sink, err, enum.ProtocolKindAnthropic)
+	if len(sink.events) != 1 || sink.events[0].event != "error" {
+		t.Fatalf("expected one Anthropic error event, got %v", sink.events)
+	}
+	var frame dto.AnthropicErrorResponse
+	if err := sonic.Unmarshal(sink.events[0].data, &frame); err != nil || frame.Type != "error" ||
+		frame.Error == nil || frame.Error.Type != "api_error" || frame.Error.Message == "" {
+		t.Fatalf("invalid Anthropic error: %s", sink.events[0].data)
+	}
+}
 
 // TestWriteUpstreamSSEError_CanceledWritesShuttingDownFrame 验证优雅退出
 // soft deadline 广播导致的 context.Canceled 会写出 server_shutting_down 帧，

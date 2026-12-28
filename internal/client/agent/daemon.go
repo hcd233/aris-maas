@@ -34,17 +34,18 @@ import (
 )
 
 type startup struct {
-	paths   config.Paths
-	cfg     config.Config
-	source  string
-	cwd     string
-	start   os.FileInfo
-	binary  string
-	image   os.FileInfo
-	dirID   string
-	version string
-	name    string
-	origin  string
+	paths    config.Paths
+	cfg      config.Config
+	source   string
+	cwd      string
+	start    os.FileInfo
+	binary   string
+	image    os.FileInfo
+	dirID    string
+	version  string
+	name     string
+	origin   string
+	basePath string
 }
 
 func startError() error {
@@ -78,7 +79,7 @@ func newStartup(ctx context.Context, cwd, version string) (startup, error) {
 	if err != nil || source == emptyField || cfg.Host == emptyField || cfg.APIKey == emptyField {
 		return startup{}, ierr.New(ierr.ErrValidation, i18n.Text(initRequiredEN, initRequiredZH))
 	}
-	origin, err := api.AgentOrigin(cfg.Host, cfg.APIKey)
+	origin, basePath, err := api.AgentEndpoint(cfg.Host, cfg.APIKey)
 	if err != nil {
 		return startup{}, ierr.New(ierr.ErrValidation, i18n.Text(invalidOriginEN, invalidOriginZH))
 	}
@@ -87,7 +88,8 @@ func newStartup(ctx context.Context, cwd, version string) (startup, error) {
 		return startup{}, startError()
 	}
 	in := startup{
-		paths: paths, cfg: cfg, source: source, cwd: cwd, version: version, name: name, origin: origin.String(),
+		paths: paths, cfg: cfg, source: source, cwd: cwd, version: version, name: name,
+		origin: origin.String(), basePath: basePath,
 		start: start, dirID: fmt.Sprintf(directoryIDFormat, stat.Dev, stat.Ino),
 	}
 	// Linux 替换在运行的文件后 /proc/self/exe 可能已指向删除的 inode，提前保存真实路径。
@@ -264,7 +266,11 @@ func (s startup) await(ctx context.Context, ready, confirm *os.File, pid int) (S
 
 func (s startup) sameConfig(ctx context.Context) bool {
 	cfg, source, err := config.LoadWithSource(ctx, s.paths)
-	return err == nil && source == s.source && cfg == s.cfg
+	return err == nil && source == s.source && sameAgentIdentity(cfg, s.cfg)
+}
+
+func sameAgentIdentity(a, b config.Config) bool {
+	return a.Host == b.Host && a.APIKey == b.APIKey
 }
 
 func (s startup) waitRegistered(ctx context.Context) (Status, error) {

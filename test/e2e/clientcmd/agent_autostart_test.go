@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
+
+	"github.com/hcd233/aris-mass/internal/client/config"
 )
 
 const (
@@ -227,6 +229,8 @@ func TestAgentAutostart(t *testing.T) {
 		}
 		c.save(t, other.URL, daemonTestKey)
 		check("host")
+		c.save(t, c.server.URL+"/tenant", daemonTestKey)
+		check("base path")
 		c.save(t, c.server.URL, "new-key")
 		check("key")
 		c.save(t, c.server.URL, daemonTestKey)
@@ -255,31 +259,92 @@ func TestAgentAutostart(t *testing.T) {
 		testSystemdLinks(t, binary)
 	}
 
-	t.Run("主线v1授权只允许原配置并拒绝额外字节", func(t *testing.T) {
+	t.Run("自启授权绑定区分大小写的基址路径", func(t *testing.T) {
+		t.Parallel()
+		const prefix = "/private-Team%2Fa"
+		var requests atomic.Int32
+		c := newAgentWithTransport(t, binary, func(_ http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				if r.URL.EscapedPath() != prefix+"/api/cli/v1/agent/register" {
+					t.Errorf("请求使用未授权的路径 %s", r.URL.EscapedPath())
+				}
+				w.WriteHeader(http.StatusUnauthorized)
+			})
+		})
+		c.save(t, c.server.URL+prefix+"//", daemonTestKey)
+		enableTestAutostart(t, c)
+		for _, path := range []string{"", "/private-Other", "/private-team%2Fa", "/private-Team/a", prefix} {
+			c.save(t, c.server.URL+path, daemonTestKey)
+			if err := c.foregroundCommand(t.Context(), "agent", "start").Run(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := requests.Load(); got != 1 {
+			t.Fatalf("仅等价基址允许注册，实际请求 %d 次", got)
+		}
+		assertAgentText(t, c.run(t, "start", false), c.server.URL)
+	})
+
+	t.Run("调度期间只更新记忆密钥仍能确认连接", func(t *testing.T) {
+		t.Parallel()
+		c := newAgentCLI(t, binary)
+		start := requestAgentService(t, c)
+		store := config.NewStore(config.Paths{Root: filepath.Dir(c.dir)})
+		cfg := config.Config{Host: c.server.URL, APIKey: daemonTestKey, MemoryAPIKey: "private-memory-key"}
+		if err := store.Save(t.Context(), cfg); err != nil {
+			t.Fatal(err)
+		}
+		c.registerGate <- struct{}{}
+		cmd := c.foregroundCommand(t.Context(), testAgentCommand, testStartCommand)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = cmd.Wait() }()
+		defer c.run(t, "stop", true)
+		if err := start.Wait(); err != nil {
+			t.Fatal("更新记忆密钥后未能确认原启动请求", err)
+		}
+		waitAgent(t, func() bool { return c.polls.Load() > 0 })
+		if c.registered.Load() != 1 || c.offline.Load() != 0 {
+			t.Fatal("更新记忆密钥导致重复注册或下线")
+		}
+	})
+
+	t.Run("主线v1与旧v2授权只允许原配置根路径并拒绝额外字节", func(t *testing.T) {
 		t.Parallel()
 		c := newAgentCLI(t, binary)
 		if err := os.Mkdir(c.dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		const version = "autostart-v1:"
-		mac := hmac.New(sha256.New, []byte(daemonTestKey))
-		mac.Write([]byte(version + "\x00" + filepath.Join(c.home, ".aris", "config.json") + "\x00" + c.server.URL))
-		grant := version + hex.EncodeToString(mac.Sum(nil))
+		const v1 = "autostart-v1:"
+		const v2 = "autostart-v2:" + daemonTestTask
+		digest := func(scope string) string {
+			mac := hmac.New(sha256.New, []byte(daemonTestKey))
+			mac.Write([]byte(scope + "\x00" + filepath.Join(c.home, ".aris", "config.json") + "\x00" + c.server.URL))
+			return hex.EncodeToString(mac.Sum(nil))
+		}
+		grant := v1 + digest(v1)
+		legacyV2 := v2 + "\x00" + digest(v2)
 		c.reject.Store(true) // 只记录是否真的发起注册，不让监督进程持续运行。
 		for _, tc := range []struct {
-			marker, key string
-			want        int32
+			marker, key, path string
+			want              int32
 		}{
-			{grant + "x", daemonTestKey, 0},
-			{grant, "private-other-key", 0},
-			{grant, daemonTestKey, 1},
+			{grant + "x", daemonTestKey, "/", 0},
+			{grant, "private-other-key", "/", 0},
+			{grant, daemonTestKey, "/tenant", 0},
+			{legacyV2, daemonTestKey, "/tenant", 0},
+			{legacyV2, daemonTestKey, "/", 1},
+			{grant, daemonTestKey, "/", 1},
 		} {
-			c.save(t, c.server.URL+"/", tc.key)
+			c.save(t, c.server.URL+tc.path, tc.key)
 			if err := os.WriteFile(filepath.Join(c.dir, "autostart"), []byte(tc.marker), 0o600); err != nil {
 				t.Fatal(err)
 			}
+			c.registered.Store(0)
 			if err := c.foregroundCommand(t.Context(), "agent", "start").Run(); err != nil || c.registered.Load() != tc.want {
-				t.Fatalf("v1 授权注册次数=%d，期望=%d，错误=%v", c.registered.Load(), tc.want, err)
+				t.Fatalf("旧授权注册次数=%d，期望=%d，错误=%v", c.registered.Load(), tc.want, err)
 			}
 			if tc.want == 0 {
 				if _, err := os.Lstat(filepath.Join(c.dir, "daemon.lock")); !os.IsNotExist(err) {
