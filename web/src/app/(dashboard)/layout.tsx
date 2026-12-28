@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { useI18n, useT, type Locale } from "@/lib/i18n";
@@ -10,6 +18,7 @@ import type { ResolvedNavItem } from "@/lib/nav";
 import { PermissionGuard } from "@/components/permission-guard";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { useMoonshotGlass } from "@/components/glass/use-moonshot-glass";
 import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
@@ -18,6 +27,7 @@ import {
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
@@ -36,7 +46,7 @@ import { NavIndicator } from "@/components/motion/nav-indicator";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { NavCommandPalette, useShortcutLabel } from "@/components/nav-command-palette";
 import {
-  Ellipsis,
+  ChevronDown,
   Pin,
   User,
   ChevronsUpDown,
@@ -53,27 +63,91 @@ import {
 import { TruncatedText } from "@/components/truncated-text";
 import { cn } from "@/lib/utils";
 
-function SidebarNav({
-  nav,
-  onMore,
-}: {
-  nav: ReturnType<typeof useSidebarNav>;
-  onMore: () => void;
-}) {
+function NavSearchButton({ onSearch }: { onSearch: () => void }) {
+  const { state, isMobile, setOpenMobile } = useSidebar();
+  const collapsed = state === "collapsed" && !isMobile;
+  const t = useT();
+  const label = t("nav.search.trigger");
+  const shortcut = useShortcutLabel();
+  const glass = useMoonshotGlass(!collapsed);
+  return (
+    <div className="shrink-0 px-2 pt-3">
+      <TooltipProvider>
+        <SidebarMenuButton
+          type="button"
+          aria-label={label}
+          aria-haspopup="dialog"
+          tooltip={`${label} · ${shortcut}`}
+          onClick={() => {
+            if (isMobile) setOpenMobile(false);
+            onSearch();
+          }}
+          data-glass-host={glass ? "" : undefined}
+          className={cn(
+            "relative cursor-pointer text-sidebar-foreground/75 hover:text-sidebar-foreground",
+            !collapsed &&
+              "h-9 gap-2.5 overflow-visible rounded-xl border border-sidebar-border bg-sidebar-accent/40 px-2.5 any-pointer-coarse:h-11 data-glass-host:rounded-full",
+          )}
+        >
+          {glass && <glass.GlassLayer material="tinted" swell={false} />}
+          <Search aria-hidden="true" className="relative" />
+          {!collapsed && <span className="relative min-w-0 flex-1 text-left">{label}</span>}
+          {!collapsed && !isMobile && (
+            <kbd className="relative rounded border border-sidebar-border px-1.5 font-mono text-[11px] leading-5">
+              {shortcut}
+            </kbd>
+          )}
+        </SidebarMenuButton>
+      </TooltipProvider>
+    </div>
+  );
+}
+
+function SidebarNav({ nav }: { nav: ReturnType<typeof useSidebarNav> }) {
   const { state, isMobile, setOpenMobile, openMobile } = useSidebar();
   const collapsed = state === "collapsed" && !isMobile;
   const t = useT();
-  const shortcut = useShortcutLabel();
-  const { fixed, shortcuts, active, pinned } = nav;
-  const inMore = active && !fixed.includes(active) && !shortcuts.includes(active);
-  const more = inMore ? `${t("nav.more")} · ${t(active.labelKey)}` : t("nav.more");
-  const layoutKey = [active?.href, collapsed, ...shortcuts.map((item) => item.href)].join(":");
+  const [expanded, setExpanded] = useState(false);
+  const moreId = useId();
+  const { fixed, shortcuts, active, pinned, groups, onPin } = nav;
+  const remaining = groups
+    .flatMap((group) => group.items)
+    .filter((item) => !item.fixed && !item.locked && !shortcuts.includes(item));
+  const inMore = !expanded && active && remaining.includes(active);
+  const more = expanded
+    ? t("collapsible.show_less")
+    : inMore
+      ? `${t("nav.more")} · ${t(active.labelKey)}`
+      : t("nav.more");
+  const layoutKey = [active?.href, collapsed, expanded, ...shortcuts.map((item) => item.href)].join(
+    ":",
+  );
   const navRef = useRef<HTMLElement>(null);
+  const remainingRef = useRef<HTMLUListElement>(null);
+  const keyboardPin = useRef<string | null>(null);
+
+  // 固定可能让页面移到另一组，原按钮会卸载；键盘焦点跟随新按钮或回到「更多」。
+  useLayoutEffect(() => {
+    const href = keyboardPin.current;
+    if (!href) return;
+    keyboardPin.current = null;
+    const nav = navRef.current;
+    const target =
+      nav?.querySelector<HTMLElement>(`[data-pin-href="${href}"]`) ??
+      nav?.querySelector<HTMLElement>("[data-nav-item][aria-expanded]");
+    target?.focus();
+  }, [pinned]);
+
   useEffect(() => {
     navRef.current
       ?.querySelector<HTMLElement>("[data-nav-item][data-active]")
       ?.scrollIntoView({ block: "nearest" });
-  }, [layoutKey, openMobile]);
+  }, [active?.href, collapsed, openMobile]);
+
+  // 矮屏上「更多」可能正好在底边。展开时露出第一项，不把用户拉回顶部的当前页。
+  useEffect(() => {
+    if (expanded) remainingRef.current?.firstElementChild?.scrollIntoView({ block: "nearest" });
+  }, [expanded]);
 
   const rowClass =
     "h-9 gap-2.5 rounded-md px-2.5 text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:font-medium data-active:text-sidebar-foreground any-pointer-coarse:h-11";
@@ -81,6 +155,8 @@ function SidebarNav({
     const label = t(item.labelKey);
     const Icon = item.icon;
     const current = item === active;
+    const isPinned = pinned.includes(item.href);
+    const pinLabel = t(isPinned ? "nav.unpin" : "nav.pin");
     const title = item.locked ? `${label} · ${t("nav.demo_locked")}` : label;
     return (
       <SidebarMenuItem key={item.href}>
@@ -122,16 +198,32 @@ function SidebarNav({
               <TruncatedText className="min-w-0 flex-1" side="right">
                 {label}
               </TruncatedText>
-              {item.locked ? (
-                <Lock aria-hidden="true" />
-              ) : (
-                pinned.includes(item.href) && (
-                  <Pin aria-hidden="true" className="text-sidebar-foreground/60" />
-                )
-              )}
+              {item.locked && <Lock aria-hidden="true" />}
             </>
           )}
         </SidebarMenuButton>
+        {!collapsed && onPin && !item.fixed && !item.locked && (
+          <TooltipRoot>
+            <SidebarMenuAction
+              render={<TooltipTrigger />}
+              type="button"
+              showOnHover={!isPinned}
+              aria-label={`${pinLabel} · ${label}`}
+              data-pin-href={item.href}
+              onClick={(event) => {
+                if (event.detail === 0) keyboardPin.current = item.href;
+                onPin(item.href);
+              }}
+              className="top-1! size-7 cursor-pointer text-sidebar-foreground/65 after:-inset-1 any-pointer-coarse:size-9 any-pointer-coarse:opacity-100"
+            >
+              <Pin
+                aria-hidden="true"
+                className={isPinned ? "fill-current text-sidebar-primary" : undefined}
+              />
+            </SidebarMenuAction>
+            <TooltipContent side="right">{pinLabel}</TooltipContent>
+          </TooltipRoot>
+        )}
       </SidebarMenuItem>
     );
   }
@@ -144,40 +236,42 @@ function SidebarNav({
         <Separator className="my-3 bg-sidebar-border/70" />
         <SidebarMenu className="nav-items gap-1">
           {shortcuts.map(renderItem)}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              variant="nav"
-              type="button"
-              data-nav-item=""
-              isActive={!!inMore}
-              aria-label={more}
-              aria-haspopup="dialog"
-              tooltip={`${more} · ${shortcut}`}
-              className={rowClass}
-              onClick={() => {
-                if (isMobile) setOpenMobile(false);
-                onMore();
-              }}
-            >
-              <Ellipsis
-                aria-hidden="true"
-                className={inMore ? "text-sidebar-primary" : "text-sidebar-foreground/60"}
-              />
-              {!collapsed && (
-                <>
+          {remaining.length > 0 && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                variant="nav"
+                type="button"
+                data-nav-item=""
+                isActive={!!inMore}
+                aria-label={more}
+                aria-expanded={expanded}
+                aria-controls={expanded ? moreId : undefined}
+                tooltip={more}
+                className={rowClass}
+                onClick={() => setExpanded(!expanded)}
+              >
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn(
+                    "transition-transform motion-reduce:transition-none",
+                    expanded && "rotate-180",
+                    inMore ? "text-sidebar-primary" : "text-sidebar-foreground/60",
+                  )}
+                />
+                {!collapsed && (
                   <TruncatedText className="min-w-0 flex-1" side="right">
                     {more}
                   </TruncatedText>
-                  {!inMore && !isMobile && (
-                    <kbd className="rounded border border-sidebar-border px-1.5 font-mono text-[11px] leading-5 text-sidebar-foreground/75">
-                      {shortcut}
-                    </kbd>
-                  )}
-                </>
-              )}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+                )}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
         </SidebarMenu>
+        {expanded && remaining.length > 0 && (
+          <SidebarMenu ref={remainingRef} id={moreId} className="nav-items mt-1 gap-1">
+            {remaining.map(renderItem)}
+          </SidebarMenu>
+        )}
       </nav>
     </TooltipProvider>
   );
@@ -482,8 +576,9 @@ function DashboardShell({ children }: { children: ReactNode }) {
             </TooltipProvider>
           )}
         </SidebarHeader>
+        <NavSearchButton onSearch={() => setPaletteOpen(true)} />
         <SidebarContent className="overflow-y-auto! py-3">
-          <SidebarNav nav={nav} onMore={() => setPaletteOpen(true)} />
+          <SidebarNav nav={nav} />
         </SidebarContent>
         <SidebarFooter className="border-t border-sidebar-border/60 p-2">
           <UserBar collapsed={collapsed && !isMobile} />

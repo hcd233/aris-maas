@@ -19,6 +19,21 @@ beforeEach(() => {
   stubLocalStorage();
 });
 
+it("从旧版迁移已有固定项后，旧标签页的两项回写不会截断新设置", async () => {
+  const old = ["/shares/", "/harness/"];
+  localStorage.setItem("sidebar-nav.v1.7", JSON.stringify({ slots: old, pinned: old }));
+  const nav = await renderHook(useSidebarNav);
+  expect(nav.current.pinned).toEqual(old);
+  const pages = [...old, "/upstream/", "/agent/connections/", "/apikeys/", "/dataset/"];
+  for (const href of pages.slice(2)) await act(() => nav.current.onPin?.(href));
+  expect(nav.current.pinned).toEqual(pages);
+
+  localStorage.setItem("sidebar-nav.v1.7", JSON.stringify({ slots: old, pinned: ["/harness/"] }));
+  await act(() => nav.current.onPin?.("/monitor/"));
+  expect(nav.current.pinned).toEqual([...pages, "/monitor/"]);
+  expect(nav.current.shortcuts.map((item) => item.href)).toEqual([...pages, "/monitor/"]);
+});
+
 it("首次打开后存储写满，继续固定也不丢失本次已固定的页面", async () => {
   const nav = await renderHook(useSidebarNav);
   localStorage.setItem = () => {

@@ -58,7 +58,16 @@ export interface NavGroup {
 
 const UPSTREAM_PATH = "/upstream/";
 const CONNECTIONS_PATH = "/agent/connections/";
-export const DEFAULT_SHORTCUTS = [UPSTREAM_PATH, CONNECTIONS_PATH];
+const API_KEYS_PATH = "/apikeys/";
+const PLAYGROUND_PATH = "/playground/";
+const DATASET_PATH = "/dataset/";
+export const DEFAULT_SHORTCUTS = [
+  UPSTREAM_PATH,
+  CONNECTIONS_PATH,
+  API_KEYS_PATH,
+  PLAYGROUND_PATH,
+  DATASET_PATH,
+];
 
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -93,7 +102,7 @@ export const NAV_GROUPS: NavGroup[] = [
         fixed: true,
         demoModule: "audit",
       },
-      { labelKey: "nav.dataset", href: "/dataset/", icon: Database },
+      { labelKey: "nav.dataset", href: DATASET_PATH, icon: Database },
     ],
   },
   {
@@ -108,7 +117,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: "gateway",
     labelKey: "nav.group.gateway",
     items: [
-      { labelKey: "nav.api_keys", href: "/apikeys/", icon: Key },
+      { labelKey: "nav.api_keys", href: API_KEYS_PATH, icon: Key },
       { labelKey: "nav.upstream", href: UPSTREAM_PATH, icon: Layers, demoModule: "upstream" },
       {
         labelKey: "nav.trigger",
@@ -118,7 +127,7 @@ export const NAV_GROUPS: NavGroup[] = [
         demoModule: "trigger",
       },
       { labelKey: "nav.harness", href: "/harness/", icon: Bot },
-      { labelKey: "nav.playground", href: "/playground/", icon: Play },
+      { labelKey: "nav.playground", href: PLAYGROUND_PATH, icon: Play },
     ],
   },
   {

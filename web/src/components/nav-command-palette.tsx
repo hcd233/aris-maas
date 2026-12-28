@@ -8,6 +8,7 @@ import type { useSidebarNav } from "@/hooks/use-sidebar-nav";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useI18n } from "@/lib/i18n";
 import { matchesNavQuery } from "@/lib/nav";
+import { formatInteger } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
@@ -33,7 +34,7 @@ export function useShortcutLabel(): string {
   return isMac ? "⌘K" : "Ctrl K";
 }
 
-/** 「更多」和快捷键共享同一个目录。固定模式与跳转模式分开，选项内不嵌套按钮。 */
+/** 侧栏搜索和快捷键共享同一个目录。固定模式与跳转模式分开，选项内不嵌套按钮。 */
 export function NavCommandPalette({
   nav,
   open,
@@ -74,8 +75,7 @@ function PaletteBody({
 }) {
   const { t, locale } = useI18n();
   const [editing, setEditing] = useState(false);
-  const { groups, pinned, onPin, shortcuts } = nav;
-  const full = pinned.length >= shortcuts.length;
+  const { groups, pinned, onPin } = nav;
   const options = useMemo<PaletteGroup[]>(
     () =>
       groups.flatMap((group) => {
@@ -129,7 +129,7 @@ function PaletteBody({
         </div>
         {editing && (
           <p role="status" className="px-3 pb-2 text-xs text-muted-foreground">
-            {t(full ? "nav.pin_full" : "nav.pin_hint")} · {pinned.length}/{shortcuts.length}
+            {t("nav.pin_hint").replace("{count}", formatInteger(pinned.length))}
           </p>
         )}
       </div>
@@ -153,13 +153,12 @@ function PaletteBody({
                     <Autocomplete.Item
                       key={item.href}
                       value={item}
-                      disabled={editing && full && !isPinned}
                       onClick={() => (editing ? onPin?.(item.href) : go(item.href))}
-                      className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-sm outline-none select-none data-disabled:cursor-not-allowed data-disabled:text-muted-foreground data-highlighted:bg-accent data-highlighted:text-accent-foreground any-pointer-coarse:min-h-11"
+                      className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground any-pointer-coarse:min-h-11"
                     >
                       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <span className="min-w-0 flex-1">{item.label}</span>
-                      {editing && (isPinned || !full) && (
+                      {editing && (
                         <span className="flex shrink-0 items-center gap-1 text-xs">
                           {isPinned && <Pin className="size-3.5" aria-hidden="true" />}
                           {t(isPinned ? "nav.pinned" : "nav.pin")}

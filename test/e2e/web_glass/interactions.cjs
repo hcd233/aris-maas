@@ -235,46 +235,77 @@ test("精简侧栏", async (t) => {
     "模型调用审计",
     "上游服务",
     "智能体连接",
+    "API 密钥",
+    "调试台",
+    "训练数据",
     "更多",
   ];
 
-  await t.test("六行直达、搜索、更多高亮及固定状态跨刷新保留", async (t) => {
+  await t.test("更多在侧栏内展开和收起，搜索独立置顶，窄栏也能原地展开", async (t) => {
     const { page: p } = await open(t, browser, "sessions/", {
       reducedMotion: "reduce",
     });
+    const more = p.getByRole("button", { name: "更多", exact: true });
+    await more.press("Enter");
+    assert.equal(await p.getByRole("dialog").count(), 0);
+    assert.equal(await p.getByRole("combobox", { name: "搜索页面" }).count(), 0);
+    assert.equal(await p.locator("nav [aria-expanded=true]").count(), 1);
+    assert.equal(await p.locator('nav a[href="/web/cron/"]').count(), 1);
+    assert.match(p.url(), /\/web\/sessions\//);
+    const links = await p.locator("nav a").evaluateAll((els) => els.map((el) => el.href));
+    assert.equal(new Set(links).size, links.length);
+    await p.setViewportSize({ width: 1280, height: 540 });
+    const search = p.getByRole("button", { name: "搜索页面", exact: true });
+    const y = (await search.boundingBox()).y;
+    await p.locator("nav a").last().scrollIntoViewIfNeeded();
+    assert.ok(await p.locator('[data-sidebar="content"]').evaluate((el) => el.scrollTop > 0));
+    assert.equal((await search.boundingBox()).y, y);
+    await p.getByRole("button", { name: "收起", exact: true }).click();
+    assert.deepEqual(await labels(p), defaults);
+    await search.click();
+    const query = p.getByRole("combobox", { name: "搜索页面" });
+    await query.fill("定时任务");
+    await query.press("Enter");
+    await p.waitForURL(/\/web\/cron\//);
+    await p.getByRole("button", { name: "更多 · 定时任务" }).click();
+    assert.equal(await p.locator('nav [data-active][aria-current="page"]').innerText(), "定时任务");
+    await p.getByRole("button", { name: "收起", exact: true }).click();
+    await p.keyboard.press("Control+b");
+    await p.locator('[data-state="collapsed"][data-collapsible="icon"]').waitFor();
+    await p.getByRole("button", { name: "更多 · 定时任务" }).click();
+    await p.getByRole("link", { name: "定时任务", exact: true }).waitFor();
+    assert.equal(await p.getByRole("dialog").count(), 0);
+    await search.click();
+    await query.waitFor();
+  });
+
+  await t.test("侧栏固定第六项不触发导航，刷新后保留，取消后回到五项", async (t) => {
+    const { page: p } = await open(t, browser, "sessions/", { reducedMotion: "reduce" });
+    assert.deepEqual(await labels(p), defaults);
+    const pin = (name) => p.getByRole("button", { name: `固定 · ${name}`, exact: true });
+    for (const name of defaults.slice(3, -1)) await pin(name).press("Enter");
+    await p.getByRole("button", { name: "更多", exact: true }).click();
+    await pin("定时任务").press("Space");
+    const focused = () => p.evaluate(() => document.activeElement.getAttribute("aria-label"));
+    assert.equal(await focused(), "取消固定 · 定时任务");
+    assert.match(p.url(), /\/web\/sessions\//);
+    await p.getByRole("button", { name: "收起", exact: true }).click();
+    const six = [...defaults.slice(0, -1), "定时任务", "更多"];
+    assert.deepEqual(await labels(p), six);
+    await p.reload({ waitUntil: "networkidle" });
+    assert.deepEqual(await labels(p), six);
+    await p.getByRole("button", { name: "取消固定 · 定时任务" }).press("Enter");
+    assert.equal(await focused(), "更多");
     assert.deepEqual(await labels(p), defaults);
     await p.keyboard.press("Control+k");
-    const search = p.getByRole("combobox");
-    await search.fill("定时任务");
-    await search.press("Enter");
-    await p.waitForURL(/\/web\/cron\//);
-    const more = p.locator("nav button[data-nav-item][data-active]");
-    await more.waitFor();
-    assert.match(await more.innerText(), /定时任务/);
-    await more.click();
-    await p.getByRole("button", { name: "管理常用" }).click();
-    await p.getByRole("option", { name: /定时任务/ }).click();
-    await p.getByRole("button", { name: "完成" }).click();
-    await p.keyboard.press("Escape");
-    await p.reload({ waitUntil: "networkidle" });
-    assert.deepEqual(await labels(p), [
-      ...defaults.slice(0, 4),
-      "定时任务",
-      "更多",
-    ]);
-    await p.getByRole("button", { name: "更多", exact: true }).click();
     await p.getByRole("button", { name: "管理常用" }).click();
     const job = p.getByRole("option", { name: /定时任务/ });
+    await job.click();
     assert.match(await job.innerText(), /已固定/);
     await job.click();
     assert.doesNotMatch(await job.innerText(), /已固定/);
     await p.keyboard.press("Escape");
-    await p.keyboard.press("Control+b");
-    await p
-      .locator('[data-state="collapsed"][data-collapsible="icon"]')
-      .waitFor();
-    assert.equal(await rows(p).count(), 6);
-    assert.equal(await rows(p).last().getAttribute("aria-label"), "更多");
+    assert.deepEqual(await labels(p), defaults);
   });
 
   await t.test("按自然日学习，刷新不计数；切换账号不沿用旧常用位", async (t) => {
@@ -309,22 +340,22 @@ test("精简侧栏", async (t) => {
     await load();
     await setDay(3);
     await load();
-    assert.equal((await labels(p))[4], "智能体连接");
+    assert.equal((await labels(p))[7], "训练数据");
     await jump("会话记录", "sessions");
     await jump("定时任务", "cron");
-    assert.equal((await labels(p))[4], "智能体连接");
+    assert.equal((await labels(p))[7], "训练数据");
     await setDay(4);
     await load();
-    assert.equal((await labels(p))[4], "定时任务");
+    assert.equal((await labels(p))[7], "定时任务");
     id = 2;
     await load();
-    assert.equal((await labels(p))[4], "智能体连接");
+    assert.equal((await labels(p))[7], "训练数据");
     id = 1;
     await load();
-    assert.equal((await labels(p))[4], "定时任务");
+    assert.equal((await labels(p))[7], "定时任务");
   });
 
-  await t.test("320px 下搜索与固定两个常用位不挤出面板", async (t) => {
+  await t.test("320px 下管理常用可超过五个，面板没有横向溢出", async (t) => {
     const { page: p } = await open(t, browser, "sessions/", {
       touch: true, reducedMotion: "reduce",
     });
@@ -335,14 +366,18 @@ test("精简侧栏", async (t) => {
     await p.getByRole("combobox").waitFor();
     assert.ok(await fits());
     await p.getByRole("button", { name: "管理常用" }).tap();
-    for (const name of [/API 密钥/, /定时任务/]) {
-      await p.getByRole("option", { name }).tap();
+    for (const name of [/上游服务/, /智能体连接/, /API 密钥/, /调试台/, /训练数据/, /定时任务/]) {
+      const item = p.getByRole("option", { name });
+      await item.tap();
+      assert.match(await item.innerText(), /已固定/);
     }
-    await panel.getByText("2/2").waitFor();
     assert.ok(await fits());
-    assert.equal(await p.getByRole("option", { name: /上游服务/ }).isDisabled(), true);
-    await p.getByRole("option", { name: /API 密钥/ }).tap();
-    assert.equal(await p.getByRole("option", { name: /上游服务/ }).isEnabled(), true);
+    assert.equal(await p.getByRole("option", { name: /分享记录/ }).isEnabled(), true);
+    await p.getByRole("button", { name: "完成" }).tap();
+    await p.keyboard.press("Escape");
+    await p.locator("header button").first().tap();
+    await p.getByRole("button", { name: "取消固定 · 定时任务" }).tap();
+    assert.deepEqual(await labels(p), defaults);
   });
 
   await t.test("移动端更多只列可访问页面，跳转后收起抽屉", async (t) => {
@@ -359,9 +394,13 @@ test("精简侧栏", async (t) => {
     await rows(p).last().waitFor();
     assert.deepEqual(await labels(p), defaults);
     await rows(p).last().tap();
-    await p.getByRole("option", { name: "个人中心" }).waitFor();
-    assert.equal(await p.getByRole("option", { name: "用户管理" }).count(), 0);
-    await p.getByRole("option", { name: "个人中心" }).tap();
+    const drawer = p.getByRole("dialog", { name: "Sidebar" });
+    await drawer.getByRole("link", { name: "个人中心" }).waitFor();
+    assert.equal(await p.getByRole("combobox", { name: "搜索页面" }).count(), 0);
+    assert.equal(await drawer.getByRole("link", { name: "用户管理" }).count(), 0);
+    await drawer.getByRole("button", { name: "固定 · 分享记录" }).tap();
+    await drawer.getByRole("button", { name: "取消固定 · 分享记录" }).waitFor();
+    await drawer.getByRole("link", { name: "个人中心" }).tap();
     await p.waitForURL(/\/web\/profile\//);
     await p.getByRole("dialog").waitFor({ state: "hidden" });
     assert.equal(
@@ -387,7 +426,8 @@ test("精简侧栏", async (t) => {
         },
       });
       assert.equal(await p.locator("nav a[data-nav-item]").count(), 1);
-      await rows(p).last().click();
+      assert.equal(await p.locator('nav [data-sidebar="menu-action"]').count(), 0);
+      await p.getByRole("button", { name: "搜索页面", exact: true }).click();
       await p.getByRole("option", { name: "会话记录" }).waitFor();
       assert.equal(await p.getByRole("option").count(), 1);
       assert.equal(
@@ -397,7 +437,7 @@ test("精简侧栏", async (t) => {
       assert.equal(
         await p.evaluate(() =>
           Object.keys(localStorage).some((k) =>
-            k.startsWith("sidebar-nav.v1."),
+            k.startsWith("sidebar-nav."),
           ),
         ),
         false,
@@ -1084,6 +1124,8 @@ test("Harness 与审计页签", async (t) => {
     });
     await page.getByText("所选时间内没有可评测的会话").waitFor();
     await page.getByRole("button", { name: "更多 · Harness" }).click();
+    await page.getByRole("link", { name: "Harness", exact: true }).waitFor();
+    await page.getByRole("button", { name: "搜索页面", exact: true }).click();
     await page.getByRole("option", { name: "Harness", exact: true }).waitFor();
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "hidden" });

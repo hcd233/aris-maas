@@ -42,13 +42,20 @@ export function readSidebar(raw: string | null, eligible: string[], today: numbe
   const choices = [...new Set([...DEFAULT_SHORTCUTS, ...eligible])].filter((href) =>
     eligible.includes(href),
   );
-  const slots = DEFAULT_SHORTCUTS.map((_, i) => {
-    const href = Array.isArray(saved.slots) && saved.slots[i];
-    return href && eligible.includes(href) && saved.slots?.indexOf(href) === i ? href : "";
-  });
-  slots.forEach((href, i) => {
-    if (!href) slots[i] = choices.find((choice) => !slots.includes(choice)) ?? "";
-  });
+  const cached = Array.isArray(saved.slots) ? saved.slots : [];
+  const pinned = [...new Set(cached)].filter(
+    (href) => eligible.includes(href) && Array.isArray(saved.pinned) && saved.pinned.includes(href),
+  );
+  // 超出常用位时只保留手动固定项；普通缓存保留原位置（含旧版两个常用位）。
+  const slots =
+    cached.length > DEFAULT_SHORTCUTS.length
+      ? [...pinned]
+      : cached.map((href, i) =>
+          eligible.includes(href) && cached.indexOf(href) === i ? href : "",
+        );
+  for (let i = 0; i < DEFAULT_SHORTCUTS.length; i++) {
+    if (!slots[i]) slots[i] = choices.find((href) => !slots.includes(href)) ?? "";
+  }
   const days: SidebarState["days"] = {};
   for (const href of eligible) {
     const entries = saved.days?.[href];
@@ -58,9 +65,7 @@ export function readSidebar(raw: string | null, eligible: string[], today: numbe
   }
   return {
     slots: slots.filter(Boolean),
-    pinned: slots.filter(
-      (href) => href && Array.isArray(saved.pinned) && saved.pinned.includes(href),
-    ),
+    pinned,
     days,
     checked: saved.checked === today ? today : -1,
     lastSwap:
@@ -102,13 +107,20 @@ export function recordVisit(state: SidebarState, href: string, day: number): Sid
 
 export function togglePin(state: SidebarState, href: string, day: number): SidebarState {
   if (state.pinned.includes(href)) {
-    return { ...state, pinned: state.pinned.filter((pin) => pin !== href) };
+    return {
+      ...state,
+      slots:
+        state.slots.length > DEFAULT_SHORTCUTS.length
+          ? state.slots.filter((slot) => slot !== href)
+          : state.slots,
+      pinned: state.pinned.filter((pin) => pin !== href),
+    };
   }
   const slots = [...state.slots];
   if (!slots.includes(href)) {
     const index = weakest(state, day);
-    if (index < 0) return state;
-    slots[index] = href;
+    if (index < 0) slots.push(href);
+    else slots[index] = href;
   }
   return { ...state, slots, pinned: [...state.pinned, href] };
 }

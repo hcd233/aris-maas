@@ -42,7 +42,7 @@ export function useSidebarNav() {
   const pathname = usePathname();
   const admin = isAdmin();
   const demo = isDemo();
-  const key = user && !demo ? `sidebar-nav.v1.${user.id}` : null;
+  const key = user && !demo ? `sidebar-nav.v2.${user.id}` : null;
   const groups = useMemo(
     () =>
       resolveNavGroups(NAV_GROUPS, {
@@ -54,9 +54,11 @@ export function useSidebarNav() {
   );
   const items = groups.flatMap((group) => group.items);
   const eligible = items.filter((item) => !item.fixed && !item.locked).map((item) => item.href);
-  const [state, setState] = useState(() =>
-    openSidebar(key ? read(key) : null, eligible, localDay()),
-  );
+  const [state, setState] = useState(() => {
+    // 旧标签页写回时只保留两个位置。首次迁移后只读写新键，避免截断手动固定项。
+    const raw = key && user ? (read(key) ?? read(`sidebar-nav.v1.${user.id}`)) : null;
+    return openSidebar(raw, eligible, localDay());
+  });
   const slots = key ? state.slots : DEFAULT_SHORTCUTS;
   // Demo 目录将锁定项后置，侧栏仍按原始顺序展示。
   const fixed = fixedHrefs.flatMap((href) => items.filter((item) => item.href === href));

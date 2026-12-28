@@ -24,7 +24,7 @@
   - **Dashboard 与 Monitor 分工**：`dashboard/` 只放业务指标（用量、费用、成功率、缓存命中、模型/Top 排行）；`monitor/` 只放后台运维指标（QPS、5xx 错误率、P95、状态码构成、CPU/内存/协程/线程、SSE 连接、实例在线）。新增指标先按这条线归页，token 吞吐、费用这类业务量不要放进 Monitor。
   - Monitor 与 Dashboard 同构：`app/(dashboard)/monitor/page.tsx` 只做编排，数据层 `components/monitor/use-runtime-metrics.ts`，6 张 KPI `monitor-kpi-row.tsx`，图表 `monitor-chart.tsx`（`line` 逐 pod 对比 / `area` 总量 / `stack` 构成），面板外壳复用 `components/dashboard/panel.tsx`；时序合并、状态码归类、pod 名缩写等纯逻辑在 `src/lib/monitor.ts`（`monitor.test.ts` 守护）。传给 `MonitorChart` 的 `format` / `axisFormat` 必须是模块级函数或 `useCallback`。
   - **页面标题与主体宽度统一**：标题一律经 `components/page-header.tsx`（`PageHeader`，自带布局的页头如 dashboard / monitor 直接用 `PAGE_TITLE_CLASS`），不要手写 `<h1>` 字号；主体宽度由 `(dashboard)/layout.tsx` 统一为 `max-w-[1600px]`。
-- 导航与 ⌘K：侧栏和页面跳转面板（`src/components/nav-command-palette.tsx`，Dialog + Base UI `Autocomplete inline`）共用 `src/lib/nav.ts` 的 `NAV_GROUPS`；新增页面只改这里，`resolveNavGroups` 统一做按身份裁剪与 demo 锁定（面板不列出被锁模块）。`fixed` 页面按目录顺序固定在侧栏顶部；`useSidebarNav` 提供按账号隔离的两个常用位，规则见 `web/CONTEXT.md`。折叠后仍保持同一组入口。侧栏「更多」、移动端顶栏图标、`⌘K` / `Ctrl+K` 共用 `DashboardShell` 的 `paletteOpen`；分组仅在面板显示。
+- 导航与 ⌘K：侧栏和页面跳转面板（`src/components/nav-command-palette.tsx`，Dialog + Base UI `Autocomplete inline`）共用 `src/lib/nav.ts` 的 `NAV_GROUPS`；新增页面只改这里，`resolveNavGroups` 统一做按身份裁剪与 demo 锁定（面板不列出被锁模块）。`fixed` 页面按目录顺序固定在侧栏顶部；`useSidebarNav` 提供按账号隔离的五个常用位，手动固定可超过五个，规则见 `web/CONTEXT.md`。折叠后仍保持同一组入口。「更多」只在侧栏内展开其余可访问页面，不能触发搜索。侧栏置顶搜索框、移动端顶栏搜索图标、`⌘K` / `Ctrl+K` 共用 `DashboardShell` 的 `paletteOpen`；分组仅在面板显示。
 - 主题/语言切换：唯一实现是 `src/components/preference-controls.tsx`（`tone="page" | "sidebar"`），门户、登录、回调、分享、仪表盘侧栏（含折叠态）都挂它，不要再单独拼 `LanguageSwitcher` + `ThemeSwitcher`。
 - `src/app/share/`：会话分享只读页面（公开访问）。
 - `src/components/ui/`：shadcn 生成的基础组件，遵循其约定，禁止手改命名/导出方式。

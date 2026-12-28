@@ -8,7 +8,7 @@ const eligible = (admin = true) =>
     .filter((item) => !item.fixed && !item.locked)
     .map((item) => item.href);
 const today = 100;
-const defaults = ["/upstream/", "/agent/connections/"];
+const defaults = ["/upstream/", "/agent/connections/", "/apikeys/", "/playground/", "/dataset/"];
 function open(data: object = {}, day = today, admin = true) {
   return openSidebar(JSON.stringify(data), eligible(admin), day);
 }
@@ -49,35 +49,79 @@ describe("侧栏常用位", () => {
     const twice = recordVisit(once, "/monitor/", 101);
     expect(twice.slots).toEqual(defaults);
     expect(open(twice, 101).slots).toEqual(defaults);
-    expect(open(twice, 102).slots).toEqual(["/upstream/", "/monitor/"]);
+    expect(open(twice, 102).slots).toEqual([...defaults.slice(0, 4), "/monitor/"]);
   });
 
   it("过去 1–7 天权重 2，8–14 天权重 1，领先 1 分不换，领先 2 分原位替换", () => {
-    const base = { "/upstream/": [93, 92], "/agent/connections/": [97, 98, 99] };
+    const base = {
+      "/upstream/": [93, 92],
+      "/agent/connections/": [97, 98, 99],
+      "/apikeys/": [97, 98, 99],
+      "/playground/": [97, 98, 99],
+      "/dataset/": [97, 98, 99],
+    };
     expect(open({ days: { ...base, "/monitor/": [99, 98, 85] } }).slots).toEqual(defaults);
     expect(open({ days: { ...base, "/monitor/": [99, 98, 86] } }).slots).toEqual([
       "/monitor/",
-      "/agent/connections/",
+      ...defaults.slice(1),
     ]);
   });
 
   it("多个候选只升最高分，满七个自然日才允许下一次替换", () => {
     const first = open({ days: { "/harness/": [98, 99], "/monitor/": [97, 98, 99] } });
-    expect(first.slots).toEqual(["/upstream/", "/monitor/"]);
+    expect(first.slots).toEqual([...defaults.slice(0, 4), "/monitor/"]);
     expect(open(first, 106).slots).toEqual(first.slots);
-    expect(open(first, 107).slots).toEqual(["/harness/", "/monitor/"]);
+    expect(open(first, 107).slots).toEqual([...defaults.slice(0, 3), "/harness/", "/monitor/"]);
   });
 
-  it("固定已有项不移动；固定新页占用可替换位，不挤掉另一个手动固定项", () => {
-    const one = togglePin(open(), "/agent/connections/", today);
+  it("旧版两个常用位保留顺序和固定状态，空位补齐到五个且不重复", () => {
+    const state = open({ slots: ["/shares/", "/apikeys/"], pinned: ["/apikeys/"] });
+    expect(state.slots).toEqual([
+      "/shares/",
+      "/apikeys/",
+      "/upstream/",
+      "/agent/connections/",
+      "/playground/",
+    ]);
+    expect(state.pinned).toEqual(["/apikeys/"]);
+    expect(openSidebar(null, ["/shares/"], today).slots).toEqual(["/shares/"]);
+  });
+
+  it("固定已有项不移动；新固定优先替换未固定项，取消后恢复自动更新", () => {
+    const one = togglePin(open(), "/dataset/", today);
     expect(one.slots).toEqual(defaults);
-    const two = togglePin(one, "/apikeys/", today);
-    expect(two.slots).toEqual(["/apikeys/", "/agent/connections/"]);
-    expect(togglePin(two, "/shares/", today)).toEqual(two);
+    const two = togglePin(one, "/shares/", today);
+    expect(two.slots).toEqual([...defaults.slice(0, 3), "/shares/", "/dataset/"]);
     const busy = { ...two, days: { "/monitor/": [100, 101, 102] } };
-    expect(open(busy, 103).slots).toEqual(two.slots);
-    const unpinned = togglePin(busy, "/agent/connections/", 102);
-    expect(open(unpinned, 103).slots).toEqual(["/apikeys/", "/monitor/"]);
+    expect(open(busy, 103).slots).toEqual([
+      ...defaults.slice(0, 2),
+      "/monitor/",
+      "/shares/",
+      "/dataset/",
+    ]);
+    const unpinned = togglePin(busy, "/dataset/", 102);
+    expect(open(unpinned, 103).slots).toEqual([...defaults.slice(0, 3), "/shares/", "/monitor/"]);
+  });
+
+  it("全固定后允许继续追加，刷新和自动评分不挤掉固定项；取消任意超额项后收缩", () => {
+    const pages = [...defaults, "/shares/", "/harness/"];
+    const all = pages.reduce((state, href) => togglePin(state, href, today), open());
+    expect(all.slots).toEqual(pages);
+    const restored = open({ ...all, days: { "/monitor/": [100, 101, 102] } }, 103);
+    expect(restored.slots).toEqual(pages);
+    expect(restored.pinned).toEqual(pages);
+    const six = togglePin(restored, "/upstream/", 103);
+    expect(six.slots).toEqual(pages.slice(1));
+    expect(open(six, 103).pinned).toEqual(pages.slice(1));
+    const five = togglePin(six, "/harness/", 103);
+    expect(five.slots).toEqual(pages.slice(1, -1));
+  });
+
+  it("超额缓存去掉重复、未固定和越权项，保留后面的有效固定项", () => {
+    const pages = ["/users/", ...defaults, "/shares/", "/shares/"];
+    const state = open({ slots: [...pages, "/profile/"], pinned: pages }, today, false);
+    expect(state.slots).toEqual([...defaults, "/shares/"]);
+    expect(state.pinned).toEqual(state.slots);
   });
 
   it("新一天已评估后再打开也不重复计算，权限收回后保留另一个合法固定位置", () => {
@@ -91,7 +135,13 @@ describe("侧栏常用位", () => {
       today,
       false,
     );
-    expect(state.slots).toEqual(["/upstream/", "/shares/"]);
+    expect(state.slots).toEqual([
+      "/upstream/",
+      "/shares/",
+      "/agent/connections/",
+      "/apikeys/",
+      "/playground/",
+    ]);
     expect(state.pinned).toEqual(["/shares/"]);
   });
 });
