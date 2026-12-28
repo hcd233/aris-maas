@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { LoadingButton, LoadingStatus } from "@/components/shared/loading";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -208,16 +209,17 @@ export function EndpointDialog({
                     id="ep-oauth-link"
                     readOnly
                     value={oauthAuthorizeURL ?? ""}
-                    placeholder={oauthBusy ? t("common.loading") : ""}
+                    aria-busy={oauthBusy}
                   />
-                  <Button
+                  <LoadingButton
                     type="button"
                     variant="outline"
-                    disabled={oauthBusy || !oauthAuthorizeURL}
+                    loading={oauthBusy}
+                    disabled={!oauthAuthorizeURL}
                     onClick={onStartOAuth}
                   >
                     {t("oauth.open_link")}
-                  </Button>
+                  </LoadingButton>
                 </div>
                 <FieldDescription>{t("oauth.authorize_link_desc")}</FieldDescription>
               </Field>
@@ -353,16 +355,23 @@ export function EndpointDialog({
             {t("common.cancel")}
           </Button>
           {oauthMode !== null ? (
-            <Button
+            <LoadingButton
               onClick={onSubmitOAuth}
-              disabled={!form.name.trim() || !oauthForm.code.trim() || oauthBusy || saving}
+              disabled={!form.name.trim() || !oauthForm.code.trim() || oauthBusy}
+              loading={saving}
+              loadingLabel={t("common.saving")}
             >
-              {oauthBusy || saving ? t("common.saving") : t("oauth.submit")}
-            </Button>
+              {t("oauth.submit")}
+            </LoadingButton>
           ) : (
-            <Button onClick={onSave} disabled={!form.name.trim() || saving}>
-              {saving ? t("common.saving") : editingId ? t("endpoints.update") : t("common.create")}
-            </Button>
+            <LoadingButton
+              onClick={onSave}
+              disabled={!form.name.trim()}
+              loading={saving}
+              loadingLabel={t("common.saving")}
+            >
+              {t(editingId ? "endpoints.update" : "common.create")}
+            </LoadingButton>
           )}
         </DialogFooter>
       </DialogContent>
@@ -413,9 +422,10 @@ function OwnerPicker({
       />
       <ComboboxContent>
         {search.loading ? (
-          <p role="status" className="px-2 py-1 text-xs text-muted-foreground">
-            {t("filter_bar.loading_options")}
-          </p>
+          <LoadingStatus
+            label={t("filter_bar.loading_options")}
+            className="justify-start px-2 py-1 text-xs"
+          />
         ) : (
           <ComboboxEmpty>{t("filter_bar.no_options")}</ComboboxEmpty>
         )}

@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Folder } from "lucide-react";
+import { LoadingButton } from "@/components/shared/loading";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { TruncatedText } from "@/components/truncated-text";
@@ -172,9 +173,15 @@ export function ProjectStrip({
             </button>
           ))}
           {hasMore && (
-            <Button variant="ghost" size="sm" disabled={disabled || loading} onClick={onMore}>
+            <LoadingButton
+              variant="ghost"
+              size="sm"
+              disabled={disabled}
+              loading={loading}
+              onClick={onMore}
+            >
               {t("memory.more")}
-            </Button>
+            </LoadingButton>
           )}
         </div>
         {overflow && (

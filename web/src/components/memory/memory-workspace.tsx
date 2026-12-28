@@ -11,6 +11,7 @@ import {
   RefreshCw,
   SlidersHorizontal,
 } from "lucide-react";
+import { LoadingButton, LoadingStatus } from "@/components/shared/loading";
 import { PageHeader } from "@/components/page-header";
 import { ListEmptyState } from "@/components/list-empty-state";
 import { Button } from "@/components/ui/button";
@@ -111,7 +112,7 @@ function ProjectPane({
         ) : quotaError || quota ? (
           <MemoryProblem problem={quotaError ?? { reason: "quota_unavailable" }} retry={refresh} />
         ) : (
-          <span role="status">{t("common.loading")}</span>
+          <LoadingStatus className="h-5" />
         )}
         <Button onClick={add}>
           <Plus data-icon="inline-start" />
@@ -161,8 +162,8 @@ function ProjectPane({
           />
         )
       )}
-      {entries.loading ? (
-        <p role="status">{t("common.loading")}</p>
+      {entries.loading && !entries.cursor ? (
+        <LoadingStatus className="placeholder-defer min-h-32" />
       ) : entries.error ? (
         <MemoryProblem
           problem={entries.error}
@@ -174,9 +175,14 @@ function ProjectPane({
         />
       ) : (
         entries.cursor && (
-          <Button variant="outline" className="self-center" onClick={page.moreEntries}>
+          <LoadingButton
+            variant="outline"
+            className="self-center"
+            loading={entries.loading}
+            onClick={page.moreEntries}
+          >
             {t("memory.more")}
-          </Button>
+          </LoadingButton>
         )
       )}
       {kind === "task" && (
@@ -308,7 +314,7 @@ function Workspace({
         {inline ? (
           dialog
         ) : page.checking ? (
-          <p role="status">{t("common.loading")}</p>
+          <LoadingStatus className="placeholder-defer min-h-32" />
         ) : page.issue ? (
           <MemoryProblem
             problem={page.issue}

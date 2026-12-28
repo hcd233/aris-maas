@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/shared/loading";
 import { useT } from "@/lib/i18n";
 
 interface DeleteConfirmDialogProps {
@@ -22,9 +22,9 @@ interface DeleteConfirmDialogProps {
   description: string;
   /** 确认按钮文字，如「删除」「撤销」 */
   confirmLabel: string;
-  /** 执行中按钮文字；缺省时执行中也显示 confirmLabel */
+  /** 执行中按钮的读屏文案 */
   loadingLabel?: string;
-  /** 异步执行进行中：禁用确认按钮并切换文字 */
+  /** 异步执行进行中：禁用确认按钮并显示加载圈 */
   loading?: boolean;
   onConfirm: () => void;
 }
@@ -46,7 +46,7 @@ export function DeleteConfirmDialog({
       open={open}
       onOpenChange={(next) => {
         // 执行中不接受 Esc / 遮罩 / 取消关闭：避免请求还在飞、弹窗已消失，
-        // loading 文案与失败重试路径全部不可见。
+        // 加载反馈与失败重试路径全部不可见。
         if (loading && !next) return;
         onOpenChange(next);
       }}
@@ -62,9 +62,14 @@ export function DeleteConfirmDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>{t("common.cancel")}</AlertDialogCancel>
           {/* 不用 AlertDialogAction：它本质是 Close，点击即关闭，loading 态永远不可见 */}
-          <Button variant="destructive" onClick={onConfirm} disabled={loading}>
-            {loading && loadingLabel ? loadingLabel : confirmLabel}
-          </Button>
+          <LoadingButton
+            variant="destructive"
+            onClick={onConfirm}
+            loading={loading}
+            loadingLabel={loadingLabel}
+          >
+            {confirmLabel}
+          </LoadingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

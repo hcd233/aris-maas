@@ -1,6 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
+import { LoadingButton } from "@/components/shared/loading";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -326,9 +327,9 @@ export function MemoryEditor({ editor, account, onCancel, onDeleteProject }: Edi
           </Button>
         )}
         {(recovery === "receipt" || recovery === "verify") && (
-          <Button onClick={editor.recheck} disabled={busy}>
+          <LoadingButton onClick={editor.recheck} loading={busy}>
             {t("memory.check")}
-          </Button>
+          </LoadingButton>
         )}
         {latest && editable(latest) && (
           <Button onClick={editor.revise} disabled={busy}>
@@ -336,18 +337,20 @@ export function MemoryEditor({ editor, account, onCancel, onDeleteProject }: Edi
           </Button>
         )}
         {!preview && !recovery && (
-          <Button onClick={editor.preview} disabled={busy}>
+          <LoadingButton onClick={editor.preview} loading={busy}>
             {t(editing ? "memory.preview" : "common.retry")}
-          </Button>
+          </LoadingButton>
         )}
         {preview && (!recovery || recovery === "absent") && (
-          <Button
+          <LoadingButton
             variant={destructive ? "destructive" : "default"}
-            disabled={busy || !editor.canSubmit}
+            disabled={!editor.canSubmit}
+            loading={busy}
+            loadingLabel={t("common.processing")}
             onClick={editor.submit}
           >
-            {busy ? t("common.processing") : confirm}
-          </Button>
+            {confirm}
+          </LoadingButton>
         )}
       </div>
     </div>

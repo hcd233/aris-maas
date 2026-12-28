@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { LoadingButton } from "@/components/shared/loading";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { useI18n } from "@/lib/i18n";
@@ -351,9 +352,14 @@ export function ScheduleEditorDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("schedule.cancel")}
           </Button>
-          <Button onClick={handleSave} disabled={!canSave || !specChanged || saving}>
-            {saving ? t("schedule.saving") : t("schedule.save")}
-          </Button>
+          <LoadingButton
+            onClick={handleSave}
+            disabled={!canSave || !specChanged}
+            loading={saving}
+            loadingLabel={t("schedule.saving")}
+          >
+            {t("schedule.save")}
+          </LoadingButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

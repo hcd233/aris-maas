@@ -5,6 +5,7 @@ import { usePaginatedList } from "@/hooks/use-paginated-list";
 import { api } from "@/lib/api-client";
 import { showErrorToast } from "@/lib/api-error-handler";
 import type { APIKeyItem, APIKeyDetail } from "@/lib/types";
+import { LoadingButton } from "@/components/shared/loading";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -199,9 +200,14 @@ export default function APIKeysPage() {
                       <Button variant="outline" onClick={closeCreateDialog}>
                         {t("common.cancel")}
                       </Button>
-                      <Button onClick={handleCreate} disabled={!newKeyName.trim() || creating}>
-                        {creating ? t("common.creating") : t("common.create")}
-                      </Button>
+                      <LoadingButton
+                        onClick={handleCreate}
+                        disabled={!newKeyName.trim()}
+                        loading={creating}
+                        loadingLabel={t("common.creating")}
+                      >
+                        {t("common.create")}
+                      </LoadingButton>
                     </DialogFooter>
                   </>
                 )}

@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { LoadingButton } from "@/components/shared/loading";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
@@ -108,15 +109,16 @@ export function PricingDialog({
           >
             {t("common.cancel")}
           </Button>
-          <Button
+          <LoadingButton
             onClick={() => {
               invalidate();
               onSave();
             }}
-            disabled={saving}
+            loading={saving}
+            loadingLabel={t("common.saving")}
           >
-            {saving ? t("common.saving") : t("common.save")}
-          </Button>
+            {t("common.save")}
+          </LoadingButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

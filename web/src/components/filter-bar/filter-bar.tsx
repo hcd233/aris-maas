@@ -18,7 +18,7 @@ import {
   ComboboxList,
   useComboboxAnchor,
 } from "@/components/ui/combobox";
-import { Spinner } from "@/components/ui/spinner";
+import { LoadingStatus } from "@/components/shared/loading";
 import type { FilterToken } from "./filter-dsl";
 import { useOptionSearch } from "./use-option-search";
 import type { FacetDef } from "./types";
@@ -324,17 +324,16 @@ export function FilterBar({
       >
         {glassOn && <glass.GlassPopupSurface popup={glassPopup} />}
         <div data-glass-fade="" className="px-2 pt-2 pb-1 text-xs text-muted-foreground">
-          {loading ? t("filter_bar.loading_options") : heading}
+          {loading ? (
+            <LoadingStatus
+              label={t("filter_bar.loading_options")}
+              className="justify-start text-xs"
+            />
+          ) : (
+            heading
+          )}
         </div>
-        {loading && rows.length === 0 ? (
-          <div
-            data-glass-fade=""
-            className="flex items-center gap-2 px-2 pb-2 text-xs text-muted-foreground"
-          >
-            <Spinner />
-            {t("filter_bar.loading_options")}
-          </div>
-        ) : (
+        {(!loading || rows.length > 0) && (
           <>
             <ComboboxEmpty data-glass-fade="">{t("filter_bar.no_options")}</ComboboxEmpty>
             <ComboboxList>

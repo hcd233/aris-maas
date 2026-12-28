@@ -34,6 +34,7 @@ import { SessionTranscript } from "./session-transcript";
 import { SessionImageProvider } from "@/components/chat/session-image-context";
 import { ScoreDots } from "./score-dots";
 import { ToolsRail, type FetchToolsPage } from "./tools-rail";
+import { LoadingButton } from "@/components/shared/loading";
 import { ReadingLayout } from "@/components/shared/reading-layout";
 import { DemoAddButton } from "@/components/demo-add-button";
 import { useDemoWhitelist } from "@/hooks/use-demo-whitelist";
@@ -569,16 +570,15 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
         beforeMessages={
           messagesList.hasPrevious && (
             <div className="flex justify-center">
-              <Button
+              <LoadingButton
                 variant="outline"
                 size="sm"
-                disabled={messagesList.loadingPrevious || pendingQuestion !== null}
+                loading={messagesList.loadingPrevious}
+                disabled={pendingQuestion !== null}
                 onClick={messagesList.loadPrevious}
               >
-                {t(
-                  messagesList.loadingPrevious ? "common.loading" : "session_detail.load_previous",
-                )}
-              </Button>
+                {t("session_detail.load_previous")}
+              </LoadingButton>
             </div>
           )
         }

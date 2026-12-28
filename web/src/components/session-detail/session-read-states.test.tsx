@@ -64,9 +64,11 @@ describe("transcript loading and recovery", () => {
       expect(html).not.toContain('data-slot="skeleton"');
       expect(html).not.toContain("Empty conversation");
       if (items.length) expect(html).toContain("Already loaded message");
-      expect(transcript(items, true, { lastPageEmpty: true, loading: true })).toMatch(
-        /<button[^>]+ disabled/,
-      );
+      const pending = transcript(items, true, { lastPageEmpty: true, loading: true });
+      expect(pending).toMatch(/<button[^>]+ disabled/);
+      expect(pending).toContain('aria-busy="true"');
+      expect(pending).toContain('data-slot="spinner"');
+      if (items.length) expect(pending).toContain("Already loaded message");
     },
   );
 

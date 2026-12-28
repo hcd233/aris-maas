@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { LoadingButton } from "@/components/shared/loading";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Input } from "@/components/ui/input";
@@ -376,15 +377,17 @@ export function ModelDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("common.cancel")}
           </Button>
-          <Button
+          <LoadingButton
             onClick={() => {
               invalidate();
               onSave();
             }}
-            disabled={!form.alias.trim() || !form.upstreamModel.trim() || saving}
+            disabled={!form.alias.trim() || !form.upstreamModel.trim()}
+            loading={saving}
+            loadingLabel={t("common.saving")}
           >
-            {saving ? t("common.saving") : editing ? t("common.update") : t("common.create")}
-          </Button>
+            {t(editing ? "common.update" : "common.create")}
+          </LoadingButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

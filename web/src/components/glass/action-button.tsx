@@ -29,6 +29,7 @@ export function ActionButton({
   const pending = status === "pending";
   const saved = status === "saved";
   const merged = pending || saved;
+  const spinInPlace = !glass && icon === ArrowRight && pending;
   const Icon = { idle: icon, pending: Spinner, saved: Check, error: RotateCw }[status];
   return (
     <Button
@@ -44,13 +45,19 @@ export function ActionButton({
       {glass && (
         <glass.GlassLayer material="tinted" droplet={merged ? "merged" : "apart"} pulse={pulse} />
       )}
-      {!glass && icon !== ArrowRight && <Icon data-icon="inline-start" />}
+      {!glass && icon !== ArrowRight && <Icon aria-hidden data-icon="inline-start" />}
       <span className={cn("grid transition-transform", glass && merged && "translate-x-3")}>
+        {spinInPlace && (
+          <Spinner aria-hidden className="col-start-1 row-start-1 place-self-center" />
+        )}
         {Object.entries(labels).map(([key, text]) => (
           <span
             key={key}
             aria-hidden={key !== status}
-            className="col-start-1 row-start-1 transition-none aria-hidden:invisible"
+            className={cn(
+              "col-start-1 row-start-1 transition-none aria-hidden:invisible",
+              spinInPlace && "opacity-0",
+            )}
           >
             <LocaleStableText text={text} />
           </span>

@@ -5,7 +5,7 @@ import { MessagesSquare } from "lucide-react";
 import type { AgentHarness, MessageItem } from "@/lib/types";
 import { PageLoadError } from "./page-load-error";
 import { useT } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/shared/loading";
 import { Marker, MarkerContent } from "@/components/ui/marker";
 import { MessageScrollerItem } from "@/components/ui/message-scroller";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,7 +25,7 @@ interface SessionTranscriptProps {
   /** 无限加载哨兵（IntersectionObserver 的 root 是 ReadingLayout 的 MessageScrollerViewport） */
   sentinelRef?: Ref<HTMLDivElement>;
   emptyText: string;
-  endText: string;
+  endText: ReactNode;
   beforeMessages?: ReactNode;
   targetIndex?: number;
   showLoadMoreButton?: boolean;
@@ -114,9 +114,9 @@ export function SessionTranscript({
         <PageLoadError traceId={traceId} onRetry={onLoadMore} />
       ) : hasMore && (lastPageEmpty || showLoadMoreButton) ? (
         <div className="flex justify-center py-3">
-          <Button variant="outline" size="sm" disabled={loading} onClick={onLoadMore}>
-            {t(loading ? "common.loading" : "collapsible.show_more")}
-          </Button>
+          <LoadingButton variant="outline" size="sm" loading={loading} onClick={onLoadMore}>
+            {t("collapsible.show_more")}
+          </LoadingButton>
         </div>
       ) : hasMore ? (
         <div ref={sentinelRef} className="flex justify-center py-3">

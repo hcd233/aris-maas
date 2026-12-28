@@ -325,6 +325,19 @@ describe("玻璃表单", () => {
       }
     }
   });
+  it.each([true, false])("玻璃可用 %s 时保存中只显示一枚加载圈", (enabled) => {
+    useGlass.mockReturnValue(enabled ? glass : null);
+    const button = render(
+      <ActionButton
+        labels={{ idle: "保存", pending: "保存中", error: "重试" }}
+        status="pending"
+        onClick={vi.fn()}
+      />,
+    ).querySelector("button");
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.querySelectorAll('[data-slot="spinner"]')).toHaveLength(1);
+  });
+
   it("请求时合并水滴、锁定提交，成功后仍能播放反馈", () => {
     useGlass.mockReturnValue(glass);
     const labels = { idle: "创建", pending: "创建中", saved: "已创建", error: "重试" };

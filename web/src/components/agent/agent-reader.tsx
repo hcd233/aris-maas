@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "r
 import { PAGE_TITLE_CLASS } from "@/components/page-header";
 import { QuestionMenu, QuestionRail } from "@/components/session-detail/session-questions";
 import { SessionTranscript } from "@/components/session-detail/session-transcript";
+import { LoadingStatus } from "@/components/shared/loading";
 import { ReadingLayout } from "@/components/shared/reading-layout";
 import { TruncatedText } from "@/components/truncated-text";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ function useEndText({ status, transcript, reason, selection, catalog }: AgentSes
       (_, key) => (key === "requested" ? requested! : route.routedModel),
     );
   }
-  if (status === "history") return t("common.loading");
+  if (status === "history") return <LoadingStatus className="text-xs" />;
   return t(status === "idle" && !reason ? "agent.latest" : "agent.saved");
 }
 

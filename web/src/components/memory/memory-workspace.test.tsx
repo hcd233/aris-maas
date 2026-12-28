@@ -80,7 +80,12 @@ it("only renders explicitly opened text as escaped, inline content", () => {
   const closed = render(<EntryList {...props} expanded={null} />);
   expect(closed).toContain('aria-expanded="false"');
   expect(closed).not.toContain("unsafe");
+  const loading = render(<EntryList {...props} expanded={task} />);
+  expect(loading).toContain('role="status"');
+  expect(loading).toContain('data-slot="spinner"');
+  expect(loading).toContain(en["common.loading"]);
   const open = render(<EntryList {...props} expanded={task} detail={detail} />);
+  expect(open).not.toContain('data-slot="spinner"');
   expect(open).toContain('aria-expanded="true"');
   expect(open).toContain("&lt;img");
   expect(open).not.toContain("<img");

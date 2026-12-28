@@ -12,6 +12,7 @@ import {
   Search,
   Server,
 } from "lucide-react";
+import { LoadingStatus } from "@/components/shared/loading";
 import { ProviderIcon } from "@/components/provider-icon";
 import { TruncatedText } from "@/components/truncated-text";
 import { Button } from "@/components/ui/button";
@@ -241,7 +242,7 @@ function SessionList({
           {t(catalog ? "agent.catalog_stale" : "agent.catalog_error")}
         </Notice>
       ) : catalogStatus !== "ready" ? (
-        <Notice>{t("common.loading")}</Notice>
+        <LoadingStatus className="py-3 text-xs" />
       ) : (
         !groups.length && (
           <Notice retry={query ? undefined : () => void view.refresh()}>
@@ -393,16 +394,10 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
               {!devices.length &&
                 (!machines.length && view.catalogStatus === "error" ? (
                   <Notice retry={() => void view.refresh()}>{t("agent.devices_error")}</Notice>
+                ) : !query && view.status === "loading" ? (
+                  <LoadingStatus className="py-3 text-xs" />
                 ) : (
-                  <Notice>
-                    {t(
-                      query
-                        ? "agent.no_match"
-                        : view.status === "loading"
-                          ? "common.loading"
-                          : "agent.no_device",
-                    )}
-                  </Notice>
+                  <Notice>{t(query ? "agent.no_match" : "agent.no_device")}</Notice>
                 ))}
               {devices.map(({ machine: m, label }) => (
                 <Choice

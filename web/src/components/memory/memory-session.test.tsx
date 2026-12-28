@@ -118,6 +118,7 @@ beforeEach(async () => {
     Object.assign(doc, {
       body: element("body"),
       createElement: element,
+      createElementNS: (_namespace: string, tag: string) => element(tag),
       createTextNode: (text: string) => ({ nodeType: 3, nodeValue: text }),
     }),
   );

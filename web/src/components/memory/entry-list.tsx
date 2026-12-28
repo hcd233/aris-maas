@@ -1,4 +1,5 @@
 import { Check, ChevronDown, ChevronRight, Pencil, Trash2, Undo2 } from "lucide-react";
+import { LoadingStatus } from "@/components/shared/loading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TruncatedText } from "@/components/truncated-text";
@@ -103,7 +104,7 @@ export function EntryList({
                     </div>
                   </>
                 ) : (
-                  <span role="status">{t("common.loading")}</span>
+                  <LoadingStatus className="placeholder-defer h-8" />
                 )}
               </div>
             )}

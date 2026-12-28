@@ -1444,6 +1444,103 @@ test("窄屏排版和键盘操作", async (t) => {
   });
 });
 
+test("记忆管理加载", async (t) => {
+  const browser = await chromium.launch({
+    channel: process.env.CHROME_CHANNEL || "chrome",
+  });
+  t.after(() => browser.close());
+  const project = { name: "Aris", description: "", version: 1, updatedAt: now };
+  const entry = {
+    id: "m1",
+    kind: "knowledge",
+    title: "第一条记忆",
+    description: "",
+    version: 1,
+    updatedAt: now,
+  };
+  for (const theme of ["anthropic", "moonshot"]) {
+    await t.test(
+      theme + " 首次读取有图形反馈，续页保留原文和按钮宽度",
+      async (t) => {
+        const first = Promise.withResolvers();
+        const more = Promise.withResolvers();
+        const reduced = theme === "moonshot";
+        const { page } = await open(t, browser, "memory/", {
+          theme,
+          touch: reduced,
+          reducedMotion: reduced ? "reduce" : "no-preference",
+          waitUntil: "domcontentloaded",
+          async respond(key, req) {
+            if (key === "memory/project/list") {
+              await first.promise;
+              return { json: { items: [project], nextCursor: null } };
+            }
+            if (key === "memory/project") return { json: project };
+            if (key === "memory/quota")
+              return {
+                json: {
+                  projectVersion: 1,
+                  partitions: [
+                    {
+                      limit: { kind: "knowledge", count: 10 },
+                      used: { count: 2 },
+                    },
+                  ],
+                },
+              };
+            if (key === "memory/list") {
+              const append = new URL(req.url()).searchParams.has("cursor");
+              if (append) await more.promise;
+              return {
+                json: {
+                  project: project.name,
+                  items: [
+                    append
+                      ? { ...entry, id: "m2", title: "第二条记忆" }
+                      : entry,
+                  ],
+                  nextCursor: append ? null : "next",
+                },
+              };
+            }
+          },
+        });
+        const panel = page.locator("#memory-panel");
+        const spinner = panel
+          .getByRole("status")
+          .locator('[data-slot="spinner"]');
+        await spinner.waitFor();
+        await page.waitForFunction(
+          () =>
+            getComputedStyle(
+              document.querySelector('#memory-panel > [role="status"]'),
+            ).opacity === "1",
+        );
+        assert.equal(
+          await spinner.evaluate((el) =>
+            el.getAnimations().some((a) => a.playState === "running"),
+          ),
+          !reduced,
+        );
+        first.resolve();
+        const button = panel.getByRole("button", { name: "加载更多" });
+        await button.waitFor();
+        const width = await button.evaluate((el) => el.offsetWidth);
+        await button.click();
+        const busy = panel.locator('button[aria-busy="true"]');
+        await busy.locator('[data-slot="spinner"]').waitFor();
+        assert.ok(await busy.isDisabled());
+        assert.equal(await busy.evaluate((el) => el.offsetWidth), width);
+        assert.ok(await panel.getByText(entry.title).isVisible());
+        more.resolve();
+        await panel.getByText("第二条记忆").waitFor();
+        assert.equal(await busy.count(), 0);
+        assert.equal(await spinner.count(), 0);
+      },
+    );
+  }
+});
+
 test("Moonshot 局部交互", async (t) => {
   const browser = await chromium.launch({
     channel: process.env.CHROME_CHANNEL || "chrome",
@@ -1696,8 +1793,12 @@ test("Moonshot 局部交互", async (t) => {
   );
 
   await t.test("筛选隐藏旧用户名选项，远程搜索按用户 ID 提交", async (t) => {
+    const options = Promise.withResolvers();
     const { page: p } = await open(t, browser, "upstream/", {
       theme: "anthropic",
+      async respond(key) {
+        if (key === "user/list") await options.promise;
+      },
     });
     const input = p.getByRole("combobox", { name: "搜索端点或模型..." });
     await input.click();
@@ -1708,7 +1809,10 @@ test("Moonshot 局部交互", async (t) => {
     await p.waitForFunction(
       () => document.activeElement?.value === "ownerUserID:",
     );
-    await p.locator("[data-glass-popup]").waitFor();
+    const popup = p.locator("[data-glass-popup]");
+    await popup.getByRole("status").locator('[data-slot="spinner"]').waitFor();
+    assert.equal(await popup.getByText("加载选项…", { exact: true }).count(), 1);
+    options.resolve();
     await p.waitForFunction(() => {
       const list = document.querySelector("[data-glass-popup] [role=listbox]");
       return list && getComputedStyle(list).opacity === "1";
