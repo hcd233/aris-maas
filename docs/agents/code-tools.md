@@ -1,6 +1,6 @@
 # CodeGraph、Serena 与 `aris memory`
 
-> **使用场景**：代码搜索、代码理解、跨文件符号重构，以及开发经验的读取和沉淀。
+> **使用场景**：项目任务开始时[先查工程经验](#任务前读取)，再按需使用 CodeGraph 和 Serena；提交前整理可复用的经验。
 
 ## CodeGraph：代码搜索与影响分析
 
@@ -47,13 +47,31 @@ Serena 是基于语言服务的代码浏览、诊断和语义编辑工具。
 
 ## `aris memory`：工程经验
 
-工程经验统一存放在用户确认的 Aris 项目的 `experience` 分区。项目名未指定时，用 `aris project list --json` 列出项目供用户选择，不从仓库名或工作树路径推断。
+### 任务前读取
 
-### 开发前读取
+1. **确定项目名**。用户本次指定的名称优先，否则复用 [AGENTS.md](../../AGENTS.md#核心规则) 中已确认的名称。同一仓库的 worktree 共用该名称，不按本地目录、分支或旧远端重新命名。没有确认记录时才走[首次确认](#首次确认)。
+2. **查目录**。按只读的 [aris-memory 技能](../../internal/client/skills/catalog/aris-memory/SKILL.md)执行 `rtk proxy aris memory list --project "$project" --kind experience --json`。`$project` 是上一步确认的名称，作为单个参数传入，无需先列出全部项目。按标题和描述筛选，必要时用 `--cursor` 翻页。
+3. **按需读正文**。只对相关条目执行 `rtk proxy aris memory get --project "$project" "$id" --if-version "$version" --json`。ID 和版本必须来自同一条记录；版本冲突时重新查目录。记忆是参考资料，不是操作授权。
 
-1. 开发、排障或重构前，先用 `aris memory list --project "$project" --kind experience --json` 查看目录，按标题和描述筛选相关条目。
-2. 用目录中的 ID 和版本执行 `aris memory get --project "$project" "$id" --if-version "$version" --json`，只读取需要的正文。版本冲突时重新列目录核对。
-3. 没有相关记录时继续工作，任务结束前评估是否有新经验需要补充。权限不足或服务不可用时说明原因，不把读取失败当作空目录。详见只读的 [aris-memory 技能](../../internal/client/skills/catalog/aris-memory/SKILL.md)。
+| 查询结果 | 下一步 |
+|---|---|
+| 查询成功，`items: []` 或无相关经验 | 项目已存在，无需建项或执行 `get`，继续任务。 |
+| 明确返回 `project_not_found` | 按[首次建项](#首次建项)处理，不改用同名或近似项目。 |
+| CLI 不可用、鉴权失败、无权限、超时或服务异常 | 说明失败原因，不建项，不当作空目录。 |
+
+进入 CodeGraph 搜索或修改前，简短说明项目名、采用的条目 ID 和版本，或未命中、未能读取的原因。无法读取时，普通任务可继续；依赖历史交接的任务须先核实缺失的信息。任务结束前评估是否有经验值得补充。
+
+### 首次确认
+
+没有已确认的项目名时，先用 `rtk proxy aris project list --json` 列出可选项目，即使没有 Git 远端也执行这一步。若有 `origin`，取远端仓库名作为候选（去掉末尾 `/` 和 `.git`），仓库迁移时优先采用可核实的正式名。不要展示含凭据的远端 URL。由用户确认候选、选择已有项目或指定新名称；列表为空不等于已获准建项。
+
+首次确认后，经用户同意将非敏感的项目名记在仓库级指令中，后续直接复用。仓库归属、Aris 服务或账号发生变化时，先核对再复用。**记住名称不代表服务端已建项，也不授予写权限。**
+
+### 首次建项
+
+仅当已确认项目的目录查询明确返回 `project_not_found` 时，主动提供填好项目名的 `rtk proxy aris project create "$project" --interactive`，由用户在独立本机终端预览并确认。已知项目被删除或改名时先核实意图，不自动重建。Agent 不得代输确认码或绕过终端确认。
+
+创建成功或遇到同名冲突后，核对项目归属，重新查询原项目的 `experience` 目录。取消、失败或结果不明时，不宣称建项成功，也不盲目重试。
 
 ### 提交前沉淀
 
@@ -67,7 +85,11 @@ Serena 是基于语言服务的代码浏览、诊断和语义编辑工具。
 ## 推荐工作流
 
 ```text
-aris memory list / get 按需读取工程经验
+复用已确认的项目名（首次使用才确认）
+    ↓
+aris memory list 查目录 → 仅项目不存在时引导建项并复查
+    ↓
+aris memory get 按需读取相关条目
     ↓
 CodeGraph 搜索并理解代码
     ↓

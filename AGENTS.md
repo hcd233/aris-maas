@@ -4,6 +4,7 @@
 
 ## 核心规则
 - 永远使用中文回复 ALWAYS USING CHINESE
+- **项目任务先查 Aris Memory**：本仓库及其 worktree 已确认使用 `aris-mass`，无需重复询问。每个新项目任务在搜代码或修改文件前执行 `rtk proxy aris memory list --project aris-mass --kind experience --json`。用户另指定项目时替换 `--project` 的值。仅在返回 `project_not_found` 时走[首次建项流程](docs/agents/code-tools.md#首次建项)。
 - **图片规则**：仅 README（含多语言版本）可以引用图片。其他文档禁止嵌入或链接任何图片。禁止向 Git 提交图片文件，README 也不例外。详见 [仓库与 CI](docs/agents/repo-ci.md#图片规则)。
 - 编写或修改 Go 代码前，必须按 [docs/agents/workflow.md](docs/agents/workflow.md) 的「Go 后端 Skill 加载清单」加载对应 skill，并先跑 `use-modern-go` 的 `list`；项目硬约束（[docs/agents/go-backend.md](docs/agents/go-backend.md)）优先级高于任何 skill 的通用建议。
 
@@ -18,12 +19,12 @@
 | [docs/agents/go-backend.md](docs/agents/go-backend.md) | Skill 建议冲突时的硬约束、测试契约、代码契约、Context 契约、DTO与API契约、API路由命名 | 编写或修改 Go 后端代码时 |
 | [docs/agents/repo-ci.md](docs/agents/repo-ci.md) | 仓库管理、CI workflow、K8s 部署、技术债清理 | 涉及 git/CI/部署时 |
 | [docs/agents/web-frontend.md](docs/agents/web-frontend.md) | Web 前端项目模型、目录结构、开发契约、联调发布 | 修改 `web/` 前端代码时 |
-| [docs/agents/code-tools.md](docs/agents/code-tools.md) | CodeGraph 代码搜索、Serena 语义重构与 `aris memory` 工程经验读写规范 | 代码搜索、重构或开发任务开始/结束时 |
+| [docs/agents/code-tools.md](docs/agents/code-tools.md) | CodeGraph 代码搜索、Serena 语义重构与 `aris memory` 工程经验读写规范 | 每个项目任务开始时、代码搜索与重构时、提交前 |
 
 ## 加载顺序
 
 1. **会话开始** → 读 `meta.md`（始终生效）
-2. **收到任务** → 读 `workflow.md`（确定流程和 skill）
+2. **收到新任务** → 读 `workflow.md`，项目任务按 `code-tools.md` 先查工程经验，按需读取正文。
 3. **按任务类型** → 读对应场景文件：
    - 写 Go 代码 → `go-backend.md` + `architecture.md` + `commands.md`
    - 修前端 → `web-frontend.md` + `commands.md`
@@ -37,7 +38,6 @@
 
 - **代码搜索必须使用 CodeGraph**：代码理解、符号/路由/调用链/影响范围搜索统一优先使用 `mcp__codegraph__codegraph_explore`（一次调用返回带行号源码、调用路径和影响范围）；需要精确定位时再用 `mcp__codegraph__codegraph_search`、`mcp__codegraph__codegraph_node`、`mcp__codegraph__codegraph_callers`、`mcp__codegraph__codegraph_callees`、`mcp__codegraph__codegraph_impact`。不要用 `grep`、`rg` 或 `find` 替代 CodeGraph 的代码符号搜索。
 - **跨文件代码/符号重构必须使用 Serena**：跨文件重命名、查找引用、替换符号实现、批量修改和安全删除时，使用 `mcp__serena__rename_symbol`、`mcp__serena__find_referencing_symbols`、`mcp__serena__replace_symbol_body`、`mcp__serena__replace_in_files`、`mcp__serena__safe_delete_symbol` 等语义工具。
-- **开发前读取工程经验**：开始开发、排障或重构前，必须先用 `aris memory list` 查看已确认项目的 `experience` 目录，再用 `aris memory get` 按需读取相关条目。没有相关记录时继续工作，任务结束前整理值得补充的经验。
 - **提交前沉淀工程经验**：提交前必须整理可复用的架构决策、关键约束、踩坑、验证方式或排障结论，交由用户在独立本机终端通过 `aris memory publish` 或 `aris memory update` 预览并确认写入 `experience`。不得记录临时状态、凭据或敏感信息。
 
 详细工具说明、推荐流程和例外情况见 [docs/agents/code-tools.md](docs/agents/code-tools.md)。

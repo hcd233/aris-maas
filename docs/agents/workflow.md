@@ -2,6 +2,10 @@
 
 > **使用场景**：收到新任务时加载。确定走哪个流程、加载哪个 skill、遵循哪些步骤，以及 Git 分支与 worktree 规范。
 
+## 项目任务的第一步
+
+每次开始开发、排障、重构、审查或修改文档，先加载 `aris-memory`，按[任务前读取](code-tools.md#任务前读取)执行 `aris memory list`，再进入专项流程。只加载 Skill 不等于查过目录。同一任务的追问可复用查询结果；切换项目或开始新任务时重新查询。普通非项目问答无需查询。
+
 ## Skill 路由
 
 - **生产 K8s 运维 / 服务状态 / pod 资源与负载 / pod 日志 / 滚动重启 / 部署跟踪**：使用 `operate-prod-service`；它负责 k3s 集群操作清单，并把数据库/缓存/配置/日志排障路由到对应专项 skill。所有需要 SSH 到生产服务器的操作，连接方式与安全基线统一见 `login-prod-server`（域名 `api.lvlvko.top`，禁止裸 IP）。
@@ -76,8 +80,7 @@
 - **实现阶段激活 `ponytail`（默认 `full`）**：编码时强制走最简可行阶梯，不建投机抽象、不造标准库已有的轮子、不做未被要求的"灵活性"。刻意简化处用 `// ponytail: <ceiling>, <upgrade path>` 注释标记，便于后续 `ponytail-debt` 追踪。`ponytail` 不适用于安全、输入校验、数据防损等不可简化的场景。
 - 需求不清时先说明假设并推进；只有边界会影响实现时才向用户确认。
 - 设计方案不确定时，优先启动 `brainstorming` 做快速方案验证，在设计文档中记录决策。
-- 如果是 bugfix、线上错误、traceID、日志排查，先启动 `query-prod-log`，在 `ap-guangzhou` 查 CLS 日志，再用 `X-Trace-Id` / traceID 追全链路。
-- **开发前先读历史经验**：开始开发、排障或重构前，先按 [docs/agents/code-tools.md](code-tools.md) 使用 `aris memory list` 和 `aris memory get` 按需读取项目的工程经验（`experience`），再使用 CodeGraph 搜索代码上下文。
+- 如果是 bugfix、线上错误、traceID、日志排查，完成记忆检查后启动 `query-prod-log`，在 `ap-guangzhou` 查 CLS 日志，再用 `X-Trace-Id` / traceID 追全链路。
 - **代码搜索与重构工具分工**：代码符号搜索、调用链和影响分析必须使用 CodeGraph；跨文件代码或符号重构必须使用 Serena。详细规则见 [docs/agents/code-tools.md](code-tools.md)。
 - **提交前沉淀经验**：准备提交代码前，必须整理稳定、可复用的工程经验，由用户在独立本机终端通过 `aris memory publish` 或 `aris memory update` 预览并确认写入，再执行提交。
 - **修改前先定位相关 handler/usecase/converter/transport/DTO，不做大范围重写。**
