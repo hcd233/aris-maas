@@ -101,30 +101,45 @@ export function changePreference(
   pending.set(key, { id, next, commit });
   withSweep((sweep) => {
     if (committed) return;
-    const started = sweep?.sweepPage({
-      from: "center",
-      at: origin ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 },
-      colors: sweepColorsForTheme(theme),
-      // 连续切换时允许新的 Wave 打断上一段，保证每次都播放动效。
-      replace: true,
-      tune: {
-        wave: {
-          anticipation: 0.12,
-          travel: key === "locale" ? 1 : 1.4,
-          linger: 0,
-          rimFade: 0.65,
-          hairlineLinger: 0.12,
-          hairlineFade: 0.65,
-          particleCount: 24,
-          particleLife: 0.8,
+    if (!sweep) return commit();
+    const at = origin ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    // Wave 同步测量 under：宽度为 0 会回退到默认大圆，短边为 0 才能从一点展开且不留中心圆片。
+    const point = document.createElement("span");
+    point.style.cssText = `position:fixed;left:${at.x - 0.5}px;top:${at.y}px;width:1px;height:0;visibility:hidden`;
+    document.body.append(point);
+    try {
+      const started = sweep.sweepPage({
+        from: "center",
+        at,
+        under: point,
+        colors: sweepColorsForTheme(theme),
+        // 连续切换时允许新的 Wave 打断上一段，保证每次都播放动效。
+        replace: true,
+        tune: {
+          wave: {
+            // 跳过蓄力回拉，缓起避免首帧直接跨过按钮。
+            anticipation: 0,
+            pull: 0,
+            easeY1: 0,
+            easeX2: 0.16,
+            travel: key === "locale" ? 0.75 : 1,
+            linger: 0,
+            rimFade: 0.65,
+            hairlineLinger: 0.12,
+            hairlineFade: 0.65,
+            particleCount: 8,
+            particleLife: 0.8,
+          },
         },
-      },
-      work: Promise.resolve(),
-      change: () => {
-        if (revision[key] !== id) return;
-        commit();
-      },
-    });
-    if (!started) commit();
+        work: Promise.resolve(),
+        change: () => {
+          if (revision[key] !== id) return;
+          commit();
+        },
+      });
+      if (!started) commit();
+    } finally {
+      point.remove();
+    }
   });
 }

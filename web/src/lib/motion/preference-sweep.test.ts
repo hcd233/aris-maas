@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sweepPage } from "@/components/liquid-glass/glass-sweep";
+import { defaultStyle, duration, waveFront } from "@/components/liquid-glass/glass-wave-model";
 import { isGlassMotionAllowed } from "./tier-store";
 import { loadSweep } from "./sweep-loader";
 import { sweepColorsForTheme } from "./sweep-palette";
@@ -11,6 +12,8 @@ vi.mock("./tier-store", () => ({ isGlassMotionAllowed: vi.fn() }));
 beforeEach(async () => {
   vi.stubGlobal("document", {
     documentElement: { lang: "zh", dataset: { theme: "anthropic" } },
+    body: { append() {} },
+    createElement: () => ({ style: {}, remove() {} }),
     querySelectorAll: () => [],
   });
   vi.stubGlobal("window", { innerWidth: 800, innerHeight: 600 });
@@ -39,6 +42,20 @@ it("语言和主题从触发点展开，互不覆盖待提交的偏好", () => {
   first.change();
   expect(locale).toHaveBeenCalledOnce();
   expect(theme).toHaveBeenCalledOnce();
+});
+
+it.each(["theme", "locale"] as const)("%s 首帧从按钮起步，不先缩圈或跳过起点", (key) => {
+  changePreference(key, key === "theme" ? "moonshot" : "en", { x: 760, y: 40 }, vi.fn());
+  const [options] = vi.mocked(sweepPage).mock.calls[0];
+  options.change();
+  const style = { ...defaultStyle("center"), ...options.tune?.wave };
+  const point = { x: 759.5, y: 40, w: 1, h: 0 };
+  const frame = (seconds: number) => waveFront(seconds / duration(style), point, 800, 600, style);
+  const first = frame(1 / 60);
+  expect(frame(0).radius).toBe(0);
+  expect(first.radius).toBeGreaterThan(0);
+  expect(first.radius).toBeLessThan(16);
+  expect(frame(duration(style) * 0.95).hasCleared).toBe(true);
 });
 
 it("连续切换时每一段都请求 replace 播放，旧回调不会重复提交或覆盖最后一次操作", () => {
@@ -107,7 +124,7 @@ it("换肤前给可见的入场动画元素打跳过标记，隐藏节点和已�
     getClientRects: () => [],
   };
   vi.stubGlobal("document", {
-    documentElement: { lang: "zh", dataset: { theme: "anthropic" } },
+    ...document,
     querySelectorAll: () => [visible, marked, hidden],
   });
   const apply = vi.fn();

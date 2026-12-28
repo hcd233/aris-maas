@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { useI18n, type Locale } from "@/lib/i18n";
 import { centerOf } from "@/lib/motion/preference-sweep";
 import { ChevronDown } from "lucide-react";
@@ -45,10 +46,12 @@ export function LanguageSwitcher({
 }) {
   const { locale, setLocale } = useI18n();
   const label = LANGUAGE_LABELS[locale];
+  const trigger = useRef<HTMLButtonElement>(null);
 
   return (
     <DropdownMenu glass="grow">
       <DropdownMenuTrigger
+        ref={trigger}
         render={
           <Button
             variant="outline"
@@ -71,13 +74,8 @@ export function LanguageSwitcher({
         <DropdownMenuGroup>
           <DropdownMenuRadioGroup
             value={locale}
-            onValueChange={(v, { event }) => {
-              // 菜单会随选择关闭，先记下触发位置。
-              const item =
-                event.target instanceof Element
-                  ? event.target.closest('[role="menuitemradio"]')
-                  : null;
-              setLocale(v as Locale, item ? centerOf(item) : undefined);
+            onValueChange={(v) => {
+              setLocale(v as Locale, trigger.current ? centerOf(trigger.current) : undefined);
             }}
           >
             {LOCALE_LIST.map(([code, lang]) => (

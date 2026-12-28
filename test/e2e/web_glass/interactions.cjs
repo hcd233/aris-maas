@@ -1589,17 +1589,55 @@ test("Moonshot 局部交互", async (t) => {
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   t.after(() => browser.close());
-  await t.test("语言和主题各播放一次 Sweep，结束后无覆盖层", async (t) => {
+  await t.test("语言和主题从按钮首帧向外扩散，结束后无覆盖层", async (t) => {
     const { page: p } = await open(t, browser, "login/", {
       theme: "anthropic",
     });
-    await p.getByRole("button", { name: /切换为 Moonshot/ }).click();
+    // 采集 WaveRenderer 交给 WebGL 的首帧，避免用固定延时截图错过起步阶段。
+    await p.evaluate(() => {
+      const gl = WebGL2RenderingContext.prototype;
+      const send = gl.uniform1fv;
+      gl.uniform1fv = function (location, field, ...args) {
+        if (!window.waveStart && this.canvas.hasAttribute?.("data-sweep-band") && field[5] > 0) {
+          const scale = innerWidth / field[8];
+          window.waveStart = {
+            x: field[0] * scale,
+            y: field[1] * scale,
+            radius: field[3] * scale,
+            time: field[5],
+            pull: field[10],
+            sourceRadius: field[16] * scale,
+            launched: field[17],
+          };
+        }
+        return send.call(this, location, field, ...args);
+      };
+    });
+    const checkStart = async (button) => {
+      await p.locator("[data-sweep-band]").waitFor({ state: "detached" });
+      const start = await p.evaluate(() => {
+        const first = window.waveStart;
+        window.waveStart = null;
+        return first;
+      });
+      assert.ok(start?.launched && !start.pull, JSON.stringify(start));
+      assert.ok(Math.abs(start.x - button.x - button.width / 2) < 2);
+      assert.ok(Math.abs(start.y - button.y - button.height / 2) < 2);
+      assert.equal(start.sourceRadius, 0, "按钮中心不应留下固定大小的圆形保留区");
+      // 软件渲染可能跳帧；固定 60Hz 的起步步幅另由模型单测覆盖。
+      if (start.time <= 1 / 60) assert.ok(start.radius <= button.height / 2, JSON.stringify(start));
+    };
+    const theme = p.getByRole("button", { name: /切换为 Moonshot/ });
+    const themeBox = await theme.boundingBox();
+    await theme.click();
     await p.locator('html[data-sweep][data-theme="moonshot"]').waitFor();
-    await p.locator("[data-sweep-band]").waitFor({ state: "detached" });
-    await p.getByRole("button", { name: "中文" }).click();
+    await checkStart(themeBox);
+    const language = p.getByRole("button", { name: "中文" });
+    const languageBox = await language.boundingBox();
+    await language.click();
     await p.getByRole("menuitemradio", { name: "English" }).click();
     await p.locator('html[data-sweep][lang="en"]').waitFor();
-    await p.locator("[data-sweep-band]").waitFor({ state: "detached" });
+    await checkStart(languageBox);
     await p.getByRole("menu").waitFor({ state: "detached" });
     assert.equal(
       await p
