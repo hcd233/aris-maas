@@ -1,7 +1,6 @@
 name: Build and Publish
 
-# 构建 + 部署流水线（lint 见 lint.yml，PR 不触发本 workflow）。
-# 生产为单节点 amd64 k3s，只构建 linux/amd64。
+# 同一 ref 的镜像推送、预拉和部署仍然串行；纯文档 push 不进入这个并发组。
 concurrency:
   group: build-and-publish-${{ github.ref }}
   cancel-in-progress: false
@@ -11,8 +10,8 @@ on:
   schedule:
     - cron: '26 21 * * *'
   push:
-    branches: [ "master" ]
-    tags: [ 'v*.*.*' ]
+    branches: [master]
+    tags: ['v*.*.*']
     paths:
       - 'internal/**'
       - 'docker/**'
@@ -28,7 +27,6 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
-# 最小权限：默认只读；build job 推镜像所需 packages: write 在 job 级单独声明
 permissions:
   contents: read
 
@@ -36,10 +34,74 @@ jobs:
   lint:
     uses: ./.github/workflows/lint.yml
 
-  # 步骤一：构建。Go 在 runner 上增量编译（缓存），镜像内只打包二进制；
-  # push 完成后后台预热拉取到生产节点，与 publish job 启动并行。
+  # 与 lint 并行，只准备本轮 Linux/amd64 二进制，不接触镜像仓库或生产凭据。
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.binary.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # 缓存最终 embed 目录，命中时既不安装 Node，也不对已压缩文件再次 gzip。
+      - name: Restore compressed frontend
+        id: web-cache
+        uses: actions/cache@v5
+        with:
+          path: internal/web/dist
+          key: frontend-gzip-v2-node22-${{ hashFiles('web/**') }}
+
+      - uses: actions/setup-node@v5
+        if: steps.web-cache.outputs.cache-hit != 'true'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build and compress frontend
+        if: steps.web-cache.outputs.cache-hit != 'true'
+        working-directory: web
+        run: |
+          npm ci --prefer-offline --no-fund
+          npm run build
+          mv out ../internal/web/dist
+          find ../internal/web/dist -type f -exec gzip -9 {} +
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Cache production Go modules and compiled packages
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: server-go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}
+          restore-keys: |
+            server-go-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Build server binary with real web assets
+        id: binary
+        run: |
+          gzip -t internal/web/dist/index.html.gz
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o aris-mass ./cmd/server
+          echo "sha256=$(sha256sum aris-mass | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v6
+        id: upload
+        with:
+          name: server-${{ github.run_attempt }}
+          path: aris-mass
+          if-no-files-found: error
+          compression-level: 1
+          # 仅重跑失败作业时不会重新执行 prepare，覆盖 GitHub 的重跑窗口。
+          retention-days: 30
+
   build:
-    needs: lint
+    needs: [lint, prepare]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -47,56 +109,20 @@ jobs:
     outputs:
       digest: ${{ steps.image.outputs.digest }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
-          # docs/diagrams 下的架构图走 Git LFS：关掉 smudge 会拿到指针文件
-          lfs: true
-
-      - name: Compute web hash
-        id: web-hash
-        run: echo "key=frontend-${{ hashFiles('web/**') }}" >> "$GITHUB_OUTPUT"
-
-      - name: Cache frontend build
-        id: web-cache
-        uses: actions/cache@v5
+          persist-credentials: false
+          sparse-checkout: docker
+      - uses: actions/download-artifact@v7
         with:
-          path: web/out
-          key: ${{ steps.web-hash.outputs.key }}
-
-      - name: Build frontend (on cache miss)
-        if: steps.web-cache.outputs.cache-hit != 'true'
-        run: cd web && npm ci && npm run build
-
-      # 与 Makefile web-build 保持一致：embed 前对所有静态文件 gzip 预压缩
-      # （服务端按 Accept-Encoding 直发压缩内容；未压缩产物也能由 readStatic 回退兜底）
-      - name: Gzip frontend assets for embed
-        run: find web/out -type f -exec gzip -9 {} +
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: '1.25.1'
-          cache: false
-
-      - name: Cache Go modules and build
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/go/pkg/mod
-            ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.run_id }}
-          restore-keys: |
-            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-
-            go-${{ runner.os }}-
-
-      - name: Build server binary
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          merge-multiple: true
+      - name: Verify binary and restore executable mode
+        env:
+          EXPECTED_SHA256: ${{ needs.prepare.outputs.sha256 }}
         run: |
-          # embed 真实前端产物（web/out 已 gzip），对齐 Makefile web-build 的产物形态；
-          # binary-prebuilt 路径不经过 docker 内的 frontend-final 注入，必须在此拷入
-          rm -rf internal/web/dist
-          cp -r web/out internal/web/dist
-          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o aris-mass ./cmd/server
+          printf '%s  aris-mass\n' "$EXPECTED_SHA256" | sha256sum -c -
+          chmod 0755 aris-mass
 
       # runner 预装 docker/buildx，直接原生构建推送（免去 setup-buildx/login/metadata 三个 action）
       - name: Build and push image
@@ -121,7 +147,7 @@ jobs:
 
           DIGEST=$(jq -er '.["containerimage.digest"] | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/image-metadata.json")
           echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
-          echo "pushed ${IMAGE}:${FIRST_TAG} (${DIGEST})"
+          echo "pushed ${IMAGE}@${DIGEST}"
 
       # 后台预热：镜像 push 完成即让生产节点开始拉取（跨境带宽 0.6~1.3MB/s，48MB 层需 35~80s），
       # 与本 job 收尾和 publish job 启动并行；预拉未完成时部署侧自行拉取，幂等安全
@@ -162,6 +188,7 @@ jobs:
               exit 0
             fi
             git reset --hard "${{ github.sha }}"
+            export DEPLOY_SHA="${{ github.sha }}"
             export DEPLOY_IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.build.outputs.digest }}"
             bash script/deploy-k8s.sh
             for i in $(seq 1 60); do

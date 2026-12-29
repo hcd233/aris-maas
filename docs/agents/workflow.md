@@ -12,7 +12,7 @@
 - **生产 bug / 线上错误 / traceId / `X-Trace-Id` / CLS / E2E 失败**：使用 `query-prod-log`，在 `ap-guangzhou` 查日志并按 trace 追链路。
 - **API 调用 / curl 示例 / 生产验证**：使用 `call-api`；它只负责交互式调用示例，不替代 E2E 回归。
 - **生产配置更新 / api.env / K8s ConfigMap**：使用 `update-prod-config`；SSH 到 `api.lvlvko.top` 修改配置，禁止使用裸 IP 地址。
-- **发布 / 部署**：推送到 `master` 或合并 PR 到 `master` 自动触发 `docker-publish.yml` 构建镜像并部署到 K8s；不需要额外手动部署步骤。
+- **发布 / 部署**：推送到 `master` 或合并 PR 到 `master` 时，影响构建的变更自动触发 `build-and-publish.yml` 构建镜像并部署到 K8s；其他变更由 `master.yml` 补跑 lint。
 - **写或改 `internal/dto/**` / 新增 huma 路由 / 排查 "field 总是零值" 类问题**：使用 `huma-dto-conventions`；它沉淀了 huma 的 path/query/body 绑定规则、Body 包装模板、响应 unwrap 行为和反模式速查。
 - **编写 Go 代码**：必须加载 `use-modern-go`（现代 Go 惯用法，权威 CLI）、`golang-code-style`（代码风格）、`golang-naming`（命名规范）、`golang-samber-lo`、`golang-samber-mo`。详细加载清单与调用方式见下文「Go 后端 Skill 加载清单」。
 - **修改 `go.uber.org/fx` 相关代码**：使用 `golang-uber-fx`。
@@ -87,6 +87,6 @@
 - 新需求和 bugfix 都应先补或更新测试；bugfix 必须有能复现问题的回归用例。
 - 端到端用例**必须**沉淀到代码仓库，放 `test/e2e/<topic>/` 并按下文 E2E 工程骨架维护，测试通过后再提交并推送；**不允许**只用 `curl` 跑完就算闭环。
 - 测试和 lint 通过后，使用 `ponytail-review` 审查本次 diff 的过度工程（投机抽象、重复造轮子、死代码），与 lint 互补——lint 查规范，ponytail-review 查复杂度。审查通过后，只有用户明确要求提交、推送或部署时才执行 git 提交/发布流程。
-- 正式发布：推送到 `master` 或合并 PR 到 `master`，`docker-publish.yml` 自动构建镜像并部署到 K8s，无需手动 SSH 执行部署脚本。可以通过gh命令行跟踪工作流执行情况，来判断是否完成部署
+- 正式发布：`build-and-publish.yml` 在影响构建的变更进入 `master` 后自动发布到 K8s，无需手动 SSH 执行部署脚本。可以通过 gh 命令行跟踪工作流执行情况。
 - 部署后**先跑** `test/e2e/<topic>/` 的 Go 用例，而不是只 `curl` 一下；如需交互式补充验证再用 `call-api` skill。
 - 如果 E2E 失败，取响应头 `X-Trace-Id`，回到 CLS 排障步骤；重复直到需求或 bugfix 完成。

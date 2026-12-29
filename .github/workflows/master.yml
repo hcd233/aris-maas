@@ -1,0 +1,52 @@
+name: Master lint fallback
+
+# 仅应用变更由发布工作流直接校验。纯文档/测试 push 也必须有一套完整门禁。
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - 'internal/**'
+      - 'docker/**'
+      - 'cmd/**'
+      - 'web/**'
+      - 'k8s/**'
+      - 'script/**'
+      - '.github/workflows/build-and-publish.yml'
+      - 'go.mod'
+      - 'go.sum'
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      lint: ${{ steps.scope.outputs.lint }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          sparse-checkout: .github
+      - name: Avoid a second lint on mixed pushes
+        id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          # 混合 push 会同时命中 paths 和 paths-ignore。比较完整 push 而非仅 HEAD^。
+          # 超过 GitHub 路径过滤的 300 文件窗口，或无法读取旧提交时，宁可多跑也不漏检。
+          lint=true
+          if [[ "$BEFORE" != 0000000000000000000000000000000000000000 ]] &&
+             (git cat-file -e "$BEFORE" || git fetch --no-tags --depth=1 origin "$BEFORE"); then
+            files=$(git diff --no-renames --name-only "$BEFORE" "$GITHUB_SHA" | wc -l)
+            changes=$(git diff --no-renames --name-only "$BEFORE" "$GITHUB_SHA" -- \
+              internal/ docker/ cmd/ web/ k8s/ script/ .github/workflows/build-and-publish.yml go.mod go.sum)
+            if (( files <= 300 )) && [[ -n "$changes" ]]; then lint=false; fi
+          fi
+          echo "lint=$lint" >> "$GITHUB_OUTPUT"
+
+  lint:
+    needs: scope
+    if: needs.scope.outputs.lint == 'true'
+    uses: ./.github/workflows/lint.yml
