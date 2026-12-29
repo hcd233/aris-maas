@@ -247,8 +247,16 @@ fi
 
 log "Preparing k3s deployment from branch ${BRANCH_NAME}"
 
-git -C "${REPO_DIR}" fetch --prune origin
-git -C "${REPO_DIR}" pull --ff-only origin "${BRANCH_NAME}"
+# CI 已检出与镜像对应的提交。再次 pull 既浪费一次网络往返，也可能切换到未检查的版本。
+if [[ -n "${DEPLOY_SHA:-}" ]]; then
+  if [[ "$(git -C "${REPO_DIR}" rev-parse HEAD)" != "${DEPLOY_SHA}" ]]; then
+    echo 'checked out revision differs from the tested commit' >&2
+    exit 1
+  fi
+else
+  git -C "${REPO_DIR}" fetch --prune origin
+  git -C "${REPO_DIR}" pull --ff-only origin "${BRANCH_NAME}"
+fi
 
 COMMIT_SHA=$(git -C "${REPO_DIR}" rev-parse --short=7 HEAD)
 # DEPLOY_IMAGE（CI 传入）为 digest 引用，精确且可配 IfNotPresent 跳过重复拉取校验；

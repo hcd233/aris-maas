@@ -4,9 +4,9 @@
 
 ## CI 与仓库
 
-- `.github/workflows/lint.yml`：PR 到 `master` 不按路径过滤，保留 `go-lint`、`web-lint` 两个 required check。Go 除 golangci-lint 外还运行 `make lint-conv` 全仓项目规范、Go 单测和指定自装配 E2E；Harness 聚合使用独立的 PostgreSQL 18 服务和事务临时表，缓存成本聚合使用 SQLite，两个测试必须实际执行并通过；基础设施门禁运行 `make lint-infra`，不依赖开发机 hook。Web 运行 ESLint、Prettier、类型检查和 Vitest。
-- `.github/workflows/build-and-publish.yml`：构建前复用同一份 lint 工作流，检查未通过不会推镜像、预拉或发布。镜像按 digest 部署；只在 `master` 的 push 或手动触发时部署。生产脚本使用本轮检查过的提交，只跳过已被生产检出版本超越的旧提交，远端只追加文档不会漏发应用版本。PR 不构建镜像。
-- 影响构建的 path filter 包含 `internal/**`、`docker/**`、`cmd/**`、`web/**`、`k8s/**`、`script/**`、workflow 自身、`go.mod`、`go.sum`。
+- `.github/workflows/lint.yml`：PR 到 `master` 不按路径过滤，保留 `go-lint`、`web-lint` 两个 required check。基础设施、Go 单测与客户端专项、静态分析、自装配 E2E、Agent 分别在独立 runner 上运行；`go-lint` 只接受所有前置作业成功，失败、取消和跳过均拦截。静态分析保留 `make lint-conv` 和 golangci-lint；基础设施保留 PR 图片检查（含 LFS）、actionlint 和 `make lint-infra`。Harness 聚合使用独立的 PostgreSQL 18 服务和事务临时表，缓存成本聚合使用 SQLite，两个测试必须实际执行并通过。Web 安装一次依赖，运行 `node --test script/test-ci.mjs`，再并行运行 ESLint、Prettier、类型检查和 Vitest，并逐一检查退出码。
+- `.github/workflows/build-and-publish.yml`：发布直接由 push 路径过滤、版本标签、定时或手动触发。只读预构建和同一提交的 lint 并行；都成功后才下载本轮二进制、核对 SHA-256、恢复执行权限、构建并推送镜像。只在 `master` 的 push 或手动触发时预拉和部署，按 digest 部署，生产脚本核对 `DEPLOY_SHA` 后不再拉取分支。只跳过已被生产检出版本超越的旧提交。PR 不构建镜像。
+- `.github/workflows/master.yml`：为非发布的 `master` 推送补跑 lint；混合推送按整个 push 的差异去重。发布路径为 `internal/**`、`docker/**`、`cmd/**`、`web/**`、`k8s/**`、`script/**`、`build-and-publish.yml` 自身、`go.mod`、`go.sum`。修改范围时同步 `paths`、`paths-ignore` 和补检的 Git 路径列表。超过 GitHub 的 300 文件窗口或无法确认差异时优先保证检查覆盖。
 - 本地 hook 可通过 `bash .githooks/setup.sh` 安装；除非用户明确要求，不要绕过 hook。
 - pre-commit 的 ESLint 检查暂存脚本。部分暂存的文件通过 stdin 读取 Git index 中的内容并保留文件名，应用相同 ESLint 规则。
 - `.githooks/pre-commit` 走「按需 + 范围收敛」以把典型提交压到 1s 内：软链同步只在提交涉及 `.agents/skills/**`、`script/sync-*`、`AGENTS.md` 时执行；`go mod tidy` 只在 `go.mod`/`go.sum` 变更时执行；gofmt/prettier 只处理暂存文件；`go run ./cmd/lint` 与 `go test -count=1` 并发，lint 只跑暂存 `.go` 文件所在包，test 额外带上 `test/**` 下依赖这些包的测试包（仓库测试集中在 `test/`，只按变更目录跑会一个用例都不跑）。全量 lint/测试由 CI 兜底。独立 `go vet` 已移除——`golangci-lint` 内置 govet，见 `internal/tool/lintstatic`。

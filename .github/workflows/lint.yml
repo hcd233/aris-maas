@@ -1,24 +1,105 @@
 name: Lint
 
-# PR 无路径过滤，保留分支保护使用的 go-lint / web-lint 名称。
-# 发布工作流复用同一组门禁，只有检查同一提交成功才允许构建和发布。
+# PR 不做路径过滤。发布复用同一组门禁，非发布 push 由 master.yml 补齐。
 on:
   workflow_call:
   pull_request:
-    branches: [ "master" ]
-  push:
-    branches: [ "master" ]
+    branches: [master]
 
 concurrency:
-  group: lint-${{ github.workflow }}-${{ github.ref }}
+  group: lint-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# 最小权限：lint/测试只需读仓库
 permissions:
   contents: read
 
 jobs:
-  go-lint:
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # 只有 PR 图片检查需要读取 LFS 中的文档原文，并比较合并提交的第一父提交。
+          lfs: ${{ github.event_name == 'pull_request' }}
+          fetch-depth: 2
+
+      - name: Check image policy
+        if: github.event_name == 'pull_request'
+        run: python3 script/check-images.py HEAD^1
+
+      # 校验固定版本及下载摘要；PR 不实际推镜像。
+      - name: Run actionlint
+        run: |
+          version=1.7.12
+          curl -fsSL -o actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum -c -
+          tar -xzf actionlint.tar.gz actionlint
+          ./actionlint -color
+
+      - &setup-go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install pinned infrastructure linters
+        run: |
+          bash script/install-infra-lint.sh "$RUNNER_TEMP/infra-bin"
+          echo "$RUNNER_TEMP/infra-bin" >> "$GITHUB_PATH"
+
+      - name: Validate deployment scripts and manifests (offline from production)
+        run: make lint-infra
+
+  go-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - &checkout
+        uses: actions/checkout@v5
+      - *setup-go
+      # 只有覆盖完整依赖的单测作业写缓存，避免几个 runner 同时上传同一个大包。
+      - uses: actions/cache@v5
+        with: &go-cache
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: lint-go-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}
+          restore-keys: |
+            lint-go-${{ runner.os }}-${{ runner.arch }}-
+      - &embed
+        name: Placeholder web dist for embed
+        run: mkdir -p internal/web/dist && touch internal/web/dist/.gitkeep
+      - name: Run Go unit tests
+        run: sh script/test-go.sh ./cmd/... ./internal/... ./test/unit/...
+
+      - name: Test Aris skill installation and release packages
+        run: go test -count=1 -run '^Test(Skill|MemorySkill)' ./test/e2e/clientcmd/
+
+      # 使用独立 overlay 注入 EXDEV，不改变默认归档测试的文件系统行为。
+      - name: Test cross-device archive rejection
+        env:
+          ARIS_TEST_PI_EXDEV: "1"
+        run: >-
+          go test -count=1 -overlay test/unit/client/agent/fixtures/pi_exdev.json
+          -run '^TestPiCrossDevice$' ./test/unit/client/agent/
+
+  go-static:
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *setup-go
+      - &restore-go
+        uses: actions/cache/restore@v5
+        with: *go-cache
+      - *embed
+      - name: Run project conventions across the repository
+        run: make lint-conv
+
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.12.2
+          args: ./cmd/... ./internal/... ./test/...
+
+  go-integration:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -31,61 +112,14 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s
           --health-timeout 5s --health-retries 10
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-        with:
-          # docs/diagrams 下的架构图走 Git LFS：关掉 smudge 会拿到指针文件
-          lfs: true
-          # PR 的合并提交与第一父提交（目标分支）比较，覆盖整个 PR。
-          fetch-depth: 2
-
-      - name: Check image policy
-        if: github.event_name == 'pull_request'
-        run: python3 script/check-images.py HEAD^1
-
-      # workflow 语法/表达式静态校验（2026-08-22 CI 拆分曾因 IMAGE_TAG 残留、
-      # COPY --from 变量展开等问题连环修复 8 次——CI 变更本身没有 CI 验证）。
-      # PR 不触发 docker-publish，workflow 错误只能在此处提前拦截。
-      # 固定版本 + SHA256 校验（与 actionlint release 的 checksums.txt 及
-      # GitHub asset digest 双源核对），不裸跟踪 main 执行远程脚本。
-      - name: Run actionlint
-        run: |
-          version=1.7.12
-          curl -fsSL -o actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz"
-          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum -c -
-          tar -xzf actionlint.tar.gz actionlint
-          ./actionlint -color
-
-      # go:embed all:dist 要求目录存在且非空，lint 无需真实前端产物
-      - name: Placeholder web dist for embed
-        run: mkdir -p internal/web/dist && touch internal/web/dist/.gitkeep
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: '1.25.1'
-
-      - name: Install pinned infrastructure linters
-        run: |
-          bash script/install-infra-lint.sh "$RUNNER_TEMP/infra-bin"
-          echo "$RUNNER_TEMP/infra-bin" >> "$GITHUB_PATH"
-
-      - name: Validate deployment scripts and manifests (offline from production)
-        run: make lint-infra
-
-      - name: Run project conventions across the repository
-        run: make lint-conv
-
-      - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@v9
-        with:
-          version: v2.12.2
-          args: ./cmd/... ./internal/... ./test/...
-
-      # 全量单测和离线自装配 E2E；订阅及 model_id 的实网场景另需显式配置。
-      - name: Run Go tests
+      - *checkout
+      - *setup-go
+      - *restore-go
+      - *embed
+      # 继续用统一入口隔离缓存计时用例，避免与其他包争抢 CPU。
+      - name: Run offline Go E2E tests
         run: >-
-          sh script/test-go.sh ./cmd/... ./internal/... ./test/unit/...
+          sh script/test-go.sh
           ./test/e2e/goroutine_leak/... ./test/e2e/model_id/...
           ./test/e2e/chat_to_response/... ./test/e2e/subscription_scheduling/...
           ./test/e2e/cross_tenant_reference/... ./test/e2e/cross_tenant_session/...
@@ -109,17 +143,13 @@ jobs:
           go test -count=1 -v -run '^TestCacheSavingsAggregation$' ./test/e2e/cache_savings/ |
             awk '{ print } /^--- PASS: TestCacheSavingsAggregation / { ok=1 } END { exit !ok }'
 
-      - name: Test Aris skill installation and release packages
-        run: go test -count=1 -run '^Test(Skill|MemorySkill)' ./test/e2e/clientcmd/
-
-      # 使用独立 overlay 注入 EXDEV，不改变默认归档测试的文件系统行为。
-      - name: Test cross-device archive rejection
-        env:
-          ARIS_TEST_PI_EXDEV: "1"
-        run: >-
-          go test -count=1 -overlay test/unit/client/agent/fixtures/pi_exdev.json
-          -run '^TestPiCrossDevice$' ./test/unit/client/agent/
-
+  go-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *setup-go
+      - *restore-go
+      - *embed
       # Agent 由测试进程自装配，所有非浏览器场景必须实跑。
       - name: Test Agent API and recovery across replicas
         shell: bash
@@ -146,40 +176,43 @@ jobs:
               }
             '
 
+  # 分支保护只识别原名称。不能让上游失败时默认跳过聚合检查而被视为通过。
+  go-lint:
+    needs: [infra, go-unit, go-static, go-integration, go-agent]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every Go and infrastructure job to pass
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length > 0 and all(.[]; . == "success")' <<< "$RESULTS"
+
   web-lint:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-        with:
-          # docs/diagrams 下的架构图走 Git LFS：关掉 smudge 会拿到指针文件
-          lfs: true
-
-      - name: Set up Node
-        uses: actions/setup-node@v5
+      - *checkout
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
-          cache: 'npm'
+          cache: npm
           cache-dependency-path: web/package-lock.json
-
       - name: Install dependencies
-        run: npm ci
         working-directory: web
-
-      - name: ESLint
-        run: npm run lint
+        run: npm ci --prefer-offline --no-fund
+      - name: Check CI gates and release routing
+        run: node --test script/test-ci.mjs
+      - name: ESLint, Prettier, TypeScript and Vitest
         working-directory: web
-
-      - name: Prettier format check
-        run: npm run format:check
-        working-directory: web
-
-      # 类型检查与单测：此前只有合并后的 build-and-publish 会暴露类型/依赖版本问题，
-      # 这里前移到 PR 阶段。job 名保持 web-lint（master 分支保护的 required check）。
-      - name: Type check
-        run: npm run typecheck
-        working-directory: web
-
-      - name: Unit tests
-        run: npm test
-        working-directory: web
+        shell: bash
+        run: |
+          # 共用一次安装；逐个回收退出码，不能只检测最后一个进程。
+          pids=()
+          for check in lint format:check typecheck test; do
+            npm run "$check" &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || status=1
+          done
+          exit "$status"
