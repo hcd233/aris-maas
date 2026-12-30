@@ -63,7 +63,7 @@ export function QuestionRail({
                 }
               />
               <TooltipContent side="left" sideOffset={8} className="max-w-72 px-4 py-3">
-                <p className="mb-1 text-[11px] text-muted-foreground">
+                <p className="mb-1 text-2xs text-muted-foreground">
                   {t("session_detail.question_number").replace("{n}", formatInteger(index + 1))}
                 </p>
                 <p className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">

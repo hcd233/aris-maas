@@ -1280,6 +1280,30 @@ test("窄屏排版和键盘操作", async (t) => {
     assert.deepEqual(new Set(fonts.loaded), new Set(["400", "500"]));
   });
 
+  await t.test("仪表盘标题与指标在手机上保持可读字号和真实字重", async (t) => {
+    const { page } = await open(t, browser, "dashboard/", phone);
+    const title = page.getByRole("heading", { name: "模型用量" });
+    const { size, synthesis, weights } = await title.evaluate(async (el) => {
+      const style = getComputedStyle(el);
+      const faces = await document.fonts.load(style.font, el.textContent);
+      return {
+        size: style.fontSize,
+        synthesis: style.fontSynthesisWeight,
+        weights: faces
+          .filter((f) => f.family === "MiSans")
+          .map((f) => f.weight),
+      };
+    });
+    assert.equal(size, "16px");
+    assert.equal(synthesis, "none");
+    assert.deepEqual(new Set(weights), new Set(["600"]));
+    const label = page.getByRole("term").first();
+    assert.equal(
+      await label.evaluate((el) => getComputedStyle(el).fontSize),
+      "14px",
+    );
+  });
+
   await t.test("手机顶栏与快捷键控制同一侧栏抽屉，选中页面后收起", async (t) => {
     const { page } = await open(t, browser, "sessions/", { ...phone, respond });
     const drawer = page.getByRole("dialog", { name: "Sidebar" });
@@ -2186,11 +2210,17 @@ test("Moonshot 局部交互", async (t) => {
     await calendar.waitFor();
     await p.waitForTimeout(400);
     assert.ok(
-      await calendar.evaluate(
-        (el) =>
+      await calendar.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return (
+          rect.left >= 0 &&
+          rect.right <= innerWidth &&
+          rect.top >= 0 &&
+          rect.bottom <= innerHeight &&
           el.scrollWidth <= el.clientWidth &&
-          document.body.scrollWidth <= innerWidth,
-      ),
+          document.body.scrollWidth <= innerWidth
+        );
+      }),
     );
     await p.keyboard.press("Escape");
     await calendar.waitFor({ state: "detached" });

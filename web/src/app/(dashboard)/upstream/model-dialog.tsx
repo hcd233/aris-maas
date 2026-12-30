@@ -96,7 +96,7 @@ function TokenPresetPopover({
       <PopoverContent align="end" sideOffset={8} className="w-64 p-2.5">
         <PopoverHeader className="px-0.5 pb-1">
           <PopoverTitle className="text-xs">{label}</PopoverTitle>
-          <PopoverDescription className="text-[11px]">{description}</PopoverDescription>
+          <PopoverDescription className="text-2xs">{description}</PopoverDescription>
         </PopoverHeader>
         <ToggleGroup
           variant="outline"

@@ -37,6 +37,16 @@ html[data-theme="moonshot"][data-motion-tier="immersive"] .portal-root .portal-s
   z-index: 1;
 }
 
+.portal-root:lang(zh) :where(h1, h2).font-display {
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.portal-root:lang(zh) :where(p.text-pretty, .portal-marquee article > p) {
+  line-height: 1.75;
+  text-wrap: balance;
+}
+
 /* 悬浮导航的 bg-card/80 会在不透明色值上再叠一层透明度。 */
 @media (prefers-reduced-transparency: reduce) {
   [data-theme="moonshot"] .portal-root > header > nav {
@@ -95,7 +105,7 @@ html:not([data-motion-tier="still"]) .portal-glow {
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   color: var(--primary-ink);
 }
 html[data-theme="moonshot"] .portal-eyebrow {

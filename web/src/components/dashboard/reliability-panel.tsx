@@ -169,7 +169,7 @@ export function ReliabilityPanel({ range }: { range: DashboardRange }) {
         summary && (
           /* 只给「分母」：失败数已经由卡内的大字成功率与失败分布表达，
            * 再写一个 “0 / 47” 就是同一件事的另一种说法。 */
-          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+          <span className="font-mono text-2xs text-muted-foreground tabular-nums">
             {formatInteger(summary.requests)} {t("dashboard.col.requests")}
           </span>
         )
@@ -178,7 +178,7 @@ export function ReliabilityPanel({ range }: { range: DashboardRange }) {
         summary?.failures.length === 0 ? <span>{t("dashboard.panel.no_errors")}</span> : undefined
       }
     >
-      <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden text-[11px]">
+      <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden text-2xs">
         <div className="flex shrink-0 items-baseline justify-end gap-1.5">
           <span className="font-display text-base text-foreground tabular-nums">
             {summary ? formatRate(successRate(summary), 2) : "\u2014"}
@@ -243,7 +243,7 @@ export function ReliabilityPanel({ range }: { range: DashboardRange }) {
             })}
           </div>
           {segments.length > 0 && (
-            <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
+            <div className="flex justify-between text-2xs text-muted-foreground tabular-nums">
               <span>{format(new Date(segments[0].start), axisFormat)}</span>
               <span>{format(new Date(segments[segments.length - 1].end), axisFormat)}</span>
             </div>
@@ -252,7 +252,7 @@ export function ReliabilityPanel({ range }: { range: DashboardRange }) {
 
         {summary && summary.failures.length > 0 && (
           <div className="flex min-h-0 flex-[2_1_0] flex-col gap-1.5 border-t border-border/60 pt-2">
-            <span className="shrink-0 text-[11px] text-muted-foreground">
+            <span className="shrink-0 text-2xs text-muted-foreground">
               {t("dashboard.failure.title")}
             </span>
             <FailureBreakdown failures={summary.failures} />

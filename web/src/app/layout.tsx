@@ -11,6 +11,7 @@ import { InteractionLayer } from "@/components/motion/interaction-layer";
 import { SweepRouteWatcher } from "@/components/motion/sweep-route-watcher";
 import "misans/lib/Normal/MiSans-Regular.min.css";
 import "misans/lib/Normal/MiSans-Medium.min.css";
+import "misans/lib/Normal/MiSans-Demibold.min.css";
 import "./globals.css";
 
 const maple = localFont({

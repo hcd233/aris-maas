@@ -196,8 +196,8 @@ export function PricingInline({ pricing }: { pricing?: PricingDTO }) {
       />
       <TooltipContent side="top" align="start" className="max-w-xs">
         <div className="space-y-1">
-          <p className="text-[11px] text-muted-foreground">{t("upstream.pricing.unit")}</p>
-          <div className="flex items-center justify-between gap-3 text-[11px] tracking-[0.08em] text-muted-foreground uppercase">
+          <p className="text-2xs text-muted-foreground">{t("upstream.pricing.unit")}</p>
+          <div className="flex items-center justify-between gap-3 text-2xs tracking-[0.08em] text-muted-foreground uppercase">
             <span>{t("upstream.pricing.cell_tier")}</span>
             <span>{t("upstream.pricing.cell_inout")}</span>
           </div>

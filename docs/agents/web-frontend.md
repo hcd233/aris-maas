@@ -134,14 +134,15 @@
 正文和代码共用 Maple Mono 拉丁可变字体，标题保留 Source Serif 4。根布局通过 `next/font/local` 只加载 `@fontsource-variable/maple-mono` 的 `maple-mono-latin-wght-normal.woff2`（100–800，约 49 KiB），由 Next 同源预加载。不要导入包的整份 CSS 或重新引入远端中日文字体分片。
 
 - `--font-sans` 和 `--font-mono` 先用 `var(--font-maple)`，随后是 `src/styles/font-fallback.css` 中按 0.6em 字宽对齐的三组本地等宽回退。保留 `adjustFontFallback: false`，避免 Next 插入比例字体。
-- 中文界面的非标题文字在 Maple 拉丁回退后使用 MiSans（Regular / Medium），由根布局导入 `misans` 的静态 `unicode-range` 分片，同源按需加载。保留门户页脚的字体署名。日文界面及缺字时使用系统字体（苹方、微软雅黑、Noto Sans CJK SC 等）。标题 `--font-heading` / `--font-display` 保留原衬线栈。
+- 中文界面的非标题文字在 Maple 拉丁回退后使用 MiSans（Regular / Medium / Demibold），由根布局导入 `misans` 的静态 `unicode-range` 分片，同源按需加载。中文禁用模拟加粗，`font-semibold` 对应 Demibold（600），包内 Semibold 为 650。保留门户页脚的字体署名。日文界面及缺字时使用系统字体（苹方、微软雅黑、Noto Sans CJK SC 等）。标题 `--font-heading` / `--font-display` 保留原衬线栈。
 - `src/lib/font-fallback.test.ts` 守护字体栈和回退度量。改动时在 Chrome 检查三语混排和 400/500/600/700 字重，确认仅有一个 Maple 请求，字体替换前后的行宽偏差不超过 0.2px、行高一致。
 
 ### 字号（三语同一套）
 
-三种语言共用 Tailwind 默认的 `--text-*` 字号，**不要按 `:lang()` 缩放字号**：缩放会让切换语言时整页换行重排、页面高度跳变（曾经的 CJK 0.92 / 0.88 等比缩放已移除）。
+三种语言共用 `src/app/globals.css` 中的 `--text-*` 字号。保持根字号和 `text-2xl` 及以上标题的尺度，**不要按 `:lang()` 缩放字号**，以免切换语言时整页重排。
 
-- **字号下限**：业务里的字面量字号不得小于 `text-[11px]`（`text-[10px]`、`text-[9px]`、`text-[0.625rem]` 一律不允许）：表头、环比、热力图坐标这类密集数据标签用 11px，正文与说明 ≥ 12px。
+- 默认根字号下，密集标签用 `text-2xs`（13px），辅助文字用 `text-xs`（14px），常规正文和导航用 `text-sm`（16px）。`text-base`、`text-lg`、`text-xl` 分别为 18、20、22px。
+- `Table fit` 局部将 `text-xs` 和 `text-sm` 调为 13px 和 15px。调整时同步检查表头、时间戳和操作列的宽度预算。头像缩写和小型计数标记的字号下限仍为 11px。
 - **小字品牌色用 `text-primary-ink`**：`--primary` / `--chart-2` 在 `#faf8f5`、`#f5f0eb` 上只有 3.96–4.3:1，eyebrow、类别标签这类 ≤13px 的品牌色文字改用 `--primary-ink`（≥ 4.5:1）。`--positive` / `--warning` 会直接当文字色，浅色主题下已调到白卡上 ≥ 4.5:1，别再调浅。
 - 验证：无头浏览器遍历文本节点，按「字号 < 11px」与「前景色 alpha 合成到真实背景后的对比度 < 4.5:1」两个判据统计，目标均为 0。
 

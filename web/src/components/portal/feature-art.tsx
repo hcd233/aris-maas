@@ -58,7 +58,7 @@ function SingleEndpointArt() {
   const t = useT();
   return (
     <>
-      <div className="flex h-9 items-center gap-2 rounded-full bg-card px-4 font-mono text-xs shadow-sm ring-1 ring-border/60">
+      <div className="flex min-h-9 items-center gap-2 rounded-full bg-card px-3 py-1 font-mono text-xs shadow-sm ring-1 ring-border/60">
         <StatusDot tone="positive" />
         <span className="flex-1">api.your-domain.com</span>
         <span className="font-sans text-muted-foreground">{t("portal.feature.art.connected")}</span>
@@ -139,10 +139,7 @@ function UsageArt() {
     <>
       <div className="grid grid-cols-3 gap-2">
         {stats.map((s) => (
-          <div
-            key={s.label}
-            className="flex flex-col text-[0.6875rem] leading-tight text-muted-foreground"
-          >
+          <div key={s.label} className="flex flex-col text-2xs leading-tight text-muted-foreground">
             <MetricNumber
               value={s.value}
               className="text-lg font-medium tracking-tight text-foreground"

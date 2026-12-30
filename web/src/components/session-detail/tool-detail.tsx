@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const SECTION_LABEL =
-  "mb-1.5 flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground";
+  "mb-1.5 flex items-center gap-1 text-2xs font-medium uppercase tracking-[0.14em] text-muted-foreground";
 
 /** 工具抽屉详情页：完整描述 → 参数 → 默认收起的原始 schema */
 export function ToolDetail({ tool }: { tool: UnifiedTool }) {
@@ -26,7 +26,7 @@ export function ToolDetail({ tool }: { tool: UnifiedTool }) {
           <FileText className="size-3" />
           {t("tool_sidebar.description")}
         </p>
-        <p className="text-[13px] leading-relaxed whitespace-pre-wrap break-words text-foreground/85">
+        <p className="text-sm leading-relaxed whitespace-pre-wrap break-words text-foreground/85">
           {tool.description?.trim() || t("tool_sidebar.no_description")}
         </p>
       </section>
@@ -37,7 +37,7 @@ export function ToolDetail({ tool }: { tool: UnifiedTool }) {
           {t("tool_sidebar.parameters")}
         </p>
         {paramEntries.length === 0 ? (
-          <p className="text-[12px] text-muted-foreground">{t("tool_sidebar.no_parameters")}</p>
+          <p className="text-xs text-muted-foreground">{t("tool_sidebar.no_parameters")}</p>
         ) : (
           <ul className="divide-y divide-border/50">
             {paramEntries.map(([name, schema]) => (
@@ -47,21 +47,21 @@ export function ToolDetail({ tool }: { tool: UnifiedTool }) {
                     {name}
                   </span>
                   {requiredParams.includes(name) && (
-                    <span className="shrink-0 pt-px text-[11px] font-medium text-rose-500">
+                    <span className="shrink-0 pt-px text-2xs font-medium text-rose-500">
                       {t("tool_sidebar.required")}
                     </span>
                   )}
                   {schema.type !== undefined && (
                     <Badge
                       variant="secondary"
-                      className="ml-auto shrink-0 px-1.5 py-0 font-mono text-[11px]"
+                      className="ml-auto shrink-0 px-1.5 py-0 font-mono text-2xs"
                     >
                       {String(schema.type)}
                     </Badge>
                   )}
                 </div>
                 {typeof schema.description === "string" && schema.description.trim() && (
-                  <p className="mt-1 text-[12px] leading-relaxed whitespace-pre-wrap break-words text-muted-foreground">
+                  <p className="mt-1 text-xs leading-relaxed whitespace-pre-wrap break-words text-muted-foreground">
                     {schema.description.trim()}
                   </p>
                 )}
@@ -73,7 +73,7 @@ export function ToolDetail({ tool }: { tool: UnifiedTool }) {
 
       {hasSchema && (
         <Collapsible>
-          <CollapsibleTrigger className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground">
+          <CollapsibleTrigger className="flex items-center gap-1 text-2xs font-medium uppercase tracking-[0.14em] text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground">
             <ChevronRight className="size-3 transition-transform in-data-panel-open:rotate-90" />
             {t("tool_sidebar.raw_schema")}
           </CollapsibleTrigger>

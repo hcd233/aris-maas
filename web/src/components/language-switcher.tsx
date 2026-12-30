@@ -67,7 +67,7 @@ export function LanguageSwitcher({
           />
         }
       >
-        {compact ? label.short : label.native}
+        {compact ? <span>{label.short}</span> : label.native}
         {!compact && <ChevronDown data-icon="inline-end" />}
       </DropdownMenuTrigger>
       <DropdownMenuContent align={compact ? "start" : "end"} className="min-w-32">

@@ -46,7 +46,7 @@ function Turn({ turn }: { turn: ShareGPTTurn }) {
       <div className="min-w-0 font-mono text-xs leading-6">
         <span className={ROLE_TONE[turn.from] ?? "text-foreground"}>{turn.from}</span>
         {turn.name && (
-          <TruncatedText className="block text-[11px] text-muted-foreground" align="start">
+          <TruncatedText className="block text-2xs text-muted-foreground" align="start">
             {turn.name}
           </TruncatedText>
         )}

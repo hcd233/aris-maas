@@ -31,7 +31,7 @@ function ModelList({ view, close }: { view: AgentSessionView; close(): void }) {
         variant="ghost"
         data-choice=""
         aria-current={active || undefined}
-        className="h-auto min-h-9 w-full justify-start gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] font-normal whitespace-normal aria-current:bg-foreground/10 pointer-coarse:min-h-11"
+        className="h-auto min-h-9 w-full justify-start gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-normal whitespace-normal aria-current:bg-foreground/10 pointer-coarse:min-h-11"
         onClick={() => {
           view.setModelChoice(
             model ? chooseModel(model, view.modelChoice?.effort) : { followNative: true },
@@ -54,7 +54,7 @@ function ModelList({ view, close }: { view: AgentSessionView; close(): void }) {
           type="search"
           data-choice-search=""
           autoComplete="off"
-          className="text-[13px] pointer-coarse:text-base"
+          className="text-sm pointer-coarse:text-base"
           aria-label={t("agent.search_model")}
           placeholder={t("agent.search_model")}
           value={query}
@@ -157,7 +157,7 @@ export function AgentModelPicker({ view }: { view: AgentSessionView }) {
         data-level="model"
         disabled={disabled}
         aria-label={[label, full !== label && full, effort].filter(Boolean).join(" · ")}
-        className="flex h-8 min-w-0 max-w-[min(19rem,62%)] cursor-pointer items-center gap-1.5 rounded-xl px-2 text-[13px] text-foreground outline-hidden hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 data-popup-open:bg-foreground/10 max-sm:text-xs pointer-coarse:h-9"
+        className="flex h-8 min-w-0 max-w-[min(19rem,62%)] cursor-pointer items-center gap-1.5 rounded-xl px-2 text-sm text-foreground outline-hidden hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 data-popup-open:bg-foreground/10 max-sm:text-xs pointer-coarse:h-9"
       >
         <TruncatedText tooltip={full} side="bottom" className="min-w-0">
           {name}

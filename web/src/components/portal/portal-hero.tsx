@@ -98,7 +98,7 @@ export function PortalHeader({ cta }: { cta: Cta }) {
         ref={ref}
         data-glass-host={glass ? "" : undefined}
         aria-label={t("portal.nav.primary")}
-        className="mx-auto flex h-14 w-full max-w-[45rem] items-center gap-3 rounded-full border border-border/60 bg-card/80 pr-2 pl-4 shadow-lg backdrop-blur-md md:gap-5"
+        className="mx-auto flex h-14 w-full max-w-3xl items-center gap-3 rounded-full border border-border/60 bg-card/80 pr-2 pl-4 shadow-lg backdrop-blur-md lg:gap-5"
       >
         {glass && <glass.GlassLayer material="clear" tint={0.65} blur={6} pull={false} />}
         <BrandLink />

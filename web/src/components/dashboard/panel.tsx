@@ -49,9 +49,7 @@ export function Panel({
   return (
     <Card size="sm" className={cn("min-h-0 min-w-0 data-[size=sm]:gap-2", className)}>
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3">
-        <h2 className="text-[13px] leading-snug font-semibold text-balance text-foreground">
-          {title}
-        </h2>
+        <h2 className="text-sm leading-snug font-semibold text-balance text-foreground">{title}</h2>
         {action}
       </div>
       <div className={cn("relative min-h-0 flex-1 px-3", bodyClassName)} aria-busy={loading}>
@@ -79,7 +77,7 @@ export function Panel({
         )}
       </div>
       {footer && !showSkeleton && (
-        <div className="px-3 text-[11px] text-muted-foreground">{footer}</div>
+        <div className="px-3 text-2xs text-muted-foreground">{footer}</div>
       )}
     </Card>
   );

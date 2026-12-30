@@ -132,7 +132,7 @@ export default function DemoAccessAuditPage() {
                           : ""
                       }
                     >
-                      <TableCell className="whitespace-nowrap text-muted-foreground">
+                      <TableCell className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                         {formatDateTime(log.createdAt)}
                       </TableCell>
                       <TableCell>

@@ -126,7 +126,7 @@ export function AnalysisPanel({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         {heading}
-        <p className="text-[11px] text-muted-foreground tabular-nums @xs:text-xs">
+        <p className="text-2xs text-muted-foreground tabular-nums @xs:text-xs">
           <time dateTime={range.startTime} className="whitespace-nowrap">
             {formatDateTime(range.startTime).slice(0, 16)}
           </time>

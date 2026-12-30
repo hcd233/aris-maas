@@ -13,7 +13,7 @@ function FeatureCard({ k }: { k: PortalFeatureKey }) {
       <div className="flex h-48 flex-col justify-center gap-2.5 overflow-hidden rounded-2xl bg-muted/60 p-4">
         <Art />
       </div>
-      <h3 className="mx-3 mt-4 text-[1.0625rem] font-medium tracking-tight text-foreground">
+      <h3 className="mx-3 mt-4 text-lg font-medium tracking-tight text-foreground">
         {t(`portal.feature.${k}.title`)}
       </h3>
       <p className="mx-3 mt-1 text-sm text-muted-foreground">{t(`portal.feature.${k}.desc`)}</p>

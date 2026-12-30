@@ -85,7 +85,7 @@ function InsertRoleButton({ label, onInsert }: { label: string; onInsert: () => 
               onClick={onInsert}
             >
               <Plus className="size-3" />
-              <span className="font-mono text-[11px]">{label}</span>
+              <span className="font-mono text-2xs">{label}</span>
             </InputGroupButton>
           }
         />
@@ -280,7 +280,7 @@ export function Composer({
               ? t("playground.composer.placeholder_mobile")
               : t("playground.composer.placeholder")
           }
-          className="max-h-48 min-h-[3rem] px-4 pt-3 pb-1 text-[15px] leading-[1.6]"
+          className="max-h-48 min-h-[3rem] px-4 pt-3 pb-1 text-sm leading-[1.6]"
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
             // 输入法组词中的 Enter 属于选词，不当作发送

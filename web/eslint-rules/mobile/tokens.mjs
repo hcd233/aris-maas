@@ -88,7 +88,18 @@ export function sizeValueToPx(value, { allowContainer = false } = {}) {
   return null;
 }
 
-const FONT_PX = { xs: 12, sm: 14, base: 16, lg: 18, xl: 20, "2xl": 24, "3xl": 30, "4xl": 36 };
+// JSX 静态检查无法推断外层表格，xs、sm 取全站最小值（Table fit）。
+const FONT_PX = {
+  "2xs": 13,
+  xs: 13,
+  sm: 15,
+  base: 18,
+  lg: 20,
+  xl: 22,
+  "2xl": 24,
+  "3xl": 30,
+  "4xl": 36,
+};
 
 /** `text-sm` / `text-sm/6` / `text-[15px]` → px；颜色等非字号类返回 null。 */
 export function fontSizePx(utility) {

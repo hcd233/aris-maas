@@ -164,7 +164,7 @@ export function ChatTurn({
         <Button type="button" size="sm" variant="outline" onClick={() => setEditing(false)}>
           {t("playground.turn.edit_cancel")}
         </Button>
-        <span className="text-[11px] text-destructive">{t("playground.turn.edit_warning")}</span>
+        <span className="text-2xs text-destructive">{t("playground.turn.edit_warning")}</span>
       </div>
     </div>
   );

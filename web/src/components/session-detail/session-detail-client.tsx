@@ -348,7 +348,7 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
             className={[
               "truncate font-display font-semibold tracking-tight text-foreground",
               "transition-[font-size] duration-200 ease-out",
-              isMobile && headerCompact ? "text-[14px]" : "text-[15px]",
+              isMobile && headerCompact ? "text-sm" : "text-base",
             ]
               .filter(Boolean)
               .join(" ")}
@@ -367,7 +367,7 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
                         ? "secondary"
                         : "outline"
                     }
-                    className="shrink-0 text-[11px]"
+                    className="shrink-0 text-2xs"
                   >
                     {metadata.agentHarness || "Other"}
                   </Badge>
@@ -386,7 +386,7 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
         {/* 副标题槽位常驻：占位与真实文本同高，元数据到达时页头不跳。 */}
         <div
           className={[
-            "flex h-4 max-w-full min-w-0 items-center text-[11px] text-muted-foreground",
+            "flex h-4 max-w-full min-w-0 items-center text-2xs text-muted-foreground",
             "transition-[max-height,opacity] duration-200 ease-out overflow-hidden",
             isMobile && headerCompact ? "max-h-0 opacity-0" : "max-h-4 opacity-100",
           ]
