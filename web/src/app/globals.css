@@ -16,10 +16,10 @@
   --color-foreground: var(--foreground);
   --font-sans:
     var(--font-maple), "Maple Mono Fallback Menlo", "Maple Mono Fallback Liberation",
-    "Maple Mono Fallback Consolas", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    "Maple Mono Fallback Consolas", var(--font-cjk);
   --font-mono:
     var(--font-maple), "Maple Mono Fallback Menlo", "Maple Mono Fallback Liberation",
-    "Maple Mono Fallback Consolas", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    "Maple Mono Fallback Consolas", var(--font-cjk);
   --font-heading: var(--font-source-serif), "Georgia", "Noto Serif SC", "Noto Serif JP", serif;
   --font-display: var(--font-source-serif), "Georgia", "Noto Serif SC", "Noto Serif JP", serif;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -77,6 +77,8 @@
 }
 
 :root {
+  --system-cjk: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-cjk: var(--system-cjk);
   --background: #faf8f5;
   --foreground: #1f1a14;
   --card: #ffffff;
@@ -170,6 +172,10 @@
   --shadow-xl: 0 8px 16px -4px rgb(0 0 0 / 0.4), 0 20px 40px -12px rgb(0 0 0 / 0.35);
 }
 
+:root:lang(zh) {
+  --font-cjk: "MiSans", var(--system-cjk);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -260,11 +266,7 @@
   --code-bg: #0a0a0a;
   --code-border: #262626;
   --code-text: #e5e5e5;
-  /* No font overrides here: @theme inline bakes each token's value straight
-   * into the `html` rule and the font utilities at build time, and nothing
-   * consumes var(--font-*) at runtime, so a per-theme font override would be
-   * dead code. Both skins share the single face set declared in @theme;
-   * moonshot only re-tracks the headings (see the letter-spacing rule below). */
+  /* Both themes share the same font stacks. Moonshot only re-tracks headings. */
   /* Inset top hairline mimics moonlight grazing the surface edge;
    * the drop component is plain black, no color cast. */
   --shadow-2xs: inset 0 1px 0 0 rgb(255 255 255 / 0.04), 0 1px 2px 0 rgb(0 0 0 / 0.5);

@@ -25,7 +25,7 @@ const descriptor = (face: string, name: string) => {
 };
 
 describe("Maple Mono metric-matched fallback", () => {
-  it("ships only the variable Latin subset and uses local fonts for CJK", () => {
+  it("keeps Maple limited to the variable Latin subset", () => {
     expect(layout).toContain("maple-mono-latin-wght-normal.woff2");
     expect(layout).toContain('variable: "--font-maple"');
     expect(layout).not.toContain("static.lvlvko.top");
@@ -35,13 +35,31 @@ describe("Maple Mono metric-matched fallback", () => {
 
   it.each(["--font-sans", "--font-mono"])("%s puts the fallbacks right after Maple", (name) => {
     const families = stack(name);
-    expect(families).toEqual([
-      "var(--font-maple)",
-      ...FALLBACK_FAMILIES,
+    expect(families).toEqual(["var(--font-maple)", ...FALLBACK_FAMILIES, "var(--font-cjk)"]);
+  });
+
+  it("uses MiSans for Chinese UI text only, with system CJK fallback", () => {
+    expect(layout).toContain("misans/lib/Normal/MiSans-Regular.min.css");
+    expect(layout).toContain("misans/lib/Normal/MiSans-Medium.min.css");
+    expect(stack("--system-cjk")).toEqual([
       "PingFang SC",
       "Microsoft YaHei",
       "Noto Sans CJK SC",
       "sans-serif",
+    ]);
+    expect(stack("--font-cjk")).toEqual(["var(--system-cjk)"]);
+    expect(globals).toMatch(
+      /:root:lang\(zh\)\s*\{\s*--font-cjk:\s*"MiSans",\s*var\(--system-cjk\);/,
+    );
+  });
+
+  it.each(["--font-heading", "--font-display"])("%s keeps the original serif stack", (name) => {
+    expect(stack(name)).toEqual([
+      "var(--font-source-serif)",
+      "Georgia",
+      "Noto Serif SC",
+      "Noto Serif JP",
+      "serif",
     ]);
   });
 

@@ -1244,6 +1244,7 @@
   "portal.flow.clients": "客户端",
   "portal.flow.upstreams": "上游供应商",
   "portal.footer.tagline": "MaaS 模型聚合网关",
+  "portal.footer.font": "中文字体：MiSans",
   "portal.nav.primary": "门户导航",
   "portal.nav.home": "Aris 首页",
   "portal.nav.menu": "菜单",

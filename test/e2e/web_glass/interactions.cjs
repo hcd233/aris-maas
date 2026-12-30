@@ -1261,6 +1261,25 @@ test("窄屏排版和键盘操作", async (t) => {
       return { json: { sessions: rows, items: rows, pageInfo } };
   };
 
+  await t.test("中文正文加载 MiSans，标题仍使用原衬线字体", async (t) => {
+    const { page } = await open(t, browser, "sessions/", { ...phone, respond });
+    await page.getByRole("heading", { name: "会话记录", level: 1 }).waitFor();
+    const fonts = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return {
+        body: getComputedStyle(document.body).fontFamily,
+        title: getComputedStyle(document.querySelector("h1")).fontFamily,
+        loaded: Array.from(document.fonts)
+          .filter((face) => face.family === "MiSans" && face.status === "loaded")
+          .map((face) => face.weight),
+      };
+    });
+    assert.match(fonts.body, /MiSans/);
+    assert.doesNotMatch(fonts.title, /MiSans/);
+    assert.match(fonts.title, /Noto Serif SC/);
+    assert.deepEqual(new Set(fonts.loaded), new Set(["400", "500"]));
+  });
+
   await t.test("手机顶栏与快捷键控制同一侧栏抽屉，选中页面后收起", async (t) => {
     const { page } = await open(t, browser, "sessions/", { ...phone, respond });
     const drawer = page.getByRole("dialog", { name: "Sidebar" });

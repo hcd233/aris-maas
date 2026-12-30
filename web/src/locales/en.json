@@ -1244,6 +1244,7 @@
   "portal.flow.clients": "Clients",
   "portal.flow.upstreams": "Upstream providers",
   "portal.footer.tagline": "MaaS model aggregation gateway",
+  "portal.footer.font": "Chinese typeface: MiSans",
   "portal.nav.primary": "Portal navigation",
   "portal.nav.home": "Aris home",
   "portal.nav.menu": "Menu",

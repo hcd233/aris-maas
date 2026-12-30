@@ -1,5 +1,5 @@
 /* 拉丁字符在 Maple Mono 加载前使用等宽回退，字宽 0.6em、升部 1.02em、降部 0.30em。
- * 中日文始终使用系统字形和原生字宽。 */
+ * 中日文由正文的 CJK 字体栈处理，不套用拉丁回退的度量。 */
 
 @font-face {
   font-family: "Maple Mono Fallback Menlo";

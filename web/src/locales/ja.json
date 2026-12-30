@@ -1244,6 +1244,7 @@
   "portal.flow.clients": "クライアント",
   "portal.flow.upstreams": "上流プロバイダー",
   "portal.footer.tagline": "MaaS モデル集約ゲートウェイ",
+  "portal.footer.font": "中国語フォント：MiSans",
   "portal.nav.primary": "ポータルナビゲーション",
   "portal.nav.home": "Aris ホーム",
   "portal.nav.menu": "メニュー",

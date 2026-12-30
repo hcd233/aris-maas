@@ -133,7 +133,7 @@
 正文和代码共用 Maple Mono 拉丁可变字体，标题保留 Source Serif 4。根布局通过 `next/font/local` 只加载 `@fontsource-variable/maple-mono` 的 `maple-mono-latin-wght-normal.woff2`（100–800，约 49 KiB），由 Next 同源预加载。不要导入包的整份 CSS 或重新引入远端中日文字体分片。
 
 - `--font-sans` 和 `--font-mono` 先用 `var(--font-maple)`，随后是 `src/styles/font-fallback.css` 中按 0.6em 字宽对齐的三组本地等宽回退。保留 `adjustFontFallback: false`，避免 Next 插入比例字体。
-- 中日文使用系统字体（苹方、微软雅黑、Noto Sans CJK SC 等），按原生字宽显示。无需放大到 120% 或强制全角标点间距。
+- 中文界面的非标题文字在 Maple 拉丁回退后使用 MiSans（Regular / Medium），由根布局导入 `misans` 的静态 `unicode-range` 分片，同源按需加载。保留门户页脚的字体署名。日文界面及缺字时使用系统字体（苹方、微软雅黑、Noto Sans CJK SC 等）。标题 `--font-heading` / `--font-display` 保留原衬线栈。
 - `src/lib/font-fallback.test.ts` 守护字体栈和回退度量。改动时在 Chrome 检查三语混排和 400/500/600/700 字重，确认仅有一个 Maple 请求，字体替换前后的行宽偏差不超过 0.2px、行高一致。
 
 ### 字号（三语同一套）

@@ -35,6 +35,14 @@ export function PortalFooter({ cta }: { cta: Cta }) {
         <div className="col-span-2 flex flex-col gap-2 md:col-span-1">
           <span className="font-display text-base font-semibold text-foreground">Aris MaaS</span>
           <span className="text-muted-foreground">{t("portal.footer.tagline")}</span>
+          <a
+            href="https://hyperos.mi.com/font/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(linkCls, "text-xs")}
+          >
+            {t("portal.footer.font")}
+          </a>
         </div>
         <nav aria-label={t("portal.footer.product")} className="flex flex-col gap-2">
           <span className="mb-1 font-medium text-foreground">{t("portal.footer.product")}</span>
