@@ -61,7 +61,7 @@ export function MetricCell({
             </span>
             {delta}
           </dd>
-          <dd className="@container flex min-w-0 flex-col gap-0.5 text-2xs leading-snug text-muted-foreground tabular-nums">
+          <dd className="@container flex min-w-0 flex-col gap-0.5 text-[11px] leading-snug text-muted-foreground tabular-nums">
             {spec.sub.map((detail) => (
               <span key={detail} className="text-pretty">
                 {detail}

@@ -26,7 +26,9 @@ export function DemoPane({
     // 不再给每块演示再套一层淡底面板：卡片 > 面板 > 内框 的三层嵌套会让内框失去层次，
     // 改用发丝线分段，内框（Code / 行 / 卡）成为卡片里唯一的二级容器。
     <figure className={cn("min-w-0 border-t border-border/60 pt-4", className)}>
-      <figcaption className="mb-3 text-2xs tracking-wide text-muted-foreground">{label}</figcaption>
+      <figcaption className="mb-3 text-[0.6875rem] tracking-wide text-muted-foreground">
+        {label}
+      </figcaption>
       {children}
     </figure>
   );
@@ -34,7 +36,7 @@ export function DemoPane({
 
 function Code({ children }: { children: ReactNode }) {
   return (
-    <pre className="rounded-xl bg-card p-3 font-mono text-2xs leading-relaxed wrap-anywhere whitespace-pre-wrap text-foreground shadow-sm ring-1 ring-border/60">
+    <pre className="overflow-hidden rounded-xl bg-card p-3 font-mono text-[0.6875rem] leading-relaxed whitespace-pre text-foreground shadow-sm ring-1 ring-border/60">
       {children}
     </pre>
   );
@@ -56,7 +58,7 @@ export function RouteDemo() {
     >
       <div className="relative flex items-center justify-between rounded-xl bg-foreground px-2 py-3 text-center font-mono text-sm font-medium text-background sm:block">
         {PORTAL_ROUTE.alias}
-        <span className="font-sans text-2xs font-normal opacity-70 sm:block">
+        <span className="font-sans text-[0.6875rem] font-normal opacity-70 sm:block">
           {t("portal.cap.access.alias_caption")}
         </span>
         <span
@@ -70,7 +72,7 @@ export function RouteDemo() {
             key={tier.priority}
             className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2"
           >
-            <span className="shrink-0 text-2xs text-muted-foreground sm:w-14">
+            <span className="shrink-0 text-[0.6875rem] text-muted-foreground sm:w-14">
               {t("portal.cap.access.priority").replace("{n}", String(tier.priority))}
             </span>
             <div className="flex min-w-0 flex-wrap items-stretch gap-1.5 sm:flex-1 sm:flex-nowrap sm:gap-2">
@@ -87,7 +89,7 @@ export function RouteDemo() {
                     <span className="text-foreground">
                       {ep.labelKey ? t(ep.labelKey) : ep.label}
                     </span>
-                    <span className="text-2xs text-muted-foreground">
+                    <span className="text-[0.6875rem] text-muted-foreground">
                       {t("portal.cap.access.weight").replace("{n}", String(ep.weight))}
                     </span>
                   </span>
@@ -234,7 +236,7 @@ export function PermissionLadder() {
         <li
           key={tier}
           className={cn(
-            "flex items-end justify-center rounded-t-lg rounded-b-sm pb-1 font-mono text-2xs",
+            "flex items-end justify-center rounded-t-lg rounded-b-sm pb-1 font-mono text-[0.6875rem]",
             TIER_HEIGHT[i],
             i === TIERS.length - 1
               ? "bg-primary text-primary-foreground"
@@ -255,7 +257,7 @@ export function TriggerActions() {
     <dl className="flex flex-col gap-1.5 text-xs">
       {items.map((k) => (
         <div key={k} className="flex items-baseline gap-2">
-          <dt className="w-16 shrink-0 font-medium text-primary-ink">
+          <dt className="w-14 shrink-0 font-medium text-primary-ink">
             {t(`portal.cap.governance.trigger_${k}`)}
           </dt>
           <dd className="text-muted-foreground">{t(`portal.cap.governance.trigger_${k}_desc`)}</dd>
@@ -331,7 +333,7 @@ export function BreakerDemo() {
               {s.label}
               <span
                 className={cn(
-                  "mt-0.5 block text-2xs font-normal",
+                  "mt-0.5 block text-[0.6875rem] font-normal",
                   f.state === s.key ? "opacity-85" : "text-muted-foreground",
                 )}
               >

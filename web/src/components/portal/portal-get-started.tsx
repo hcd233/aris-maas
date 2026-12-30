@@ -119,7 +119,7 @@ export function PortalGetStarted() {
                   >
                     <div className="overflow-hidden">
                       <div className="pb-5 pl-12">
-                        <p className="text-sm leading-relaxed text-muted-foreground">
+                        <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
                           {t(`portal.step.${k}.desc`)}
                         </p>
                         <StepChips k={k} />

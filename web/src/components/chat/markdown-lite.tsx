@@ -132,7 +132,7 @@ function MermaidBlock({ code }: { code: string }) {
 
   return (
     <div className="my-3 overflow-hidden rounded-lg border border-border/60 bg-card">
-      <div className="border-b border-border/60 px-3 py-1.5 font-mono text-2xs uppercase tracking-[0.12em] text-muted-foreground">
+      <div className="border-b border-border/60 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
         mermaid
       </div>
       <div
@@ -320,7 +320,7 @@ export function MarkdownLite({ text, raw = false, className }: MarkdownProps) {
   }
 
   return (
-    <div className={cn("text-sm leading-[1.7]", className)}>
+    <div className={cn("text-[15px] leading-[1.7]", className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkBreaks]}
         rehypePlugins={[rehypeRaw, [rehypeSanitize, SANITIZE_SCHEMA]]}

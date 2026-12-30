@@ -1,6 +1,6 @@
-/** 紧凑表格的通用 class（行高 28px、13px 字号、数字等宽） */
-export const DENSE_HEAD = "h-7 px-1 text-2xs font-medium text-muted-foreground";
-export const DENSE_CELL = "h-7 px-1 py-0 text-2xs tabular-nums";
+/** 紧凑表格的通用 class（行高 28px、11px 字号、数字等宽） */
+export const DENSE_HEAD = "h-7 px-1 text-[11px] font-medium text-muted-foreground";
+export const DENSE_CELL = "h-7 px-1 py-0 text-[11px] tabular-nums";
 
 /**
  * 面板主体声明为 container（见两张表的 bodyClassName）后，列按面板宽度渐进显示：

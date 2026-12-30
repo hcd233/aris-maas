@@ -244,7 +244,7 @@ function ShareContent({ shareID }: { shareID: string }) {
           className={[
             "truncate font-display font-semibold tracking-tight text-foreground",
             "transition-[font-size] duration-200 ease-out",
-            isMobile && headerCompact ? "text-sm" : "text-base",
+            isMobile && headerCompact ? "text-[14px]" : "text-[15px]",
           ]
             .filter(Boolean)
             .join(" ")}
@@ -253,7 +253,7 @@ function ShareContent({ shareID }: { shareID: string }) {
         </h1>
         <p
           className={[
-            "truncate text-2xs text-muted-foreground",
+            "truncate text-[11px] text-muted-foreground",
             "transition-[max-height,opacity] duration-200 ease-out overflow-hidden",
             isMobile && headerCompact ? "max-h-0 opacity-0" : "max-h-4 opacity-100",
           ]

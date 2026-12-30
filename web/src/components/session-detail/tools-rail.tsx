@@ -130,7 +130,7 @@ export function ToolsRail({ fetchPage, enabled }: ToolsRailProps) {
                     className="group/tool h-auto w-full justify-start gap-2 px-2 py-2 text-left font-normal whitespace-normal active:not-aria-[haspopup]:scale-100"
                   >
                     <Wrench className="size-3.5 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 font-mono text-sm break-all text-foreground">
+                    <span className="min-w-0 flex-1 font-mono text-[13px] break-all text-foreground">
                       {item.tool.name || "tool"}
                     </span>
                     <ChevronRight className="size-3.5 text-muted-foreground/50 transition-colors group-hover/tool:text-muted-foreground" />
@@ -139,7 +139,7 @@ export function ToolsRail({ fetchPage, enabled }: ToolsRailProps) {
               ))}
             </ul>
             {enabled && items.length === 0 && !hasMore && !loading && !failed && (
-              <p className="px-2 py-6 text-center text-xs text-muted-foreground">
+              <p className="px-2 py-6 text-center text-[12px] text-muted-foreground">
                 {t(searching ? "tool_sidebar.no_match" : "tool_sidebar.empty")}
               </p>
             )}

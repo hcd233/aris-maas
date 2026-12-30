@@ -63,12 +63,12 @@ export function AssistantMessage({
         {(avatar || time || text) && (
           <MessageHeader className="min-h-8 gap-2 px-0">
             {isAssistant && assistantHarness && (
-              <span className="text-2xs font-medium text-foreground/80">
+              <span className="text-[11px] font-medium text-foreground/80">
                 {harnessNames[assistantHarness]}
               </span>
             )}
             {isAssistant && modelId && (
-              <span className="font-mono text-2xs font-medium tracking-tight text-foreground/80">
+              <span className="font-mono text-[11px] font-medium tracking-tight text-foreground/80">
                 {modelId}
               </span>
             )}

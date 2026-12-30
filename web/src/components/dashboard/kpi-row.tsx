@@ -176,7 +176,7 @@ export function KpiRow({ range }: { range: DashboardRange }) {
           delta={
             <span
               className={cn(
-                "text-2xs font-medium whitespace-nowrap",
+                "text-[11px] font-medium whitespace-nowrap",
                 TONE_CLASS[deltaTone(spec.kind, spec.delta)],
               )}
             >

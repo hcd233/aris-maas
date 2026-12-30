@@ -104,7 +104,7 @@ function Picker({
         data-level={level}
         aria-label={label ? title + " · " + label : title}
         className={cn(
-          "flex h-8 min-w-0 items-center gap-1.5 rounded-full px-2 text-sm text-foreground/80 outline-hidden hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:text-muted-foreground disabled:opacity-50 disabled:hover:bg-transparent data-popup-open:bg-foreground/10 data-popup-open:text-foreground max-sm:h-9 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs [&>svg]:shrink-0",
+          "flex h-8 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] text-foreground/80 outline-hidden hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:text-muted-foreground disabled:opacity-50 disabled:hover:bg-transparent data-popup-open:bg-foreground/10 data-popup-open:text-foreground max-sm:h-9 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs [&>svg]:shrink-0",
           widths[level],
         )}
       >
@@ -143,7 +143,7 @@ function Picker({
             aria-label={hint}
             placeholder={hint}
             autoComplete="off"
-            className="h-9 text-sm pointer-coarse:text-base"
+            className="h-9 text-[13px] pointer-coarse:text-base"
             value={query}
             onChange={(event) => {
               scroll.current = 0;
@@ -191,13 +191,13 @@ function Choice({
       aria-current={active || undefined}
       onClick={onPick}
       className={cn(
-        "h-9 w-full min-w-0 justify-start gap-2.5 rounded-xl px-2.5 text-left text-sm font-normal disabled:text-muted-foreground disabled:opacity-45 disabled:grayscale pointer-coarse:h-auto pointer-coarse:min-h-11",
+        "h-9 w-full min-w-0 justify-start gap-2.5 rounded-xl px-2.5 text-left text-[13px] font-normal disabled:text-muted-foreground disabled:opacity-45 disabled:grayscale pointer-coarse:h-auto pointer-coarse:min-h-11",
         active && "bg-muted text-foreground hover:bg-muted moonshot:bg-foreground/10",
       )}
     >
       {icon}
       <TruncatedText className={menuText}>{label}</TruncatedText>
-      <span className="flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground">
+      <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
         {suffix}
       </span>
     </Button>
@@ -271,7 +271,7 @@ function SessionList({
                 type="button"
                 size="xs"
                 variant="ghost"
-                className="min-w-0 gap-1 rounded-full px-1.5 text-2xs font-normal pointer-coarse:h-11"
+                className="min-w-0 gap-1 rounded-full px-1.5 text-[11px] font-normal pointer-coarse:h-11"
                 aria-label={t("agent.create_in").replace("{path}", () => workspace?.path ?? label)}
                 aria-current={
                   (selection.workspaceId === workspaceId &&
@@ -425,7 +425,7 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
                 <Button
                   type="button"
                   variant="ghost"
-                  className="h-9 w-full justify-start gap-2.5 rounded-xl px-2.5 text-sm font-normal text-muted-foreground pointer-coarse:h-11"
+                  className="h-9 w-full justify-start gap-2.5 rounded-xl px-2.5 text-[13px] font-normal text-muted-foreground pointer-coarse:h-11"
                   onClick={connect}
                 >
                   <PlugZap data-icon="inline-start" aria-hidden />

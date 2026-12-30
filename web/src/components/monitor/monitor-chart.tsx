@@ -120,7 +120,7 @@ export function MonitorChart({
         <ChartLegend
           content={
             <ChartLegendContent
-              className="pt-1 text-2xs"
+              className="pt-1 text-[11px]"
               activeLegend={activeLegend}
               onLegendHover={onLegendHover}
             />

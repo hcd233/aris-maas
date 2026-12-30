@@ -203,7 +203,7 @@ export function AgentComposer({ view }: { view: AgentSessionView }): ReactElemen
           aria-label={t("agent.message")}
           aria-invalid={overLimit}
           placeholder={placeholder}
-          className="max-h-40 min-h-12 px-4 pt-3 pb-1 text-sm leading-[1.6] pointer-coarse:text-base"
+          className="max-h-40 min-h-12 px-4 pt-3 pb-1 text-[15px] leading-[1.6] pointer-coarse:text-base"
           onCompositionStart={() => {
             composing.current = true;
           }}

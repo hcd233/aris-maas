@@ -79,7 +79,7 @@ export function SegmentedChoice<T extends string>({
             className={cn(
               toggleVariants({ variant: "segmented", size: size === "default" ? "default" : "sm" }),
               "relative shrink-0 select-none aria-checked:text-foreground [[data-glass-traveling]_&]:text-muted-foreground",
-              size === "compact" && "h-6 px-2 text-2xs max-sm:px-1.5",
+              size === "compact" && "h-6 px-2 text-[11px] max-sm:px-1.5",
             )}
           >
             {glass && checked && (

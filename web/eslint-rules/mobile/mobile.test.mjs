@@ -89,7 +89,6 @@ ruleTester.run("mobile/input-font-size", rules["input-font-size"], {
     { code: "<input type='search' className='text-[14px]' />", errors: 1 },
     { code: "<textarea className='text-base md:text-sm' />", errors: 1 },
     { code: "<select className='text-xs' />", errors: 1 },
-    { code: "<input className='text-2xs' />", errors: 1 },
     { code: "<InputPrimitive className={cn('h-9 text-sm', className)} />", errors: 1 },
     { code: "<ComboboxPrimitive.Input className='flex-1 text-sm' />", errors: 1 },
     { code: "<Input className='pointer-coarse:text-sm' />", errors: 1 },

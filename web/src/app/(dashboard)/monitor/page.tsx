@@ -44,7 +44,9 @@ const fmtByteRate = (v: number) => `${formatBytes(v)}/s`;
 
 /** 面板右上角的「当前值」：等宽小字，和 Dashboard 的 Reliability 面板同一写法 */
 function NowValue({ children }: { children: React.ReactNode }) {
-  return <span className="font-mono text-2xs text-muted-foreground tabular-nums">{children}</span>;
+  return (
+    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{children}</span>
+  );
 }
 
 /** 标题旁的实例状态：一眼看出采集是否正常、几个 pod 在线；悬停列出 pod 名 */
@@ -67,7 +69,7 @@ function InstanceStatus({
       : t("monitor.instances_online").replace("{count}", String(pods.length));
   const dot = failed ? "bg-negative" : online ? "bg-positive" : "bg-muted-foreground/40";
   const pill = (
-    <span className="inline-flex cursor-default items-center gap-1.5 rounded-full border border-border/70 px-2 py-0.5 text-2xs text-muted-foreground">
+    <span className="inline-flex cursor-default items-center gap-1.5 rounded-full border border-border/70 px-2 py-0.5 text-[11px] text-muted-foreground">
       <span aria-hidden className={cn("size-1.5 rounded-full", dot)} />
       {label}
     </span>

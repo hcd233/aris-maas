@@ -66,17 +66,6 @@
 }
 
 @theme {
-  /* 三语共用字号。保留根字号和 2xl 以上标题的尺度。 */
-  --text-2xs: 0.8125rem;
-  --text-2xs--line-height: calc(18 / 13);
-  --text-xs: 0.875rem;
-  --text-xs--line-height: calc(20 / 14);
-  --text-sm: 1rem;
-  --text-sm--line-height: 1.5;
-  --text-base: 1.125rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.375rem;
-
   /* Warm, paper-like elevation. Subtle single-layer shadows that lift
    * surfaces without the cold gray cast of default Tailwind shadows. */
   --shadow-2xs: 0 1px 2px 0 rgb(31 26 20 / 0.03);
@@ -185,22 +174,6 @@
 
 :root:lang(zh) {
   --font-cjk: "MiSans", var(--system-cjk);
-  font-synthesis-weight: none;
-}
-
-/* 中文标题留出笔画间隙，登录页的英文品牌字保留原字距。 */
-:root:lang(zh) :where(h1:not(.login-title), h2, h3, h4, .font-heading, [data-slot="card-title"]) {
-  letter-spacing: 0.025em;
-}
-
-:root:lang(zh) :where([data-nav-item], p.text-pretty, [data-slot$="-description"]) {
-  letter-spacing: 0.02em;
-}
-
-/* 固定列宽表格的列宽预算见 table-fit-headers.test.ts。 */
-[data-slot="table-container"][data-fit] {
-  --text-xs: var(--text-2xs);
-  --text-sm: 0.9375rem;
 }
 
 @layer base {

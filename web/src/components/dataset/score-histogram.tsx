@@ -59,7 +59,7 @@ export function ScoreHistogram({ histogram, minScore, onChange }: ScoreHistogram
             >
               <span
                 className={cn(
-                  "font-mono text-2xs leading-none tabular-nums",
+                  "font-mono text-[11px] leading-none tabular-nums",
                   kept ? "text-foreground" : "text-muted-foreground",
                 )}
               >
@@ -78,7 +78,7 @@ export function ScoreHistogram({ histogram, minScore, onChange }: ScoreHistogram
               </span>
               <span
                 className={cn(
-                  "mx-1 border-t pt-1 text-center text-2xs leading-tight tabular-nums",
+                  "mx-1 border-t pt-1 text-center text-[11px] leading-tight tabular-nums",
                   selected
                     ? "border-primary font-semibold text-primary-ink"
                     : "border-border text-muted-foreground",

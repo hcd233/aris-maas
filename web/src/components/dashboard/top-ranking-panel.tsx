@@ -152,7 +152,7 @@ export function TopRankingPanel({ range }: { range: DashboardRange }) {
               />
             </TableHead>
             <TableHead
-              className={cn(DENSE_HEAD, "w-18 text-right", SHOW_FROM_440)}
+              className={cn(DENSE_HEAD, "w-[4.25rem] text-right", SHOW_FROM_440)}
               aria-sort={sortBy === "tokens" ? "descending" : "none"}
             >
               <SortHeader
@@ -162,7 +162,7 @@ export function TopRankingPanel({ range }: { range: DashboardRange }) {
                 onClick={() => setStoredSortBy("tokens")}
               />
             </TableHead>
-            <TableHead className={cn(DENSE_HEAD, "w-22 text-right", SHOW_FROM_520)}>
+            <TableHead className={cn(DENSE_HEAD, "w-20 text-right", SHOW_FROM_520)}>
               {t("dashboard.col.cache")}
             </TableHead>
             <TableHead className={cn(DENSE_HEAD, "w-12 text-right", SHOW_FROM_520)}>
@@ -186,7 +186,7 @@ export function TopRankingPanel({ range }: { range: DashboardRange }) {
                     <button
                       type="button"
                       onClick={() => setStoredShareBy(shareBy === "cost" ? "requests" : "cost")}
-                      className="inline-flex h-5 items-center rounded-full bg-muted px-2 text-2xs pointer-coarse:h-6 leading-none text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="inline-flex h-5 items-center rounded-full bg-muted px-2 text-[11px] pointer-coarse:h-6 leading-none text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       {t(
                         shareBy === "cost"
@@ -236,7 +236,7 @@ export function TopRankingPanel({ range }: { range: DashboardRange }) {
                         style={{ width: `${Math.min(100, share * 100)}%` }}
                       />
                     </div>
-                    <span className="w-8 text-right text-2xs text-muted-foreground">
+                    <span className="w-8 text-right text-[11px] text-muted-foreground">
                       {formatRate(share, 0)}
                     </span>
                   </div>

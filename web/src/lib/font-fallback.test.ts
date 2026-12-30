@@ -41,7 +41,6 @@ describe("Maple Mono metric-matched fallback", () => {
   it("uses MiSans for Chinese UI text only, with system CJK fallback", () => {
     expect(layout).toContain("misans/lib/Normal/MiSans-Regular.min.css");
     expect(layout).toContain("misans/lib/Normal/MiSans-Medium.min.css");
-    expect(layout).toContain("misans/lib/Normal/MiSans-Demibold.min.css");
     expect(stack("--system-cjk")).toEqual([
       "PingFang SC",
       "Microsoft YaHei",

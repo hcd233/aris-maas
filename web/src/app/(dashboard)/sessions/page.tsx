@@ -610,7 +610,7 @@ export default function SessionsPage() {
                         </TableHead>
                         <SortableHead
                           {...sortProps}
-                          className="w-[11rem] @max-[34rem]:w-[6rem]"
+                          className="w-[11rem] @max-[34rem]:w-[5.75rem]"
                           label={t("sessions.time")}
                           field={SORTABLE_COLUMNS.createdAt}
                         />

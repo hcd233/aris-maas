@@ -171,7 +171,7 @@ export function FlatView({
             >
               {m.endpoint && <EndpointOwnerCell name={m.endpoint.name} user={m.user} />}
               {m.endpoint?.visibility === "public" && (
-                <Badge variant="secondary" className="px-1.5 py-0 text-2xs font-normal">
+                <Badge variant="secondary" className="px-1.5 py-0 text-[11px] font-normal">
                   {t("upstream.public_badge")}
                 </Badge>
               )}

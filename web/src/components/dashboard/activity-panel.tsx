@@ -89,7 +89,7 @@ export function ActivityPanel({ range }: { range: DashboardRange }) {
       bodyClassName="flex flex-col gap-2 overflow-y-auto"
       action={
         hover && (
-          <span className="font-mono text-2xs text-muted-foreground tabular-nums">
+          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
             {weekdays[hover.d]} {String(hover.h).padStart(2, "0")}:00 · {formatInteger(hover.count)}
           </span>
         )
@@ -101,7 +101,7 @@ export function ActivityPanel({ range }: { range: DashboardRange }) {
       >
         {matrix.map((row, d) => (
           <div key={d} className="contents">
-            <span className="flex items-center text-2xs leading-none text-muted-foreground">
+            <span className="flex items-center text-[11px] leading-none text-muted-foreground">
               {weekdays[d]}
             </span>
             {row.map((count, h) => (
@@ -121,7 +121,7 @@ export function ActivityPanel({ range }: { range: DashboardRange }) {
         {HOURS.map((h) => (
           <span
             key={h}
-            className="text-center text-2xs leading-none whitespace-nowrap text-muted-foreground tabular-nums"
+            className="text-center text-[11px] leading-none whitespace-nowrap text-muted-foreground tabular-nums"
           >
             {h % 6 === 0 ? h : ""}
           </span>
@@ -129,7 +129,7 @@ export function ActivityPanel({ range }: { range: DashboardRange }) {
       </div>
 
       <div className="space-y-1">
-        <div className="text-2xs text-muted-foreground">{t("dashboard.panel.clients")}</div>
+        <div className="text-[11px] text-muted-foreground">{t("dashboard.panel.clients")}</div>
         <div className="flex h-1.5 overflow-hidden rounded-full bg-muted">
           {segments.map((s) => (
             <div
@@ -139,7 +139,7 @@ export function ActivityPanel({ range }: { range: DashboardRange }) {
             />
           ))}
         </div>
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-muted-foreground">
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
           {segments.map((s) => (
             <span key={s.key} className="inline-flex items-center gap-1">
               <span className="size-1.5 rounded-[2px]" style={{ backgroundColor: s.color }} />

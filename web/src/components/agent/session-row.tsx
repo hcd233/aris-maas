@@ -151,7 +151,7 @@ export function SessionRow({
             readOnly={pending}
             aria-invalid={!valid}
             onChange={(event) => setEditing(event.target.value)}
-            className="h-8 min-w-0 flex-1 rounded-lg border-ring/60 px-2 text-sm focus-visible:ring-1 pointer-coarse:h-9"
+            className="h-8 min-w-0 flex-1 rounded-lg border-ring/60 px-2 text-[13px] focus-visible:ring-1 pointer-coarse:h-9"
           />
           <Button
             type="button"
@@ -212,12 +212,12 @@ export function SessionRow({
         aria-current={active || undefined}
         variant="ghost"
         onClick={onPick}
-        className="h-9 min-w-0 flex-1 justify-start gap-2 rounded-xl pr-1.5 pl-8 text-left text-sm font-normal hover:bg-transparent pointer-coarse:h-auto pointer-coarse:min-h-11"
+        className="h-9 min-w-0 flex-1 justify-start gap-2 rounded-xl pr-1.5 pl-8 text-left text-[13px] font-normal hover:bg-transparent pointer-coarse:h-auto pointer-coarse:min-h-11"
       >
         <TruncatedText className="min-w-0 flex-1 pointer-coarse:py-1 pointer-coarse:break-all pointer-coarse:whitespace-normal">
           {label}
         </TruncatedText>
-        <span className="shrink-0 text-2xs text-muted-foreground">{suffix}</span>
+        <span className="shrink-0 text-[11px] text-muted-foreground">{suffix}</span>
       </Button>
       {session && (
         <DropdownMenu modal={false} onOpenChange={setMenuOpen}>
@@ -246,7 +246,7 @@ export function SessionRow({
             <DropdownMenuGroup>
               <DropdownMenuItem
                 disabled={menuOpen && !canSubmit(view, { ...selection, action: "rename" })}
-                className="h-9 cursor-pointer gap-2 rounded-lg px-2.5 text-sm pointer-coarse:h-11"
+                className="h-9 cursor-pointer gap-2 rounded-lg px-2.5 text-[13px] pointer-coarse:h-11"
                 onClick={() => setEditing(session.title)}
               >
                 <Pencil aria-hidden />
@@ -257,7 +257,7 @@ export function SessionRow({
                 disabled={
                   menuOpen && (!path || !canSubmit(view, { ...selection, action: "archive" }))
                 }
-                className="h-9 cursor-pointer gap-2 rounded-lg px-2.5 text-sm pointer-coarse:h-11"
+                className="h-9 cursor-pointer gap-2 rounded-lg px-2.5 text-[13px] pointer-coarse:h-11"
                 onClick={() => setDeleting(true)}
               >
                 <Trash2 aria-hidden />

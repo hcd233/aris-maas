@@ -54,7 +54,7 @@ export function ContextCard({ meta, contextLength }: ContextCardProps) {
           <Button
             variant="ghost"
             size="xs"
-            className="h-6 min-w-0 px-1.5 text-2xs font-normal text-muted-foreground tabular-nums"
+            className="h-6 min-w-0 px-1.5 text-[11px] font-normal text-muted-foreground tabular-nums"
           />
         }
       >

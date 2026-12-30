@@ -156,11 +156,10 @@ function paddingPx(tag: string): number {
   return tag.includes("DENSE_HEAD") ? 4 : 8;
 }
 
-const FIT_LABEL_PX = 13;
-
 function fontSizePx(tag: string): number {
+  if (tag.includes("DENSE_HEAD")) return 11;
   const explicit = tag.match(/text-\[(\d+(?:\.\d+)?)px\]/);
-  return explicit ? Number(explicit[1]) : FIT_LABEL_PX;
+  return explicit ? Number(explicit[1]) : 12;
 }
 
 function isSortable(header: ParsedHeader): boolean {
@@ -259,7 +258,11 @@ describe("Table fit 表头列宽预算", () => {
     expect(header).toBeDefined();
     const width = declaredWidthPx(header!.tag);
     const labels = localeVariants(TRANSLATIONS.en[key]) ?? [TRANSLATIONS.en[key]];
-    const labelWidth = Math.max(...labels.map((text) => textWidth(text, FIT_LABEL_PX)));
+    const labelWidth = Math.max(
+      ...labels.map((text) =>
+        [...text].reduce((total, char) => total + (isCjk(char) ? CJK_EM : LATIN_EM) * 12, 0),
+      ),
+    );
 
     // Badge 的 px-3 + 两侧边框，以及 TableCell 的 p-2；标签不带表头的 tracking。
     expect(width).toBeGreaterThanOrEqual(labelWidth + 24 + 2 + 16);

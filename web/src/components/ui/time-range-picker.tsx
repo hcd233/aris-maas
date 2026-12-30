@@ -216,7 +216,7 @@ export function TimeRangePicker({
           </span>
         </PopoverTrigger>
         <PopoverContent
-          className="max-h-[min(80dvh,640px,var(--available-height))] w-auto max-w-(--available-width) overflow-y-auto rounded-lg border bg-popover p-0 shadow-sm"
+          className="max-h-[min(80dvh,640px)] w-auto overflow-y-auto rounded-lg border bg-popover p-0 shadow-sm"
           align="end"
           sideOffset={8}
           collisionPadding={12}
@@ -230,7 +230,7 @@ export function TimeRangePicker({
               numberOfMonths={2}
               defaultMonth={dateRange?.from}
               locale={dateLocale}
-              className="mx-auto rounded-md border bg-background"
+              className="rounded-md border bg-background"
             />
           </div>
 
@@ -248,7 +248,7 @@ export function TimeRangePicker({
             <div className="border-t border-border px-3 py-3">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-2xs uppercase tracking-wider text-muted-foreground">
+                  <Label className="text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
                     {t("time_range.start")}
                   </Label>
                   <Input
@@ -259,7 +259,7 @@ export function TimeRangePicker({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-2xs uppercase tracking-wider text-muted-foreground">
+                  <Label className="text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
                     {t("time_range.end")}
                   </Label>
                   <Input
@@ -273,11 +273,11 @@ export function TimeRangePicker({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-border bg-muted/30 px-3 py-2.5">
+          <div className="flex items-center justify-between border-t border-border bg-muted/30 px-3 py-2.5">
             <div className="min-w-0 text-xs text-muted-foreground">
               <span className="font-medium text-foreground">{t("time_range.range")}</span>{" "}
               <TooltipRoot>
-                <TooltipTrigger render={<span>{draftLabel}</span>} />
+                <TooltipTrigger render={<span className="truncate">{draftLabel}</span>} />
                 <TooltipContent side="top" className="max-w-xs break-all">
                   {draftLabel}
                 </TooltipContent>
@@ -286,7 +286,7 @@ export function TimeRangePicker({
                 <span className="ml-2 text-destructive">{customRangeError}</span>
               )}
             </div>
-            <div className="ml-auto flex gap-2">
+            <div className="flex gap-2">
               <Button
                 variant="ghost"
                 size="sm"

@@ -93,7 +93,7 @@ function NavSearchButton({ onSearch }: { onSearch: () => void }) {
           <Search aria-hidden="true" className="relative" />
           {!collapsed && <span className="relative min-w-0 flex-1 text-left">{label}</span>}
           {!collapsed && !isMobile && (
-            <kbd className="relative rounded border border-sidebar-border px-1.5 font-mono text-2xs leading-5">
+            <kbd className="relative rounded border border-sidebar-border px-1.5 font-mono text-[11px] leading-5">
               {shortcut}
             </kbd>
           )}

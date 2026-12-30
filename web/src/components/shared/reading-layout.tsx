@@ -202,10 +202,10 @@ export function ReadingLayout({
             <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
               <div className="flex items-center gap-2">
                 <Wrench className="size-4 text-muted-foreground" />
-                <span className="font-display text-sm font-semibold text-foreground">
+                <span className="font-display text-[14px] font-semibold text-foreground">
                   {t("reading_layout.available_tools")}
                 </span>
-                <Badge variant="secondary" className="text-2xs">
+                <Badge variant="secondary" className="text-[11px]">
                   {toolsCount}
                 </Badge>
               </div>

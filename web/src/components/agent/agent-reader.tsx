@@ -183,7 +183,7 @@ function Conversation({ view }: { view: AgentSessionView }) {
           <span aria-hidden className="h-4 w-px shrink-0 bg-border md:h-5" />
           <TruncatedText
             render={<h2 />}
-            className="min-w-0 flex-1 text-sm font-medium text-foreground/75 md:text-base"
+            className="min-w-0 flex-1 text-sm font-medium text-foreground/75 md:text-[15px]"
           >
             {title}
           </TruncatedText>

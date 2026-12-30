@@ -23,7 +23,7 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 function Caption({ children }: { children: string }) {
-  return <p className="text-2xs tracking-wide text-muted-foreground">{children}</p>;
+  return <p className="text-[0.6875rem] tracking-wide text-muted-foreground">{children}</p>;
 }
 
 export function ApiKeyScene() {
@@ -128,7 +128,7 @@ export function TerminalScene() {
 
   const lines = tier === "still" ? PORTAL_TTY_LINES : PORTAL_TTY_LINES.slice(0, shown);
   return (
-    <Terminal className="min-h-[21rem] text-xs leading-7">
+    <Terminal className="min-h-[21rem] text-[0.78rem] leading-7">
       <span className="sr-only">{PORTAL_TTY_LINES.map((l) => l.text).join("\n")}</span>
       <span aria-hidden="true">
         {lines.map((l, i) => (
