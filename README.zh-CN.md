@@ -163,9 +163,9 @@ aris model export
 
 当前支持 Codex、Claude Code、Pi 等 12 种工具。用 `aris skill list` 查看完整列表，再用 `aris skill install` 选择工具和安装目录。确认路径后重新加载目标工具。默认使用 CLI 内嵌的离线包，安装时无需 API Key。
 
-| 官方 Skill | 调用场景 | 只读范围 |
+| 官方 Skill | 调用场景 | 操作范围 |
 | --- | --- | --- |
-| [aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) | 查架构约束、接续任务、参考排障经验 | 先确认项目名，列目录，再按 ID 和版本取所需条目。单独读取个人偏好 |
+| [aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) | 查架构约束、接续任务、沉淀排障经验 | 按项目列目录，按 ID 和版本读取条目。经授权可管理项目、记忆和跨项目偏好 |
 | [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) | 排查客户端配置、鉴权或 Agent 离线 | `aris version`、`aris status --json`、`aris agent status`。不导出配置、不启停进程 |
 
 <details>
@@ -190,25 +190,27 @@ aris skill install --all --dir ./custom-skills --version latest --dry-run
 <details>
 <summary>用 CLI 在两台设备间交接一项任务</summary>
 
-在独立的本机终端中操作。以下用 `demo` 举例，两台设备均已通过 `aris init` 配置同一账号。`--project` 是服务端项目名，不从当前目录推断。
+以下用 `demo` 举例，两台设备均已通过 `aris init` 配置同一账号。`--project` 是服务端项目名，不从当前目录推断。建项、发布、更新和设置偏好时，传齐参数即可直接写入，无需终端。
 
 ```sh
-# 设备 A：已有项目可跳过 create。按终端提示输入、预览并确认
-aris project create demo --interactive
-aris memory publish --project demo --kind task --interactive
+# 设备 A 已有项目时可跳过 create
+aris project create demo --description '网关示例项目' --json
+aris memory publish --project demo --kind task --title '缓存回归' --description '验证缓存失效' --text '已覆盖过期场景，待测手动清理。' --json
 
 # 设备 B：先看进行中的任务，再用列表中同一条记录的 id 和 version 读取
 aris memory list --project demo --kind task --status active --json
 aris memory get --project demo m3 --if-version 2 --json
 ```
 
-请把 `m3` 和 `2` 换成实际 ID 和版本。完成任务后，可用 `aris memory update --project demo m3 --status done --if-version 2` 预览并确认状态变更。遇到版本冲突，重新列出目录并核对内容。查阅工程经验用 `--kind experience`，查项目知识用 `--kind knowledge`，两者都不带 `--status`。
+请把 `m3` 和 `2` 换成实际 ID 和版本。完成任务后，可用 `aris memory update --project demo m3 --status done --if-version 2` 直接标记完成。遇到版本冲突，重新列出目录并核对内容。查阅工程经验用 `--kind experience`，查项目知识用 `--kind knowledge`，两者都不带 `--status`。
+
+命令行参数可能出现在 shell 历史或进程列表中。需要在终端输入、预览并确认时，用 `--interactive` 替代文本参数。`project delete`、`memory delete` 和 `preference clear` 默认在终端确认。已核对目标的脚本可传 `--yes` 跳过确认，仍须传 `--if-version`。
 
 | 命令 | 说明 |
 | --- | --- |
 | `aris project list --limit 10 --json` · `aris project get demo --json` | 列出账号下的项目，按名称查看指定项目 |
 | `aris memory quota --project demo --json` | 查看项目知识、任务记忆、工程经验三个分区的条数和字符用量 |
-| `aris preference get --json` · `aris preference set --interactive --if-version 0` | 读取或首次设置跨项目偏好。修改已有偏好时使用读取到的版本 |
+| `aris preference get --json` · `aris preference set --text '默认使用中文' --if-version 0` | 设置偏好会替换完整正文。请使用读取到的版本，仅在返回 0 时传 0 |
 
 任务可以完成或重新开启。已完成的任务仍占用配额。
 
@@ -240,7 +242,7 @@ aris agent status
 
 ### 权限与安全边界
 
-- **API Key**　本账号的任一有效密钥都能读写和删除本人所有项目记忆与偏好。官方 Skill 只执行读取，密钥本身仍有写权限。请勿把密钥写进记忆。
+- **API Key**　本账号的任一有效密钥都能读写和删除本人所有项目记忆与偏好。请勿把密钥写进记忆。
 - **设备授权**　安装 Skill 不会开启远程访问。`aris agent start` 会尝试安装用户级自启服务（macOS LaunchAgent 或 Linux systemd user）。归档只移动本机原生会话，网关会话和项目记忆各自独立。详见[本机授权](docs/superpowers/specs/2026-12-23-agent-connections-cli-design.md)和[恢复指南](test/e2e/agent_connection/README.md)。
 
 ## 同类项目横向对比
@@ -342,7 +344,7 @@ aris agent status
 
 ```mermaid
 flowchart TB
-    Skills["aris-memory / aris-cli"] -->|调用只读命令| CLI["aris CLI"]
+    Skills["aris-memory / aris-cli"] -->|管理记忆或诊断客户端| CLI["aris CLI"]
     CLI -->|API Key| API["Fiber / Huma"]
     Web["Web 控制台"] -->|JWT| API
     Clients["模型客户端"] -->|代理请求| API
@@ -589,7 +591,7 @@ internal/
   application/    用例编排（identity / session / llmproxy / memory / agentconnection 等）
   client/         aris 客户端实现
     skills/       版本解析、校验、安装。catalog/ 存放官方 SKILL.md
-    memory/       项目、记忆与偏好的读取、预览和确认
+    memory/       项目、记忆与偏好的读写和交互确认
     agent/        守护进程、设备同步、Codex 与 Pi 适配器
   domain/         领域模型与规则
   infrastructure/ GORM Repository、Redis、JWT、LLM Transport、OAuth、对象存储、协程池
@@ -656,7 +658,7 @@ test/             单元测试与 E2E（含 e2e/memory、e2e/agent_connection）
 - **模型协议**　[OpenAI](docs/openai/) · [Anthropic](docs/anthropic/) · [Google Interactions](docs/google/gateway.md)
 - **架构**　[图集](#详细架构图集) · [Archify 图源](docs/diagrams/archify/) · [领域词汇表](CONTEXT.md)
 - **官方 Skill**　[安装目标与路径](docs/superpowers/specs/2026-12-27-aris-skill-install-design.md) · [发布目录](internal/client/skills/catalog/)
-- **Memory**　[Web 管理与权限](docs/superpowers/specs/2026-12-28-web-memory-design.md) · [CLI 读取示例](internal/client/skills/catalog/aris-memory/SKILL.md) · [两端路由](internal/router/memory.go)
+- **Memory**　[Web 管理与权限](docs/superpowers/specs/2026-12-28-web-memory-design.md) · [CLI 读写示例](internal/client/skills/catalog/aris-memory/SKILL.md) · [两端路由](internal/router/memory.go)
 - **Agent Connector**　[原生模型与消息](docs/superpowers/specs/2026-12-25-agent-connections-models-messages-design.md) · [后台自启](docs/superpowers/specs/2026-12-25-agent-autostart-design.md) · [联调与恢复](test/e2e/agent_connection/README.md)
 - **设计与排障文档**　[docs/](docs/)
 - **开发规范（面向贡献者与 AI Agent）**　[AGENTS.md](AGENTS.md) 与 [docs/agents/](docs/agents/)

@@ -75,7 +75,8 @@ func TestMemoryConfirmation(t *testing.T) {
 		t.Fatal(e)
 	}
 	o := m.WriteOptions{Options: m.Options{Group: "memory", Action: "publish", Project: "demo", Kind: "task", JSON: true}, Title: "task", Description: "goal", Text: "SECRET"}
-	for i, answer := range []string{"no\n", "", "", ""} {
+	for i, answer := range []string{"task\ngoal\nSECRET\n.\nno\n", "task\ngoal\nSECRET\n.\n", "", ""} {
+		o.Interactive = i < 2
 		term := &tty{Reader: strings.NewReader(answer)}
 		var out bytes.Buffer
 		e := m.ExecuteWrite(t.Context(), o, term, &out)

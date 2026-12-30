@@ -455,7 +455,7 @@ _Avoid_: agent message, execution event, agent update
 
 ## Aris 官方 Skill
 
-`internal/client/skills/catalog/aris-*/SKILL.md` 是产品 Skill 的唯一来源。仓库开发用的 `.agents/skills/` 不参与打包。`aris skill list` 与 `aris skill install` 默认读取内嵌副本。选用 `--version latest` 时固定 Release 标签，再从同一标签下载归档与 SHA-256。显式版本使用 `vX.Y.Z`。安装过程无需 API Key。`aris-memory` 只按需读取已发布数据，`aris-cli` 只做客户端与本地 Agent 诊断。路径与覆盖规则见[安装设计](docs/superpowers/specs/2026-12-27-aris-skill-install-design.md)。
+`internal/client/skills/catalog/aris-*/SKILL.md` 是产品 Skill 的唯一来源。仓库开发用的 `.agents/skills/` 不参与打包。`aris skill list` 与 `aris skill install` 默认读取内嵌副本。选用 `--version latest` 时固定 Release 标签，再从同一标签下载归档与 SHA-256。显式版本使用 `vX.Y.Z`。安装过程无需 API Key。`aris-memory` 按需读取资料，经授权可写入项目记忆和偏好。`aris-cli` 只做客户端与本地 Agent 诊断。路径与覆盖规则见[安装设计](docs/superpowers/specs/2026-12-27-aris-skill-install-design.md)。
 
 ## Agent Connections（Agent 连接）
 
@@ -502,3 +502,5 @@ Codex 或 Pi 在本机保存的对话。用户通过 `aris agent start` 启动�
 ## 项目记忆（Project Memory）
 
 同一用户以项目名区分个人项目。项目知识、任务记忆和工程经验只收录明确发布的内容，用户偏好跨项目共享。记忆目录提供名称、描述和更新时间，正文按条读取。普通用户和管理员在 Web 使用登录态管理本人记忆，无需 API Key；CLI 使用本账号任一有效 API Key。两端共享全部项目记忆和个人偏好，都可读写、删除，身份不能混用。每次访问在事务内复查账号状态，CLI 还须复查 Key 归属和吊销状态。管理员不能跨账号访问。
+
+CLI 创建和更新项目、发布和更新记忆、设置偏好时，参数齐全即可直接提交。`--interactive` 启用终端输入、预览和确认。删除项目、删除记忆和清空偏好默认要求终端确认，`--yes` 可跳过确认。两种方式均保留版本校验和创建请求去重。

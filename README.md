@@ -163,9 +163,9 @@ After [installing the CLI](#install-the-aris-cli), use `aris init` to configure 
 
 Aris supports 12 tools, including Codex, Claude Code and Pi. Run `aris skill list` for the full list, then `aris skill install` to select tools and destinations. Confirm the paths and reload the target tools. By default, installation uses the offline bundle included with the CLI and requires no API key.
 
-| Official skill | Use it to | Read-only scope |
+| Official skill | Use it to | Scope |
 | --- | --- | --- |
-| [aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) | Check constraints, resume work or find past fixes | Confirm the project, list summaries and fetch selected entries by ID and version. Read preferences separately |
+| [aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) | Check constraints, resume work or record fixes | List summaries by project and fetch entries by ID and version. Manage projects, entries and account preferences when authorized |
 | [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) | Diagnose CLI settings, authentication or an offline Agent | `aris version`, `aris status --json`, `aris agent status`. No config exports or process changes |
 
 <details>
@@ -190,25 +190,27 @@ Open `/web/memory/` in the console. Create a project and publish knowledge, task
 <details>
 <summary>Hand off a task between two devices with the CLI</summary>
 
-Work in a local terminal. This example uses a project named `demo` and assumes `aris init` points to the same account on both machines. `--project` names a server-side project and is never inferred from the working directory.
+This example uses a project named `demo` and assumes `aris init` points to the same account on both machines. `--project` names a server-side project and is never inferred from the working directory. With all required arguments, the CLI creates projects, publishes entries, applies updates and sets preferences immediately, even without a terminal.
 
 ```sh
-# Device A: skip create for an existing project. Enter, preview and confirm at the prompts.
-aris project create demo --interactive
-aris memory publish --project demo --kind task --interactive
+# On device A, skip create for an existing project.
+aris project create demo --description 'Gateway demo' --json
+aris memory publish --project demo --kind task --title 'Cache regression' --description 'Test cache invalidation' --text 'Expiry covered. Test manual eviction next.' --json
 
 # Device B: select an active task and use its id and version from the same list entry.
 aris memory list --project demo --kind task --status active --json
 aris memory get --project demo m3 --if-version 2 --json
 ```
 
-Replace `m3` and `2` with the actual ID and version. When the task is complete, use `aris memory update --project demo m3 --status done --if-version 2` to preview and confirm the status change. On a version conflict, list again and review the entry. For past fixes use `--kind experience`. For project knowledge use `--kind knowledge`. Omit `--status` for both.
+Replace `m3` and `2` with the actual ID and version. Use `aris memory update --project demo m3 --status done --if-version 2` to mark the task complete immediately. On a version conflict, list again and review the entry. For past fixes use `--kind experience`. For project knowledge use `--kind knowledge`. Omit `--status` for both.
+
+Command arguments may appear in shell history or process listings. To enter, preview and confirm text in a terminal, use `--interactive` in place of text arguments. By default, `project delete`, `memory delete` and `preference clear` require terminal confirmation. Scripts that have verified the target can skip the prompt with `--yes`. These operations still require `--if-version`.
 
 | Command | Description |
 | --- | --- |
 | `aris project list --limit 10 --json` · `aris project get demo --json` | List projects in your account and look up one by name |
 | `aris memory quota --project demo --json` | Check entry counts and character usage for knowledge, tasks and experience |
-| `aris preference get --json` · `aris preference set --interactive --if-version 0` | Read or first set shared preferences. Use the returned version for later edits |
+| `aris preference get --json` · `aris preference set --text 'Reply in English' --if-version 0` | Setting preferences replaces the full text. Pass the version returned by `get`. Use 0 only when it returns 0 |
 
 You can complete or reopen a task. Completed tasks still count toward the quota.
 
@@ -240,7 +242,7 @@ After `aris update`, a running Agent switches to the new binary once active task
 
 ### Permissions and safety
 
-- **API keys** — Any valid key for your account can read, change or delete all your project memory and preferences. The official skills only read data. The key retains its write permissions. Keep secrets out of memory.
+- **API keys** — Any valid key for your account can read, change or delete all your project memory and preferences. Keep secrets out of memory.
 - **Device access** — Installing a skill grants no remote access. `aris agent start` tries to install a per-user service (macOS LaunchAgent or Linux systemd user service). Archiving moves the native session locally. Gateway sessions and memory stay separate. See [local authorization](docs/superpowers/specs/2026-12-23-agent-connections-cli-design.md) and [recovery instructions](test/e2e/agent_connection/README.md).
 
 ## Comparison with similar projects
@@ -342,7 +344,7 @@ Fiber and Huma route requests to application use cases. The domain defines ports
 
 ```mermaid
 flowchart TB
-    Skills["aris-memory / aris-cli"] -->|Read-only commands| CLI["aris CLI"]
+    Skills["aris-memory / aris-cli"] -->|Manage memory or diagnose the client| CLI["aris CLI"]
     CLI -->|API key| API["Fiber / Huma"]
     Web["Web console"] -->|JWT| API
     Clients["Model clients"] -->|Proxy calls| API
@@ -589,7 +591,7 @@ internal/
   application/    Use cases (identity / session / llmproxy / memory / agentconnection / ...)
   client/         aris client implementation
     skills/       Resolve, verify and install bundles. Catalog/ contains official SKILL.md files
-    memory/       Read, preview and confirm project, memory and preference changes
+    memory/       Read and write projects, memory and preferences. Handle interactive confirmation
     agent/        Daemon, device sync, Codex and Pi adapters
   domain/         Domain models and rules
   infrastructure/ GORM Repository, Redis, JWT, LLM Transport, OAuth, object storage, goroutine pool
@@ -656,7 +658,7 @@ Development environments expose [`/docs`](http://localhost:8080/docs) and [`/ope
 - **Model protocols** — [OpenAI](docs/openai/) · [Anthropic](docs/anthropic/) · [Google Interactions](docs/google/gateway.md)
 - **Architecture** — [Diagrams](#architecture-diagrams) · [Archify sources](docs/diagrams/archify/) · [Domain glossary](CONTEXT.md)
 - **Official skills** — [installation targets and paths](docs/superpowers/specs/2026-12-27-aris-skill-install-design.md) · [release catalog](internal/client/skills/catalog/)
-- **Memory** — [web management and permissions](docs/superpowers/specs/2026-12-28-web-memory-design.md) · [CLI read examples](internal/client/skills/catalog/aris-memory/SKILL.md) · [shared routes](internal/router/memory.go)
+- **Memory** — [web management and permissions](docs/superpowers/specs/2026-12-28-web-memory-design.md) · [CLI examples](internal/client/skills/catalog/aris-memory/SKILL.md) · [shared routes](internal/router/memory.go)
 - **Agent Connector** — [native models and messages](docs/superpowers/specs/2026-12-25-agent-connections-models-messages-design.md) · [autostart](docs/superpowers/specs/2026-12-25-agent-autostart-design.md) · [integration and recovery](test/e2e/agent_connection/README.md)
 - **Design & troubleshooting docs** — [docs/](docs/)
 - **Development standards (for contributors and AI agents)** — [AGENTS.md](AGENTS.md) and [docs/agents/](docs/agents/)

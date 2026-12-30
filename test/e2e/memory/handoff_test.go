@@ -9,8 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -57,8 +59,15 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "python3", "fixtures/memory_pty.py")
-		cmd.Args = append(cmd.Args, binary)
+		var cmd *exec.Cmd
+		projectDelete := args[0] == "project" && args[1] == "delete"
+		if slices.Contains(args, "--interactive") || (projectDelete && !slices.Contains(args, "--yes")) {
+			cmd = exec.CommandContext(ctx, "python3", "fixtures/memory_pty.py")
+			cmd.Args = append(cmd.Args, binary)
+		} else {
+			cmd = exec.CommandContext(ctx, binary)
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		}
 		cmd.Args = append(cmd.Args, args...)
 		cmd.Args = append(cmd.Args, "--json")
 		cmd.Env = append(os.Environ(), "HOME="+home)
@@ -129,8 +138,12 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 	if prefs := run(reader, true, "preference", "get"); !strings.Contains(prefs, "中文") || !strings.Contains(prefs, `"usedChars":2`) || !strings.Contains(prefs, `"maxChars":10000`) {
 		t.Fatal("missing preference")
 	}
-	run(writer, true, "preference", "clear", "--if-version", "1")
-	run(reader, true, "memory", "delete", after.ID, "--project", "demo", "--if-version", "2")
+	run(writer, true, "preference", "clear", "--if-version", "1", "--yes")
+	stale := run(reader, false, "memory", "delete", after.ID, "--project", "demo", "--if-version", "1", "--yes")
+	if !strings.Contains(stale, "version_conflict") {
+		t.Fatal(stale)
+	}
+	run(reader, true, "memory", "delete", after.ID, "--project", "demo", "--if-version", "2", "--yes")
 	run(writer, false, "memory", "get", after.ID, "--project", "demo")
 	var project m.Project
 	must(t, sonic.UnmarshalString(run(reader, true, "project", "get", "demo"), &project))
@@ -141,5 +154,7 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 	must(t, db.Model(&b).Update("deleted_at", 1).Error)
 	run(reader, false, "project", "list")
 	run(writer, true, "project", "list")
-	run(outsider, true, "project", "get", "demo")
+	must(t, sonic.UnmarshalString(run(outsider, true, "project", "get", "demo"), &project))
+	run(outsider, true, "project", "delete", "demo", "--if-version", strconv.FormatInt(project.Version, 10), "--yes")
+	run(outsider, false, "project", "get", "demo")
 }

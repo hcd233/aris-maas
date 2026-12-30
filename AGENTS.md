@@ -40,7 +40,7 @@
 
 - **代码搜索必须使用 CodeGraph**：代码理解、符号/路由/调用链/影响范围搜索统一优先使用 `mcp__codegraph__codegraph_explore`（一次调用返回带行号源码、调用路径和影响范围）；需要精确定位时再用 `mcp__codegraph__codegraph_search`、`mcp__codegraph__codegraph_node`、`mcp__codegraph__codegraph_callers`、`mcp__codegraph__codegraph_callees`、`mcp__codegraph__codegraph_impact`。不要用 `grep`、`rg` 或 `find` 替代 CodeGraph 的代码符号搜索。
 - **跨文件代码/符号重构必须使用 Serena**：跨文件重命名、查找引用、替换符号实现、批量修改和安全删除时，使用 `mcp__serena__rename_symbol`、`mcp__serena__find_referencing_symbols`、`mcp__serena__replace_symbol_body`、`mcp__serena__replace_in_files`、`mcp__serena__safe_delete_symbol` 等语义工具。
-- **收尾时分别评估两类更新**：提交前（不提交时在任务结束前），按[更新规则](docs/agents/code-tools.md#收尾时更新)分别核对个人偏好（`aris preference set`）和工程经验（`aris memory publish` / `aris memory update`）。有变化才提出建议，由用户在独立本机终端预览并确认；不得将个人偏好正文写入仓库或 MR。
+- **收尾时分别评估两类更新**：提交前（不提交时在任务结束前），按[更新规则](docs/agents/code-tools.md#收尾时更新)分别核对个人偏好（`aris preference set`）和工程经验（`aris memory publish` / `aris memory update`）。确有变化且已获授权时直接用命令行写入并回读，未获授权时只提出建议。不得将个人偏好正文写入仓库或 MR。
 
 详细工具说明、推荐流程和例外情况见 [docs/agents/code-tools.md](docs/agents/code-tools.md)。
 <!-- /code-tools-instructions -->

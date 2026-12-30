@@ -18,11 +18,19 @@ import (
 
 type WriteOptions struct {
 	Options
-	Title, Description, Text, NewName                                  string
-	HasTitle, HasDescription, HasText, HasName, HasStatus, Interactive bool
+	Title, Description, Text, NewName                                       string
+	HasTitle, HasDescription, HasText, HasName, HasStatus, Interactive, Yes bool
+}
+
+func (o WriteOptions) needsTerminal() bool {
+	destructive := o.Action == actionDelete || o.Action == actionClear
+	return o.Interactive || (destructive && !o.Yes)
 }
 
 func Write(ctx context.Context, o WriteOptions, out io.Writer) (err error) {
+	if !o.needsTerminal() {
+		return ExecuteWrite(ctx, o, nil, out)
+	}
 	tty, e := os.OpenFile(constant.ArisClientDevTTYPath, os.O_RDWR, existingFileMode)
 	if e != nil {
 		return Failure(terminalRequired)
@@ -63,7 +71,13 @@ func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io
 
 func (o WriteOptions) confirmWrite(ctx context.Context, s Session, pending Pending, create bool, tty io.ReadWriter, out io.Writer) error {
 	var e error
-	in := bufio.NewReader(tty)
+	var in *bufio.Reader
+	if o.needsTerminal() {
+		if tty == nil {
+			return Failure(terminalRequired)
+		}
+		in = bufio.NewReader(tty)
+	}
 	if o.Interactive {
 		if e := o.input(in, tty); e != nil {
 			return e
@@ -89,8 +103,10 @@ func (o WriteOptions) confirmWrite(ctx context.Context, s Session, pending Pendi
 		}
 		return Failure(versionConflict)
 	}
-	if e := confirm(ctx, in, tty, p); e != nil {
-		return e
+	if in != nil {
+		if e := confirm(ctx, in, tty, p); e != nil {
+			return e
+		}
 	}
 	if create {
 		pending.ProjectVersion = p.Version

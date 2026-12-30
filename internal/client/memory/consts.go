@@ -62,6 +62,7 @@ const (
 	versionRequired     = "version_required"
 	versionConflict     = "version_conflict"
 	actionDelete        = "delete"
+	actionClear         = "clear"
 	emptyPatch          = "empty_patch"
 	invalidProject      = "invalid_project"
 	invalidPreference   = "invalid_preference"

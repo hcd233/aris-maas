@@ -82,7 +82,7 @@
 - 设计方案不确定时，优先启动 `brainstorming` 做快速方案验证，在设计文档中记录决策。
 - 如果是 bugfix、线上错误、traceID、日志排查，完成记忆检查后启动 `query-prod-log`，在 `ap-guangzhou` 查 CLS 日志，再用 `X-Trace-Id` / traceID 追全链路。
 - **代码搜索与重构工具分工**：代码符号搜索、调用链和影响分析必须使用 CodeGraph；跨文件代码或符号重构必须使用 Serena。详细规则见 [docs/agents/code-tools.md](code-tools.md)。
-- **收尾时更新 Aris Memory**：提交前（不提交时在任务结束前）分别检查个人偏好和工程经验是否需要更新。按[更新规则](code-tools.md#收尾时更新)区分 `aris preference set` 与 `aris memory publish` / `aris memory update`，由用户在独立本机终端分别预览并确认。
+- **收尾时更新 Aris Memory**：提交前（不提交时在任务结束前）分别检查个人偏好和工程经验是否需要更新。按[更新规则](code-tools.md#收尾时更新)区分 `aris preference set` 与 `aris memory publish` / `aris memory update`，在授权范围内直接传参写入并回读。
 - **修改前先定位相关 handler/usecase/converter/transport/DTO，不做大范围重写。**
 - 新需求和 bugfix 都应先补或更新测试；bugfix 必须有能复现问题的回归用例。
 - 端到端用例**必须**沉淀到代码仓库，放 `test/e2e/<topic>/` 并按下文 E2E 工程骨架维护，测试通过后再提交并推送；**不允许**只用 `curl` 跑完就算闭环。

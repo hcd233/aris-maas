@@ -9,7 +9,7 @@ import (
 func memoryWrite(group, action string) *cobra.Command {
 	var o memory.WriteOptions
 	o.Group, o.Action = group, action
-	cmd := &cobra.Command{Use: action, Short: i18n.Text(confirmActionEN+action, confirmActionZH+action), Args: cobra.NoArgs}
+	cmd := &cobra.Command{Use: action, Args: cobra.NoArgs}
 	if group == projectGroup {
 		cmd.Use += nameArgument
 		cmd.Args = cobra.ExactArgs(oneArgument)
@@ -57,16 +57,20 @@ func memoryWrite(group, action string) *cobra.Command {
 func addTextFlags(cmd *cobra.Command, o *memory.WriteOptions) {
 	f := cmd.Flags()
 	group, action := o.Group, o.Action
-	if action != deleteAction && action != clearAction {
-		f.BoolVar(&o.Interactive, interactiveFlag, false, i18n.Text(interactiveUsageEN, interactiveUsageZH))
-		if group != preferenceGroup {
-			f.StringVar(&o.Description, descriptionFlag, emptyOption, i18n.Text(descriptionUsageEN, descriptionUsageZH))
-		}
-		if group == memoryGroup {
-			f.StringVar(&o.Title, titleFlag, emptyOption, i18n.Text(titleUsageEN, titleUsageZH))
-		}
-		if group != projectGroup {
-			f.StringVar(&o.Text, textFlag, emptyOption, i18n.Text(textUsageEN, textUsageZH))
-		}
+	if action == deleteAction || action == clearAction {
+		cmd.Short = i18n.Text(confirmActionEN+action, confirmActionZH+action)
+		f.BoolVar(&o.Yes, yesFlag, false, i18n.Text(yesUsageEN, yesUsageZH))
+		return
+	}
+	cmd.Short = i18n.Text(directActionEN, directActionZH)
+	f.BoolVar(&o.Interactive, interactiveFlag, false, i18n.Text(interactiveUsageEN, interactiveUsageZH))
+	if group != preferenceGroup {
+		f.StringVar(&o.Description, descriptionFlag, emptyOption, i18n.Text(descriptionUsageEN, descriptionUsageZH))
+	}
+	if group == memoryGroup {
+		f.StringVar(&o.Title, titleFlag, emptyOption, i18n.Text(titleUsageEN, titleUsageZH))
+	}
+	if group != projectGroup {
+		f.StringVar(&o.Text, textFlag, emptyOption, i18n.Text(textUsageEN, textUsageZH))
 	}
 }
