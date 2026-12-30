@@ -108,7 +108,7 @@ export function LatencyPanel({ range }: { range: DashboardRange }) {
       }
     >
       {/* 换视图时整图重新入场；同视图刷新只做点位补间 */}
-      <ChartContainer key={scope} config={config} className="aspect-auto h-full min-h-32 w-full">
+      <ChartContainer key={scope} config={config} className="aspect-auto h-full w-full">
         <ComposedChart data={chartData} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} strokeDasharray="3 3" />
           <XAxis

@@ -219,6 +219,52 @@ test("静态入口不再打包整套玻璃渲染器", () => {
   }
 });
 
+test("桌面仪表盘在一屏内完整显示两行面板", async (t) => {
+  const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || "chrome" });
+  t.after(() => browser.close());
+  const rows = Array.from({ length: 5 }, (_, i) => ({
+    key: "model-" + i,
+    requests: 20,
+    tokens: 100,
+    cost: 1,
+    costShare: 0.2,
+  }));
+  const { page } = await open(t, browser, "dashboard/", {
+    reducedMotion: "reduce",
+    respond(key, req) {
+      if (key === "audit/stats/dashboard/endpoint/list")
+        return { json: { data: rows.map((r) => ({ ...r, endpoint: r.key, errorRate: 0 })) } };
+      if (key === "audit/stats/dashboard/top/list") {
+        const limit = Number(new URL(req.url()).searchParams.get("limit"));
+        return { json: { data: { items: rows.slice(0, limit), otherRequests: 10 } } };
+      }
+    },
+  });
+  assert.equal(await page.locator("main tbody tr").count(), 10);
+  for (const [width, height] of [[1512, 752], [1280, 680], [1280, 600], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    // 等待动态视口单位更新，减少动效模式下的过渡也需一帧才能结束。
+    await page.waitForFunction(() => document.querySelector("main").clientHeight === innerHeight);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    // 悬停时热力图标题旁的时间和请求数可能换行。
+    const activity = page.locator('main [data-slot="card"]').last();
+    await activity.locator("[aria-busy]").hover({ position: { x: 60, y: 50 } });
+    await activity.getByText(/\d{2}:00 ·/).waitFor();
+    const layout = await page.locator("main").evaluate((main) => {
+      const panels = [...main.querySelectorAll('[data-slot="card"] > [aria-busy]')].slice(-3);
+      const content = main.querySelector(":scope > div");
+      return {
+        bottom: panels.map((el) => innerHeight - el.parentElement.getBoundingClientRect().bottom),
+        top: main.querySelector("h1").getBoundingClientRect().top,
+        overflow: [content, ...panels].map((el) => el.scrollHeight - el.clientHeight),
+      };
+    });
+    assert.deepEqual(layout.overflow, [0, 0, 0, 0], `${width}×${height} 出现纵向滚动`);
+    for (const gap of layout.bottom)
+      assert.ok(Math.abs(gap - layout.top) <= 1, `${width}×${height} 底部留白 ${gap}px`);
+  }
+});
+
 test("精简侧栏", async (t) => {
   const browser = await chromium.launch({
     channel: process.env.CHROME_CHANNEL || "chrome",

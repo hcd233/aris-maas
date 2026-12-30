@@ -150,11 +150,7 @@ export function UsageTrendPanel({ range }: { range: DashboardRange }) {
       }
     >
       {/* 时间轴（overview）换视图时整图重新入场；同视图刷新只做点位补间 */}
-      <ChartContainer
-        key={overviewScope}
-        config={config}
-        className="aspect-auto h-full min-h-40 w-full"
-      >
+      <ChartContainer key={overviewScope} config={config} className="aspect-auto h-full w-full">
         <AreaChart data={chartData} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} strokeDasharray="3 3" />
           <XAxis

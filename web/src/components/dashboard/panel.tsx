@@ -47,7 +47,13 @@ export function Panel({
   const t = useT();
   const showSkeleton = loading && empty;
   return (
-    <Card size="sm" className={cn("min-h-0 min-w-0 data-[size=sm]:gap-2", className)}>
+    <Card
+      size="sm"
+      className={cn(
+        "min-h-0 min-w-0 data-[size=sm]:gap-2 compact-panel:data-[size=sm]:gap-1 compact-panel:data-[size=sm]:py-2",
+        className,
+      )}
+    >
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3">
         <h2 className="text-[13px] leading-snug font-semibold text-balance text-foreground">
           {title}

@@ -10,6 +10,8 @@
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant moonshot (&:is([data-theme="moonshot"] *));
+@custom-variant short-dashboard (@container dashboard (height < 42rem));
+@custom-variant compact-panel (@container dashboard-row (height < 16rem));
 
 @theme inline {
   --color-background: var(--background);

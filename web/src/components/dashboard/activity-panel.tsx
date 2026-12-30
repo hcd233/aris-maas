@@ -86,7 +86,7 @@ export function ActivityPanel({ range }: { range: DashboardRange }) {
       traceId={heat.traceId}
       empty={!heatCells}
       onRetry={heat.retry}
-      bodyClassName="flex flex-col gap-2 overflow-y-auto"
+      bodyClassName="flex flex-col gap-2 overflow-y-auto compact-panel:gap-1"
       action={
         hover && (
           <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
@@ -97,7 +97,7 @@ export function ActivityPanel({ range }: { range: DashboardRange }) {
     >
       <div
         onMouseLeave={() => setHover(null)}
-        className="grid min-h-28 flex-1 grid-cols-[18px_repeat(24,minmax(0,1fr))] grid-rows-[repeat(7,minmax(0,1fr))_auto] gap-[2px]"
+        className="grid min-h-0 flex-1 grid-cols-[18px_repeat(24,minmax(0,1fr))] grid-rows-[repeat(7,minmax(0,1fr))_auto] gap-[2px]"
       >
         {matrix.map((row, d) => (
           <div key={d} className="contents">

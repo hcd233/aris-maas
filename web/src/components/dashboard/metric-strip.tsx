@@ -35,7 +35,7 @@ export function MetricCell({
   delta?: ReactNode;
 }) {
   return (
-    <div className="row-span-4 -mr-px -mb-px grid min-w-0 grid-rows-subgrid gap-y-1.5 border-r border-b border-border/80 px-3 py-3 2xl:px-4">
+    <div className="row-span-4 -mr-px -mb-px grid min-w-0 grid-rows-subgrid gap-y-1.5 border-r border-b border-border/80 px-3 py-3 2xl:px-4 short-dashboard:gap-y-0.5 short-dashboard:py-1.5">
       <dt className="self-end text-xs font-medium text-balance text-foreground">{spec.label}</dt>
       {loading ? (
         <>
@@ -68,7 +68,7 @@ export function MetricCell({
               </span>
             ))}
           </dd>
-          <dd aria-hidden="true">
+          <dd aria-hidden="true" className="short-dashboard:*:h-4">
             <Sparkline values={spec.series} previous={spec.previous} className={spec.lineClass} />
           </dd>
         </>

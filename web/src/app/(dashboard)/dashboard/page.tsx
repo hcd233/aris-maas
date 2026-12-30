@@ -35,7 +35,7 @@ function RefreshControl({ range }: { range: DashboardRange }) {
 /**
  * 一屏指挥台（spec docs/superpowers/specs/2026-10-28-dashboard-redesign-design.md §3）：
  * 页头 → 6 KPI → 用量/可靠性/延迟（5:3:3）→ Endpoint/Top/活跃时段（4:4:3）。
- * xl 及以上锁定视口高度（layout 内边距 lg:p-10 = 5rem），面板内部自适应撑满；更窄时纵向堆叠滚动。
+ * xl 起抵消外层 lg:p-10 的纵向留白，按视口高度重新分配上下间距；窄屏保留堆叠布局。
  */
 export default function DashboardPage() {
   const t = useT();
@@ -45,7 +45,7 @@ export default function DashboardPage() {
     <PermissionGuard module="dashboard">
       <TooltipProvider>
         <OverviewProvider range={range}>
-          <div className="flex flex-col gap-3 xl:h-[calc(100dvh-5rem)] xl:min-h-[680px]">
+          <div className="flex flex-col gap-3 xl:@container-size/dashboard xl:[@media(height<44rem)]:gap-2 xl:-my-10 xl:h-dvh xl:py-[clamp(0.5rem,20dvh-8rem,2.5rem)]">
             <header className="@container/filters grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 sm:flex sm:flex-wrap sm:justify-between">
               <div className="min-w-0">
                 <h1 className={PAGE_TITLE_CLASS}>{t("dashboard.title")}</h1>
@@ -64,13 +64,14 @@ export default function DashboardPage() {
 
             <KpiRow range={range} />
 
-            <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 max-xl:grid-rows-none xl:min-h-[32.5rem]">
-              <div className="stagger-rise grid min-h-0 gap-3 max-xl:auto-rows-[18rem] lg:grid-cols-2 xl:grid-cols-[5fr_3fr_3fr]">
+            {/* 下排需容纳表头和 5 行数据，余下空间交给可伸缩的图表。 */}
+            <div className="grid min-h-0 flex-1 gap-3 xl:grid-rows-[minmax(0,1fr)_minmax(14rem,1fr)] short-dashboard:gap-2">
+              <div className="stagger-rise grid min-h-0 gap-3 max-xl:auto-rows-[18rem] lg:grid-cols-2 xl:@container-size/dashboard-row xl:grid-cols-[5fr_3fr_3fr]">
                 <UsageTrendPanel range={range} />
                 <ReliabilityPanel range={range} />
                 <LatencyPanel range={range} />
               </div>
-              <div className="stagger-rise grid min-h-0 gap-3 max-xl:auto-rows-[16rem] lg:grid-cols-2 xl:grid-cols-[4fr_4fr_3fr]">
+              <div className="stagger-rise grid min-h-0 gap-3 max-xl:auto-rows-[16rem] lg:grid-cols-2 xl:@container-size/dashboard-row xl:grid-cols-[4fr_4fr_3fr]">
                 <EndpointHealthPanel range={range} />
                 <TopRankingPanel range={range} />
                 <ActivityPanel range={range} />

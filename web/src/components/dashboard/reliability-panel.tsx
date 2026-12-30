@@ -178,7 +178,7 @@ export function ReliabilityPanel({ range }: { range: DashboardRange }) {
         summary?.failures.length === 0 ? <span>{t("dashboard.panel.no_errors")}</span> : undefined
       }
     >
-      <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden text-[11px]">
+      <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden text-[11px] compact-panel:gap-1">
         <div className="flex shrink-0 items-baseline justify-end gap-1.5">
           <span className="font-display text-base text-foreground tabular-nums">
             {summary ? formatRate(successRate(summary), 2) : "\u2014"}
@@ -186,9 +186,9 @@ export function ReliabilityPanel({ range }: { range: DashboardRange }) {
           <span className="text-muted-foreground">{t("dashboard.kpi.success_rate")}</span>
         </div>
 
-        {/* 状态条与失败分布按 1:2 分配剩余高度：状态条夹在 56~112px 之间（大屏不拉成细长柱、小屏不压扁），
+        {/* 状态条与失败分布按 1:2 分配剩余高度：矮面板收紧状态条的最小高度，
             失败分布按实际可用行数自适应 Top-K，矮面板也不会溢出压到页脚 */}
-        <div className="flex max-h-28 min-h-14 flex-[1_1_0] flex-col gap-1">
+        <div className="flex max-h-28 min-h-14 flex-[1_1_0] flex-col gap-1 compact-panel:min-h-9">
           <div className="flex min-h-0 flex-1 gap-[2px]">
             {segments.map((seg, i) => {
               const level = uptimeLevel(seg);
@@ -251,8 +251,8 @@ export function ReliabilityPanel({ range }: { range: DashboardRange }) {
         </div>
 
         {summary && summary.failures.length > 0 && (
-          <div className="flex min-h-0 flex-[2_1_0] flex-col gap-1.5 border-t border-border/60 pt-2">
-            <span className="shrink-0 text-[11px] text-muted-foreground">
+          <div className="flex min-h-0 flex-[2_1_0] flex-col gap-1.5 border-t border-border/60 pt-2 compact-panel:gap-0.5 compact-panel:pt-0.5">
+            <span className="shrink-0 text-[11px] text-muted-foreground [@container_dashboard-row_(height<11rem)]:sr-only">
               {t("dashboard.failure.title")}
             </span>
             <FailureBreakdown failures={summary.failures} />
