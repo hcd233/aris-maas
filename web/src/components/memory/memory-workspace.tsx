@@ -196,10 +196,12 @@ type LeaveAction = "close" | "newProject" | "removeProject" | { select: string |
 
 interface SessionProps {
   account: string;
+  userId: number;
   version: number | null;
 }
 function Workspace({
   account,
+  userId,
   version,
   deny,
 }: SessionProps & { deny: (problem: Problem) => void }) {
@@ -217,7 +219,7 @@ function Workspace({
     if (problem.reason === "permission_denied" && current()) deny(problem);
     return problem;
   };
-  const page = useMemoryView(report, current);
+  const page = useMemoryView(report, current, userId);
   const { root, projects, selection, preference, notice } = page;
   const editor = useMemoryEditor(report, current, page.afterSave);
   // 仅保存离开意图；确认时使用当前已复核的会话，而不是弹窗打开时的闭包。
@@ -390,6 +392,7 @@ export function MemoryWorkspace(): React.JSX.Element {
   return (
     <Session
       key={`${user.id}:${user.permission}`}
+      userId={user.id}
       version={isLoading ? null : sessionVersion}
       account={`${user.email || user.name || ""} (#${user.id})`}
     />

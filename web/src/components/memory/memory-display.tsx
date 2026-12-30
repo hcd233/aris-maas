@@ -1,3 +1,4 @@
+import { MarkdownLite } from "@/components/chat/markdown-lite";
 import { RequestTrace } from "@/components/request-trace";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -72,5 +73,7 @@ export function QuotaMeter({ part }: { part: MemoryPartition }) {
 }
 
 export function MemoryBody({ text }: { text: string }) {
-  return <p className="max-w-prose text-sm leading-7 wrap-anywhere whitespace-pre-wrap">{text}</p>;
+  return (
+    <MarkdownLite text={text} className="memory-body max-w-prose text-sm leading-7 wrap-anywhere" />
+  );
 }

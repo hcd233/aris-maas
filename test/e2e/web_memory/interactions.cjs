@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
 const { chromium } = require("playwright");
-const { memory, entry, failure } = require("./fixtures/memory.cjs");
+const { memory, entry, failure, limits } = require("./fixtures/memory.cjs");
 
 const root = path.resolve(__dirname, "../../../web/out");
 const origin = "http://localhost:3012";
@@ -92,6 +92,14 @@ async function open(t, db, { width = 1280, locale = "zh", theme = "moonshot" } =
   return { page, panel, session, dialog: page.getByRole("dialog"), strip: page.locator(track) };
 }
 
+async function openProject(t, db, options = {}) {
+  const ctx = await open(t, db, options);
+  const name = options.project ?? db.projects[0].name;
+  await tab(ctx.page, name).click();
+  await ctx.panel.getByRole("heading", { name, exact: true }).waitFor();
+  return ctx;
+}
+
 function geometry(strip) {
   return strip.evaluate((el) => {
     const list = el.closest("[role=tablist]");
@@ -108,7 +116,7 @@ function geometry(strip) {
 
 test("左右翻动只滚动项目，偏好和竖线固定、不改变选择", async (t) => {
   const db = memory(names);
-  const { page, panel, strip } = await open(t, db);
+  const { page, panel, strip } = await openProject(t, db);
   await panel.getByRole("heading", { name: names[0], exact: true }).waitFor();
   const left = button(page, "向左滚动项目");
   const right = button(page, "向右滚动项目");
@@ -132,7 +140,11 @@ const visible = (scope, text) => scope.getByText(text, { exact: true }).waitFor(
 const toggle = (panel, text) =>
   panel.locator("[data-slot=toggle-group-item]").filter({ hasText: text });
 const longName = "Project-" + "x".repeat(56);
-const plain = '**原文**\n<img src="https://sentinel.invalid/test">\n' + "a".repeat(360);
+const longToken = "a".repeat(360);
+const markdownBody =
+  "## 小节原文\n\n**加粗原文**\n\n- 列表一\n- 列表二\n\n" +
+  longToken +
+  '\n\n<script>window.__xss=1</script>\n\n[坏链接](javascript:window.__xss=2)\n\n<img src="/should-not-load.png">';
 
 async function fill(scope, values) {
   for (const [key, value] of Object.entries(values))
@@ -159,14 +171,22 @@ for (const width of [1280, 390]) {
   test(`${width} 短列表不显示翻页箭头，方向键只聚焦，空格、回车才切换`, async (t) => {
     const db = memory(["A", "B"], [entry(1)]);
     const { page, panel, strip } = await open(t, db, { width });
-    await row(panel, "条目-1").waitFor();
+    await button(panel, "设置偏好").waitFor();
     assert.equal(await page.getByRole("button", { name: /滚动项目/ }).count(), 0);
     assert.equal(await strip.evaluate((el) => el.scrollWidth - el.clientWidth), 0);
+    assert.deepEqual((await geometry(strip)).selected, ["个人偏好"]);
+    await tab(page, "个人偏好").focus();
+    await page.keyboard.press("ArrowRight");
+    assert.ok(await tab(page, "A").evaluate((el) => el === document.activeElement));
+    assert.deepEqual((await geometry(strip)).selected, ["个人偏好"]);
+    assert.deepEqual(readCalls(db, "GET /project"), []);
+    await page.keyboard.press("Enter");
+    await row(panel, "条目-1").waitFor();
+    assert.deepEqual((await geometry(strip)).selected, ["A"]);
     await tab(page, "A").focus();
     await page.keyboard.press("ArrowRight");
     assert.ok(await tab(page, "B").evaluate((el) => el === document.activeElement));
     assert.deepEqual((await geometry(strip)).selected, ["A"]);
-    assert.deepEqual(readCalls(db, "GET /project"), [{ name: "A" }]);
     await page.keyboard.press("Space");
     await visible(panel, "这里还没有记忆");
     assert.deepEqual((await geometry(strip)).selected, ["B"]);
@@ -175,12 +195,13 @@ for (const width of [1280, 390]) {
     await page.keyboard.press("Enter");
     await row(panel, "条目-1").press("Enter");
     await visible(panel, "正文-1");
-    assert.deepEqual(readCalls(db, "GET /project"), [
-      { name: "A" }, // 首屏列表返回后核对；方向键聚焦不会读取 B。
-      { name: "B" },
-      { name: "B" },
-      { name: "A" },
-      { name: "A" },
+    assert.deepEqual(readCalls(db, "GET /project").map((q) => q.name), [
+      "A",
+      "A",
+      "B",
+      "B",
+      "A",
+      "A",
     ]);
     assert.deepEqual(readCalls(db, "GET"), [
       { project: "A", id: "opaque+1/=", expectedVersion: "11" },
@@ -191,7 +212,7 @@ for (const width of [1280, 390]) {
 
   test(`${width} ${width === 390 ? "触摸滑动" : "鼠标拖动和滚轮"}不选中，追加项目保留位置`, async (t) => {
     const db = memory(names, [entry(1)]);
-    const { page, panel, strip } = await open(t, db, { width });
+    const { page, panel, strip } = await openProject(t, db, { width });
     await row(panel, "条目-1").waitFor();
     await button(page, "向右滚动项目").waitFor();
     assert.equal(await strip.getByRole("tab").count(), 20);
@@ -256,7 +277,7 @@ for (const width of [1280, 390]) {
       { limit: "20" },
       { limit: "20", cursor: "projects+/=20" },
     ]);
-    assert.deepEqual(readCalls(db, "GET /project"), [{ name: names[0] }]);
+    assert.deepEqual(readCalls(db, "GET /project"), Array(2).fill({ name: names[0] }));
     if (width === 390) {
       await tab(page, names[20]).tap();
       await visible(panel, names[20]);
@@ -267,7 +288,7 @@ for (const width of [1280, 390]) {
 
 test("窄屏方向键刚好露出超长项目名，未确认前不加载项目", async (t) => {
   const db = memory(["甲", longName, ...names]);
-  const { page, panel, strip } = await open(t, db, { width: 320 });
+  const { page, panel, strip } = await openProject(t, db, { width: 320 });
   await visible(panel, "甲");
   await visible(panel, "这里还没有记忆");
   await button(page, "向右滚动项目").waitFor();
@@ -283,12 +304,13 @@ test("窄屏方向键刚好露出超长项目名，未确认前不加载项目",
   assert.ok(Math.abs(focused.scrollLeft - before.scrollLeft - delta) < 1);
   assert.deepEqual(focused.fixedX, before.fixedX);
   assert.deepEqual(focused.selected, ["甲"]);
-  assert.deepEqual(readCalls(db, "GET /project"), [{ name: "甲" }]);
+  assert.deepEqual(readCalls(db, "GET /project"), Array(2).fill({ name: "甲" }));
   await page.keyboard.press("Enter");
   await visible(panel, longName);
   await visible(panel, "这里还没有记忆");
   assert.equal((await geometry(strip)).scrollLeft, focused.scrollLeft);
   assert.deepEqual(readCalls(db, "GET /project"), [
+    { name: "甲" },
     { name: "甲" },
     { name: longName },
     { name: longName },
@@ -303,9 +325,9 @@ const languages = {
 for (const [locale, [pref, add, preview, confirm]] of Object.entries(languages)) {
   for (const theme of ["moonshot", "anthropic"]) {
     for (const width of [320, 390, 768, 1280]) {
-      test(`${locale} ${theme} ${width} 长名、纯文本与完整预览不撑宽页面`, async (t) => {
-        const db = memory([longName, ...names], [entry(1, "knowledge", plain)]);
-        const { page, panel, strip, dialog } = await open(t, db, { width, locale, theme });
+      test(`${locale} ${theme} ${width} 长名、Markdown 与完整预览不撑宽页面`, async (t) => {
+        const db = memory([longName, ...names], [entry(1, "knowledge", markdownBody)]);
+        const { page, panel, strip, dialog } = await openProject(t, db, { width, locale, theme });
         await row(panel, "条目-1").waitFor();
         assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
         assert.equal(await page.evaluate(() => innerWidth), width);
@@ -332,19 +354,27 @@ for (const [locale, [pref, add, preview, confirm]] of Object.entries(languages))
         await visible(panel, longName);
         assert.deepEqual(readCalls(db, "GET"), []);
         await row(panel, "条目-1").click();
-        const body = panel.locator("li p");
-        await body.waitFor();
-        assert.equal(await body.innerText(), plain);
+        const body = panel.locator("li .memory-body");
+        await body.locator("h2").waitFor();
+        assert.equal(await body.locator("h2").innerText(), "小节原文");
+        assert.equal(await body.locator("strong").innerText(), "加粗原文");
+        assert.equal(await body.locator("ul li").count(), 2);
+        assert.ok((await body.innerText()).includes(longToken));
+        assert.equal(await body.locator("script").count(), 0);
+        assert.ok(!(await body.innerHTML()).includes("javascript:"));
         assert.equal(await panel.locator("li img").count(), 0);
+        assert.equal(await page.evaluate(() => window.__xss ?? 0), 0);
         await fits(body);
         await fits(panel);
         await button(panel, add).click();
-        await fill(dialog, { title: "说明", description: "范围", body: plain });
+        await fill(dialog, { title: "说明", description: "范围", body: markdownBody });
         await fits(dialog);
         await button(dialog, preview).click();
         await button(dialog, confirm).waitFor();
-        const full = dialog.locator("dd p").last();
-        assert.equal(await full.innerText(), plain);
+        const full = dialog.locator("dd .memory-body").last();
+        await full.locator("h2").waitFor();
+        assert.equal(await full.locator("strong").innerText(), "加粗原文");
+        assert.ok((await full.innerText()).includes(longToken));
         await fits(full);
         await fits(dialog);
         assert.equal(db.writes.length, 0);
@@ -400,7 +430,7 @@ test("临时查看偏好保留横纵位置、进行中筛选及展开行；版�
   await choose(panel, "进行中");
   await row(panel, "条目-0").click();
   await visible(panel, "正文-0");
-  assert.deepEqual(readCalls(db, "GET /preference"), []);
+  assert.deepEqual(readCalls(db, "GET /preference"), [{}]);
   assert.equal(await panel.locator("li").count(), 8);
   await visible(panel, "9 / 10 条");
   assert.equal(await panel.getByRole("progressbar").getAttribute("aria-valuenow"), "9");
@@ -500,7 +530,7 @@ test("跨标签同号续期保留草稿，换号丢弃旧预览、目录和正�
   const db = memory(["同名"], [entry(1)]);
   const second = memory(["同名"], [entry(2)]);
   second.user = { ...second.user, id: 78, email: "second@example.invalid" };
-  const { page, panel, session } = await open(t, db);
+  const { page, panel, session } = await openProject(t, db);
   const other = await page.context().newPage();
   await other.route(origin + "/session", (route) =>
     route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
@@ -532,6 +562,7 @@ test("跨标签同号续期保留草稿，换号丢弃旧预览、目录和正�
   await visible(panel, "甲的私有草稿");
   const previousCount = db.calls.length;
   await change("mock-second", second);
+  await tab(page, "同名").click();
   await row(panel, "条目-2").click();
   await visible(panel, "正文-2");
   await late();
@@ -557,13 +588,13 @@ test("跨标签同号续期保留草稿，换号丢弃旧预览、目录和正�
   assert.deepEqual(readCalls(second, "GET"), [
     { project: "同名", id: "opaque+2/=", expectedVersion: "12" },
   ]);
-  assert.deepEqual(readCalls(second, "GET /preference"), [{}]);
+  assert.deepEqual(readCalls(second, "GET /preference"), [{}, {}]);
   assert.deepEqual(second.writes, []);
 });
 
 test("A→B→A 不可取消的旧详情在新正文后成功送达并被读取，也不能覆盖新正文", async (t) => {
   const db = memory(["甲", "乙"], [entry(1)]);
-  const { page, panel } = await open(t, db);
+  const { page, panel } = await openProject(t, db);
   // 只观察此页的 A 详情；记录请求层真正调用 Response.text() 读到的版本，不预读响应。
   await page.evaluate((prefix) => {
     const fetch = window.fetch.bind(window);
@@ -607,7 +638,7 @@ test("A→B→A 不可取消的旧详情在新正文后成功送达并被读取�
 
 test("切换行取消前一个请求；旧详情和迟到的偏好错误不能回填", async (t) => {
   const db = memory(["甲", "乙"], [entry(1), entry(2)]);
-  const { page, panel } = await open(t, db);
+  const { page, panel } = await openProject(t, db);
   const release = await hold(db, page, "GET", () => row(panel, "条目-1").click());
   await row(panel, "条目-2").click();
   await visible(panel, "正文-2");
@@ -637,7 +668,7 @@ test("切换行取消前一个请求；旧详情和迟到的偏好错误不能�
 
 test("同名重建先核对配额快照，冲突前后不混读条目；项目消失后必须重选", async (t) => {
   const db = memory(["甲", "乙"], [entry(1)]);
-  const { page, panel } = await open(t, db);
+  const { page, panel } = await openProject(t, db);
   await row(panel, "条目-1").click();
   await visible(panel, "正文-1");
   db.projects[0].version = 9;
@@ -672,7 +703,8 @@ test("配额已返回后同名项目重建，旧快照下不能展示新目录�
     }
     return next();
   };
-  const { panel } = await open(t, db);
+  const { page, panel } = await open(t, db);
+  await tab(page, "甲").click();
   await panel.getByRole("alert").filter({ hasText: "数据已变化" }).waitFor();
   assert.equal(await panel.locator("li").count(), 0);
   assert.deepEqual(readCalls(db, "GET"), []);
@@ -687,7 +719,7 @@ test("工程经验 50 条按游标逐页加载，第三页为第 41–50 条且�
     ["甲"],
     Array.from({ length: 50 }, (_, i) => entry(i + 1, "experience")),
   );
-  const { panel } = await open(t, db);
+  const { panel } = await openProject(t, db);
   await choose(panel, "工程经验");
   const more = button(panel, "加载更多");
   await more.waitFor();
@@ -710,7 +742,7 @@ test("记忆目录手动分页；无效游标保留行、首页重载，不重�
     names,
     Array.from({ length: 22 }, (_, i) => entry(i, "experience")),
   );
-  const { page, panel } = await open(t, db);
+  const { page, panel } = await openProject(t, db);
   await choose(panel, "工程经验");
   const more = button(panel, "加载更多");
   await more.waitFor();
@@ -753,7 +785,9 @@ async function preview(scope, db, fields, confirm = "确认保存") {
 async function publish(panel, dialog, db, fields) {
   await button(panel, "新建记忆").first().click();
   const submit = await preview(dialog, db, fields, "确认发布");
-  await visible(dialog, fields.body.trim());
+  const previewBody = dialog.locator("dd .memory-body").last();
+  await previewBody.waitFor();
+  assert.equal((await previewBody.innerText()).replace(/\n{2,}/g, "\n"), fields.body.trim());
   return submit;
 }
 
@@ -763,8 +797,8 @@ const fields = { title: "合成交接", description: "仅供测试", body: "中�
 test("无项目也能设置、修订、清空偏好；清空后必须使用新版本", async (t) => {
   const db = memory([]);
   const { page, panel, dialog } = await open(t, db, { width: 320 });
-  await visible(panel, "还没有项目");
-  await tab(page, "个人偏好").click();
+  assert.equal(await tab(page, "个人偏好").getAttribute("aria-selected"), "true");
+  await visible(panel, "所有项目共用");
   assert.equal(await panel.locator("time").count(), 0);
   async function save(label, body, expectedVersion) {
     await button(panel, label).click();
@@ -801,7 +835,8 @@ test("从新建项目到发布三类、改名、修改、完成和重开、逐�
   const { page, panel, dialog } = await open(t, db);
   const initial = "项目 A +/?";
   const renamed = "项目 B &新";
-  await visible(panel, "还没有项目");
+  await visible(panel, "独立偏好");
+  assert.equal(await tab(page, "个人偏好").getAttribute("aria-selected"), "true");
   await button(page, "新建项目").first().click();
   const create = await preview(dialog, db, { name: initial, description: "说明" });
   await create.press("Enter");
@@ -924,7 +959,7 @@ test("从新建项目到发布三类、改名、修改、完成和重开、逐�
 
 test("预览返回修改后必须重新预览；Esc 或取消需确认放弃，不能偷发写请求", async (t) => {
   const db = memory(["甲", "乙"]);
-  const { page, panel, dialog } = await open(t, db);
+  const { page, panel, dialog } = await openProject(t, db);
   await publish(panel, dialog, db, fields);
   await button(dialog, "返回修改").click();
   const body = dialog.locator("#memory-body");
@@ -950,7 +985,7 @@ test("满 20 条禁止新增但可编辑；组合表情、中文和换行按码�
     ["甲"],
     Array.from({ length: 20 }, (_, i) => entry(i)),
   );
-  const { panel, page, dialog } = await open(t, db);
+  const { panel, page, dialog } = await openProject(t, db);
   await visible(panel, "20 / 20 条");
   await button(panel, "新建记忆").click();
   await fill(dialog, fields);
@@ -964,7 +999,9 @@ test("满 20 条禁止新增但可编辑；组合表情、中文和换行按码�
   await button(page.getByRole("alertdialog"), "放弃修改").click();
   await row(panel, "条目-0").click();
   await button(panel, "编辑").click();
-  const body = "中👩‍💻\n" + "文".repeat(993);
+  const prefix = "中👩‍💻\n";
+  const perItem = limits.find((l) => l.kind === "knowledge").perItem;
+  const body = prefix + "文".repeat(perItem - 2 - [...prefix].length);
   await fill(dialog, { title: "甲", description: "乙", body: body + "超" });
   await button(dialog, "预览").click();
   await dialog
@@ -986,7 +1023,7 @@ test("满 20 条禁止新增但可编辑；组合表情、中文和换行按码�
 test("配额不可读时目录正文仍能查看，不能确认整项目删除", async (t) => {
   const db = memory(["甲"], [entry(1)]);
   db.intercept = ({ op }, next) => (op === "GET /quota" ? failure("request_failed") : next());
-  const { panel, dialog } = await open(t, db);
+  const { panel, dialog } = await openProject(t, db);
   await row(panel, "条目-1").click();
   await visible(panel, "正文-1");
   assert.equal(await panel.getByRole("progressbar").count(), 0);
@@ -999,7 +1036,7 @@ test("配额不可读时目录正文仍能查看，不能确认整项目删除",
 
 test("HTTP 200 版本冲突保留草稿，显式重读、编辑、预览后只提交改过的字段", async (t) => {
   const db = memory(["甲"], [entry(1)]);
-  const { panel, dialog, page } = await open(t, db);
+  const { panel, dialog, page } = await openProject(t, db);
   await row(panel, "条目-1").click();
   await button(panel, "编辑").click();
   const submit = await preview(dialog, db, { title: "条目-1 ", body: "我的改动" });
@@ -1044,7 +1081,7 @@ for (const [state, type] of [
 ]) {
   test(`${type} 创建响应超时后先核对 ${state} 回执，只有 absent 可用原 UUID 二次确认`, async (t) => {
     const db = memory();
-    const { page, panel, dialog } = await open(t, db);
+    const { page, panel, dialog } = await openProject(t, db);
     await visible(panel, "星河");
     const project = type === "project" ? "新项目 +&" : "星河";
     let submit;
@@ -1106,7 +1143,7 @@ for (const [state, type] of [
 
 test("发布返回空对象时保留原稿与 UUID，仅核对创建回执", async (t) => {
   const db = memory();
-  const { panel, dialog } = await open(t, db);
+  const { panel, dialog } = await openProject(t, db);
   const submit = await publish(panel, dialog, db, fields);
   db.intercept = ({ op }, next) => {
     if (op === "POST") return {};
@@ -1125,7 +1162,7 @@ test("发布返回空对象时保留原稿与 UUID，仅核对创建回执", asy
 
 test("absent 回执后发现同名项目已重建，不得重投旧草稿", async (t) => {
   const db = memory();
-  const { panel, dialog } = await open(t, db);
+  const { panel, dialog } = await openProject(t, db);
   const submit = await publish(panel, dialog, db, fields);
   db.intercept = ({ op }, next) => {
     if (op === "POST") return "timeout";
@@ -1197,4 +1234,72 @@ test("偏好更新超时只读当前版本，不重放写入；项目目录失�
     db.calls.slice(-2).map((call) => call.op),
     ["PUT /preference", "GET /preference"],
   );
+});
+
+test("首次默认个人偏好并渲染 Markdown，刷新后恢复最后打开的页签", async (t) => {
+  const db = memory(["星河", "乙项目"], [entry(1)]);
+  db.preference = {
+    ...db.preference,
+    body: "## 全局偏好标题\n\n- **偏好要点**\n- 第二项",
+    version: 3,
+  };
+  const { page, panel } = await open(t, db);
+  await panel.getByRole("heading", { name: "全局偏好标题", exact: true }).waitFor();
+  assert.equal(await tab(page, "个人偏好").getAttribute("aria-selected"), "true");
+  assert.equal(await panel.locator("ul li").count(), 2);
+  assert.equal(await panel.locator("ul li strong").count(), 1);
+  assert.equal(readCalls(db, "GET /project").length, 0);
+  assert.equal(readCalls(db, "GET /list").length, 0);
+
+  await tab(page, "乙项目").click();
+  await panel.getByRole("heading", { name: "乙项目", exact: true }).waitFor();
+  await page.reload();
+  await panel.getByRole("heading", { name: "乙项目", exact: true }).waitFor();
+  assert.equal(await tab(page, "乙项目").getAttribute("aria-selected"), "true");
+  assert.equal(await tab(page, "个人偏好").getAttribute("aria-selected"), "false");
+
+  await tab(page, "个人偏好").click();
+  await panel.getByRole("heading", { name: "全局偏好标题", exact: true }).waitFor();
+  await page.reload();
+  await panel.getByRole("heading", { name: "全局偏好标题", exact: true }).waitFor();
+  assert.equal(await tab(page, "个人偏好").getAttribute("aria-selected"), "true");
+});
+
+test("记忆正文 Markdown 渲染清理危险内容；上次项目删除后回落个人偏好", async (t) => {
+  const md = [
+    "## 经验标题",
+    "",
+    "**关键结论** 与 `inline-code`",
+    "",
+    "- 步骤一",
+    "- 步骤二",
+    "",
+    "| 列A | 列B |",
+    "| --- | --- |",
+    "| 1 | 2 |",
+    "",
+    "<script>window.__pwn=1</script>",
+    "[危险](javascript:window.__pwn=2)",
+  ].join("\n");
+  const db = memory(["甲", "乙"], [entry(1, "knowledge", md)]);
+  db.entries.push({ project: "乙", ...entry(2, "knowledge", md) });
+  const { page, panel } = await openProject(t, db, { project: "乙" });
+  await row(panel, "条目-2").click();
+  const body = panel.locator("li .memory-body");
+  await body.locator("h2").waitFor();
+  assert.equal(await body.locator("strong").innerText(), "关键结论");
+  assert.equal(await body.locator("p code").innerText(), "inline-code");
+  assert.equal(await body.locator("ul li").count(), 2);
+  assert.equal(await body.locator("table").count(), 1);
+  assert.equal(await body.locator("script").count(), 0);
+  assert.ok(!(await body.innerHTML()).includes("javascript:"));
+  assert.equal(await page.evaluate(() => window.__pwn ?? 0), 0);
+
+  db.projects = db.projects.filter((p) => p.name !== "乙");
+  db.entries = db.entries.filter((e) => e.project !== "乙");
+  await page.reload();
+  await visible(panel, "所有项目共用");
+  assert.equal(await tab(page, "个人偏好").getAttribute("aria-selected"), "true");
+  assert.equal(await panel.getByRole("alert").count(), 0);
+  assert.equal(await tab(page, "乙").count(), 0);
 });

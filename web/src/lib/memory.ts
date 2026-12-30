@@ -34,6 +34,28 @@ export function checkEntryBudget(
   return null;
 }
 
+const memoryTabKey = (userId: number) => `aris.memory.tab.v1.${userId}`;
+
+/** 本地记住最后打开的页签：null 表示个人偏好，项目名表示项目页签。存储不可用时退化为每次默认个人偏好。 */
+export function readMemoryTab(userId: number): string | null {
+  try {
+    const raw = localStorage.getItem(memoryTabKey(userId));
+    if (raw === null) return null;
+    const value: unknown = JSON.parse(raw);
+    return typeof value === "string" && value.length > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveMemoryTab(userId: number, name: string | null): void {
+  try {
+    localStorage.setItem(memoryTabKey(userId), JSON.stringify(name));
+  } catch {
+    // 禁用浏览器存储时仍可在当前页面内切换页签。
+  }
+}
+
 export function creationAction(state: string): "refresh" | "reconfirm" | "stop" | "check" {
   if (state === "created") return "refresh";
   if (state === "absent") return "reconfirm";

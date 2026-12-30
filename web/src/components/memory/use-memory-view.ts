@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
+import { readMemoryTab, saveMemoryTab } from "@/lib/memory";
 import type {
   MemoryEntry,
   MemoryEntryMeta,
@@ -16,15 +17,24 @@ import type { Confirmation } from "./memory-command";
 
 type Destination = { name?: string | null; kind: MemoryKind; status: Status };
 
-export function useMemoryView(report: Report, current: () => boolean = () => true) {
+export function useMemoryView(
+  report: Report,
+  current: () => boolean = () => true,
+  userId?: number,
+) {
   const { projects, entries } = useMemoryDirectory(report, current, invalidate);
   const root = useRef<HTMLDivElement>(null);
   const scroll = useRef(0);
   const restoreScroll = useRef(false);
   const scope = useRef<AbortController | null>(null);
   const row = useRef<AbortController | null>(null);
-  // 记录本次请求的目的地，即使读取失败也不回退到上一个成功的视图。
-  const [destination, setDestination] = useState<Destination>({ kind: "knowledge", status: "all" });
+  const didInitial = useRef(false);
+  // 记录本次请求的目的地，即使读取失败也不回退到上一个成功的视图。首次无本地记录时默认个人偏好。
+  const [destination, setDestination] = useState<Destination>(() => ({
+    name: userId === undefined ? null : readMemoryTab(userId),
+    kind: "knowledge",
+    status: "all",
+  }));
   const selection = destination.name === undefined ? "" : destination.name;
   const [view, setView] = useState<View>();
   const [checking, setChecking] = useState(false);
@@ -66,6 +76,7 @@ export function useMemoryView(report: Report, current: () => boolean = () => tru
     setQuota(undefined);
     setQuotaError(undefined);
     setDestination(to);
+    if (userId !== undefined && to.name !== undefined) saveMemoryTab(userId, to.name);
     setChecking(true);
     setNotice(undefined);
     setIssue(undefined);
@@ -153,17 +164,21 @@ export function useMemoryView(report: Report, current: () => boolean = () => tru
       if (valid(signal)) setChecking(false);
     }
   }
-  async function resolveProject(name: string, signal: AbortSignal) {
+  async function resolveProject(
+    name: string,
+    signal: AbortSignal,
+  ): Promise<{ project?: MemoryProject; problem?: Problem }> {
     try {
       const project = await api.memoryGetProject({ name }, signal);
-      if (!valid(signal)) return;
+      if (!valid(signal)) return {};
       if (project.name !== name) {
-        setIssue({ reason: "target_changed" });
-        return;
+        const problem: Problem = { reason: "target_changed" };
+        setIssue(problem);
+        return { problem };
       }
-      return project;
+      return { project };
     } catch (error) {
-      if (!valid(signal)) return;
+      if (!valid(signal)) return {};
       const problem = report(error);
       setIssue(problem);
       if (problem.reason === "project_not_found") {
@@ -173,6 +188,7 @@ export function useMemoryView(report: Report, current: () => boolean = () => tru
         clearDetail();
         projects.setItems((items) => items.filter((p) => p.name !== name));
       }
+      return { problem };
     }
   }
   async function select(name: string | null) {
@@ -187,7 +203,7 @@ export function useMemoryView(report: Report, current: () => boolean = () => tru
       { name, kind: destination.kind, status: returning ? view.status : "all" },
       returning,
     );
-    const project = await resolveProject(name, signal);
+    const { project } = await resolveProject(name, signal);
     if (!valid(signal)) return;
     if (!project) {
       setChecking(false);
@@ -206,7 +222,7 @@ export function useMemoryView(report: Report, current: () => boolean = () => tru
     const signal = begin({ name: view.project.name, kind, status });
     await display({ project: view.project, kind, status }, signal);
   }
-  async function refresh(to: Destination = destination, saved = false) {
+  async function refresh(to: Destination = destination, saved = false, fallbackMissing = false) {
     if (!current()) return;
     if (to.name === null) {
       const signal = begin(to, true);
@@ -219,8 +235,15 @@ export function useMemoryView(report: Report, current: () => boolean = () => tru
     const signal = begin(to);
     const list = await projects.read({});
     if (!valid(signal)) return;
-    const project = to.name ? await resolveProject(to.name, signal) : list?.[0];
+    const resolved: { project?: MemoryProject; problem?: Problem } = to.name
+      ? await resolveProject(to.name, signal)
+      : { project: list?.[0] };
     if (!valid(signal)) return;
+    const { project } = resolved;
+    if (!project && fallbackMissing && resolved.problem?.reason === "project_not_found") {
+      await select(null);
+      return;
+    }
     let success = !!list;
     if (project) {
       const loaded = await display({ kind: to.kind, status: to.status, project }, signal);
@@ -255,8 +278,10 @@ export function useMemoryView(report: Report, current: () => boolean = () => tru
   }
   const initial = useEffectEvent(() => {
     // 续期暂停可能取消尚未完成的首屏目录；偏好刷新本身不读取项目。
+    const first = !didInitial.current;
+    didInitial.current = true;
     if (destination.name === null && !projects.ready) void projects.read({});
-    void refresh();
+    void refresh(destination, false, first);
   });
   useEffect(() => {
     // 严格模式会立即卸载首轮 effect；只让仍在页面上的实例启动读取。

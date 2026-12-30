@@ -1,6 +1,52 @@
-import { describe, expect, it } from "vitest";
-import { checkEntryBudget, creationAction, memoryChars, normalizeMemoryText } from "./memory";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { stubLocalStorage } from "../../test/render-hook";
+import {
+  checkEntryBudget,
+  creationAction,
+  memoryChars,
+  normalizeMemoryText,
+  readMemoryTab,
+  saveMemoryTab,
+} from "./memory";
 import type { MemoryPartition } from "./types";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("记忆页签本地记忆", () => {
+  it("无记录、个人偏好、空串、非字符串或损坏 JSON 都解析为个人偏好，项目名原样恢复", () => {
+    const store = stubLocalStorage();
+    expect(readMemoryTab(77)).toBeNull();
+    for (const raw of ["null", '""', "123", "true", "{bad"]) {
+      store.set("aris.memory.tab.v1.77", raw);
+      expect(readMemoryTab(77)).toBeNull();
+    }
+    saveMemoryTab(77, null);
+    expect(readMemoryTab(77)).toBeNull();
+    saveMemoryTab(77, "aris-mass");
+    expect(store.get("aris.memory.tab.v1.77")).toBe(JSON.stringify("aris-mass"));
+    expect(readMemoryTab(77)).toBe("aris-mass");
+  });
+
+  it("按账号隔离并允许存储不可用时不抛错", () => {
+    const store = stubLocalStorage();
+    saveMemoryTab(77, "p77");
+    saveMemoryTab(88, "p88");
+    expect(readMemoryTab(77)).toBe("p77");
+    expect(readMemoryTab(88)).toBe("p88");
+    expect(store.size).toBe(2);
+
+    vi.stubGlobal("localStorage", {
+      getItem() {
+        throw new Error("denied");
+      },
+      setItem() {
+        throw new Error("denied");
+      },
+    });
+    expect(() => saveMemoryTab(77, "next")).not.toThrow();
+    expect(readMemoryTab(77)).toBeNull();
+  });
+});
 
 describe("记忆文本预览", () => {
   it("按服务端 Unicode 空白规则去首尾空白，保留内部空白和多行内容", () => {

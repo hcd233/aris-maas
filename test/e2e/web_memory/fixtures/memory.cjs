@@ -136,4 +136,4 @@ function memory(names = ["星河"], items = []) {
   return db;
 }
 
-module.exports = { memory, entry, failure };
+module.exports = { memory, entry, failure, limits };

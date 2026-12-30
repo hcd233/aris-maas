@@ -2,6 +2,7 @@ import { act, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/lib/i18n";
+import { readMemoryTab, saveMemoryTab } from "@/lib/memory";
 import { api, ApiError } from "@/lib/api-client";
 import { MEMORY_DIAGNOSTIC_REASONS } from "@/lib/types";
 import zh from "@/locales/zh.json";
@@ -75,20 +76,50 @@ it("uses the theme progress track with the exact quota range", () => {
   expect(html).toContain("bg-primary");
 });
 
-it("only renders explicitly opened text as escaped, inline content", () => {
+it("only renders explicitly opened body with the session Markdown renderer and sanitizes unsafe content", () => {
   const props = { rows: [task], onToggle: noop, onRetry: noop, onEdit: noop };
+  const mdDetail = {
+    ...detail,
+    body: '## 小节标题\n\n**加粗正文** 与普通文字\n\n- 第一项\n- 第二项\n\n<script>alert(1)</script>\n\n[坏链接](javascript:alert(1))\n\n<img src="unsafe">\ntext',
+  };
   const closed = render(<EntryList {...props} expanded={null} />);
   expect(closed).toContain('aria-expanded="false"');
-  expect(closed).not.toContain("unsafe");
+  expect(closed).not.toContain("小节标题");
   const loading = render(<EntryList {...props} expanded={task} />);
   expect(loading).toContain('role="status"');
   expect(loading).toContain('data-slot="spinner"');
   expect(loading).toContain(en["common.loading"]);
-  const open = render(<EntryList {...props} expanded={task} detail={detail} />);
+  const open = render(<EntryList {...props} expanded={task} detail={mdDetail} />);
   expect(open).not.toContain('data-slot="spinner"');
   expect(open).toContain('aria-expanded="true"');
-  expect(open).toContain("&lt;img");
+  expect(open).toContain("<h2");
+  expect(open).toContain("小节标题");
+  expect(open).toContain("<strong");
+  expect(open).toContain("加粗正文");
+  expect(open).toContain("<ul");
+  expect(open).toContain("第一项");
+  expect(open).toContain("text");
+  expect(open).not.toContain("<script");
+  expect(open).not.toContain("javascript:");
   expect(open).not.toContain("<img");
+  const prefHtml = render(
+    <PreferencePane
+      preference={{
+        error: null,
+        version: 1,
+        updatedAt: project.updatedAt,
+        body: "## 偏好标题\n\n- **规则一**",
+        usedChars: 10,
+        maxChars: 750,
+      }}
+      onEdit={noop}
+      onRefresh={noop}
+    />,
+  );
+  expect(prefHtml).toContain("<h2");
+  expect(prefHtml).toContain("偏好标题");
+  expect(prefHtml).toContain("<strong");
+  expect(prefHtml).toContain("规则一");
 });
 it("shows a cleared preference without a zero timestamp or project controls", () => {
   const html = render(
@@ -140,7 +171,8 @@ it("keeps the full local preference preview and latest limit on the page until c
   );
   expect(html).not.toContain('role="dialog"');
   expect(html).toContain("account-1");
-  expect(html).toContain("final\n&lt;not-html&gt;");
+  expect(html).toContain("final");
+  expect(html).not.toContain("<not-html");
   expect(html).toContain("490");
   expect(html).toContain("old");
   expect(html).toContain(en["memory.confirmSave"]);
@@ -194,12 +226,10 @@ it("retries only reads after a saved preference could not refresh", async () => 
     nextCursor: null,
   });
   const pref = { error: null, version: 3, body: "", maxChars: 200, usedChars: 0, updatedAt: "" };
-  const read = vi
-    .spyOn(api, "memoryGetPreference")
-    .mockRejectedValueOnce(new Error("raw"))
-    .mockResolvedValue(pref);
+  const read = vi.spyOn(api, "memoryGetPreference").mockResolvedValue(pref);
   const write = vi.spyOn(api, "memoryClearPreference");
   const h = await renderHook(() => useMemoryView(problemOf));
+  read.mockClear().mockRejectedValueOnce(new Error("raw"));
   await act(async () => {
     await h.current.afterSave({
       target: { action: "clear", preference: { ...pref, version: 2, body: "old" } },
@@ -236,7 +266,16 @@ it("does not report a late failed preference read after another selection replac
     nextCursor: null,
   });
   const late = Promise.withResolvers<Awaited<ReturnType<typeof api.memoryGetPreference>>>();
-  vi.spyOn(api, "memoryGetPreference").mockReturnValue(late.promise);
+  vi.spyOn(api, "memoryGetPreference")
+    .mockResolvedValueOnce({
+      error: null,
+      version: 1,
+      body: "",
+      maxChars: 100,
+      usedChars: 0,
+      updatedAt: "",
+    })
+    .mockReturnValue(late.promise);
   const h = await renderHook(() => useMemoryView(problemOf));
   await act(async () => {
     void h.current.afterSave({
@@ -313,13 +352,22 @@ it.each(["first", "append"])(
     const h = await renderHook(() => useMemoryView(problemOf));
     if (page === "append") {
       await act(async () => {
+        await h.current.select(project.name);
+      });
+      await act(async () => {
         await h.current.toggle(task);
       });
       expect(h.current.detail?.body).toBe(detail.body);
       await act(async () => {
         void h.current.moreEntries();
       });
+      await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
       expect(list.mock.calls.at(-1)?.[0].cursor).toBe("more");
+    } else {
+      await act(async () => {
+        void h.current.select(project.name);
+      });
+      await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(1));
     }
     expect(h.current.quota?.projectVersion).toBe(1);
     expect(list).toHaveBeenCalledTimes(page === "append" ? 2 : 1);
@@ -344,11 +392,15 @@ it.each(["first", "append"])(
 
 it("does not accept unverified pages or query the new account after a late list", async () => {
   const { get, list } = mockProject();
-  get.mockRejectedValueOnce(new TypeError("offline"));
   let current = true;
   const h = await renderHook(() => useMemoryView(problemOf, () => current));
-  expect(h.current.entries.items).toEqual([]);
-  expect(h.current.entries.error?.reason).toBe("request_failed");
+  get
+    .mockImplementationOnce(async ({ name }) => ({ ...project, name, error: null }))
+    .mockRejectedValueOnce(new TypeError("offline"));
+  await act(async () => {
+    void h.current.select(project.name);
+  });
+  await vi.waitFor(() => expect(h.current.entries.error?.reason).toBe("request_failed"));
   const late = Promise.withResolvers<Awaited<ReturnType<typeof api.memoryList>>>();
   list.mockReturnValueOnce(late.promise);
   await act(async () => {
@@ -367,6 +419,9 @@ it("invalidates a recreated project before any row can open and requires a verif
   const { get, quota } = mockProject();
   const read = vi.spyOn(api, "memoryGet").mockResolvedValue(detail);
   const h = await renderHook(() => useMemoryView(problemOf));
+  await act(async () => {
+    await h.current.select(project.name);
+  });
   quota.mockResolvedValue({ error: null, projectVersion: 9, partitions: [] });
   await act(async () => {
     await h.current.filter("task", "done");
@@ -391,6 +446,9 @@ it("does not expose rows while the project version is still being checked; ordin
   const { quota } = mockProject();
   const read = vi.spyOn(api, "memoryGet").mockResolvedValue(detail);
   const h = await renderHook(() => useMemoryView(problemOf));
+  await act(async () => {
+    await h.current.select(project.name);
+  });
   const pending = Promise.withResolvers<Awaited<ReturnType<typeof api.memoryQuota>>>();
   quota.mockReturnValueOnce(pending.promise);
   await act(async () => {
@@ -409,6 +467,9 @@ it("does not expose rows while the project version is still being checked; ordin
 it("uses the destination task filter, not the previous project filter, after failure", async () => {
   const { get, list } = mockProject();
   const h = await renderHook(() => useMemoryView(problemOf));
+  await act(async () => {
+    await h.current.select(project.name);
+  });
   await act(async () => {
     await h.current.filter("task", "done");
   });
@@ -429,6 +490,9 @@ it.each(["refresh", "retryRefresh"] as const)(
     const { get, list } = mockProject();
     const write = vi.spyOn(api, "memoryPublish");
     const h = await renderHook(() => useMemoryView(problemOf));
+    await act(async () => {
+      await h.current.select(project.name);
+    });
     await act(async () => {
       await h.current.filter("experience");
     });
@@ -540,7 +604,12 @@ it("isolates A → preferences → A, restores unchanged task state and drops ch
     updatedAt: "",
   });
   const h = await renderHook(() => useMemoryView(problemOf));
-  expect(pref).not.toHaveBeenCalled();
+  expect(h.current.selection).toBeNull();
+  expect(pref).toHaveBeenCalledTimes(1);
+  expect(h.current.view).toBeUndefined();
+  await act(async () => {
+    await h.current.select("p1");
+  });
   expect(h.current.view?.kind).toBe("knowledge");
   await act(async () => {
     await h.current.filter("task", "active");
@@ -577,4 +646,138 @@ it("isolates A → preferences → A, restores unchanged task state and drops ch
   expect(list).toHaveBeenCalledTimes(3);
   expect(h.current.view?.project.version).toBe(5);
   expect(h.current.entries.items).toEqual([task]);
+});
+
+it("首次进入默认选中个人偏好并加载项目页签，不自动打开第一个项目", async () => {
+  stubLocalStorage();
+  const projects = vi
+    .spyOn(api, "memoryListProjects")
+    .mockResolvedValue({ error: null, items: [project], nextCursor: null });
+  const getProject = vi
+    .spyOn(api, "memoryGetProject")
+    .mockResolvedValue({ ...project, error: null });
+  const pref = vi.spyOn(api, "memoryGetPreference").mockResolvedValue({
+    error: null,
+    body: "偏好正文",
+    version: 1,
+    maxChars: 100,
+    usedChars: 4,
+    updatedAt: "",
+  });
+  const list = vi.spyOn(api, "memoryList").mockResolvedValue({
+    error: null,
+    project: "p1",
+    items: [],
+    nextCursor: null,
+  });
+  const h = await renderHook(() => useMemoryView(problemOf, () => true, 77));
+  expect(h.current.selection).toBeNull();
+  expect(h.current.preference?.body).toBe("偏好正文");
+  expect(h.current.projects.items).toEqual([project]);
+  expect(h.current.view).toBeUndefined();
+  expect(getProject).not.toHaveBeenCalled();
+  expect(list).not.toHaveBeenCalled();
+  expect(projects).toHaveBeenCalledTimes(1);
+  expect(pref).toHaveBeenCalledTimes(1);
+});
+
+function mockTwoProjects() {
+  stubLocalStorage();
+  const p2 = { ...project, name: "p2", version: 3 };
+  vi.spyOn(api, "memoryListProjects").mockResolvedValue({
+    error: null,
+    items: [project, p2],
+    nextCursor: null,
+  });
+  const versionOf = (name: string) => (name === "p2" ? 3 : 1);
+  vi.spyOn(api, "memoryGetProject").mockImplementation(async ({ name }) => ({
+    ...project,
+    name,
+    version: versionOf(name),
+    error: null,
+  }));
+  vi.spyOn(api, "memoryQuota").mockImplementation(async ({ project: name }) => ({
+    error: null,
+    projectVersion: versionOf(name),
+    partitions: [],
+  }));
+  vi.spyOn(api, "memoryList").mockImplementation(async ({ project: name }) => ({
+    error: null,
+    project: name,
+    items: [],
+    nextCursor: null,
+  }));
+  vi.spyOn(api, "memoryGetPreference").mockResolvedValue({
+    error: null,
+    body: "全局偏好",
+    version: 2,
+    maxChars: 100,
+    usedChars: 4,
+    updatedAt: "",
+  });
+}
+
+it("切到项目页签后按账号写入本地记录，切回个人偏好也记录为偏好", async () => {
+  mockTwoProjects();
+  const first = await renderHook(() => useMemoryView(problemOf, () => true, 77));
+  expect(first.current.selection).toBeNull();
+  await act(async () => {
+    await first.current.select("p2");
+  });
+  expect(first.current.selection).toBe("p2");
+  expect(readMemoryTab(77)).toBe("p2");
+  expect(readMemoryTab(88)).toBeNull();
+
+  await act(async () => {
+    await first.current.select(null);
+  });
+  expect(readMemoryTab(77)).toBeNull();
+});
+
+it("有本地项目页签记录时再次进入恢复该项目，其他账号不受影响", async () => {
+  mockTwoProjects();
+  saveMemoryTab(77, "p2");
+  saveMemoryTab(88, "p1");
+  const second = await renderHook(() => useMemoryView(problemOf, () => true, 77));
+  expect(second.current.selection).toBe("p2");
+  expect(second.current.view?.project.name).toBe("p2");
+  expect(readMemoryTab(88)).toBe("p1");
+});
+
+it("首次恢复的上次项目已删除时回退个人偏好并更新本地记录", async () => {
+  mockTwoProjects();
+  saveMemoryTab(77, "gone");
+  vi.spyOn(api, "memoryGetProject").mockRejectedValue(
+    new ApiError(200, '{"diagnostic":{"reason":"project_not_found"}}'),
+  );
+  const h = await renderHook(() => useMemoryView(problemOf, () => true, 77));
+  await vi.waitFor(() => expect(h.current.preference?.body).toBe("全局偏好"));
+  expect(h.current.selection).toBeNull();
+  expect(h.current.issue).toBeUndefined();
+  expect(readMemoryTab(77)).toBeNull();
+});
+
+it("恢复上次项目遇到临时网络错误时保留该项目定位并可通过重试恢复", async () => {
+  mockTwoProjects();
+  saveMemoryTab(77, "p2");
+  const getProject = vi
+    .spyOn(api, "memoryGetProject")
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockImplementation(async ({ name }) => ({
+      ...project,
+      name,
+      version: name === "p2" ? 3 : 1,
+      error: null,
+    }));
+  const h = await renderHook(() => useMemoryView(problemOf, () => true, 77));
+  await vi.waitFor(() => expect(h.current.issue?.reason).toBe("request_failed"));
+  expect(h.current.selection).toBe("p2");
+  expect(readMemoryTab(77)).toBe("p2");
+
+  await act(async () => {
+    await h.current.refresh();
+  });
+  expect(h.current.issue).toBeUndefined();
+  expect(h.current.view?.project.name).toBe("p2");
+  expect(getProject).toHaveBeenLastCalledWith({ name: "p2" }, expect.any(AbortSignal));
 });
