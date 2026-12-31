@@ -17,6 +17,9 @@
 - **编写 Go 代码**：必须加载 `use-modern-go`（现代 Go 惯用法，权威 CLI）、`golang-code-style`（代码风格）、`golang-naming`（命名规范）、`golang-samber-lo`、`golang-samber-mo`。详细加载清单与调用方式见下文「Go 后端 Skill 加载清单」。
 - **修改 `go.uber.org/fx` 相关代码**：使用 `golang-uber-fx`。
 - **修改 `github.com/spf13/cobra` 相关代码**：使用 `golang-spf13-cobra`。
+- **设计或审查 CLI 的自动化调用方式**：按需使用 `cli-for-agents` 检查非交互行为、帮助示例和重试安全；仅执行已有命令时不用加载。
+- **验证修复或行为变化**：需要前后对照时使用 `verify-this`，不替代回归测试或完工检查。
+- **压测、性能选型或报告性能变化**：使用 `benchmark-checklist` 核对测量条件、错误率与波动，普通功能测试不加载。
 - **修改 `github.com/spf13/viper` 相关代码**：使用 `golang-spf13-viper`。
 - **需求 / 设计方案评审**：在动手编码前，使用 `brainstorming`（superpowers）对设计方案进行压力测试——逐步澄清问题、提出 2-3 个方案及权衡、输出设计文档（`docs/superpowers/specs/`），暴露假设、权衡和边界。
 - **superpowers 文档语言**：由 superpowers 生成的设计、实施计划及其他项目文档必须使用中文撰写；代码标识符、命令、路径、配置键和协议原文可保留其必要的英文形式。

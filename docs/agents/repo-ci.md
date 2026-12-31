@@ -29,5 +29,6 @@
 
 ## 周期性技术债清理
 
+- **Agent 适配性专项检查**：按需参考 [agent-compatibility](https://github.com/cursor/plugins/blob/af458a9b16b38f5777f6961c27cd628910380dfa/agent-compatibility/README.md)，在新工作树按文档启动并跑一次局部验证，记录失败步骤和文档偏差。默认不安装扫描器，不将评分作为 CI 门禁。
 - **全仓库过度工程扫描**：使用 `ponytail-audit` 扫描整个代码库，按"能删多少行"排名输出一次性报告。标签：`delete`（死代码）、`stdlib`（标准库已有）、`native`（平台原生已有）、`yagni`（单实现抽象）、`shrink`（同等逻辑更少行）。只列不改。适用于定期清理技术债，非日常开发流程。
 - **ponytail 债务台账**：使用 `ponytail-debt` 收集代码库中所有 `// ponytail:` 注释形成债务台账，每条列出简化内容、上限和升级触发条件。标记无升级路径的 shortcut 为 `no-trigger`（容易静默腐烂的项）。适用于定期审查刻意延迟的 shortcut。
