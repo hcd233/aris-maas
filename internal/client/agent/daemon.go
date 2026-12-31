@@ -49,7 +49,7 @@ type startup struct {
 }
 
 func startError() error {
-	return ierr.New(ierr.ErrInternal, i18n.Text(startErrorEN, startErrorZH))
+	return ierr.New(ierr.ErrInternal, i18n.T(msgStartError))
 }
 
 // Start 重新执行当前二进制。只有子进程持锁、注册并保存首份状态后才确认接单。
@@ -77,11 +77,11 @@ func newStartup(ctx context.Context, cwd, version string) (startup, error) {
 	}
 	cfg, source, err := config.LoadWithSource(ctx, paths)
 	if err != nil || source == emptyField || cfg.Host == emptyField || cfg.APIKey == emptyField {
-		return startup{}, ierr.New(ierr.ErrValidation, i18n.Text(initRequiredEN, initRequiredZH))
+		return startup{}, ierr.New(ierr.ErrValidation, i18n.T(msgInitRequired))
 	}
 	origin, basePath, err := api.AgentEndpoint(cfg.Host, cfg.APIKey)
 	if err != nil {
-		return startup{}, ierr.New(ierr.ErrValidation, i18n.Text(invalidOriginEN, invalidOriginZH))
+		return startup{}, ierr.New(ierr.ErrValidation, i18n.T(msgInvalidOrigin))
 	}
 	name, err := os.Hostname()
 	if err != nil {
@@ -127,7 +127,7 @@ func StartWithNotice(ctx context.Context, cwd, version string, notice, warn func
 
 func (s startup) startAuthorized(ctx context.Context, warn func(string)) (Status, error) {
 	if err := installService(s.binary, trustedPathDirs(os.Getenv(pathEnv))); err != nil {
-		warnService(warn, serviceInstallWarningEN, serviceInstallWarningZH)
+		warnService(warn, msgServiceInstallWarning)
 	} else {
 		before := s.lastBoot()
 		activation, cancel := context.WithTimeout(ctx, startTimeout)
@@ -137,7 +137,7 @@ func (s startup) startAuthorized(ctx context.Context, warn func(string)) (Status
 			return s.waitForService(ctx, emptyField, before)
 		}
 		if err != nil {
-			warnService(warn, serviceActivateWarningEN, serviceActivateWarningZH)
+			warnService(warn, msgServiceActivateWarning)
 		}
 	}
 	if !s.autostartEnabled() {
@@ -152,9 +152,9 @@ func (s startup) launchBackground(ctx context.Context) (Status, error) {
 	return s.launch(ctx)
 }
 
-func warnService(warn func(string), en, zh string) {
+func warnService(warn func(string), key string) {
 	if warn != nil {
-		warn(i18n.Text(en, zh))
+		warn(i18n.T(key))
 	}
 }
 
@@ -222,7 +222,7 @@ func (s startup) launch(ctx context.Context) (Status, error) {
 		go func() { _ = cmd.Wait() }() //nolint:errcheck // 后台进程的退出状态不再影响本次启动。
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) && err != nil {
-		return Status{}, ierr.New(ierr.ErrInternal, i18n.Text(startTimeoutEN, startTimeoutZH))
+		return Status{}, ierr.New(ierr.ErrInternal, i18n.T(msgStartTimeout))
 	}
 	return status, err
 }
@@ -242,13 +242,13 @@ func (s startup) await(ctx context.Context, ready, confirm *os.File, pid int) (S
 	case alreadyRunning:
 		return s.waitRegistered(ctx)
 	case authFailed:
-		return Status{}, ierr.New(ierr.ErrUnauthorized, i18n.Text(authErrorEN, authErrorZH))
+		return Status{}, ierr.New(ierr.ErrUnauthorized, i18n.T(msgAuthError))
 	case protocolRejected:
-		return Status{}, ierr.New(ierr.ErrBadRequest, i18n.Text(protocolErrorEN, protocolErrorZH))
+		return Status{}, ierr.New(ierr.ErrBadRequest, i18n.T(msgProtocolError))
 	case registerFailed:
-		return Status{}, ierr.New(ierr.ErrProxySend, i18n.Text(registerErrorEN, registerErrorZH))
+		return Status{}, ierr.New(ierr.ErrProxySend, i18n.T(msgRegisterError))
 	case configChanged:
-		return Status{}, ierr.New(ierr.ErrValidation, i18n.Text(configChangedEN, configChangedZH))
+		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgConfigChanged))
 	case started:
 		status, err := ReadStatus(ctx)
 		if err != nil || status.PID != pid || !s.sameDirectory() || !s.currentGrant(status) {
@@ -282,14 +282,14 @@ func (s startup) waitRegistered(ctx context.Context) (Status, error) {
 		}
 		marker := filepath.Join(s.paths.Root, agentDirName, stopPrefix+status.BootID)
 		if stopRequested(marker) {
-			return Status{}, ierr.New(ierr.ErrValidation, i18n.Text(stoppingEN, stoppingZH))
+			return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgStopping))
 		}
 		if status.PID != pendingPID {
 			if !s.sameConfig(ctx) || status.ConfigID != s.configID(status.BootID) {
-				return Status{}, ierr.New(ierr.ErrValidation, i18n.Text(activeConfigChangedEN, activeConfigChangedZH))
+				return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgActiveConfigChanged))
 			}
 			if !s.currentGrant(status) {
-				return Status{}, ierr.New(ierr.ErrValidation, i18n.Text(stoppingEN, stoppingZH))
+				return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgStopping))
 			}
 			return status, nil
 		}

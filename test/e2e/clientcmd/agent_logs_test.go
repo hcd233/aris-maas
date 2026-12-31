@@ -16,8 +16,27 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"golang.org/x/sys/unix"
 )
+
+// 逐行夹具与跟随协议共用同一份事件，有限查询必须返回带缩进的数组。
+func logArray(t *testing.T, lines string) string {
+	t.Helper()
+	if lines == "" {
+		return "[]\n"
+	}
+	data := []byte("[" + strings.ReplaceAll(strings.TrimSuffix(lines, "\n"), "\n", ",") + "]")
+	var events []sonic.NoCopyRawMessage
+	if err := sonic.Unmarshal(data, &events); err != nil {
+		t.Fatal(err)
+	}
+	formatted, err := sonic.MarshalIndent(events, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(formatted) + "\n"
+}
 
 func TestAgentLogsCommand(t *testing.T) {
 	t.Parallel()
@@ -46,9 +65,9 @@ func TestAgentLogsCommand(t *testing.T) {
 		writeAgentLog(t, path, startLine+line+strings.Replace(line, id, "private-bad", 1))
 		for _, lang := range []string{"zh", "en"} {
 			text, diag := run(t, home, lang, 0, "--level", "warn")
-			assertAgentText(t, text, "disconnected", `"traceID": "`+id+`"`)
+			assertAgentText(t, text, "disconnected", "traceID="+id)
 			out, warning := run(t, home, lang, 0, "--json")
-			if out != startLine+line || warning == "" || diag == "" {
+			if out != logArray(t, startLine+line) || warning == "" || diag == "" {
 				t.Fatal("unexpected log projection or missing damage diagnostic")
 			}
 		}
@@ -62,7 +81,7 @@ func TestAgentLogsCommand(t *testing.T) {
 			t.Fatal(diagnostic)
 		}
 		out, diagnostic = run(t, home, "en", 0, "--json")
-		if out != "" || diagnostic != "" {
+		if out != logArray(t, "") || diagnostic != "" {
 			t.Fatalf("empty JSON: %q %q", out, diagnostic)
 		}
 		if _, err := os.Stat(filepath.Join(home, ".aris")); !os.IsNotExist(err) {
@@ -75,7 +94,7 @@ func TestAgentLogsCommand(t *testing.T) {
 		writeAgentLog(t, path+".1", failureLine+warningLine+strings.Repeat(startLine, 48))
 		writeAgentLog(t, path, failureLine+startLine)
 		out, diagnostic := run(t, home, "zh", 0, "--json")
-		if out != strings.Repeat(startLine, 48)+failureLine+startLine || diagnostic != "" {
+		if out != logArray(t, strings.Repeat(startLine, 48)+failureLine+startLine) || diagnostic != "" {
 			t.Fatalf("default 50: %q %q", out, diagnostic)
 		}
 		for _, lang := range []string{"en", "zh"} {
@@ -87,13 +106,13 @@ func TestAgentLogsCommand(t *testing.T) {
 				{"-n 08", strings.Repeat(startLine, 6) + failureLine + startLine},
 			} {
 				out, diagnostic := run(t, home, lang, 0, append(strings.Fields(tc.flags), "--json")...)
-				if out != tc.want || diagnostic != "" {
+				if out != logArray(t, tc.want) || diagnostic != "" {
 					t.Fatalf("%s %s: stdout=%q stderr=%q", lang, tc.flags, out, diagnostic)
 				}
 			}
 		}
 		out, diagnostic = run(t, home, "zh", 0, "--level=warn", "--tail", "2")
-		assertAgentText(t, out, "\tWARN\tagent\tdisconnected\t", `"reason": "network"`, "\tERROR\tagent\ttask_failed\t", `"tool": "pi"`, `"reason": "busy"`)
+		assertAgentText(t, out, "**WARN** `disconnected`", "reason=network", "**ERROR** `task_failed`", "tool=pi", "reason=busy")
 		if strings.Count(out, "\n") != 2 || diagnostic != "" {
 			t.Fatalf("text: %q %q", out, diagnostic)
 		}
@@ -137,13 +156,13 @@ func TestAgentLogsCommand(t *testing.T) {
 		badStart := strings.Replace(startLine, `}`, `,"action":"send"}`, 1)
 		writeAgentLog(t, path, line+badAction+badDuration+badStart)
 		out, diagnostic := run(t, home, "zh", 0)
-		assertAgentText(t, out, `"action": "rename"`, `"duration": "125ms"`)
+		assertAgentText(t, out, "action=rename", "duration=125ms")
 		if strings.Count(out, "\n") != 1 || diagnostic == "" {
 			t.Fatalf("invalid task fields: %q %q", out, diagnostic)
 		}
 		out, _ = run(t, home, "en", 0, "--json")
-		if out != line {
-			t.Fatalf("task JSONL: %q", out)
+		if out != logArray(t, line) {
+			t.Fatalf("task JSON: %q", out)
 		}
 	})
 	t.Run("白名单重编码与半行", func(t *testing.T) {
@@ -155,13 +174,13 @@ func TestAgentLogsCommand(t *testing.T) {
 		var previous string
 		for _, lang := range []string{"zh", "en"} {
 			out, diagnostic := run(t, home, lang, 0, "--json")
-			if out != startLine || diagnostic == "" || (previous != "" && diagnostic != previous) {
+			if out != logArray(t, startLine) || diagnostic == "" || (previous != "" && diagnostic != previous) {
 				t.Fatalf("unsafe or unstable JSON: %q %q", out, diagnostic)
 			}
 			previous = diagnostic
 		}
 		out, diagnostic := run(t, home, "zh", 0)
-		assertAgentText(t, out, "\tINFO\tagent\tstarted")
+		assertAgentText(t, out, "**INFO** `started`")
 		assertAgentText(t, diagnostic, "跳过", "日志")
 	})
 	t.Run("拒绝权限异常和符号链接", func(t *testing.T) {
@@ -409,7 +428,7 @@ func agentLogsTerminal(t *testing.T, binary string) {
 		t.Fatal(err)
 	}
 	writeAgentLog(t, filepath.Join(dir, "agent.log"), warningLine)
-	const action = `stty cols 36 rows 24; exec "$ARIS_TEST_CLIENT" agent "$ARIS_TEST_ACTION" ${ARIS_TEST_JSON:+--json}`
+	const action = `stty cols 36 rows 24; exec "$ARIS_TEST_CLIENT" agent "$ARIS_TEST_ACTION" ${ARIS_TEST_JSON:+--json} ${ARIS_TEST_INTERACTIVE:+--interactive}`
 	args := []string{"-q", os.DevNull, "/bin/sh", "-c", action}
 	if runtime.GOOS == "linux" {
 		args = []string{"-qec", action, os.DevNull}
@@ -433,17 +452,21 @@ func agentLogsTerminal(t *testing.T, binary string) {
 		}
 		return strings.ReplaceAll(string(out), "\r\n", "\n")
 	}
-	assertAgentText(t, run("status"), "已停止")
+	assertAgentText(t, run("status"), "# Aris Agent", "已停止")
+	if requests.Load() != 0 {
+		t.Fatal("default command probed update source")
+	}
+	assertAgentText(t, run("status", "ARIS_TEST_INTERACTIVE=1"), "已停止")
 	if requests.Swap(0) == 0 {
 		t.Fatal("control command did not reach the test update source")
 	}
-	assertAgentText(t, run("logs"), "WARN", "\x1b[")
-	plain := run("logs", "NO_COLOR=", "CLICOLOR_FORCE=1")
+	assertAgentText(t, run("logs", "ARIS_TEST_INTERACTIVE=1"), "WARN", "\x1b[")
+	plain := run("logs", "ARIS_TEST_INTERACTIVE=1", "NO_COLOR=", "CLICOLOR_FORCE=1")
 	assertAgentText(t, plain, "WARN", "disconnected")
 	if strings.Contains(plain, "\x1b") {
 		t.Fatalf("NO_COLOR ignored: %q", plain)
 	}
-	if got := run("logs", "ARIS_TEST_JSON=1"); got != warningLine {
+	if got := run("logs", "ARIS_TEST_JSON=1"); got != logArray(t, warningLine) {
 		t.Fatalf("JSON in a terminal: %q", got)
 	}
 	if requests.Load() != 0 {

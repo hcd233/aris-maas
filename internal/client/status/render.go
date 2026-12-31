@@ -7,68 +7,78 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/bytedance/sonic"
-
 	"github.com/hcd233/aris-mass/internal/client/i18n"
 	"github.com/hcd233/aris-mass/internal/client/ui"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
 )
 
 // Render 将检查结果渲染为三节面板
 func Render(w io.Writer, r *Report) error {
-	indent := rowIndent
-	lines := []string{i18n.Text(titleEN, titleZH), blankLine}
+	return renderStatus(w, r, false)
+}
 
-	lines = append(lines, ui.SectionTitle(i18n.Text(serverEN, serverZH)))
+func renderStatus(w io.Writer, r *Report, markdown bool) error {
+	indent, section := rowIndent, ui.SectionTitle
+	okRow, warnRow, failRow := ui.CheckRowOK, ui.CheckRowWarn, ui.CheckRowFail
+	lines := []string{i18n.T(msgTitle), blankLine}
+	if markdown {
+		lines = []string{markdownTitle + i18n.T(msgTitle)}
+		indent = markdownItem
+		section = func(text string) string { return markdownSection + text + lineBreak }
+		okRow, warnRow, failRow = markdownRow, markdownRow, markdownRow
+	}
+
+	lines = append(lines, section(i18n.T(msgServer)))
 	switch {
 	case !r.ConfigFound:
-		lines = append(lines, indent+ui.CheckRowWarn(
-			i18n.Text(notInitializedEN, notInitializedZH),
-			i18n.Text(initHintEN, initHintZH),
+		lines = append(lines, indent+warnRow(
+			i18n.T(msgNotInitialized),
+			i18n.T(msgInitHint),
 		))
 	case r.ServerOK:
-		lines = append(lines, indent+ui.CheckRowOK(ui.ServerOrigin(r.Host), ui.Reachable(r.ServerLatency)))
+		lines = append(lines, indent+okRow(ui.ServerOrigin(r.Host), ui.Reachable(r.ServerLatency)))
 	default:
-		lines = append(lines, indent+ui.CheckRowFail(ui.ServerOrigin(r.Host), cmp.Or(r.serverDetail, r.ServerErr)))
+		lines = append(lines, indent+failRow(ui.ServerOrigin(r.Host), cmp.Or(r.serverDetail, r.ServerErr)))
 	}
 
-	lines = append(lines, ui.SectionTitle(i18n.Text(authEN, authZH)))
+	lines = append(lines, section(i18n.T(msgAuth)))
 	switch {
 	case !r.ConfigFound:
-		lines = append(lines, indent+ui.CheckRowWarn(i18n.Text(notConfiguredEN, notConfiguredZH), noDetail))
+		lines = append(lines, indent+warnRow(i18n.T(msgNotConfigured), noDetail))
 	case r.AuthOK:
-		lines = append(lines, indent+ui.CheckRowOK(i18n.Text(keyValidEN, keyValidZH), r.AuthMaskedKey))
+		lines = append(lines, indent+okRow(i18n.T(msgKeyValid), r.AuthMaskedKey))
 	default:
-		lines = append(lines, indent+ui.CheckRowFail(i18n.Text(keyInvalidEN, keyInvalidZH), cmp.Or(r.authDetail, r.AuthErr)))
+		lines = append(lines, indent+failRow(i18n.T(msgKeyInvalid), cmp.Or(r.authDetail, r.AuthErr)))
 	}
 
-	lines = append(lines, ui.SectionTitle(i18n.Text(providersEN, providersZH)))
-	separator := i18n.Text(listSeparatorEN, listSeparatorZH)
-	label := i18n.Text(providerLabelEN, providerLabelZH)
+	lines = append(lines, section(i18n.T(msgProviders)))
+	separator := i18n.T(msgListSeparator)
+	label := i18n.T(msgProviderLabel)
 	if len(r.ProvidersFound) > emptyProviderList {
 		detail := strings.Join(r.ProvidersFound, separator)
 		if len(r.ProvidersMissing) > emptyProviderList {
-			detail += i18n.Text(missingEN, missingZH) + strings.Join(r.ProvidersMissing, separator)
-			lines = append(lines, indent+ui.CheckRowWarn(label, detail))
+			detail += i18n.T(msgMissing) + strings.Join(r.ProvidersMissing, separator)
+			lines = append(lines, indent+warnRow(label, detail))
 		} else {
-			lines = append(lines, indent+ui.CheckRowOK(label, detail))
+			lines = append(lines, indent+okRow(label, detail))
 		}
 	} else {
-		lines = append(lines, indent+ui.CheckRowWarn(label, i18n.Text(noneFoundEN, noneFoundZH)))
+		lines = append(lines, indent+warnRow(label, i18n.T(msgNoneFound)))
 	}
 
 	_, err := fmt.Fprintln(w, strings.Join(lines, lineBreak))
 	return err
 }
 
+func markdownRow(label, detail string) string {
+	if detail == noDetail {
+		return label
+	}
+	return label + detailSeparator + detail
+}
+
 // RenderJSON 将检查结果渲染为机器可读 JSON（--json）
 func RenderJSON(w io.Writer, r *Report) error {
-	data, err := sonic.MarshalIndent(newJSONReport(r), jsonPrefix, jsonIndent)
-	if err != nil {
-		return ierr.New(ierr.ErrDTOMarshal, encodeDiagnostic)
-	}
-	_, err = fmt.Fprintln(w, string(data))
-	return err
+	return ui.JSONEncoder(w).Encode(newJSONReport(r))
 }
 
 type jsonReport struct {

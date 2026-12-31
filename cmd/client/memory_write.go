@@ -6,11 +6,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func memoryWrite(group, action, example string) *cobra.Command {
+func memoryWrite(group, action, short, example string) *cobra.Command {
 	var o memory.WriteOptions
 	var stdin bool
 	o.Group, o.Action = group, action
-	cmd := &cobra.Command{Use: action, Example: example, Args: cobra.NoArgs}
+	cmd := &cobra.Command{Use: action, Short: i18n.T(short), Example: example, Args: cobra.NoArgs}
 	if group == projectGroup {
 		cmd.Use += nameArgument
 		cmd.Args = cobra.ExactArgs(oneArgument)
@@ -20,12 +20,11 @@ func memoryWrite(group, action, example string) *cobra.Command {
 		cmd.Args = cobra.ExactArgs(oneArgument)
 	}
 	f := cmd.Flags()
-	f.BoolVar(&o.JSON, jsonFlag, false, i18n.Text(jsonUsageEN, jsonUsageZH))
 	if action != publishAction && action != createAction {
-		f.Int64Var(&o.Version, versionFlag, unsetVersion, i18n.Text(expectedVersionUsageEN, expectedVersionUsageZH))
+		f.Int64Var(&o.Version, versionFlag, unsetVersion, i18n.T(msgExpectedVersionUsage))
 	}
 	if group == memoryGroup {
-		f.StringVar(&o.Project, projectGroup, emptyOption, i18n.Text(projectUsageEN, projectUsageZH))
+		f.StringVar(&o.Project, projectGroup, emptyOption, i18n.T(msgProjectUsage))
 		if action == publishAction {
 			f.StringVar(&o.Kind, kindFlag, emptyOption, kindChoices)
 		}
@@ -34,16 +33,18 @@ func memoryWrite(group, action, example string) *cobra.Command {
 		}
 	}
 	if group == projectGroup && action == updateAction {
-		f.StringVar(&o.NewName, nameFlag, emptyOption, i18n.Text(nameUsageEN, nameUsageZH))
+		f.StringVar(&o.NewName, nameFlag, emptyOption, i18n.T(msgNameUsage))
 	}
 	addTextFlags(cmd, &o)
 	if f.Lookup(textFlag) != nil {
-		f.BoolVar(&stdin, stdinFlag, false, i18n.Text(stdinUsageEN, stdinUsageZH))
+		f.BoolVar(&stdin, stdinFlag, false, i18n.T(msgStdinUsage))
 	}
 	cmd.RunE = func(c *cobra.Command, args []string) error {
 		if len(args) > noArguments {
 			o.Argument = args[commandIndex]
 		}
+		o.JSON = jsonMode(c)
+		o.Interactive = interactiveMode(c)
 		o.HasVersion = f.Changed(versionFlag)
 		o.HasName = f.Changed(nameFlag)
 		o.HasTitle = f.Changed(titleFlag)
@@ -68,20 +69,19 @@ func addTextFlags(cmd *cobra.Command, o *memory.WriteOptions) {
 	f := cmd.Flags()
 	group, action := o.Group, o.Action
 	if action == deleteAction || action == clearAction {
-		cmd.Short = i18n.Text(confirmActionEN+action, confirmActionZH+action)
-		f.BoolVar(&o.Yes, yesFlag, false, i18n.Text(yesUsageEN, yesUsageZH))
-		f.BoolVar(&o.DryRun, dryRunFlag, false, i18n.Text(dryRunUsageEN, dryRunUsageZH))
+		cmd.Long = cmd.Short + lineBreak + lineBreak + i18n.T(msgConfirmAction)
+		f.BoolVar(&o.Yes, yesFlag, false, i18n.T(msgYesUsage))
+		f.BoolVar(&o.DryRun, dryRunFlag, false, i18n.T(msgDryRunUsage))
 		return
 	}
-	cmd.Short = i18n.Text(directActionEN, directActionZH)
-	f.BoolVar(&o.Interactive, interactiveFlag, false, i18n.Text(interactiveUsageEN, interactiveUsageZH))
+	cmd.Long = cmd.Short + lineBreak + lineBreak + i18n.T(msgDirectAction)
 	if group != preferenceGroup {
-		f.StringVar(&o.Description, descriptionFlag, emptyOption, i18n.Text(descriptionUsageEN, descriptionUsageZH))
+		f.StringVar(&o.Description, descriptionFlag, emptyOption, i18n.T(msgDescriptionUsage))
 	}
 	if group == memoryGroup {
-		f.StringVar(&o.Title, titleFlag, emptyOption, i18n.Text(titleUsageEN, titleUsageZH))
+		f.StringVar(&o.Title, titleFlag, emptyOption, i18n.T(msgTitleUsage))
 	}
 	if group != projectGroup {
-		f.StringVar(&o.Text, textFlag, emptyOption, i18n.Text(textUsageEN, textUsageZH))
+		f.StringVar(&o.Text, textFlag, emptyOption, i18n.T(msgTextUsage))
 	}
 }

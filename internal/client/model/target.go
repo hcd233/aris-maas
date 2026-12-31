@@ -43,7 +43,7 @@ func readJSONObject(path string) (map[string]any, error) {
 		if os.IsNotExist(err) {
 			return obj, nil
 		}
-		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.Text(readConfigFileEN, readConfigFileZH))
+		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgReadConfigFile))
 	}
 	if len(data) == emptyLength {
 		return obj, nil

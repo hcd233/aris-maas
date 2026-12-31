@@ -35,18 +35,18 @@ const (
 )
 
 const (
-	skillsAsset            = "aris-skills.tar.gz"
-	skillsLatest           = "latest"
-	skillsVersionPattern   = `^v\d+\.\d+\.\d+$`
-	latestDownloadPath     = "/releases/latest/download"
-	releaseDownloadPath    = "/releases/download/"
-	maxSkillsArchiveBytes  = 4 << 20
-	maxSkillsChecksumBytes = 4 << 10
-	invalidSkillsVersionEN = "Skill version must be latest or vX.Y.Z."
-	invalidSkillsVersionZH = "Skill 版本必须是 latest 或 vX.Y.Z。"
+	skillsAsset             = "aris-skills.tar.gz"
+	skillsLatest            = "latest"
+	skillsVersionPattern    = `^v\d+\.\d+\.\d+$`
+	latestDownloadPath      = "/releases/latest/download"
+	releaseDownloadPath     = "/releases/download/"
+	maxSkillsArchiveBytes   = 4 << 20
+	maxSkillsChecksumBytes  = 4 << 10
+	msgInvalidSkillsVersion = "update.invalidSkillsVersion"
 )
 
 const (
+	updateHeading     = "# "
 	versionParts      = 3
 	versionSeparator  = "."
 	minVersionPart    = 0
@@ -78,51 +78,28 @@ const (
 )
 
 const (
-	availableEN           = "! A new version %s is available (current %s) — run `aris update`\n"
-	availableZH           = "! 发现新版本 %s（当前 %s），请运行 `aris update`\n"
-	upToDateEN            = "aris is up to date (%s)\n"
-	upToDateZH            = "aris 已是最新版本（%s）\n"
-	updatedEN             = "Updated aris %s → %s (%s)\n"
-	updatedZH             = "aris 已更新：%s → %s（%s）\n"
-	downloadingEN         = "Downloading aris %s..."
-	downloadingZH         = "正在下载 aris %s…"
-	unknownVersionEN      = "Failed to determine the latest aris version."
-	unknownVersionZH      = "无法确定 aris 的最新版本。"
-	invalidChecksumEN     = "Checksum verification failed."
-	invalidChecksumZH     = "校验和不匹配，未安装更新。"
-	invalidChecksumFileEN = "Invalid checksum file."
-	invalidChecksumFileZH = "校验和文件格式无效。"
-	missingBinaryEN       = "Downloaded archive does not contain the aris binary."
-	missingBinaryZH       = "下载的压缩包中没有 aris 可执行文件。"
-	unsupportedPlatformEN = "Unsupported platform: %s/%s"
-	unsupportedPlatformZH = "不支持的平台：%s/%s"
-	redirectLimitEN       = "Too many redirects while fetching the release asset."
-	redirectLimitZH       = "获取更新文件时重定向次数过多。"
-	insecureSourceZH      = "拒绝不安全的更新源：%s"
-	assetRejectedEN       = "Release asset request returned status %d."
-	assetRejectedZH       = "下载更新文件失败，HTTP 状态码 %d。"
-	archiveTooLargeEN     = "Downloaded release asset exceeds the %d byte limit."
-	archiveTooLargeZH     = "下载的更新文件超过 %d 字节的大小限制。"
-	binaryTooLargeEN      = "Extracted aris binary exceeds the %d byte limit."
-	binaryTooLargeZH      = "解压出的 aris 可执行文件超过 %d 字节的大小限制。"
-	createProbeEN         = "failed to create the latest release request"
-	createProbeZH         = "无法创建最新版本查询请求"
-	probeFailedEN         = "failed to request the latest release; check your network and update source"
-	probeFailedZH         = "查询最新版本失败，请检查网络和更新源"
-	createDownloadEN      = "failed to create the download request"
-	createDownloadZH      = "无法创建更新文件下载请求"
-	downloadFailedEN      = "failed to download the release asset"
-	downloadFailedZH      = "下载更新文件失败"
-	readFailedEN          = "failed to read the release asset"
-	readFailedZH          = "读取更新文件失败"
-	openArchiveEN         = "failed to open the release archive"
-	openArchiveZH         = "无法打开更新压缩包"
-	readArchiveEN         = "failed to read the release archive"
-	readArchiveZH         = "读取更新压缩包失败"
-	extractFailedEN       = "failed to extract the aris binary"
-	extractFailedZH       = "解压 aris 可执行文件失败"
-	readOnlyEN            = "target directory is not writable"
-	readOnlyZH            = "安装目录不可写，请检查目录权限"
-	parseSourceEN         = "invalid update source URL"
-	parseSourceZH         = "更新源地址格式无效"
+	msgAvailable           = "update.available"
+	msgUpToDate            = "update.upToDate"
+	msgUpdated             = "update.updated"
+	msgDownloading         = "update.downloading"
+	msgUnknownVersion      = "update.unknownVersion"
+	msgInvalidChecksum     = "update.invalidChecksum"
+	msgInvalidChecksumFile = "update.invalidChecksumFile"
+	msgMissingBinary       = "update.missingBinary"
+	msgUnsupportedPlatform = "update.unsupportedPlatform"
+	msgRedirectLimit       = "update.redirectLimit"
+	msgInsecureSource      = "update.insecureSource"
+	msgAssetRejected       = "update.assetRejected"
+	msgArchiveTooLarge     = "update.archiveTooLarge"
+	msgBinaryTooLarge      = "update.binaryTooLarge"
+	msgCreateProbe         = "update.createProbe"
+	msgProbeFailed         = "update.probeFailed"
+	msgCreateDownload      = "update.createDownload"
+	msgDownloadFailed      = "update.downloadFailed"
+	msgReadFailed          = "update.readFailed"
+	msgOpenArchive         = "update.openArchive"
+	msgReadArchive         = "update.readArchive"
+	msgExtractFailed       = "update.extractFailed"
+	msgReadOnly            = "update.readOnly"
+	msgParseSource         = "update.parseSource"
 )

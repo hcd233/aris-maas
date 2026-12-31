@@ -12,10 +12,10 @@ import (
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 )
 
-// TerminalIO 解析交互终端：stdin 是 TTY 直接用；否则打开 /dev/tty（curl|sh 场景）。
+// TerminalIO 解析交互终端：stdin 和 stdout 都是 TTY 时直接用；否则打开 /dev/tty（curl|sh 场景）。
 // 都不可用时返回携带 nonInteractiveMessage 的校验错误；cleanup 负责关闭打开的 /dev/tty。
 func TerminalIO(in io.Reader, nonInteractiveMessage string) (ttyIn io.Reader, ttyOut io.Writer, cleanup func(), err error) {
-	if file, ok := in.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
+	if file, ok := in.(*os.File); ok && term.IsTerminal(int(file.Fd())) && term.IsTerminal(int(os.Stdout.Fd())) {
 		return in, os.Stdout, func() {}, nil
 	}
 	tty, openErr := os.OpenFile(constant.ArisClientDevTTYPath, os.O_RDWR, existingTTYMode)

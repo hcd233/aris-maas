@@ -62,11 +62,11 @@ func (DSHTarget) Write(path, host, apiKey string, models []api.ClientModel) erro
 func (b *batch) prepareDSH() error {
 	path, apiKey := b.conn.Path, b.apiKey
 	if _, statErr := os.Stat(filepath.Dir(path)); statErr != nil {
-		return ierr.New(ierr.ErrValidation, i18n.Text(dshProfileMissingEN, dshProfileMissingZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgDshProfileMissing))
 	}
 	content, readErr := os.ReadFile(path)
 	if readErr != nil && !errors.Is(readErr, fs.ErrNotExist) {
-		return ierr.Wrap(ierr.ErrInternal, readErr, i18n.Text(readDSHPatchEN, readDSHPatchZH))
+		return ierr.Wrap(ierr.ErrInternal, readErr, i18n.T(msgReadDSHPatch))
 	}
 	entry, ok, parseErr := parseDSHEntry(string(content))
 	if parseErr != nil {
@@ -123,7 +123,7 @@ func parseDSHEntry(content string) (dshEntry, bool, error) {
 	}
 	var entries []dshRawEntry
 	if err := yaml.Unmarshal([]byte(block), &entries); err != nil {
-		return dshEntry{}, false, ierr.New(ierr.ErrInternal, i18n.Text(parseDSHEntryEN, parseDSHEntryZH))
+		return dshEntry{}, false, ierr.New(ierr.ErrInternal, i18n.T(msgParseDSHEntry))
 	}
 	if len(entries) == emptyLength {
 		return dshEntry{}, false, nil
@@ -131,7 +131,7 @@ func parseDSHEntry(content string) (dshEntry, bool, error) {
 	raw := entries[firstIndex]
 	entry := dshEntry{ID: raw.ID, Name: raw.Name}
 	if err := raw.Config.Decode(&entry.Config); err != nil {
-		return dshEntry{}, false, ierr.New(ierr.ErrInternal, i18n.Text(decodeDSHConfigEN, decodeDSHConfigZH))
+		return dshEntry{}, false, ierr.New(ierr.ErrInternal, i18n.T(msgDecodeDSHConfig))
 	}
 	preserveDSHEffortOrder(&raw.Config, entry.Config)
 	return entry, true, nil
@@ -321,10 +321,10 @@ func marshalDSHEntry(entry dshEntry) (string, error) {
 	encoder := yaml.NewEncoder(&buf)
 	encoder.SetIndent(len(clientModelYAMLIndent))
 	if err := encoder.Encode([]dshEntry{entry}); err != nil {
-		return emptyText, ierr.New(ierr.ErrInternal, i18n.Text(encodeDSHEntryEN, encodeDSHEntryZH))
+		return emptyText, ierr.New(ierr.ErrInternal, i18n.T(msgEncodeDSHEntry))
 	}
 	if err := encoder.Close(); err != nil {
-		return emptyText, ierr.New(ierr.ErrInternal, i18n.Text(closeDSHEncoderEN, closeDSHEncoderZH))
+		return emptyText, ierr.New(ierr.ErrInternal, i18n.T(msgCloseDSHEncoder))
 	}
 	return strings.TrimRight(buf.String(), clientModelLF), nil
 }
@@ -333,7 +333,7 @@ func marshalDSHEntry(entry dshEntry) (string, error) {
 func (b *batch) prepareCredentials(path, secret string) error {
 	content, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(readDSHCredentialsEN, readDSHCredentialsZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgReadDSHCredentials))
 	}
 	if errors.Is(err, fs.ErrNotExist) {
 		content = []byte(clientModelDSHCredentialsHeader)

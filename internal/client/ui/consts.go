@@ -1,5 +1,15 @@
 package ui
 
+const (
+	jsonIndent   = "  "
+	spaceRune    = ' '
+	backtick     = "`"
+	noTicks      = 0
+	fencePadding = 1
+	pipe         = "|"
+	escapedPipe  = "\\|"
+)
+
 const noColorEnv = "NO_COLOR"
 const noHost = ""
 
@@ -28,8 +38,7 @@ const (
 const (
 	errorSeparator         = ": "
 	traceIDPrefix          = " traceID="
-	commandFailedEN        = "Command failed."
-	commandFailedZH        = "命令执行失败。"
+	msgCommandFailed       = "ui.commandFailed"
 	rowGap                 = " "
 	rowDetailPrefix        = " · "
 	noDetail               = ""
@@ -43,13 +52,9 @@ const (
 	progressFilled         = "="
 	progressRemaining      = "-"
 	progressFormat         = "[%s] %3d%% %s"
-	renderFailureEN        = "unable to display progress"
-	renderFailureZH        = "无法显示进度"
-	abortedEN              = "aborted by user"
-	abortedZH              = "用户已取消"
-	actionFailureEN        = "operation failed unexpectedly"
-	actionFailureZH        = "操作意外中止"
-	reachableZH            = "连接正常（%s）"
-	serverEN               = "server"
-	serverZH               = "服务器"
+	msgRenderFailure       = "ui.renderFailure"
+	msgAborted             = "ui.aborted"
+	msgActionFailure       = "ui.actionFailure"
+	msgReachable           = "ui.reachable"
+	msgServer              = "ui.server"
 )

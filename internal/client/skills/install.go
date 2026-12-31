@@ -25,6 +25,7 @@ import (
 
 // Options 对应安装参数。Project 为项目根，Dir 为不附加工具路径的技能目录。
 type Options struct {
+	Interactive, JSON               bool
 	Names, Agents                   []string
 	Project, Dir                    string
 	All, Global, Yes, DryRun, Force bool
@@ -42,12 +43,12 @@ type change struct {
 }
 
 func invalidSelection() error {
-	return ierr.New(ierr.ErrValidation, i18n.Text(invalidSelectionEN, invalidSelectionZH))
+	return ierr.New(ierr.ErrValidation, i18n.T(msgInvalidSelection))
 }
 
 func (o Options) validate() error {
 	if o.Dir != empty && (len(o.Agents) != none || o.Project != empty || o.Global) || o.Global && o.Project != empty {
-		return ierr.New(ierr.ErrValidation, i18n.Text(invalidScopeEN, invalidScopeZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgInvalidScope))
 	}
 	if o.All && len(o.Names) != none {
 		return invalidSelection()
@@ -107,13 +108,18 @@ func Install(ctx context.Context, in io.Reader, out io.Writer, requested, build 
 	if err := o.validate(); err != nil {
 		return err
 	}
+	w := wizard{in: in, out: out, requested: requested}
+	if o.Interactive && (!w.interactive() || o.Yes) {
+		return ierr.New(ierr.ErrValidation, i18n.T(msgTTYRequired))
+	}
+	if !o.Interactive && ((!o.All && len(o.Names) == none) || (len(o.Agents) == none && o.Dir == empty)) {
+		return invalidSelection()
+	}
 	c, err := load(ctx, requested, build)
 	if err != nil {
 		return err
 	}
-	w := wizard{in: in, out: out}
-	interactive := !o.Yes && w.interactive()
-	if interactive {
+	if o.Interactive {
 		if err := w.choose(ctx, c, &o); err != nil {
 			return err
 		}
@@ -135,33 +141,103 @@ func Install(ctx context.Context, in io.Reader, out io.Writer, requested, build 
 	if err != nil {
 		return err
 	}
-	ui.PrintLines(out, ui.SectionTitle(packageLabel+c.Version))
+	return w.install(ctx, root, changes, o, c.Version)
+}
+
+func (w wizard) install(ctx context.Context, root *os.Root, changes []change, o Options, version string) error {
+	report := installReport{Version: version, DryRun: o.DryRun}
 	for _, item := range changes {
-		action := i18n.Text(newEN, newZH)
+		action := actionCreate
 		switch {
 		case item.same:
-			action = i18n.Text(sameEN, sameZH)
+			action = actionSame
 		case item.info != nil:
-			action = i18n.Text(replaceEN, replaceZH)
+			action = actionReplace
 		}
-		ui.PrintLines(out, action+gap+filepath.Join(root.Name(), item.path))
+		report.Changes = append(report.Changes, installChange{Path: filepath.Join(root.Name(), item.path), Action: action})
+	}
+	if o.Interactive {
+		if err := report.preview(w.out, true); err != nil {
+			return err
+		}
+	}
+	if !o.DryRun {
+		if err := w.commit(ctx, root, changes, o); err != nil {
+			return err
+		}
+	}
+	if o.JSON {
+		return ui.JSONEncoder(w.out).Encode(report)
+	}
+	if !o.Interactive {
+		if err := report.preview(w.out, false); err != nil {
+			return err
+		}
 	}
 	if o.DryRun {
 		return nil
 	}
+	written := lo.CountBy(changes, func(item change) bool { return !item.same })
+	_, err := fmt.Fprintln(w.out, lineBreak+fmt.Sprintf(i18n.T(msgDone), written, len(changes)-written))
+	return err
+}
+
+func (w wizard) commit(ctx context.Context, root *os.Root, changes []change, o Options) error {
 	if !o.Force && slices.ContainsFunc(changes, func(item change) bool { return item.info != nil && !item.same }) {
-		return ierr.New(ierr.ErrValidation, i18n.Text(conflictEN, conflictZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgConflict))
 	}
-	if interactive {
+	if o.Interactive {
 		if err := w.confirm(ctx); err != nil {
 			return err
 		}
 	}
-	return apply(ctx, root, changes, out)
+	return apply(ctx, root, changes)
+}
+
+type installChange struct {
+	Path   string `json:"path"`
+	Action string `json:"action"`
+}
+
+type installReport struct {
+	Version string          `json:"version"`
+	DryRun  bool            `json:"dryRun"`
+	Changes []installChange `json:"changes"`
+}
+
+func (r installReport) preview(out io.Writer, interactive bool) error {
+	var doc strings.Builder
+	title := packageLabel + r.Version
+	if r.DryRun {
+		title += gap + i18n.T(msgPreview)
+	}
+	if interactive {
+		title = ui.SectionTitle(title)
+	} else {
+		title = heading + title + lineBreak
+	}
+	fmt.Fprintln(&doc, title)
+	for _, item := range r.Changes {
+		action := i18n.T(msgNew)
+		switch item.Action {
+		case actionSame:
+			action = i18n.T(msgSame)
+		case actionReplace:
+			action = i18n.T(msgReplace)
+		}
+		path := item.Path
+		if !interactive {
+			action = itemPrefix + action
+			path = ui.Code(path)
+		}
+		fmt.Fprintln(&doc, action+gap+path)
+	}
+	_, err := fmt.Fprint(out, doc.String())
+	return err
 }
 
 func targetError(file string) error {
-	return ierr.Newf(ierr.ErrValidation, i18n.Text(invalidTargetEN, invalidTargetZH), file)
+	return ierr.Newf(ierr.ErrValidation, i18n.T(msgInvalidTarget), file)
 }
 
 // 锁定最近的已有目录。预览和写入复用同一目录句柄，缺失的后缀留到确认后创建。
@@ -256,11 +332,10 @@ func (item change) stable(root *os.Root) bool {
 	return os.SameFile(item.info, check.info) && item.info.Size() == check.info.Size() && item.info.ModTime().Equal(check.info.ModTime())
 }
 
-func apply(ctx context.Context, root *os.Root, changes []change, out io.Writer) error {
+func apply(ctx context.Context, root *os.Root, changes []change) error {
 	if !stableRoot(root) || slices.ContainsFunc(changes, func(item change) bool { return !item.stable(root) }) {
-		return ierr.New(ierr.ErrValidation, i18n.Text(changedEN, changedZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgChanged))
 	}
-	var written int
 	for _, item := range changes {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -271,9 +346,7 @@ func apply(ctx context.Context, root *os.Root, changes []change, out io.Writer) 
 		if err := item.write(root); err != nil {
 			return targetError(filepath.Join(root.Name(), item.path))
 		}
-		written++
 	}
-	ui.PrintLines(out, fmt.Sprintf(i18n.Text(doneEN, doneZH), written, len(changes)-written))
 	return nil
 }
 

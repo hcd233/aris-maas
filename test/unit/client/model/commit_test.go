@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
 	"github.com/hcd233/aris-mass/internal/client/model"
 	"github.com/hcd233/aris-mass/internal/client/ui"
 )
@@ -75,7 +74,7 @@ func TestExportPreflightRejectsAliasedQoderFiles(t *testing.T) {
 		if err == nil {
 			t.Fatalf("accepted duplicate destination %s", alias)
 		}
-		if got := ui.ErrorMessage(err); !strings.Contains(got, i18n.Text("one provider per file", "每个文件只能选择一个服务商")) {
+		if got := ui.ErrorMessage(err); !strings.Contains(got, "one provider per file") {
 			t.Fatalf("missing localized duplicate destination hint: %s", got)
 		}
 		if readFileString(t, path) != "{}" || readFileString(t, path+".bak") != "previous" {
@@ -193,7 +192,7 @@ func TestExportRecoveryDiagnostics(t *testing.T) {
 			saved := filepath.Join(filepath.Dir(second), ".00000000-0000-4000-8000-000000000000")
 			if failure == "restored" {
 				if readFileString(t, backup) != "private-previous" || strings.Contains(got, saved) ||
-					!strings.Contains(got, i18n.Text("write failed: ", "写入失败：")+second) || !strings.Contains(got, first) {
+					!strings.Contains(got, "write failed: "+second) || !strings.Contains(got, first) {
 					t.Errorf("unclear partial failure after successful restore: %s", got)
 				}
 				return
@@ -217,12 +216,12 @@ func TestExportRecoveryDiagnostics(t *testing.T) {
 				t.Errorf("exposed underlying failure: %s", got)
 			}
 			if failure == "restore" {
-				if !strings.Contains(got, i18n.Text("recovery path", "恢复路径")) || !strings.Contains(got, i18n.Text("write failed", "写入失败")) {
+				if !strings.Contains(got, "recovery path") || !strings.Contains(got, "write failed") {
 					t.Errorf("missing recovery hint: %s", got)
 				}
 			} else if !strings.Contains(readFileString(t, second), "private-key") ||
-				!strings.Contains(got, i18n.Text("config written", "配置已写入")) ||
-				!strings.Contains(got, i18n.Text("old backup retained", "旧备份保留")) || strings.Contains(got, i18n.Text("failed", "失败")) {
+				!strings.Contains(got, "config written") ||
+				!strings.Contains(got, "old backup retained") || strings.Contains(got, "failed") {
 				t.Errorf("reported committed config as a failed write: %s", got)
 			}
 		})

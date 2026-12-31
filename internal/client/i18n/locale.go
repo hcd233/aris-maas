@@ -4,31 +4,60 @@ package i18n
 import (
 	"cmp"
 	"context"
+	"embed"
 	"os"
 	"os/exec"
 	"regexp"
 	"runtime"
 	"strings"
 	"sync"
+
+	"github.com/bytedance/sonic"
 )
+
+//go:embed locales/*.json
+var catalogs embed.FS
 
 var (
-	validTag        = regexp.MustCompile(languageTagPattern)
-	processLanguage = sync.OnceValue(detect)
+	validTag    = regexp.MustCompile(languageTagPattern)
+	englishText = sync.OnceValue(func() map[string]string { return load(english) })
+	processText = sync.OnceValue(func() map[string]string {
+		if locale := detect(); locale != english {
+			return load(locale)
+		}
+		return englishText()
+	})
 )
 
-// Text 在构造命令树时首次确定进程语言，后续调用不再读取环境或系统偏好。
-func Text(en, zh string) string {
-	if processLanguage() == chinese {
-		return zh
+func load(locale string) map[string]string {
+	data, err := catalogs.ReadFile(catalogDirectory + locale + catalogSuffix)
+	if err != nil {
+		panic(err)
 	}
-	return en
+	var messages map[string]string
+	if err := sonic.Unmarshal(data, &messages); err != nil {
+		panic(err)
+	}
+	return messages
+}
+
+// T 首次调用时确定展示语言，找不到译文时回退到英文，再回退到键名。
+func T(key string) string {
+	if text := processText()[key]; text != unset {
+		return text
+	}
+	return English(key)
+}
+
+// English 为机器诊断提供与终端语言无关的稳定文案。
+func English(key string) string {
+	return cmp.Or(englishText()[key], key)
 }
 
 // Resolve 按显式语言、系统首选、POSIX locale 的优先级选择语言，未知语言回退英文。
 func Resolve(override, preferred, lcAll, lcMessages, lang string) string {
 	switch value := strings.ToLower(strings.TrimSpace(override)); value {
-	case chinese, english:
+	case chinese, english, japanese:
 		return value
 	}
 	tag := stripLocale(preferred)
@@ -38,8 +67,9 @@ func Resolve(override, preferred, lcAll, lcMessages, lang string) string {
 	if validTag.MatchString(tag) {
 		tag, _, _ = strings.Cut(tag, scriptSeparator)
 		tag, _, _ = strings.Cut(tag, regionSeparator)
-		if strings.EqualFold(tag, chinese) {
-			return chinese
+		switch tag = strings.ToLower(tag); tag {
+		case chinese, japanese:
+			return tag
 		}
 	}
 	return english
@@ -54,7 +84,7 @@ func stripLocale(value string) string {
 func detect() string {
 	override := strings.ToLower(strings.TrimSpace(os.Getenv(overrideEnv)))
 	var preferred string
-	if runtime.GOOS == darwin && override != english && override != chinese {
+	if runtime.GOOS == darwin && override != english && override != chinese && override != japanese {
 		preferred = macOSLanguage()
 	}
 	return Resolve(

@@ -30,8 +30,3 @@ const (
 	// ArisClientCommandVersion 版本命令，不参与使用中更新检查
 	ArisClientCommandVersion = "version"
 )
-
-// aris 客户端更新提示与 aris update 输出文案
-const (
-	ArisClientUpdateInsecureSourceFormat = "Refusing insecure update source: %s"
-)

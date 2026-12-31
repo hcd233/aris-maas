@@ -29,7 +29,7 @@ original = path.read_bytes()
 def run(change, cancel=False):
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 88, 0, 0))
-    proc = subprocess.Popen([binary, 'model', 'export'], stdin=slave, stdout=slave, stderr=slave)
+    proc = subprocess.Popen([binary, 'model', 'export', '--interactive'], stdin=slave, stdout=slave, stderr=slave)
     os.close(slave)
     output = bytearray()
     offset = 0

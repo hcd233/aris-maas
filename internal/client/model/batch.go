@@ -47,7 +47,7 @@ func writeDefault(target Target, path, host, apiKey string, models []api.ClientM
 		choices = slices.DeleteFunc(choices, func(c Connection) bool { return c.requiresChoice })
 	}
 	if len(choices) != singleChoice {
-		return ierr.New(ierr.ErrValidation, i18n.Text(chooseProviderEN, chooseProviderZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgChooseProvider))
 	}
 	plan := ExportPlan{Connections: choices, Models: models}
 	_, err = plan.Apply(apiKey)
@@ -55,8 +55,12 @@ func writeDefault(target Target, path, host, apiKey string, models []api.ClientM
 }
 
 func (plan ExportPlan) Apply(apiKey string) ([]string, error) {
+	return plan.apply(apiKey, false)
+}
+
+func (plan ExportPlan) apply(apiKey string, dryRun bool) ([]string, error) {
 	if len(plan.Connections) == emptyLength {
-		return nil, ierr.New(ierr.ErrValidation, i18n.Text(missingExportConnectionEN, missingExportConnectionZH))
+		return nil, ierr.New(ierr.ErrValidation, i18n.T(msgMissingExportConnection))
 	}
 	if err := checkDuplicateDestinations(plan.Connections); err != nil {
 		return nil, err
@@ -67,7 +71,7 @@ func (plan ExportPlan) Apply(apiKey string) ([]string, error) {
 		b.conn = c
 		b.protocol = c.Changes(plan.Models, plan.Protocol).Protocol
 		if !slices.Contains(c.protocols(), b.protocol) {
-			return nil, ierr.New(ierr.ErrValidation, i18n.Text(unsupportedProtocolEN, unsupportedProtocolZH))
+			return nil, ierr.New(ierr.ErrValidation, i18n.T(msgUnsupportedProtocol))
 		}
 		if err := b.prepare(); err != nil {
 			return nil, err
@@ -77,6 +81,10 @@ func (plan ExportPlan) Apply(apiKey string) ([]string, error) {
 		if file.before.exists {
 			backups = append(backups, file.path+backupSuffix)
 		}
+	}
+	// 预览同样检查所有配置的解析和合并，但不创建目录、探测文件或备份。
+	if dryRun {
+		return backups, nil
 	}
 	if err := commitFiles(b.files); err != nil {
 		return nil, err
@@ -101,7 +109,7 @@ func (b *batch) prepare() error {
 	case clientModelTargetClaudeCode:
 		return b.prepareClaudeCode()
 	default:
-		return ierr.New(ierr.ErrValidation, i18n.Text(unknownTargetEN, unknownTargetZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgUnknownTarget))
 	}
 }
 

@@ -20,13 +20,13 @@ import (
 func newAgentLogsCommand() *cobra.Command {
 	var opts agent.LogOptions
 	var tail string
-	var json bool
 	cmd := &cobra.Command{
 		Use:     logsCommand,
 		Example: logsExample,
-		Short:   i18n.Text(agentLogsEN, agentLogsZH),
+		Short:   i18n.T(msgAgentLogs),
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			json := jsonMode(cmd)
 			opts.Tail = defaultLogTail
 			if cmd.Flags().Changed(tailFlag) {
 				// pflag 的 IntVarP 使用基数 0，会把前导零当成八进制。
@@ -43,29 +43,29 @@ func newAgentLogsCommand() *cobra.Command {
 		},
 	}
 	cmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
-		if json {
-			return invalidLogOptions(json)
+		if jsonMode(cmd) {
+			return invalidLogOptions(true)
 		}
 		return cmd.Parent().FlagErrorFunc()(cmd, err)
 	})
 	flags := cmd.Flags()
-	flags.StringVarP(&tail, tailFlag, tailShort, unsetLogOption, i18n.Text(tailUsageEN, tailUsageZH))
-	flags.StringVar(&opts.Level, levelFlag, unsetLogOption, i18n.Text(levelUsageEN, levelUsageZH))
-	flags.BoolVarP(&opts.Follow, followFlag, followShort, false, i18n.Text(followUsageEN, followUsageZH))
-	flags.BoolVar(&json, jsonFlag, false, i18n.Text(logJSONUsageEN, logJSONUsageZH))
+	flags.StringVarP(&tail, tailFlag, tailShort, unsetLogOption, i18n.T(msgTailUsage))
+	flags.StringVar(&opts.Level, levelFlag, unsetLogOption, i18n.T(msgLevelUsage))
+	flags.BoolVarP(&opts.Follow, followFlag, followShort, false, i18n.T(msgFollowUsage))
+	cmd.Long = cmd.Short + lineBreak + lineBreak + i18n.T(msgLogJSONUsage)
 	return cmd
 }
 
 // JSONL 的诊断固定为英文，仅写 stderr，不混入事件流。
-func logDiagnostic(json bool, en, zh string) string {
+func logDiagnostic(json bool, key string) string {
 	if json {
-		return en
+		return i18n.English(key)
 	}
-	return i18n.Text(en, zh)
+	return i18n.T(key)
 }
 
 func invalidLogOptions(json bool) error {
-	return ierr.New(ierr.ErrValidation, logDiagnostic(json, logOptionsEN, logOptionsZH))
+	return ierr.New(ierr.ErrValidation, logDiagnostic(json, msgLogOptions))
 }
 
 func showAgentLogs(cmd *cobra.Command, opts agent.LogOptions, json bool) error {
@@ -89,13 +89,18 @@ func showAgentLogs(cmd *cobra.Command, opts agent.LogOptions, json bool) error {
 func printAgentLogs(ctx context.Context, cmd *cobra.Command, opts agent.LogOptions, json bool) error {
 	paths, err := config.DefaultPaths()
 	if err != nil {
-		return ierr.New(ierr.ErrInternal, logDiagnostic(json, logAccessEN, logAccessZH))
+		return ierr.New(ierr.ErrInternal, logDiagnostic(json, msgLogAccess))
 	}
 	out := cmd.OutOrStdout()
-	view := agent.NewRenderer(out)
+	view := agentRenderer(cmd, out)
+	entries := []agent.LogEntry{}
 	var printed, warned bool
 	emit := func(entry agent.LogEntry) error {
 		var line string
+		if json && !opts.Follow {
+			entries = append(entries, entry)
+			return nil
+		}
 		if json {
 			encoded, err := sonic.MarshalString(entry)
 			if err != nil {
@@ -111,7 +116,7 @@ func printAgentLogs(ctx context.Context, cmd *cobra.Command, opts agent.LogOptio
 	}
 	invalid := func() {
 		if !warned {
-			ui.PrintLines(cmd.ErrOrStderr(), logDiagnostic(json, logInvalidEN, logInvalidZH))
+			ui.PrintLines(cmd.ErrOrStderr(), logDiagnostic(json, msgLogInvalid))
 			warned = true
 		}
 	}
@@ -122,12 +127,14 @@ func printAgentLogs(ctx context.Context, cmd *cobra.Command, opts agent.LogOptio
 	case errors.Is(err, agent.ErrLogOptions):
 		return invalidLogOptions(json)
 	case errors.Is(err, agent.ErrLogAccess):
-		return ierr.New(ierr.ErrInternal, logDiagnostic(json, logAccessEN, logAccessZH))
-	case err == nil && !printed && !json && !opts.Follow:
-		_, err = fmt.Fprintln(out, i18n.Text(logEmptyEN, logEmptyZH))
+		return ierr.New(ierr.ErrInternal, logDiagnostic(json, msgLogAccess))
+	case err == nil && json && !opts.Follow:
+		err = ui.JSONEncoder(out).Encode(entries)
+	case err == nil && !printed && !opts.Follow:
+		_, err = fmt.Fprintln(out, logItem+i18n.T(msgLogEmpty))
 	}
 	if err != nil {
-		return ierr.New(ierr.ErrInternal, logDiagnostic(json, logOutputEN, logOutputZH))
+		return ierr.New(ierr.ErrInternal, logDiagnostic(json, msgLogOutput))
 	}
 	return nil
 }

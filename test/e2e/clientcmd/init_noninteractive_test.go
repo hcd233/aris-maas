@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-mass/internal/client/config"
 )
 
@@ -38,7 +39,7 @@ func TestInitNonInteractive(t *testing.T) {
 			default:
 				t.Error("unexpected key")
 			}
-		case "/api/cli/v1/memory/identity":
+		case "/api/cli/v1/memory/identity", "/other/api/cli/v1/memory/identity":
 			id := `{"userId":1}`
 			if auth == "Bearer mismatch" {
 				id = `{"userId":2}`
@@ -69,7 +70,7 @@ func TestInitNonInteractive(t *testing.T) {
 			if err == nil || stdout.Len() != 0 || !strings.Contains(stderr.String(), wantError) {
 				t.Fatalf("%v: expected %q, got %v, %q", args, wantError, err, stderr.String())
 			}
-		} else if err != nil || stderr.Len() != 0 || strings.TrimSpace(stdout.String()) != paths.ConfigFile() {
+		} else if err != nil || stderr.Len() != 0 || !strings.HasPrefix(stdout.String(), "# ") || !strings.Contains(stdout.String(), paths.ConfigFile()) {
 			t.Fatalf("%v: %v, stdout=%q stderr=%q", args, err, stdout.String(), stderr.String())
 		}
 		if strings.Contains(stderr.String(), "PRIVATE") || strings.Contains(stderr.String(), "secret") {
@@ -82,10 +83,11 @@ func TestInitNonInteractive(t *testing.T) {
 	bare := exec.CommandContext(t.Context(), binary, "init")
 	bare.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	bare.Env = []string{"HOME=" + home, "ARIS_LANG=en", "ARIS_NO_UPDATE_CHECK=1"}
-	if out, err := bare.CombinedOutput(); err == nil || !bytes.Contains(out, []byte("--non-interactive")) {
+	if out, err := bare.CombinedOutput(); err == nil || !bytes.Contains(out, []byte("--interactive")) {
 		t.Fatalf("missing automation hint: %v, %q", err, out)
 	}
 	run("PRIVATE", "--host")
+	run("PRIVATE", "--clear-memory-key", "--memory-key", "--clear-memory-key")
 	run("", "ARIS_API_KEY", "--host", server.URL)
 	run("PRIVATE", "--memory-key", "--host", server.URL, "--memory-key")
 	run("PRIVATE", "https", "--host", server.URL+"?token=PRIVATE")
@@ -109,4 +111,26 @@ func TestInitNonInteractive(t *testing.T) {
 		t.Fatal(err)
 	}
 	run("PRIVATE", "", "--host", want.Host)
+	for _, memoryKey := range []string{"mismatch", "dedicated"} {
+		cmd := exec.CommandContext(t.Context(), binary, "init", "--host", want.Host, "--memory-key", "--json")
+		cmd.Env = []string{"HOME=" + home, "ARIS_LANG=ja", "ARIS_API_KEY=PRIVATE", "ARIS_MEMORY_API_KEY=" + memoryKey}
+		data, err := cmd.CombinedOutput()
+		if !sonic.Valid(data) || bytes.Contains(data, []byte("PRIVATE")) || bytes.Contains(data, []byte(memoryKey)) {
+			t.Fatal("expected safe JSON without credentials")
+		}
+		if memoryKey == "mismatch" {
+			if err == nil {
+				t.Fatal("accepted a key belonging to another account")
+			}
+		} else {
+			var result struct{ ConfigFile string }
+			if err != nil || sonic.Unmarshal(data, &result) != nil || result.ConfigFile != paths.ConfigFile() {
+				t.Fatalf("init --json: %v", err)
+			}
+			want.MemoryAPIKey = memoryKey
+		}
+		if cfg, err := store.Load(t.Context()); err != nil || cfg != want {
+			t.Fatalf("unexpected configuration after --memory-key: %v", err)
+		}
+	}
 }

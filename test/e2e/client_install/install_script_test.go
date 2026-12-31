@@ -61,7 +61,7 @@ func TestInstallScript_ReturnsScriptWithHost(t *testing.T) {
 	if !strings.HasPrefix(script, "#!/bin/sh") {
 		t.Fatalf("script must start with #!/bin/sh")
 	}
-	if !strings.Contains(script, "init --host") {
+	if !strings.Contains(script, `init --host "$host" --interactive`) {
 		t.Fatalf("script must exec aris init --host after install, got:\n%s", script)
 	}
 	// PATH 写入段：带标记注释、按 $SHELL 分派 rc、幂等、位置在安装消息与 exec 之间

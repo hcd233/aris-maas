@@ -10,7 +10,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
 	"github.com/hcd233/aris-mass/internal/client/model"
 )
 
@@ -33,19 +32,19 @@ func TestWizardKeys(t *testing.T) {
 	putConfig(t, path, original)
 	w := model.NewWizard(home, gateway, fixtureModels)
 	keys(w, "enter")
-	if !strings.Contains(w.View(), i18n.Text("at least one", "至少选择一个模型")) {
+	if !strings.Contains(w.View(), "at least one") {
 		t.Fatal("empty selection went through")
 	}
 	keys(w, "down", "space", "/", "4O-2024", "enter", "space", "enter", "esc")
-	if !strings.Contains(w.View(), i18n.Text("2 selected", "已选 2 个")) || strings.Contains(w.View(), "sonnet") {
+	if !strings.Contains(w.View(), "2 selected") || strings.Contains(w.View(), "sonnet") {
 		t.Fatalf("lost search or selection: %s", w.View())
 	}
 	keys(w, "enter", "down", "enter")
-	if !strings.Contains(w.View(), i18n.Text("Current", "当前")) || !strings.Contains(w.View(), "/responses") {
+	if !strings.Contains(w.View(), "Current") || !strings.Contains(w.View(), "/responses") {
 		t.Fatal(w.View())
 	}
 	keys(w, "down")
-	if !strings.Contains(w.View(), i18n.Text("Current", "当前")) || !strings.Contains(w.View(), "/messages") {
+	if !strings.Contains(w.View(), "Current") || !strings.Contains(w.View(), "/messages") {
 		t.Fatal(w.View())
 	}
 	keys(w, "enter")
@@ -57,7 +56,7 @@ func TestWizardKeys(t *testing.T) {
 		t.Fatal("paste authorized change")
 	}
 	keys(w, "enter")
-	if _, ok := w.Result(); ok || !strings.Contains(w.View(), i18n.Text("Current", "当前")) {
+	if _, ok := w.Result(); ok || !strings.Contains(w.View(), "Current") {
 		t.Fatal("enter was not safe")
 	}
 	keys(w, "enter", "esc", "enter", "Y")
@@ -114,7 +113,7 @@ func TestWizardView(t *testing.T) {
 		}
 	}
 	keys(w, "/", "absent")
-	if !strings.Contains(w.View(), i18n.Text("No match", "没有匹配的模型")) {
+	if !strings.Contains(w.View(), "No match") {
 		t.Fatal(w.View())
 	}
 }
@@ -133,7 +132,7 @@ func TestModelExportConfigError(t *testing.T) {
 	const broken = `{"apiKey":private-fixture}`
 	putConfig(t, path, broken)
 	_, err := plan.Apply("test-key")
-	if err == nil || !strings.Contains(err.Error(), i18n.Text("decode config file", "无法解析配置文件")) {
+	if err == nil || !strings.Contains(err.Error(), "decode config file") {
 		t.Fatal("missing localized parse error")
 	}
 	if strings.Contains(err.Error(), "private-fixture") || readFileString(t, path) != broken {
@@ -154,11 +153,19 @@ func TestWizardDSHRemoval(t *testing.T) {
 	putConfig(t, path, dshPatchFixture)
 	w := model.NewWizard(home, gateway, fixtureModels)
 	keys(w, "space", "enter", "down", "down", "down", "down", "enter", "enter")
-	if !strings.Contains(w.View(), "stale-model") || !strings.Contains(w.View(), i18n.Text("Remove ", "将移除")) {
+	if !strings.Contains(w.View(), "stale-model") || !strings.Contains(w.View(), "Remove ") {
 		t.Fatal(w.View())
 	}
 	keys(w, "n", "ctrl+c")
 	if _, err := os.Stat(filepath.Join(home, ".dsh", ".credentials.yaml")); !os.IsNotExist(err) {
 		t.Fatal("cancellation created credentials")
 	}
+}
+
+// 固定精确输出断言使用的语言，真实进程的三语行为由 TestCLILocale 覆盖。
+func TestMain(m *testing.M) {
+	if err := os.Setenv("ARIS_LANG", "en"); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
 }

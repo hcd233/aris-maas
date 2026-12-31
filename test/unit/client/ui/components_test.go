@@ -17,12 +17,26 @@ func init() {
 	lipgloss.SetColorProfile(termenv.Ascii)
 }
 
+func TestMarkdownCode(t *testing.T) {
+	t.Parallel()
+	for value, want := range map[string]string{
+		"":               "",
+		"one\ntwo|a\x1b": "`one two\\|a `",
+		"`code``":        "``` `code`` ```",
+		"a``b`c":         "```a``b`c```",
+	} {
+		if got := clientui.Code(value); got != want {
+			t.Errorf("Code(%q) = %q, want %q", value, got, want)
+		}
+	}
+}
+
 func TestErrorMessage(t *testing.T) {
 	t.Parallel()
 	external := &url.Error{
 		Op: "GET", URL: "https://example.invalid/?key=private", Err: ierr.New(ierr.ErrValidation, "private-response"),
 	}
-	if got := clientui.ErrorMessage(external); got != i18n.Text("Command failed.", "命令执行失败。") {
+	if got := clientui.ErrorMessage(external); got != i18n.T("ui.commandFailed") {
 		t.Fatalf("unexpected external detail: %q", got)
 	}
 	if got := clientui.ErrorMessage(ierr.Wrap(ierr.ErrInternal, external, "local: hint")); got != "local: hint" {

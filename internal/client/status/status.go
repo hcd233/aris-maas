@@ -14,14 +14,14 @@ import (
 
 // StatusOptions aris status 运行参数
 type StatusOptions struct {
-	Paths      clientconfig.Paths
-	In         io.Reader
-	Out        io.Writer
-	JSON       bool
-	HTTPClient *http.Client
+	Paths             clientconfig.Paths
+	In                io.Reader
+	Out               io.Writer
+	JSON, Interactive bool
+	HTTPClient        *http.Client
 }
 
-// RunStatus 执行状态检查并渲染面板（--json 时跳过 spinner 直接输出）
+// RunStatus 仅在显式交互时启用终端面板和进度指示。
 func RunStatus(ctx context.Context, opts StatusOptions) error {
 	paths := opts.Paths
 	if paths.Root == noConfig {
@@ -46,8 +46,11 @@ func RunStatus(ctx context.Context, opts StatusOptions) error {
 	if opts.JSON {
 		return RenderJSON(out, Collect(ctx, paths, opts.HTTPClient))
 	}
+	if !opts.Interactive {
+		return renderStatus(out, Collect(ctx, paths, opts.HTTPClient), true)
+	}
 	var report *Report
-	if err := ui.RunWithSpinner(ctx, in, out, i18n.Text(checkingEN, checkingZH), func(ctx context.Context) error {
+	if err := ui.RunWithSpinner(ctx, in, out, i18n.T(msgChecking), func(ctx context.Context) error {
 		report = Collect(ctx, paths, opts.HTTPClient)
 		return nil
 	}); err != nil {

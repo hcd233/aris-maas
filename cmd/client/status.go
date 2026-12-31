@@ -7,25 +7,18 @@ import (
 )
 
 func newStatusCommand() *cobra.Command {
-	var jsonOutput bool
 	cmd := &cobra.Command{
 		Use:     statusCommand,
 		Example: statusExample,
-		Short:   i18n.Text(statusShortEN, statusShortZH),
+		Short:   i18n.T(msgStatusShort),
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return status.RunStatus(cmd.Context(), status.StatusOptions{
 				In:   cmd.InOrStdin(),
 				Out:  cmd.OutOrStdout(),
-				JSON: jsonOutput,
+				JSON: jsonMode(cmd), Interactive: interactiveMode(cmd),
 			})
 		},
 	}
-	cmd.Flags().BoolVar(
-		&jsonOutput,
-		jsonFlag,
-		false,
-		i18n.Text(jsonUsageEN, jsonUsageZH),
-	)
 	return cmd
 }

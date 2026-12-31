@@ -15,8 +15,9 @@ import (
 )
 
 type wizard struct {
-	in  io.Reader
-	out io.Writer
+	requested string
+	in        io.Reader
+	out       io.Writer
 }
 
 func (w wizard) interactive() bool {
@@ -28,18 +29,18 @@ func (w wizard) interactive() bool {
 func (w wizard) ask(ctx context.Context, field huh.Field) error {
 	form := ui.NewForm(w.in, w.out, field)
 	if err := form.RunWithContext(ctx); err != nil {
-		return ierr.Wrap(ierr.ErrValidation, err, i18n.Text(canceledEN, canceledZH))
+		return ierr.Wrap(ierr.ErrValidation, err, i18n.T(msgCanceled))
 	}
 	// SIGTERM 也会让 Bubble Tea 正常退出。无障碍模式不走状态机。
 	if form.State != huh.StateCompleted && os.Getenv(termEnv) != dumbTerminal {
-		return ierr.New(ierr.ErrValidation, i18n.Text(canceledEN, canceledZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgCanceled))
 	}
 	return nil
 }
 
 func requireChoice(values []string) error {
 	if len(values) == none {
-		return ierr.New(ierr.ErrValidation, i18n.Text(needChoiceEN, needChoiceZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgNeedChoice))
 	}
 	return nil
 }
@@ -48,9 +49,9 @@ func (w wizard) choose(ctx context.Context, c catalog, o *Options) error {
 	if len(o.Names) == none && !o.All {
 		var choices []huh.Option[string]
 		for _, s := range c.Skills {
-			choices = append(choices, huh.NewOption(s.Name+gap+s.Description, s.Name))
+			choices = append(choices, huh.NewOption(s.Name+gap+s.description(w.requested), s.Name))
 		}
-		selectSkills := huh.NewMultiSelect[string]().Filterable(false).Title(i18n.Text(skillsPromptEN, skillsPromptZH)).
+		selectSkills := huh.NewMultiSelect[string]().Filterable(false).Title(i18n.T(msgSkillsPrompt)).
 			Options(choices...).Value(&o.Names).Validate(requireChoice)
 		if err := w.ask(ctx, selectSkills); err != nil {
 			return err
@@ -68,25 +69,25 @@ func (w wizard) choose(ctx context.Context, c catalog, o *Options) error {
 	for _, a := range agents {
 		label := a.label
 		if _, err := exec.LookPath(a.command); err == nil {
-			label += i18n.Text(foundEN, foundZH)
+			label += i18n.T(msgFound)
 		}
 		choices = append(choices, huh.NewOption(label, a.id))
 	}
-	return w.ask(ctx, huh.NewMultiSelect[string]().Filterable(false).Title(i18n.Text(agentsPromptEN, agentsPromptZH)).
+	return w.ask(ctx, huh.NewMultiSelect[string]().Filterable(false).Title(i18n.T(msgAgentsPrompt)).
 		Options(choices...).Value(&o.Agents).Validate(requireChoice))
 }
 
 func (w wizard) scope(ctx context.Context, o *Options) error {
-	here := i18n.Text(hereEN, hereZH)
-	global := i18n.Text(globalEN, globalZH)
-	project := i18n.Text(projectEN, projectZH)
-	direct := i18n.Text(directEN, directZH)
+	here := i18n.T(msgHere)
+	global := i18n.T(msgGlobal)
+	project := i18n.T(msgProject)
+	direct := i18n.T(msgDirect)
 	choices := []string{here, global, project}
 	if len(o.Agents) == none {
 		choices = append(choices, direct)
 	}
 	var scope string
-	if err := w.ask(ctx, huh.NewSelect[string]().Title(i18n.Text(scopeEN, scopeZH)).
+	if err := w.ask(ctx, huh.NewSelect[string]().Title(i18n.T(msgScope)).
 		Options(huh.NewOptions(choices...)...).Value(&scope)); err != nil {
 		return err
 	}
@@ -112,13 +113,13 @@ func (w wizard) scope(ctx context.Context, o *Options) error {
 
 func (w wizard) confirm(ctx context.Context) error {
 	var ok bool
-	field := huh.NewConfirm().Title(i18n.Text(confirmEN, confirmZH)).
-		Affirmative(i18n.Text(yesEN, yesZH)).Negative(i18n.Text(noEN, noZH)).Value(&ok)
+	field := huh.NewConfirm().Title(i18n.T(msgConfirm)).
+		Affirmative(i18n.T(msgYes)).Negative(i18n.T(msgNo)).Value(&ok)
 	if err := w.ask(ctx, field); err != nil {
 		return err
 	}
 	if !ok {
-		return ierr.New(ierr.ErrValidation, i18n.Text(canceledEN, canceledZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgCanceled))
 	}
 	return nil
 }

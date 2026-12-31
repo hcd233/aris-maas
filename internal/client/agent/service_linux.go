@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/hcd233/aris-mass/internal/client/i18n"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 )
 
@@ -59,7 +60,7 @@ func installPlatformService(home, exe string, pathDirs []string) error {
 	}
 	if info, err := os.Lstat(link); err == nil {
 		if info.Mode()&os.ModeSymlink == noSymlinkBits {
-			return ierr.New(ierr.ErrValidation, serviceUnitConflictZH)
+			return ierr.New(ierr.ErrValidation, i18n.T(msgServiceUnitConflict))
 		}
 		if err := os.Remove(link); err != nil {
 			return err

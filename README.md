@@ -89,12 +89,12 @@ Read the reply in `choices[0].message.content`. Open the call audit to check the
 Download the macOS or Linux archive for your architecture (amd64 or arm64) from [Releases](https://github.com/hcd233/aris-mass/releases). Verify the matching `.sha256` file, extract `aris` and put it on your `PATH`. If you build from source with `make build-client` at the repository root, use `./aris` in the examples or add the binary to your `PATH`.
 
 ```sh
-aris init
-aris status --json
-aris model export
+aris init --interactive
+aris status
+aris model export --interactive
 ```
 
-Enter your service URL and Aris key, check the connection and choose the tool to configure. To install only the [official skills](#install-aris-skills), skip all three commands.
+Enter your service URL and Aris key, check the connection and choose the tool to configure. If you used the `/install.sh` installer, it already launched the setup wizard. To install only the [official skills](#install-aris-skills), skip all three commands.
 
 ## Model gateway
 
@@ -123,7 +123,11 @@ Concurrency limits and circuit breakers isolate busy or failing upstreams. For r
 
 ### Export client settings
 
-Run `aris model export` to select enabled models and a target tool. Aris supports OpenCode, Claude Code, Codex, Pi, DSH, Qoder and MiniMax Code. The CLI creates a `.bak` backup of existing settings before replacing the file atomically. Credential files use mode `0600`.
+Run `aris model export --interactive` to choose models and a target tool in the terminal. Aris supports OpenCode, Claude Code, Codex, Pi, DSH, Qoder and MiniMax Code.
+
+For scripts, replace `demo` with an enabled model alias and preview the changes with `aris model export --target pi --model demo --dry-run`. Repeat `--model` to select multiple aliases on supported tools. Use `--protocol` to override the current protocol and `--provider PATH=ID` to select a connection when a file has multiple candidates. See `aris model export --help` for accepted values.
+
+Remove `--dry-run` to write the files. Switching protocols or removing unselected DSH models also requires `--yes`. The CLI creates a `.bak` backup of existing settings before replacing each file atomically. Credential files use mode `0600`.
 
 ## Data and observability
 
@@ -157,11 +161,17 @@ Install a **skill** to let a tool look up information. Publish a **Memory** entr
 
 ### Aris CLI
 
-After [installing the CLI](#install-the-aris-cli), use `aris init` to configure the service, `aris status --json` to check settings and authentication, and `aris update` to upgrade. You can manage memory without running the local agent.
+After [installing the CLI](#install-the-aris-cli), run `aris status` to check settings and authentication, `aris version` to see the installed version and `aris update` to upgrade. You can manage memory without running the local agent.
+
+- Commands and help default to Markdown and never prompt for missing arguments. Use `--interactive` for wizards, prompts and progress indicators. Background update notices only appear in interactive mode.
+- Use `--json` for indented JSON. For example, read the `version` field from `aris version --json`. You cannot combine `--json` with `--interactive`.
+- Set `ARIS_LANG` to `en`, `zh` or `ja` to override automatic language detection.
+
+For unattended setup, inject `ARIS_API_KEY` through your secret manager and run `aris init --host https://aris.example.com`. Replace the example URL with your trusted HTTPS service. HTTP is allowed only on loopback. Older scripts can keep `--non-interactive`. To use a dedicated memory key, also inject `ARIS_MEMORY_API_KEY` and add `--memory-key`. The CLI verifies that both keys belong to the same account before saving them.
 
 ### Install Aris skills
 
-Aris supports 12 tools, including Codex, Claude Code and Pi. Run `aris skill list` for the full list, then `aris skill install` to select tools and destinations. Confirm the paths and reload the target tools. By default, installation uses the offline bundle included with the CLI and requires no API key.
+Aris supports 12 tools, including Codex, Claude Code and Pi. Run `aris skill list` for the full list, then `aris skill install --interactive` to select tools and destinations. Confirm the paths and reload the target tools. By default, installation uses the offline bundle included with the CLI and requires no API key.
 
 | Official skill | Use it to | Scope |
 | --- | --- | --- |
@@ -178,7 +188,7 @@ aris skill install --all --dir ./custom-skills --version latest --dry-run
 ```
 
 - `aris skills add` aliases `aris skill install`. Select the whole bundle with `--all` or name individual skills with positional arguments or `-s`. Repeat `--agent` or use comma-separated IDs. Some tools share `.agents/skills`.
-- Installation defaults to the current project. Here `--project` means a **local project root**. Use `-g` for your user account, or `--dir` to write `<directory>/<name>/SKILL.md` without selecting a tool. These three scopes are mutually exclusive. `--dry-run` only previews, `-y` skips prompts and replacing different content still requires `--force`.
+- Installation defaults to the current project. Here `--project` means a **local project root**. Use `-g` for your user account, or `--dir` to write `<directory>/<name>/SKILL.md` without selecting a tool. These three scopes are mutually exclusive. Use `--dry-run` to preview paths. Once you provide the skills and destinations, omitting `--dry-run` installs directly. Replacing different content requires `--force`.
 - The CLI uses its embedded `bundled` package by default. `--version latest` resolves a release tag first. Use `--version vX.Y.Z` to pin one. The installer retrieves `aris-skills.tar.gz` and `.sha256` from the same tag and verifies the checksum. Preview upgrades and rollbacks before installing the same tag.
 
 </details>
@@ -204,7 +214,9 @@ aris memory get --project demo m3 --if-version 2 --json
 
 Replace `m3` and `2` with the actual ID and version. Use `aris memory update --project demo m3 --status done --if-version 2` to mark the task complete immediately. On a version conflict, list again and review the entry. For past fixes use `--kind experience`. For project knowledge use `--kind knowledge`. Omit `--status` for both.
 
-Command arguments may appear in shell history or process listings. To enter, preview and confirm text in a terminal, use `--interactive` in place of text arguments. By default, `project delete`, `memory delete` and `preference clear` require terminal confirmation. Scripts that have verified the target can skip the prompt with `--yes`. These operations still require `--if-version`.
+Command arguments may appear in shell history or process listings. Use `--stdin` in place of `--text` to read up to 64 KiB from a pipe or file. To enter, preview and confirm text in a terminal, use `--interactive` in place of text arguments.
+
+`project delete`, `memory delete` and `preference clear` require `--if-version` and an explicit choice. Preview the target with `--dry-run`, for example `aris memory delete m3 --project demo --if-version 2 --dry-run --json`. After checking the target, replace `--dry-run` with `--yes` to proceed. For a terminal confirmation, use `--interactive` without `--json`.
 
 | Command | Description |
 | --- | --- |
@@ -218,7 +230,7 @@ You can complete or reopen a task. Completed tasks still count toward the quota.
 
 ### Connect to local Codex and Pi sessions
 
-Set up Codex or Pi on the target computer and use `aris init` to connect to a trusted service. **Your account can act with the local tool's file permissions. The working directory provides no sandbox isolation.** Run these commands from your workspace.
+Set up Codex or Pi on the target computer and use `aris init --interactive` to connect to a trusted service. **Your account can act with the local tool's file permissions. The working directory provides no sandbox isolation.** Run these commands from your workspace.
 
 ```sh
 aris agent start
@@ -232,7 +244,7 @@ Closing the tab leaves tasks running. Reopen it while the device is online to ca
 <details>
 <summary>Troubleshoot an offline device, upgrade or renew authorization</summary>
 
-Run `aris agent logs --level warn -n 20` to see recent warnings and errors.
+Run `aris agent logs --level warn -n 20` to see recent warnings and errors. `aris agent logs --json` returns an array. `aris agent logs --follow --json` streams one JSON object per line (JSONL).
 
 After `aris update`, a running Agent switches to the new binary once active tasks finish. `aris agent restart` reloads the installed version without downloading it, or starts a stopped Agent. Check progress with `aris agent status`. `aris agent stop` cancels a pending restart.
 
@@ -590,6 +602,7 @@ internal/
   handler/        HTTP adaptation layer
   application/    Use cases (identity / session / llmproxy / memory / agentconnection / ...)
   client/         aris client implementation
+    i18n/locales/ English, Simplified Chinese and Japanese CLI messages
     skills/       Resolve, verify and install bundles. Catalog/ contains official SKILL.md files
     memory/       Read and write projects, memory and preferences. Handle interactive confirmation
     agent/        Daemon, device sync, Codex and Pi adapters

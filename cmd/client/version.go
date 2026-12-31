@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/hcd233/aris-mass/internal/client/i18n"
+	"github.com/hcd233/aris-mass/internal/client/ui"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/spf13/cobra"
 )
@@ -14,11 +15,23 @@ var version = constant.ArisClientDevVersion
 func newVersionCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   constant.ArisClientCommandVersion,
-		Short: i18n.Text(versionShortEN, versionShortZH),
+		Short: i18n.T(msgVersionShort),
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			_, err := fmt.Fprintln(cmd.OutOrStdout(), version)
-			return err
+			return printVersion(cmd)
 		},
 	}
+}
+
+type versionReport struct {
+	Version string `json:"version"`
+}
+
+func printVersion(cmd *cobra.Command) error {
+	out := cmd.OutOrStdout()
+	if jsonMode(cmd) {
+		return ui.JSONEncoder(out).Encode(versionReport{Version: version})
+	}
+	_, err := fmt.Fprintf(out, versionFormat, version)
+	return err
 }

@@ -47,7 +47,7 @@ func buildClient(t *testing.T, root, ldflags string) string {
 	return binary
 }
 
-// assertVersionOutput 断言 version 子命令与 --version 输出均为裸版本字符串。
+// assertVersionOutput 断言 version 子命令与 --version 输出均为包含版本号的 Markdown 标题。
 func assertVersionOutput(t *testing.T, binary, expected string) {
 	t.Helper()
 	for _, args := range [][]string{{"version"}, {"--version"}} {
@@ -55,7 +55,7 @@ func assertVersionOutput(t *testing.T, binary, expected string) {
 		if err != nil {
 			t.Fatalf("aris %s: %v", args[0], err)
 		}
-		if got := strings.TrimSpace(string(out)); got != expected {
+		if got := strings.TrimSpace(string(out)); got != "# aris "+expected {
 			t.Fatalf("aris %s output = %q, want %q", args[0], got, expected)
 		}
 	}

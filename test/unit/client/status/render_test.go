@@ -38,7 +38,7 @@ func TestRenderHealthyReport(t *testing.T) {
 ◆ Auth
   ✓ API key valid · ••••5678
 ◆ Providers
-  ! agent configs · none configured — run aris model export
+  ! agent configs · none configured — run aris model export --help
 `
 	if out.String() != want {
 		t.Fatalf("Render =\n%s\nwant:\n%s", out.String(), want)
@@ -55,11 +55,11 @@ func TestRenderNotInitialized(t *testing.T) {
 	want := `aris status
 
 ◆ Server
-  ! not initialized · run ` + "`aris init`" + ` to configure
+  ! not initialized · run ` + "`aris init --interactive`" + ` to configure
 ◆ Auth
   ! not configured
 ◆ Providers
-  ! agent configs · none configured — run aris model export
+  ! agent configs · none configured — run aris model export --help
 `
 	if out.String() != want {
 		t.Fatalf("Render =\n%s\nwant:\n%s", out.String(), want)

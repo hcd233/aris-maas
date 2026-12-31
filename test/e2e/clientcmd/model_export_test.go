@@ -70,7 +70,7 @@ def reply(fd):
         os.write(fd, steps.pop(0)[1])
         pending.clear()
     return data
-status = pty.spawn([sys.argv[1], 'model', 'export'], reply)
+status = pty.spawn([sys.argv[1], 'model', 'export', '--interactive'], reply)
 sys.exit(os.WEXITSTATUS(status) if os.WIFEXITED(status) else 2)
 `
 	for _, tc := range []struct {
