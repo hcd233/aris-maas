@@ -60,8 +60,8 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 		defer cancel()
 		var cmd *exec.Cmd
-		projectDelete := args[0] == "project" && args[1] == "delete"
-		if slices.Contains(args, "--interactive") || (projectDelete && !slices.Contains(args, "--yes")) {
+		interactive := slices.Contains(args, "--interactive")
+		if interactive {
 			cmd = exec.CommandContext(ctx, "python3", "fixtures/memory_pty.py")
 			cmd.Args = append(cmd.Args, binary)
 		} else {
@@ -69,10 +69,12 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		}
 		cmd.Args = append(cmd.Args, args...)
-		cmd.Args = append(cmd.Args, "--json")
-		cmd.Env = append(os.Environ(), "HOME="+home)
+		if !interactive {
+			cmd.Args = append(cmd.Args, "--json")
+		}
+		cmd.Env = append(os.Environ(), "HOME="+home, "ARIS_LANG=en")
 		data, e := cmd.CombinedOutput()
-		if (e == nil) != ok || !sonic.Valid(data) || (!ok && strings.Contains(string(data), "私有正文")) {
+		if (e == nil) != ok || (!interactive && !sonic.Valid(data)) || (!ok && strings.Contains(string(data), "私有正文")) {
 			t.Fatalf("%v: %v %s", args, e, data)
 		}
 		return string(data)
@@ -116,8 +118,7 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 	_, err = foreign.MemoryDelete(t.Context(), &dto.MemoryDeleteReq{
 		Project: "demo", ID: before.ID, ExpectedVersion: before.Version,
 	})
-	var failure *api.MemoryError
-	if !errors.As(err, &failure) || failure.Reason != "memory_not_found" {
+	if failure, ok := errors.AsType[*api.MemoryError](err); !ok || failure.Reason != "memory_not_found" {
 		t.Fatalf("cross-account delete: %v", err)
 	}
 	if !strings.Contains(run(reader, true, get...), "私有正文experience") {
@@ -135,7 +136,9 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 	if res := run(writer, true, "preference", "set", "--if-version", "0", "--text", "中文"); strings.Contains(res, "中文") {
 		t.Fatal("preference body in receipt")
 	}
-	if prefs := run(reader, true, "preference", "get"); !strings.Contains(prefs, "中文") || !strings.Contains(prefs, `"usedChars":2`) || !strings.Contains(prefs, `"maxChars":10000`) {
+	var prefs dto.MemoryGetPreferenceRsp
+	must(t, sonic.UnmarshalString(run(reader, true, "preference", "get"), &prefs))
+	if prefs.Body != "中文" || prefs.UsedChars != 2 || prefs.MaxChars != 10000 {
 		t.Fatal("missing preference")
 	}
 	run(writer, true, "preference", "clear", "--if-version", "1", "--yes")
@@ -149,7 +152,7 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 	must(t, sonic.UnmarshalString(run(reader, true, "project", "get", "demo"), &project))
 	must(t, sonic.UnmarshalString(run(writer, true, "project", "update", "demo", "--name", "新 项目", "--if-version", strconv.FormatInt(project.Version, 10)), &project))
 	run(reader, false, "project", "get", "demo")
-	run(writer, true, "project", "delete", "新 项目", "--if-version", strconv.FormatInt(project.Version, 10))
+	run(writer, true, "project", "delete", "新 项目", "--if-version", strconv.FormatInt(project.Version, 10), "--interactive")
 	run(reader, false, "project", "get", "新 项目")
 	must(t, db.Model(&b).Update("deleted_at", 1).Error)
 	run(reader, false, "project", "list")

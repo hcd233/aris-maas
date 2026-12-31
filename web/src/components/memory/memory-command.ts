@@ -1,4 +1,4 @@
-import { api, memoryDiagnostic } from "@/lib/api-client";
+import { api } from "@/lib/api-client";
 import { checkEntryBudget, memoryChars, normalizeMemoryText } from "@/lib/memory";
 import type {
   MemoryEntry,
@@ -203,19 +203,10 @@ export async function readForReview(
   const project = await api.memoryGetProject({ name }, signal);
   if (!valid() || project.name !== name) return;
   if (!("entry" in target)) return { ...target, project };
-  const { id, version, kind } = target.entry;
-  const get = (expectedVersion: number) =>
-    api.memoryGet({ project: name, id, expectedVersion }, signal);
-  let entry;
-  try {
-    entry = await get(version);
-  } catch (error) {
-    if (!valid() || memoryDiagnostic(error)?.reason !== "version_conflict") throw error;
-    const page = await api.memoryList({ project: name, kind, limit: 20 }, signal);
-    const meta = page.items.find((item) => item.id === id);
-    if (!meta || !valid()) return;
-    entry = await get(meta.version);
-  }
-  if (entry.id !== id || entry.kind !== kind || entry.project !== name) return;
+  const { id, kind, version } = target.entry;
+  // 仅比对时用 0 读取最新内容，重新确认后的写入仍需匹配读到的版本。
+  const entry = await api.memoryGet({ project: name, id, expectedVersion: 0 }, signal);
+  if (!valid() || entry.id !== id || entry.kind !== kind || entry.project !== name) return;
+  if (!Number.isSafeInteger(entry.version) || entry.version < version) return;
   return { ...target, project, entry };
 }

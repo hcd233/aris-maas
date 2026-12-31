@@ -82,6 +82,12 @@ func TestDashboardHarnessAggregation(t *testing.T) {
 	if rows := read([]uint{14}, "v1"); len(rows) != 1 || rows[0].Sessions != 1 || rows[0].Segments != 1 || rows[0].P50 != 0 {
 		t.Errorf("expected only one answered zero-call segment: %+v", rows)
 	}
+	if rows := read([]uint{15}, "v1"); len(rows) != 1 || rows[0].Segments != 2 || rows[0].CountMismatchBatches != 0 || rows[0].IDMismatchBatches != 0 {
+		t.Errorf("mixed tool results should match the same batch: %+v", rows)
+	}
+	if rows := read([]uint{16}, "v1"); len(rows) != 1 || rows[0].Segments != 2 || rows[0].CountMismatchBatches != 1 {
+		t.Errorf("a new question must end the previous batch: %+v", rows)
+	}
 	// 同一条消息跨会话复用，软删或缺失的消息使整条会话失效。连续提问不跨会话。
 	if err := tx.Exec("UPDATE pg_temp.messages SET deleted_at = 1 WHERE id = 6").Error; err != nil {
 		t.Fatal(err)

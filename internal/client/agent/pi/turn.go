@@ -153,6 +153,15 @@ func (t *turn) appendText(id, text string) error {
 	return native.EmitPart(id, enum.AgentOpAppend, p, t.emit)
 }
 
+// RPC 事件一经发送就可被回放。整轮落盘核验前只展示工具状态，避免泄露随后被隐藏的参数或结果。
+func (out *reply) livePart(i int) wire.Part {
+	p := out.body.visible(out.id, i)
+	if p.Type == enum.AgentPartTool {
+		p.Input, p.Output = nil, nil
+	}
+	return p
+}
+
 func (t *turn) publish(out *reply) error {
 	var size int
 	for _, p := range out.body.parts {
@@ -169,7 +178,7 @@ func (t *turn) publish(out *reply) error {
 		return native.ErrNative
 	}
 	for i := range out.body.parts {
-		part := out.body.visible(out.id, i)
+		part := out.livePart(i)
 		if i == firstPart && part.Type == enum.AgentPartText && strings.HasPrefix(part.Text, prefix) {
 			if suffix := part.Text[len(prefix):]; suffix != emptyField {
 				if err := t.appendText(out.id, suffix); err != nil {
@@ -212,7 +221,7 @@ func (t *turn) startTool(f frame) error {
 		return err
 	}
 	out.body.parts[i] = safe
-	return native.EmitPart(out.id, enum.AgentOpPut, out.body.visible(out.id, i), t.emit)
+	return nil
 }
 
 func (t *turn) completeTool(m message) error {
@@ -225,7 +234,7 @@ func (t *turn) completeTool(m message) error {
 	if i < firstPart {
 		return nil
 	}
-	return native.EmitPart(out.id, enum.AgentOpPut, out.body.visible(out.id, i), t.emit)
+	return native.EmitPart(out.id, enum.AgentOpPut, out.livePart(i), t.emit)
 }
 
 func (t *turn) finish(m message) error {
@@ -286,23 +295,12 @@ func (t *turn) verify(before, after *session) ([]node, error) {
 	}
 	t.userParent = first.parent
 	replies := added[userMessageCount:]
-	// 先撤销所有能对齐的旧输出，不让前一处冲突阻止后续清除。
-	var mismatch bool
 	for i, out := range t.replies {
 		n := replies[i]
 		if n.visible.Role != roleAssistant || n.body == nil || n.at != out.at || n.stop != out.reason {
-			mismatch = true
-			continue
+			return nil, native.ErrNative
 		}
-		if err := t.clearOutputs(out, n.body); err != nil {
-			return nil, err
-		}
-	}
-	if mismatch {
-		return nil, native.ErrNative
-	}
-	for i, out := range t.replies {
-		if err := t.verifyParts(out, replies[i].body); err != nil {
+		if err := t.verifyParts(out, n.body); err != nil {
 			return nil, err
 		}
 	}
@@ -311,26 +309,6 @@ func (t *turn) verify(before, after *session) ([]node, error) {
 
 func samePartID(a, b wire.Part) bool {
 	return a.ID == b.ID && a.Type == b.Type && a.Name == b.Name && a.CallID == b.CallID
-}
-
-func (t *turn) clearOutputs(out *reply, saved *contents) error {
-	// 过滤隐藏块后切片下标可能不同，ID 仍是原生内容索引。
-	hidden := map[string]int{}
-	for i, p := range saved.parts {
-		if saved.explicit[i] && p.Redacted && p.Output == nil {
-			hidden[p.ID] = i
-		}
-	}
-	for i, live := range out.body.parts {
-		j, ok := hidden[live.ID]
-		if !ok || live.Output == nil || !samePartID(live, saved.parts[j]) {
-			continue
-		}
-		if err := t.putTool(out, i, saved.parts[j]); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (t *turn) verifyParts(out *reply, saved *contents) error {
@@ -361,26 +339,22 @@ func (t *turn) verifyParts(out *reply, saved *contents) error {
 	return nil
 }
 
-// 整轮核对通过后才允许补齐缺省结果。
+// 只发布落盘确认可见的详情，缺省的字段不从 RPC 补回。
 func (t *turn) fillTools(saved []node) error {
 	for i, out := range t.replies {
-		for j, p := range saved[i].body.parts {
-			live := out.body.parts[j]
-			if p.Type != enum.AgentPartTool || p.Phase == live.Phase && sameDetail(p.Output, live.Output) {
+		body := saved[i].body
+		for j, p := range body.parts {
+			if p.Type != enum.AgentPartTool {
 				continue
 			}
-			if err := t.putTool(out, j, p); err != nil {
+			live := out.body.parts[j]
+			part := body.visible(out.id, j)
+			part.Redacted = part.Redacted || live.Redacted
+			part.Truncated = part.Truncated || live.Truncated
+			if err := native.EmitPart(out.id, enum.AgentOpPut, part, t.emit); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
-}
-
-func (t *turn) putTool(out *reply, i int, saved wire.Part) error {
-	part := out.body.visible(out.id, i)
-	part.Phase, part.Output = saved.Phase, saved.Output
-	part.Redacted = part.Redacted || saved.Redacted
-	part.Truncated = part.Truncated || saved.Truncated
-	return native.EmitPart(out.id, enum.AgentOpPut, part, t.emit)
 }

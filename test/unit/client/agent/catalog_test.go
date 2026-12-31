@@ -455,8 +455,8 @@ func catalogIdentity(t *testing.T) {
 		t.Fatal("必须包含启动目录并按真实路径去重")
 	}
 	initial := pi.pages[0].Sessions[0]
-	if !strings.HasPrefix(initial.Title, "未命名会话") || !strings.Contains(initial.Title, initial.SessionID[:6]) {
-		t.Fatal("无标题不得自动使用正文或原生 ID")
+	if initial.Title != "#"+initial.SessionID[:8] {
+		t.Fatal("无标题只传中性会话短 ID，占位文案由展示端翻译")
 	}
 	in := f.task("pi", "create")
 	target, err := c.Resolve(in)

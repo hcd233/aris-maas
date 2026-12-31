@@ -148,6 +148,9 @@ func (m *agentMachine) run(t *testing.T, action string) string {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 15*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, m.cli, "agent", action) //nolint:gosec // 临时目录内刚构建的 aris，动作来自测试。
+	if action == "status" {
+		cmd.Args = append(cmd.Args, "--json")
+	}
 	cmd.Dir, cmd.Env = m.work, m.env
 	out, err := cmd.CombinedOutput()
 	if err != nil {

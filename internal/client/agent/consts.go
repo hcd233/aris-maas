@@ -131,7 +131,7 @@ const (
 
 const (
 	titleIDLength        = 8
-	unnamedSessionPrefix = "未命名会话 "
+	unnamedSessionPrefix = "#"
 	retryCeiling         = 15 * time.Second
 	retryJitterFactor    = 5
 	retryMultiplier      = 2
@@ -155,9 +155,10 @@ const (
 	maxTaskBytes    = 8 << 20
 	detailReserve   = 64 << 10
 	// 含 120 字符改派名的失败终态单独预留空间。
-	terminalReserve = 1024
-	backpressure    = 2 * time.Second
-	drainTimeout    = 2 * time.Second
+	terminalReserve  = 1024
+	backpressure     = 2 * time.Second
+	drainTimeout     = 2 * time.Second
+	drainIdleTimeout = 5 * time.Minute
 )
 
 const (

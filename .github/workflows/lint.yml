@@ -136,6 +136,17 @@ jobs:
           go test -count=1 -v -run '^TestDashboardHarnessAggregation$' ./test/e2e/dashboard_harness/ |
             awk '{ print } /^--- PASS: TestDashboardHarnessAggregation / { ok=1 } END { exit !ok }'
 
+      - name: Test Memory API and cross-device CLI on PostgreSQL
+        env:
+          ARIS_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+          PGPASSWORD: harness-ci
+        shell: bash
+        run: |
+          test -n "$ARIS_TEST_POSTGRES_PORT"
+          export ARIS_MEMORY_TEST_DSN="host=127.0.0.1 port=$ARIS_TEST_POSTGRES_PORT user=postgres dbname=postgres sslmode=disable"
+          go test -count=1 -v -parallel=3 ./test/e2e/memory/ |
+            awk '{ print } /^--- PASS: TestMemoryCrossDeviceHandoff / { ok=1 } /^[[:space:]]*--- SKIP:/ { skipped=1 } END { exit !ok || skipped }'
+
       - name: Test cache cost aggregation on SQLite
         shell: bash
         run: |

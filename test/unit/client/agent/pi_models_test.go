@@ -428,25 +428,29 @@ func TestPiMalformedStopReplacement(t *testing.T) {
 			}
 			piNoToolFill(t, mode, f.events)
 		}
-		var prior, cleared wire.Event
 		for _, e := range f.events {
 			if e.Part == nil || e.Part.Type != "tool" {
 				continue
 			}
-			if e.Part.Output != nil && *e.Part.Output == "替换后" {
-				prior = e
-			} else if prior.Part != nil && e.MessageID == prior.MessageID && e.Part.ID == prior.Part.ID {
-				cleared = e
+			if e.Part.Input != nil && strings.Contains(*e.Part.Input, `"f0"`) {
+				t.Errorf("%s: 原始事件包含落盘隐藏的参数", mode)
 			}
-		}
-		if prior.Part == nil || cleared.Part == nil || cleared.Op != "put" || cleared.Part.CallID != prior.Part.CallID ||
-			cleared.Part.Output != nil || !cleared.Part.Redacted || cleared.Part.Phase == "finished" ||
-			cleared.Part.Input == nil || !reflect.DeepEqual(prior.Part.Input, cleared.Part.Input) {
-			t.Errorf("%s: 未用原块身份和安全输入替换已发布的结果", mode)
+			if e.Part.Output != nil && *e.Part.Output == "替换后" {
+				t.Errorf("%s: 原始事件包含落盘撤回的结果", mode)
+			}
+			if mode != "badStopBoth" && (e.Part.Input != nil || e.Part.Output != nil) {
+				t.Fatalf("%s: 回读冲突时不能发布任何工具参数或结果", mode)
+			}
 		}
 		parts := piMerge(t, f.events)
 		if len(parts) != 7 || parts[6].Text != "完成" || parts[3].Output != nil {
 			t.Errorf("%s: 正常 stop 后仍展示旧值", mode)
+		}
+		if mode == "badStopBoth" && (parts[0].Input != nil || !parts[0].Redacted || parts[0].Output == nil) {
+			t.Error("落盘仅遮蔽参数时应保留可见结果")
+		}
+		if mode == "badStopBoth" && (parts[3].Input == nil || !parts[3].Redacted || parts[3].Phase == "finished") {
+			t.Errorf("%s: 核验后应保留安全输入，遮蔽损坏的结果及其终态", mode)
 		}
 		if mode == "badStopBoth" && (parts[4].Output == nil || *parts[4].Output != "回读后") {
 			t.Error("不能阻止同轮其他工具合法缺省补齐")
@@ -508,6 +512,7 @@ func (s *piStub) badStop(t *testing.T) []string {
 	case "badStopBoth", "badStopFile", "badStopCombined", "badStopShifted":
 		const output = `[{"type":"text","text":"替换后"}]`
 		if s.mode == "badStopBoth" {
+			saved[1] = strings.Replace(saved[1], `"path":"f0"`, `"path":"f0","hidden":true`, 1)
 			lines = slices.Insert(lines, 13, strings.Replace(lines[12], output, `{}`, 1))
 		}
 		broken := strings.NewReplacer(`"v4"`, `"broken"`, `"v3"`, `"v4"`, output, `{}`).Replace(saved[4])

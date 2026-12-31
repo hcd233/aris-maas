@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/lib/api-client";
 import type { AgentCatalogPage, AgentMachine, AgentTaskSummary } from "@/lib/types";
-import { canSubmit, groupSessions, loadCatalog, machineChoices, scopeSelection } from "./catalog";
+import {
+  canSubmit,
+  groupSessions,
+  loadCatalog,
+  machineChoices,
+  scopeSelection,
+  sessionName,
+} from "./catalog";
 import { emptySelection } from "./selection";
 import { createTranscript } from "./transcript";
 import { createAgentSession, type AgentSessionView } from "./use-agent-session";
@@ -236,6 +243,28 @@ describe("agent catalog", () => {
     expect(groupSessions(view, "CHANGE")).toHaveLength(2);
     expect(groupSessions(view, "none")).toEqual([]);
   });
+
+  it.each(["Untitled session", "未命名会话", "無題のセッション"])(
+    "新旧占位以 %s 加短 ID 展示并检索，改名不覆盖真实标题",
+    (untitled) => {
+      const view = sample();
+      const session = view.catalog!.sessions[1];
+      session.sessionId = "0123abcd" + "0".repeat(56);
+      view.selection = { ...selection, sessionId: session.sessionId };
+      const matches = (query: string) => groupSessions(view, query, untitled)[0]?.rows[0];
+      for (const title of ["#0123abcd", "未命名会话 0123abcd", ""]) {
+        session.title = title;
+        expect(matches(untitled)?.title).toBe(untitled + " · 0123abcd");
+        expect(matches("0123abcd")?.session?.title).toBe(title);
+        expect(sessionName(session.sessionId, title)).toBe("");
+      }
+      for (const title of ["未命名会话 0123abcd 草稿", "#abcd0123", "新标题"]) {
+        session.title = title;
+        expect(matches(title)?.title).toBe(title);
+        expect(sessionName(session.sessionId, title)).toBe(title);
+      }
+    },
+  );
 
   it("按最近活动排序，时间相同按 ID，目录无会话仍可供新建", () => {
     const view = sample();

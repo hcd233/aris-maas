@@ -91,6 +91,12 @@ it("只给当前失败的请求或目录展示编号，不关联原生任务失�
 });
 
 describe("agent reader", () => {
+  it("本机目录尚未返回时，阅读标题和选择按钮均展示本地化占位及短 ID", () => {
+    const html = reader([]);
+    expect(html).toMatch(/<h2[^>]*>Untitled session · s<\/h2>/);
+    expect(html).toMatch(/aria-label="[^"]*Untitled session · s"/);
+  });
+
   it("原序渲染 Markdown、默认折叠的思考摘要和工具，不执行工具 HTML", () => {
     const html = reader([
       { type: "text", id: "1", text: "**intro**" },

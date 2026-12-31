@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderHook, stubLocalStorage } from "../../../test/render-hook";
 import { api, ApiError } from "@/lib/api-client";
 import { useMemoryEditor } from "./use-memory-editor";
+import { readForReview } from "./memory-command";
 import { problemOf } from "./memory-state";
 
 const project = { name: "p", description: "d", version: 2, updatedAt: "" };
@@ -272,18 +273,24 @@ it.each(["", "  ", "\r\n\u0085"])(
     });
     vi.mocked(api.memoryGetProject).mockResolvedValue({ ...project, error: null, version: 7 });
     vi.mocked(api.memoryQuota).mockResolvedValue({ ...quota, projectVersion: 7 });
-    vi.mocked(api.memoryGet)
-      .mockRejectedValueOnce(conflict)
-      .mockResolvedValue({ ...entry, error: null, project: "p", title: "renamed", version: 6 });
-    vi.spyOn(api, "memoryList").mockResolvedValue({
+    vi.mocked(api.memoryGet).mockImplementation(async ({ expectedVersion }) => {
+      if (expectedVersion) throw conflict;
+      return { ...entry, error: null, project: "p", title: "renamed", version: 6 };
+    });
+    const list = vi.spyOn(api, "memoryList").mockResolvedValue({
       error: null,
       project: "p",
-      items: [{ ...entry, version: 6 }],
-      nextCursor: null,
+      items: [{ ...entry, id: "other" }],
+      nextCursor: "later",
     });
     await act(async () => {
       await h.current.recheck();
     });
+    expect(list).not.toHaveBeenCalled();
+    expect(api.memoryGet).toHaveBeenLastCalledWith(
+      { project: "p", id: "m", expectedVersion: 0 },
+      expect.any(AbortSignal),
+    );
     expect(h.current.canSubmit).toBe(false);
     await act(async () => h.current.revise());
     expect(h.current.state?.draft.title).toBe("renamed");
@@ -302,6 +309,18 @@ it.each(["", "  ", "\r\n\u0085"])(
     });
   },
 );
+
+it.each([
+  { project: "other" },
+  { id: "other" },
+  { kind: "experience" as const },
+  { version: entry.version - 1 },
+  { version: Number.MAX_SAFE_INTEGER + 1 },
+])("rejects a mismatched or stale entry during review (%o)", async (change) => {
+  vi.mocked(api.memoryGet).mockResolvedValue({ ...entry, error: null, project: "p", ...change });
+  const target = { action: "edit" as const, project, entry };
+  await expect(readForReview(target, new AbortController().signal, ok)).resolves.toBeUndefined();
+});
 
 it("requires confirmation after auth refresh and never posts with a changed session", async () => {
   let current = true;

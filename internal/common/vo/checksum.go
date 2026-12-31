@@ -18,14 +18,15 @@ type ToolSchemaMap map[string]*JSONSchemaProperty
 
 // messageChecksumWire 用于稳定 message checksum 序列化的内部结构体
 type messageChecksumWire struct {
-	ModelID          string             `json:"model_id"`
-	Role             enum.Role          `json:"role"`
-	Content          *UnifiedContent    `json:"content,omitempty"`
-	ReasoningContent string             `json:"reasoning_content,omitempty"`
-	Name             string             `json:"name,omitempty"`
-	ToolCalls        []*UnifiedToolCall `json:"tool_calls,omitempty"`
-	ToolCallID       string             `json:"tool_call_id,omitempty"`
-	Refusal          string             `json:"refusal,omitempty"`
+	ModelID           string             `json:"model_id"`
+	Role              enum.Role          `json:"role"`
+	Content           *UnifiedContent    `json:"content,omitempty"`
+	ReasoningContent  string             `json:"reasoning_content,omitempty"`
+	Name              string             `json:"name,omitempty"`
+	ToolCalls         []*UnifiedToolCall `json:"tool_calls,omitempty"`
+	ToolCallID        string             `json:"tool_call_id,omitempty"`
+	Refusal           string             `json:"refusal,omitempty"`
+	ToolResultContext bool               `json:"tool_result_context,omitempty"`
 }
 
 type storedMessageWire struct {
@@ -92,14 +93,15 @@ func ComputeMessageChecksum(msg *UnifiedMessage, modelID string, toolSchemas Too
 	}
 
 	wire := messageChecksumWire{
-		ModelID:          modelID,
-		Role:             normalized.Role,
-		Content:          normalized.Content,
-		ReasoningContent: normalized.ReasoningContent,
-		Name:             normalized.Name,
-		ToolCalls:        normalized.ToolCalls,
-		ToolCallID:       normalized.ToolCallID,
-		Refusal:          normalized.Refusal,
+		ModelID:           modelID,
+		Role:              normalized.Role,
+		Content:           normalized.Content,
+		ReasoningContent:  normalized.ReasoningContent,
+		Name:              normalized.Name,
+		ToolCalls:         normalized.ToolCalls,
+		ToolCallID:        normalized.ToolCallID,
+		Refusal:           normalized.Refusal,
+		ToolResultContext: normalized.ToolResultContext,
 	}
 
 	hash := sha256.Sum256(lo.Must1(encoder.Encode(wire, encoder.SortMapKeys)))

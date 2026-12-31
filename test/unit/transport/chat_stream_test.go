@@ -27,7 +27,7 @@ func TestChatDoneReleasesOpenStream(t *testing.T) { //nolint:paralleltest // mod
 		_, err := proxy.ReadChatCompletionStream(t.Context(), guard.BindLease(reader, lease, true), func(*dto.OpenAIChatCompletionChunk) error { return nil })
 		result <- err
 	}()
-	if _, err := io.WriteString(writer, `data: {"choices":[{"index":0,"delta":{"content":"ok"}}]}`+"\n\ndata: [DONE]\r\n\r\n"); err != nil {
+	if _, err := io.WriteString(writer, `data: {"choices":[{"index":0,"delta":{"content":"ok"}}]}`+"\n\ndata: [DONE]\r\n"); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -53,6 +53,21 @@ func TestChatCompatibilityRequiresAllFinishes(t *testing.T) {
 	}
 }
 
+func TestChatMultilineDataIsOneChunk(t *testing.T) {
+	t.Parallel()
+	const body = "event: message\r\ndata: {\"choices\":[\r\n:heartbeat\r\n" +
+		`data:{"index":0,"delta":{"content":"ok"}}]}` + "\r\n\r\ndata: [DONE]"
+	proxy := transport.NewOpenAIProxy(inflight.NewTracker(), transport.NewEndpointGuard(nil))
+	var calls int
+	c, err := proxy.ReadChatCompletionStream(t.Context(), io.NopCloser(strings.NewReader(body)), func(*dto.OpenAIChatCompletionChunk) error {
+		calls++
+		return nil
+	})
+	if err != nil || calls != 1 || len(c.Choices) != 1 || c.Choices[0].Message.Content.Text != "ok" {
+		t.Fatalf("calls=%d completion=%+v err=%v", calls, c, err)
+	}
+}
+
 func TestChatErrorEventOnlyMergesSameEventUsage(t *testing.T) {
 	t.Parallel()
 	const payload = `data: {"choices":[{"index":0,"delta":{"content":"secret"}}],"usage":{"prompt_tokens":7}}`
@@ -66,6 +81,10 @@ func TestChatErrorEventOnlyMergesSameEventUsage(t *testing.T) {
 		{name: "empty at eof", body: "event:error"},
 		{name: "usage at eof", body: "event:error\n:comment\n" + payload, hasUsage: true},
 		{name: "multiline data", body: multiline + payload, hasUsage: true},
+		{name: "event after data", body: payload + "\r\nevent: error\r\n\r\n", hasUsage: true},
+		{name: "event after data at eof", body: payload + "\nevent:error", hasUsage: true},
+		{name: "event between data", body: `data: {"error":"secret",` + "\nevent:error\n" + `data:"usage":{"prompt_tokens":7}}`, hasUsage: true},
+		{name: "malformed error", body: "event: error\ndata: secret\n\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

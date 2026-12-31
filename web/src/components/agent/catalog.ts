@@ -202,6 +202,20 @@ export function machineChoices(machines: AgentMachine[], query = "") {
     .sort((a, b) => Number(b.machine.online) - Number(a.machine.online));
 }
 
+// 旧版 Agent 将中文占位写入必填的 title。只认本会话的完整占位，改名时保持空值。
+export function sessionName(sessionId: string, title?: string | null) {
+  const shortId = sessionId.slice(0, 8);
+  return title === "#" + shortId || title === "未命名会话 " + shortId ? "" : (title ?? "");
+}
+
+export function sessionLabel(
+  sessionId: string,
+  title: string | null | undefined,
+  untitled: string,
+) {
+  return sessionName(sessionId, title) || untitled + " · " + sessionId.slice(0, 8);
+}
+
 export interface CatalogRow {
   selection: AgentSelection;
   session?: AgentSession;
@@ -223,7 +237,11 @@ const leaf = ({ path }: AgentWorkspace) => path.split("/").at(-1) || path;
 const rowId = ({ selection }: CatalogRow) => selection.sessionId ?? selection.taskId!;
 
 /** 同名仅影响显示。未绑定任务用 taskId，bound 一到就按原生四元组合并。 */
-export function groupSessions(view: AgentSessionView, query: string): SessionGroup[] {
+export function groupSessions(
+  view: AgentSessionView,
+  query: string,
+  untitled?: string,
+): SessionGroup[] {
   const { catalog, selection, transcript } = view;
   const { machine, harness } = selectedMachine(view.machines, selection);
   if (!machine || !harness) return [];
@@ -280,7 +298,7 @@ export function groupSessions(view: AgentSessionView, query: string): SessionGro
     rows.set(current, { selection, updated: view.task ? Date.parse(view.task.updatedAt) : 0 });
   }
   const selected = rows.get(current);
-  if (selected && transcript?.title) selected.title ??= transcript.title;
+  if (selected && transcript?.title) selected.title ||= transcript.title;
 
   const workspaces = catalog?.workspaces ?? [];
   const create =
@@ -300,6 +318,8 @@ export function groupSessions(view: AgentSessionView, query: string): SessionGro
   }
   const term = query.trim().toLowerCase();
   for (const row of rows.values()) {
+    const { sessionId } = row.selection;
+    if (sessionId && untitled) row.title = sessionLabel(sessionId, row.title, untitled);
     const workspaceId = row.selection.workspaceId!;
     let group = groups.get(workspaceId);
     if (!group) {

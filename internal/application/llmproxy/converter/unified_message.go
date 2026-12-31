@@ -191,6 +191,15 @@ func FromAnthropicMessageForStore(msg *dto.AnthropicMessageParam) ([]*vo.Unified
 		}
 		messages = append(messages, um)
 	}
+	// 同一条用户消息中，最后一条回执之后的图文才开启下一轮提问。
+	var hasLaterResult bool
+	for _, part := range slices.Backward(messages) {
+		if part.ToolCallID != "" {
+			hasLaterResult = true
+			continue
+		}
+		part.ToolResultContext = hasLaterResult
+	}
 	return messages, nil
 }
 

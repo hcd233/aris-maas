@@ -25,6 +25,7 @@ func NewMemoryHandler(s port.Service) MemoryHandler { return MemoryHandler{servi
 // ForWeb 只在 JWT 路由注册时调用，不改变 CLI 使用的原始 handler。
 func (h MemoryHandler) ForWeb() MemoryHandler {
 	h.isWebSession = true
+	h.service.CLI = nil
 	return h
 }
 
@@ -63,7 +64,10 @@ func memoryResult(err error) dto.MemoryResult {
 }
 
 func (h MemoryHandler) HandleMemoryIdentity(ctx context.Context, r *dto.MemoryIdentityReq) (*dto.HTTPResponse[*dto.MemoryIdentityRsp], error) {
-	value, err := h.service.Identity(ctx, h.actor(ctx))
+	if h.service.CLI == nil {
+		return response.WrapHTTPResponse(&dto.MemoryIdentityRsp{MemoryResult: memoryResult(ierr.ErrNoPermission)}, nil)
+	}
+	value, err := h.service.CLI.Identity(ctx, h.actor(ctx))
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryIdentityRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -74,7 +78,7 @@ func (h MemoryHandler) HandleMemoryCreation(ctx context.Context, r *dto.MemoryCr
 	if strings.TrimSpace(r.Project) == "" {
 		return response.WrapHTTPResponse(&dto.MemoryCreationRsp{MemoryResult: memoryResult(ierr.Wrap(ierr.ErrBadRequest, &m.Failure{Reason: memoryProjectRequired}, "memory"))}, nil)
 	}
-	value, err := h.service.Creation(ctx, h.actor(ctx), r.Type, r.Project, r.RequestID)
+	value, err := h.service.Reader.Creation(ctx, h.actor(ctx), r.Type, r.Project, r.RequestID)
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryCreationRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -85,7 +89,7 @@ func (h MemoryHandler) HandleMemoryCreateProject(ctx context.Context, r *dto.Mem
 	if r.Body == nil {
 		return response.WrapHTTPResponse(&dto.MemoryCreateProjectRsp{MemoryResult: memoryResult(ierr.ErrBadRequest)}, nil)
 	}
-	value, err := h.service.CreateProject(ctx, h.actor(ctx), r.Body.RequestID, m.Project{Name: r.Body.Name, Description: r.Body.Description})
+	value, err := h.service.Projects.CreateProject(ctx, h.actor(ctx), r.Body.RequestID, m.Project{Name: r.Body.Name, Description: r.Body.Description})
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryCreateProjectRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -93,7 +97,7 @@ func (h MemoryHandler) HandleMemoryCreateProject(ctx context.Context, r *dto.Mem
 }
 
 func (h MemoryHandler) HandleMemoryListProjects(ctx context.Context, r *dto.MemoryListProjectsReq) (*dto.HTTPResponse[*dto.MemoryListProjectsRsp], error) {
-	value, err := h.service.ListProjects(ctx, h.actor(ctx), m.Page{Limit: r.Limit, Cursor: r.Cursor})
+	value, err := h.service.Projects.ListProjects(ctx, h.actor(ctx), m.Page{Limit: r.Limit, Cursor: r.Cursor})
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryListProjectsRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -101,7 +105,7 @@ func (h MemoryHandler) HandleMemoryListProjects(ctx context.Context, r *dto.Memo
 }
 
 func (h MemoryHandler) HandleMemoryGetProject(ctx context.Context, r *dto.MemoryGetProjectReq) (*dto.HTTPResponse[*dto.MemoryGetProjectRsp], error) {
-	value, err := h.service.GetProject(ctx, h.actor(ctx), r.Name)
+	value, err := h.service.Projects.GetProject(ctx, h.actor(ctx), r.Name)
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryGetProjectRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -112,7 +116,7 @@ func (h MemoryHandler) HandleMemoryUpdateProject(ctx context.Context, r *dto.Mem
 	if r.Body == nil {
 		return response.WrapHTTPResponse(&dto.MemoryUpdateProjectRsp{MemoryResult: memoryResult(ierr.ErrBadRequest)}, nil)
 	}
-	value, err := h.service.UpdateProject(ctx, h.actor(ctx), r.Name, r.Body.ExpectedVersion, m.ProjectPatch{NewName: r.Body.NewName, Description: r.Body.Description})
+	value, err := h.service.Projects.UpdateProject(ctx, h.actor(ctx), r.Name, r.Body.ExpectedVersion, m.ProjectPatch{NewName: r.Body.NewName, Description: r.Body.Description})
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryUpdateProjectRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -120,7 +124,7 @@ func (h MemoryHandler) HandleMemoryUpdateProject(ctx context.Context, r *dto.Mem
 }
 
 func (h MemoryHandler) HandleMemoryDeleteProject(ctx context.Context, r *dto.MemoryDeleteProjectReq) (*dto.HTTPResponse[*dto.MemoryDeleteProjectRsp], error) {
-	err := h.service.DeleteProject(ctx, h.actor(ctx), r.Name, r.ExpectedVersion)
+	err := h.service.Projects.DeleteProject(ctx, h.actor(ctx), r.Name, r.ExpectedVersion)
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryDeleteProjectRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -128,7 +132,7 @@ func (h MemoryHandler) HandleMemoryDeleteProject(ctx context.Context, r *dto.Mem
 }
 
 func (h MemoryHandler) HandleMemoryGetPreference(ctx context.Context, r *dto.MemoryGetPreferenceReq) (*dto.HTTPResponse[*dto.MemoryGetPreferenceRsp], error) {
-	value, err := h.service.GetPreference(ctx, h.actor(ctx))
+	value, err := h.service.Preferences.GetPreference(ctx, h.actor(ctx))
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryGetPreferenceRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -139,7 +143,7 @@ func (h MemoryHandler) HandleMemoryPutPreference(ctx context.Context, r *dto.Mem
 	if r.Body == nil {
 		return response.WrapHTTPResponse(&dto.MemoryPutPreferenceRsp{MemoryResult: memoryResult(ierr.ErrBadRequest)}, nil)
 	}
-	value, err := h.service.PutPreference(ctx, h.actor(ctx), r.Body.Body, r.Body.ExpectedVersion)
+	value, err := h.service.Preferences.PutPreference(ctx, h.actor(ctx), r.Body.Body, r.Body.ExpectedVersion)
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryPutPreferenceRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -147,7 +151,7 @@ func (h MemoryHandler) HandleMemoryPutPreference(ctx context.Context, r *dto.Mem
 }
 
 func (h MemoryHandler) HandleMemoryClearPreference(ctx context.Context, r *dto.MemoryClearPreferenceReq) (*dto.HTTPResponse[*dto.MemoryClearPreferenceRsp], error) {
-	value, err := h.service.ClearPreference(ctx, h.actor(ctx), r.ExpectedVersion)
+	value, err := h.service.Preferences.ClearPreference(ctx, h.actor(ctx), r.ExpectedVersion)
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryClearPreferenceRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -158,7 +162,7 @@ func (h MemoryHandler) HandleMemoryQuota(ctx context.Context, r *dto.MemoryQuota
 	if strings.TrimSpace(r.Project) == "" {
 		return response.WrapHTTPResponse(&dto.MemoryQuotaRsp{MemoryResult: memoryResult(ierr.Wrap(ierr.ErrBadRequest, &m.Failure{Reason: memoryProjectRequired}, "memory"))}, nil)
 	}
-	value, err := h.service.Quota(ctx, h.actor(ctx), r.Project)
+	value, err := h.service.Reader.Quota(ctx, h.actor(ctx), r.Project)
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryQuotaRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -169,7 +173,7 @@ func (h MemoryHandler) HandleMemoryList(ctx context.Context, r *dto.MemoryListRe
 	if strings.TrimSpace(r.Project) == "" {
 		return response.WrapHTTPResponse(&dto.MemoryListRsp{MemoryResult: memoryResult(ierr.Wrap(ierr.ErrBadRequest, &m.Failure{Reason: memoryProjectRequired}, "memory"))}, nil)
 	}
-	value, err := h.service.List(ctx, h.actor(ctx), r.Project, m.Filter{Page: m.Page{Limit: r.Limit, Cursor: r.Cursor}, Kind: r.Kind, Status: r.Status})
+	value, err := h.service.Reader.List(ctx, h.actor(ctx), r.Project, m.Filter{Page: m.Page{Limit: r.Limit, Cursor: r.Cursor}, Kind: r.Kind, Status: r.Status})
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryListRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -180,7 +184,7 @@ func (h MemoryHandler) HandleMemoryGet(ctx context.Context, r *dto.MemoryGetReq)
 	if strings.TrimSpace(r.Project) == "" {
 		return response.WrapHTTPResponse(&dto.MemoryGetRsp{MemoryResult: memoryResult(ierr.Wrap(ierr.ErrBadRequest, &m.Failure{Reason: memoryProjectRequired}, "memory"))}, nil)
 	}
-	value, err := h.service.Get(ctx, h.actor(ctx), r.Project, r.ID, expectedMemoryVersion(r.ExpectedVersion))
+	value, err := h.service.Reader.Get(ctx, h.actor(ctx), r.Project, r.ID, expectedMemoryVersion(r.ExpectedVersion))
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryGetRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -194,7 +198,7 @@ func (h MemoryHandler) HandleMemoryPublish(ctx context.Context, r *dto.MemoryPub
 	if strings.TrimSpace(r.Project) == "" {
 		return response.WrapHTTPResponse(&dto.MemoryPublishRsp{MemoryResult: memoryResult(ierr.Wrap(ierr.ErrBadRequest, &m.Failure{Reason: memoryProjectRequired}, "memory"))}, nil)
 	}
-	value, err := h.service.Publish(ctx, h.actor(ctx), r.Project, m.PublishInput{RequestID: r.Body.RequestID, ExpectedProjectVersion: r.Body.ExpectedProjectVersion, Kind: r.Body.Kind, Text: m.Text{Title: r.Body.Title, Description: r.Body.Description, Body: r.Body.Body}})
+	value, err := h.service.Writer.Publish(ctx, h.actor(ctx), r.Project, m.PublishInput{RequestID: r.Body.RequestID, ExpectedProjectVersion: r.Body.ExpectedProjectVersion, Kind: r.Body.Kind, Text: m.Text{Title: r.Body.Title, Description: r.Body.Description, Body: r.Body.Body}})
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryPublishRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -208,7 +212,7 @@ func (h MemoryHandler) HandleMemoryUpdate(ctx context.Context, r *dto.MemoryUpda
 	if strings.TrimSpace(r.Project) == "" {
 		return response.WrapHTTPResponse(&dto.MemoryUpdateRsp{MemoryResult: memoryResult(ierr.Wrap(ierr.ErrBadRequest, &m.Failure{Reason: memoryProjectRequired}, "memory"))}, nil)
 	}
-	value, err := h.service.Update(ctx, h.actor(ctx), r.Project, r.ID, r.Body.ExpectedVersion, m.EntryPatch{Title: r.Body.Title, Description: r.Body.Description, Body: r.Body.Body, Status: r.Body.Status})
+	value, err := h.service.Writer.Update(ctx, h.actor(ctx), r.Project, r.ID, r.Body.ExpectedVersion, m.EntryPatch{Title: r.Body.Title, Description: r.Body.Description, Body: r.Body.Body, Status: r.Body.Status})
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryUpdateRsp{MemoryResult: memoryResult(err)}, nil)
 	}
@@ -219,7 +223,7 @@ func (h MemoryHandler) HandleMemoryDelete(ctx context.Context, r *dto.MemoryDele
 	if strings.TrimSpace(r.Project) == "" {
 		return response.WrapHTTPResponse(&dto.MemoryDeleteRsp{MemoryResult: memoryResult(ierr.Wrap(ierr.ErrBadRequest, &m.Failure{Reason: memoryProjectRequired}, "memory"))}, nil)
 	}
-	err := h.service.Delete(ctx, h.actor(ctx), r.Project, r.ID, r.ExpectedVersion)
+	err := h.service.Writer.Delete(ctx, h.actor(ctx), r.Project, r.ID, r.ExpectedVersion)
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryDeleteRsp{MemoryResult: memoryResult(err)}, nil)
 	}

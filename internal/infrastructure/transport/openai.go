@@ -76,36 +76,59 @@ func (p *openAIProxy) ReadChatCompletionStream(ctx context.Context, stream io.Re
 	agg := proxyutil.NewChatCompletionStreamAggregator()
 	reader := bufio.NewReader(stream)
 	for {
-		raw, readErr := reader.ReadString('\n')
-		field, data, _ := strings.Cut(raw, ":")
-		payload := strings.TrimSpace(data)
-		switch {
-		case field == constant.SSEEventField && payload == constant.SSEErrorEvent:
-			if readErr == nil {
-				agg.Add(&dto.OpenAIChatCompletionChunk{Usage: readChatErrorUsage(reader)})
+		chunk, done, err := readChatEvent(reader)
+		// 错误帧仅聚合其中的用量，不向下游透传错误正文。
+		agg.Add(chunk)
+		if done || errors.Is(err, io.EOF) {
+			return finishChatStream(agg.Completion(), done)
+		}
+		if err != nil {
+			log.Warn("[OpenAIProxy] Read upstream sse error", logger.ErrorFields(err)...)
+			return agg.Completion(), &model.UpstreamConnectionError{Cause: err}
+		}
+		if err := onChunk(chunk); err != nil {
+			log.Warn("[OpenAIProxy] OnChunk callback error", logger.ErrorFields(err)...)
+			return agg.Completion(), err
+		}
+	}
+}
+
+// readChatEvent 在事件边界合并 data，避免 event: error 出现在 data 后时提前转发正文。
+func readChatEvent(reader *bufio.Reader) (chunk *dto.OpenAIChatCompletionChunk, done bool, err error) {
+	var payload strings.Builder
+	for {
+		raw, err := reader.ReadString('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return nil, false, err
+		}
+		line := strings.TrimRight(raw, constant.NewlineCRLF)
+		field, data, _ := strings.Cut(line, ":")
+		switch field {
+		case constant.SSEEventField:
+			if strings.TrimSpace(data) == constant.SSEErrorEvent {
+				usage := readChatErrorUsage(reader, &payload)
+				return &dto.OpenAIChatCompletionChunk{Usage: usage}, false, ierr.New(ierr.ErrProxyRequest, "upstream chat error event")
 			}
-			return agg.Completion(), &model.UpstreamConnectionError{Cause: ierr.New(ierr.ErrProxyRequest, "upstream chat error event")}
-		case field == constant.SSEDataField && payload == constant.SSEDoneSignal:
-			// 标记本身即为终态，不能等上游关闭长连接。
-			return finishChatStream(agg.Completion(), true)
-		case field == constant.SSEDataField && payload != "":
-			chunk, err := decodeChatChunk(payload)
-			// 错误帧仅聚合其中的用量，不向下游透传错误正文。
-			agg.Add(chunk)
+		case constant.SSEDataField:
+			// 标记本身即为终态，不能等空行或上游关闭长连接。
+			if payload.Len() == 0 && strings.TrimSpace(data) == constant.SSEDoneSignal {
+				return nil, true, nil
+			}
+			if int64(payload.Len()+len(data)) > constant.MaxUpstreamResponseBytes {
+				return nil, false, ierr.New(ierr.ErrProxyRequest, "upstream chat event too large")
+			}
+			payload.WriteString(data)
+			payload.WriteByte('\n')
+		}
+		if line == "" || err != nil {
+			if body := strings.TrimSpace(payload.String()); body != "" {
+				chunk, decodeErr := decodeChatChunk(body)
+				return chunk, false, decodeErr
+			}
 			if err != nil {
-				return agg.Completion(), &model.UpstreamConnectionError{Cause: err}
+				return nil, false, err
 			}
-			if err := onChunk(chunk); err != nil {
-				log.Warn("[OpenAIProxy] OnChunk callback error", logger.ErrorFields(err)...)
-				return agg.Completion(), err
-			}
-		}
-		if errors.Is(readErr, io.EOF) {
-			return finishChatStream(agg.Completion(), false)
-		}
-		if readErr != nil {
-			log.Warn("[OpenAIProxy] Read upstream sse error", logger.ErrorFields(readErr)...)
-			return agg.Completion(), &model.UpstreamConnectionError{Cause: readErr}
+			payload.Reset()
 		}
 	}
 }
@@ -114,11 +137,14 @@ type chatErrorFrame struct {
 	Usage *dto.OpenAICompletionUsage `json:"usage"`
 }
 
-// readChatErrorUsage 只合并当前错误事件的多行 data，避免读入下一事件或透出错误正文。
-func readChatErrorUsage(reader *bufio.Reader) *dto.OpenAICompletionUsage {
-	scanner := bufio.NewScanner(io.LimitReader(reader, constant.MaxUpstreamErrorBodyBytes))
+// readChatErrorUsage 将错误标记前后的 data 合并，读取上限覆盖整个错误正文。
+func readChatErrorUsage(reader *bufio.Reader, payload *strings.Builder) *dto.OpenAICompletionUsage {
+	remaining := constant.MaxUpstreamErrorBodyBytes - int64(payload.Len())
+	if remaining < 0 {
+		return nil
+	}
+	scanner := bufio.NewScanner(io.LimitReader(reader, remaining))
 	scanner.Buffer(nil, int(constant.MaxUpstreamErrorBodyBytes))
-	var payload strings.Builder
 	for scanner.Scan() {
 		line := scanner.Text()
 		if line == "" {

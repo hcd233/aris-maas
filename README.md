@@ -246,7 +246,7 @@ Closing the tab leaves tasks running. Reopen it while the device is online to ca
 
 Run `aris agent logs --level warn -n 20` to see recent warnings and errors. `aris agent logs --json` returns an array. `aris agent logs --follow --json` streams one JSON object per line (JSONL).
 
-After `aris update`, a running Agent switches to the new binary once active tasks finish. `aris agent restart` reloads the installed version without downloading it, or starts a stopped Agent. Check progress with `aris agent status`. `aris agent stop` cancels a pending restart.
+After `aris update`, a running Agent switches to the new binary once active tasks finish. `aris agent restart` reloads the installed version without downloading it, or starts a stopped Agent. While waiting to restart, the Agent interrupts any task that produces no new events for five consecutive minutes. This limit applies only during a pending restart. Check progress with `aris agent status`. `aris agent stop` cancels a pending restart.
 
 **Upgrading from an empty `~/.aris/agent/autostart` file requires fresh authorization.** Pause new tasks and let active tasks finish. Run `aris agent stop`, `aris update`, then `aris agent start`. If the updated Agent has already stopped, run `aris agent start` once. Changing the server address, API key, or active configuration file also requires a fresh start.
 

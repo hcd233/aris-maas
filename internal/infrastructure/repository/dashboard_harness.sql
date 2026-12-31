@@ -20,18 +20,21 @@ segments AS (
                 WITH ORDINALITY AS e(value, pos)
         ),
         shapes AS MATERIALIZED (
-            SELECT m.id AS mid, j.role, NULLIF(j.tool_call_id, '') AS result_id,
+            SELECT m.id AS mid, j.role, j.tool_result_context, NULLIF(j.tool_call_id, '') AS result_id,
                    CASE WHEN j.role = 'assistant' AND json_typeof(j.tool_calls) = 'array'
                         THEN ARRAY(SELECT NULLIF(c.id, '') FROM json_to_recordset(j.tool_calls) AS c(id text)
                                    ORDER BY NULLIF(c.id, ''))
                    END AS calls
             FROM (SELECT DISTINCT mid FROM positions) p
             JOIN messages m ON m.id = p.mid AND m.deleted_at = 0
-            CROSS JOIN LATERAL json_to_record(m.message::json) AS j(role text, tool_call_id text, tool_calls json)
+            CROSS JOIN LATERAL json_to_record(m.message::json) AS j(
+                role text, tool_call_id text, tool_calls json, tool_result_context boolean
+            )
         ),
         -- 少一条消息就不能可靠地划分输入段或配对，不能把两个非相邻的动作拼起来。
         ordered AS (
-            SELECT p.*, x.result_id, x.calls, x.role = 'user' AND x.result_id IS NULL AS question,
+            SELECT p.*, x.result_id, x.calls,
+                   x.role = 'user' AND x.result_id IS NULL AND x.tool_result_context IS NOT TRUE AS question,
                    x.role = 'assistant' AS assistant,
                    x.role = 'tool' OR (x.role = 'user' AND x.result_id IS NOT NULL) AS receipt,
                    bool_and(x.role IS NOT NULL) OVER (PARTITION BY p.id) AS complete

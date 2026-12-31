@@ -137,11 +137,17 @@ func (r *Runner) poll(ctx context.Context) error {
 	}
 }
 
-// 让唯一的轮询循环决定何时退出：已经发出的领取请求仍须接收结果并完成租约。
-func (r *Runner) beginDrain() {
+// BeginDrain 停止领取新任务，已发出的领取请求仍须接收结果并完成租约。
+func (r *Runner) BeginDrain() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.draining {
+		return
+	}
 	r.draining = true
+	for _, l := range r.active {
+		l.progress()
+	}
 	select {
 	case r.wake <- struct{}{}:
 	default:
@@ -178,6 +184,7 @@ func (r *Runner) request() (wire.PollInput, bool, bool) {
 
 func (r *Runner) retryPoll(ctx context.Context, in wire.PollInput) (time.Time, wire.PollResult, error) {
 	delay := time.Second
+	var receiptUntil time.Time
 	for {
 		if err := r.checkConfig(ctx); err != nil {
 			return time.Time{}, wire.PollResult{}, err
@@ -185,8 +192,16 @@ func (r *Runner) retryPoll(ctx context.Context, in wire.PollInput) (time.Time, w
 		// 排空时只恢复原派单。即使回执已过期，也不能用之前的容量重新领取。
 		r.mu.Lock()
 		in.ReceiptOnly = r.draining && in.Capacity > noCapacity
+		drained := r.draining && len(r.active) == emptyList
 		r.mu.Unlock()
 		sent := time.Now()
+		// 断网也要能结束排空。最后一次可能派单的请求结束后，给原回执完整的保留期。
+		if in.ReceiptOnly && receiptUntil.IsZero() {
+			receiptUntil = sent.Add(pollRetention)
+		}
+		if drained && (!in.ReceiptOnly || !sent.Before(receiptUntil)) {
+			return time.Time{}, wire.PollResult{}, errRestart
+		}
 		out, err := r.input.Poll(ctx, in)
 		if !api.IsAgentRetryable(err) {
 			return sent, out, err
@@ -373,7 +388,8 @@ func (r *Runner) runNative(ctx context.Context, target native.Target, in wire.Ta
 	}
 	// 文件检查可能跨越本地截止时刻，计时器回调还没有机会调度。
 	r.mu.Lock()
-	if l := r.active[in.TaskID]; time.Until(l.deadline) <= expiredLease {
+	l := r.active[in.TaskID]
+	if time.Until(l.expiresAt()) <= expiredLease {
 		l.expire()
 	}
 	r.mu.Unlock()
@@ -384,11 +400,22 @@ func (r *Runner) runNative(ctx context.Context, target native.Target, in wire.Ta
 		out.allowRoute = true
 		target.RecordRoutedModel = func(name string) { out.routedModel = native.SafeModelName(name) }
 	}
+	emit := func(event wire.Event) error {
+		if err := out.Emit(event); err != nil {
+			return err
+		}
+		r.mu.Lock()
+		if r.draining {
+			l.progress()
+		}
+		r.mu.Unlock()
+		return nil
+	}
 	err := target.Adapter.Run(
 		ctx,
 		target,
 		in,
-		out.Emit,
+		emit,
 	)
 	if err == nil && !out.terminal {
 		return native.ErrNative
