@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/samber/lo"
 
 	auditquery "github.com/hcd233/aris-mass/internal/application/audit/query"
 	"github.com/hcd233/aris-mass/internal/common/constant"
@@ -104,8 +103,8 @@ func addPricedFallback(t *testing.T, f *fixture, url string) {
 		PricingRules: []dbmodel.ModelPricingRule{
 			{
 				InputPriceMicro: 10_000_000, CacheReadPriceMicro: 1_000_000,
-				CacheCreation30mPriceMicro: lo.ToPtr(int64(12_500_000)),
-				CacheCreation12hPriceMicro: lo.ToPtr(int64(25_000_000)),
+				CacheCreation30mPriceMicro: new(int64(12_500_000)),
+				CacheCreation12hPriceMicro: new(int64(25_000_000)),
 			},
 		},
 	}

@@ -176,7 +176,7 @@ func TestResponseProtocolConverter_FromResponseRequest_SkipsEmptyAssistant(t *te
 	conv := &converter.ResponseProtocolConverter{}
 
 	req := &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("deepseek-v4-flash"),
+		Model: new("deepseek-v4-flash"),
 		Input: &dto.ResponseInput{
 			Items: []*dto.ResponseInputItem{
 				{
@@ -219,7 +219,7 @@ func TestResponseProtocolConverter_FromResponseRequest_ReasoningSkipped(t *testi
 	conv := &converter.ResponseProtocolConverter{}
 
 	req := &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("deepseek-v4-flash"),
+		Model: new("deepseek-v4-flash"),
 		Input: &dto.ResponseInput{
 			Items: []*dto.ResponseInputItem{
 				{
@@ -260,7 +260,7 @@ func TestResponseProtocolConverter_FromResponseRequest_MergesConsecutiveAssistan
 	conv := &converter.ResponseProtocolConverter{}
 
 	req := &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("deepseek-v4-flash"),
+		Model: new("deepseek-v4-flash"),
 		Input: &dto.ResponseInput{
 			Items: []*dto.ResponseInputItem{
 				{
@@ -272,9 +272,9 @@ func TestResponseProtocolConverter_FromResponseRequest_MergesConsecutiveAssistan
 				},
 				{
 					Type:      lo.ToPtr(enum.ResponseInputItemTypeFunctionCall),
-					CallID:    lo.ToPtr("call_123"),
-					Name:      lo.ToPtr("exec_command"),
-					Arguments: lo.ToPtr(`{"command":"ls"}`),
+					CallID:    new("call_123"),
+					Name:      new("exec_command"),
+					Arguments: new(`{"command":"ls"}`),
 				},
 				{
 					Type: lo.ToPtr(enum.ResponseInputItemTypeMessage),
@@ -285,7 +285,7 @@ func TestResponseProtocolConverter_FromResponseRequest_MergesConsecutiveAssistan
 				},
 				{
 					Type:   lo.ToPtr(enum.ResponseInputItemTypeFunctionCallOutput),
-					CallID: lo.ToPtr("call_123"),
+					CallID: new("call_123"),
 					Output: &dto.ResponseInputItemOutput{
 						Text: "file1 file2",
 					},

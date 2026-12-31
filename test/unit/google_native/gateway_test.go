@@ -116,11 +116,28 @@ func TestGoogleGatewayNativeRoundTrip(t *testing.T) {
 		method, path, body, key string
 		status                  int
 		want                    string
-	}{{"GET", "/models", "", "", 401, "UNAUTHENTICATED"}, {"GET", "/models", "", "gateway-test", 200, "models/my-gemini"}, {"GET", "/models?pageSize=1001", "", "gateway-test", 200, "my-gemini"}, {"GET", "/models?pageToken=!!", "", "gateway-test", 400, "INVALID_ARGUMENT"}, {"POST", "/models/my-gemini:countTokens", `{"generateContentRequest":{"model":"models/my-gemini"}}`, "gateway-test", 200, "17"}, {"POST", "/interactions", `{"model":"my-gemini","input":"hi"}`, "gateway-test", 200, "native-id"}, {"POST", "/interactions", `{"model":"my-gemini","input":"hi","stream":true}`, "gateway-test", 200, "interaction.completed"}, {"POST", "/interactions", `{"model":"my-gemini","input":"truncate"}`, "gateway-test", 502, "UNAVAILABLE"}, {"POST", "/interactions", `{"model":"not-google"}`, "gateway-test", 404, "NOT_FOUND"}, {"POST", "/models/my-gemini:generateContent", "{}", "gateway-test", 404, "NOT_FOUND"}} {
+	}{
+		{"GET", "/models", "", "", 401, "UNAUTHENTICATED"},
+		{"GET", "/models", "", "gateway-test", 200, "models/my-gemini"},
+		{"GET", "/models?pageSize=1001", "", "gateway-test", 200, "my-gemini"},
+		{"GET", "/models?pageToken=!!", "", "gateway-test", 400, "INVALID_ARGUMENT"},
+		{"POST", "/models/my-gemini:countTokens", `{"generateContentRequest":{"model":"models/my-gemini"}}`, "gateway-test", 200, "17"},
+		{"POST", "/interactions", `{"model":"my-gemini","input":"hi"}`, "gateway-test", 200, "native-id"},
+		// 代理必须覆盖 Huma 新增的 RawBody 默认 1 MiB 限制。
+		{
+			method: http.MethodPost, path: "/interactions", key: "gateway-test",
+			body:   `{"model":"my-gemini","input":"` + strings.Repeat("a", 1<<20) + `"}`,
+			status: http.StatusOK, want: "native-id",
+		},
+		{"POST", "/interactions", `{"model":"my-gemini","input":"hi","stream":true}`, "gateway-test", 200, "interaction.completed"},
+		{"POST", "/interactions", `{"model":"my-gemini","input":"truncate"}`, "gateway-test", 502, "UNAVAILABLE"},
+		{"POST", "/interactions", `{"model":"not-google"}`, "gateway-test", 404, "NOT_FOUND"},
+		{"POST", "/models/my-gemini:generateContent", "{}", "gateway-test", 404, "NOT_FOUND"},
+	} {
 		req := httptest.NewRequestWithContext(t.Context(), tc.method, "http://localhost/api/google/v1beta"+tc.path, strings.NewReader(tc.body))
 		req.Header.Set(constant.HTTPHeaderGoogleAPIKey, tc.key)
 		req.Header.Set("Content-Type", "application/json")
-		rsp, err := app.Test(req)
+		rsp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -34,7 +34,7 @@ Explore the interactive examples on the [product page](https://api.lvlvko.top/we
 
 ### Self-host locally
 
-Run PostgreSQL and Redis with Docker Compose and serve the embedded console from Go. You need Docker Compose v2 with `--wait`, Go 1.25.1+, Node.js 22+ and Make.
+Run PostgreSQL and Redis with Docker Compose and serve the embedded console from Go. You need Docker Compose v2 with `--wait`, Go 1.26.12+, Node.js 22+ and Make.
 
 <details>
 <summary><strong>Local setup</strong> · Configure the services, start Aris and sign in</summary>
@@ -360,7 +360,7 @@ flowchart TB
 
 | Layer | Technology |
 | --- | --- |
-| Backend | Go 1.25.1 · Fiber v3 · Huma v2 · Cobra · Viper · Uber Fx |
+| Backend | Go 1.26.12 · Fiber v3 · Huma v2 · Cobra · Viper · Uber Fx |
 | Data | PostgreSQL + GORM (sessions, project memory and preferences) · Redis (cache, limits, Cron locks, device catalogs and task replay) · SQLite (tests) · Pond worker pools |
 | Client | `aris` CLI · embedded `SKILL.md` files · local daemon · Codex app-server / Pi RPC · NDJSON events |
 | Observability | Zap + Lumberjack · Tencent Cloud CLS · Prometheus · fgprof · `X-Trace-Id` request tracing |

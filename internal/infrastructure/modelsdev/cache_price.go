@@ -8,7 +8,6 @@ import (
 	"github.com/bytedance/sonic/ast"
 	"github.com/hcd233/aris-mass/internal/application/model/port"
 	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/samber/lo"
 	"github.com/samber/mo"
 )
 
@@ -60,9 +59,9 @@ func (c cachePrice) apply(t *port.PricingTier) {
 	case cachePair1h:
 		t.CacheCreation1h = w.long
 	case cache30m, cachePair12h:
-		t.CacheCreation30m = lo.ToPtr(w.short)
+		t.CacheCreation30m = new(w.short)
 		if w.shape == cachePair12h {
-			t.CacheCreation12h = lo.ToPtr(w.long)
+			t.CacheCreation12h = new(w.long)
 		}
 	}
 }

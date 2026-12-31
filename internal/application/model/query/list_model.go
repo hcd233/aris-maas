@@ -41,7 +41,7 @@ func (h *listModelHandler) Handle(ctx context.Context, q port.ListModelQuery) ([
 			// 用户不存在 → 空结果而非错误；绝不可让 scope 保持 nil 退化为全量可见
 			return []*port.ListModelView{}, &model.PageInfo{Page: q.Page, PageSize: q.PageSize}, nil
 		}
-		scope = lo.ToPtr(u.AggregateID())
+		scope = new(u.AggregateID())
 	}
 
 	filter := llmproxy.ModelListFilter{Status: q.Status, EndpointID: q.EndpointID, Capability: q.Capability, MissingOnly: q.MissingOnly, IncludePublic: q.IncludePublic}

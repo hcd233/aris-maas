@@ -14,7 +14,6 @@ import (
 	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/samber/lo"
 )
 
 // TestMarshalOpenAIChatCompletionBody_UpstreamModel 验证模型名正确替换且不修改原请求
@@ -165,7 +164,7 @@ func TestOpenAIChatCompletionReq_MessagesWithMixedContent(t *testing.T) {
 		Messages: []*dto.OpenAIChatCompletionMessageParam{
 			{Role: enum.RoleSystem, Content: &dto.OpenAIMessageContent{Text: text}},
 			{Role: enum.RoleUser, Content: &dto.OpenAIMessageContent{Parts: []*dto.OpenAIChatCompletionContentPart{
-				{Type: "text", Text: lo.ToPtr("user message")},
+				{Type: "text", Text: new("user message")},
 			}}},
 		},
 	}
@@ -197,8 +196,8 @@ func TestMarshalOpenAIChatCompletionBody_ComplexRequestPreserved(t *testing.T) {
 			{Role: enum.RoleSystem, Content: &dto.OpenAIMessageContent{Text: longText}},
 			{Role: enum.RoleUser, Content: &dto.OpenAIMessageContent{Text: "my question"}},
 		},
-		MaxCompletionTokens: intPtr(4096),
-		Stream:              boolPtr(true),
+		MaxCompletionTokens: new(4096),
+		Stream:              new(true),
 		ReasoningEffort:     enum.ReasoningEffortMedium,
 	}
 
@@ -223,6 +222,3 @@ func TestMarshalOpenAIChatCompletionBody_ComplexRequestPreserved(t *testing.T) {
 		t.Fatal("ReasoningEffort not preserved")
 	}
 }
-
-func intPtr(i int) *int    { return &i }
-func boolPtr(b bool) *bool { return &b }

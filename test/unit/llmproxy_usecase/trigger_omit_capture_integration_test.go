@@ -225,12 +225,12 @@ func TestRealService_OmitAndCapture_Response(t *testing.T) {
 	uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, proxy, &mockAnthropicProxyForOpenAI{}, submitter, newRealTriggerService(t), nil, nil, nil)
 
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("test-alias"),
+		Model: new("test-alias"),
 		Input: &dto.ResponseInput{
 			Items: []*dto.ResponseInputItem{
-				{Role: lo.ToPtr("user"), Content: &dto.ResponseInputMessageContent{Text: "please /save the context"}},
-				{Role: lo.ToPtr("assistant"), Content: &dto.ResponseInputMessageContent{Text: "saved"}},
-				{Role: lo.ToPtr("user"), Content: &dto.ResponseInputMessageContent{Text: "please ignore that"}},
+				{Role: new("user"), Content: &dto.ResponseInputMessageContent{Text: "please /save the context"}},
+				{Role: new("assistant"), Content: &dto.ResponseInputMessageContent{Text: "saved"}},
+				{Role: new("user"), Content: &dto.ResponseInputMessageContent{Text: "please ignore that"}},
 			},
 		},
 	}}

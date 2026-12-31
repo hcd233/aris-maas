@@ -235,7 +235,7 @@ func transformCodexOAuthBody(body []byte, ep vo.UpstreamEndpoint) (out []byte, c
 	}
 	if lo.FromPtr(req.PromptCacheKey) == "" {
 		if seed := firstUserTextResponse(req.Input); seed != "" {
-			req.PromptCacheKey = lo.ToPtr(uuid.NewSHA1(uuid.NameSpaceOID, []byte(ep.OAuthAccountID+constant.AffinityKeySeparator+seed)).String())
+			req.PromptCacheKey = new(uuid.NewSHA1(uuid.NameSpaceOID, []byte(ep.OAuthAccountID+constant.AffinityKeySeparator+seed)).String())
 		}
 	}
 	out, err = commonutil.MarshalSortedJSON(&req)

@@ -6,8 +6,6 @@ import (
 	"io"
 	"testing"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
 	"github.com/hcd233/aris-mass/internal/common/enum"
@@ -26,7 +24,7 @@ func TestChatStreamReportsReadFailureAfterWritingErrorFrame(t *testing.T) {
 	resolver := &mockResolver{resolveEndpoint: buildTestEndpoint(), resolveModel: buildTestModel()}
 	uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, &interruptedChatProxy{}, &mockAnthropicProxyForOpenAI{}, &recordingTaskSubmitter{}, nil, nil, nil, nil)
 	req := &dto.OpenAIChatCompletionRequest{Body: &dto.OpenAIChatCompletionReq{
-		Model: "test-alias", Stream: lo.ToPtr(true),
+		Model: "test-alias", Stream: new(true),
 		Messages: []*dto.OpenAIChatCompletionMessageParam{{Role: enum.RoleUser, Content: &dto.OpenAIMessageContent{Text: "test"}}},
 	}}
 	result, err := uc.CreateChatCompletion(t.Context(), req)

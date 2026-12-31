@@ -351,7 +351,7 @@ func toPiThinkingLevelMap(efforts []string) map[string]*string {
 	}
 	levels := make(map[string]*string, len(enum.ReasoningEfforts))
 	for _, e := range enum.ReasoningEfforts {
-		value := lo.ToPtr(e)
+		value := new(e)
 		if !slices.Contains(efforts, e) {
 			value = nil
 		}

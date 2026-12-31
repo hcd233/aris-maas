@@ -180,7 +180,7 @@ func processAnthropicSSEEvent(event dto.AnthropicSSEEvent, msg *dto.AnthropicMes
 			bs.inputParts = append(bs.inputParts, payload.Delta.PartialJSON)
 		case enum.AnthropicDeltaTypeSignatureDelta:
 			if bs.block != nil {
-				bs.block.Signature = lo.ToPtr(lo.FromPtr(bs.block.Signature) + payload.Delta.Text)
+				bs.block.Signature = new(lo.FromPtr(bs.block.Signature) + payload.Delta.Text)
 			}
 		}
 

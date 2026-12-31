@@ -6,7 +6,6 @@ import (
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/samber/lo"
 )
 
 // TestResponseProtocolConverter_ToResponseResponse_FunctionCall 验证非流式路径
@@ -28,7 +27,7 @@ func TestResponseProtocolConverter_ToResponseResponse_FunctionCall(t *testing.T)
 			Message: &dto.OpenAIChatCompletionMessageParam{
 				Role: enum.RoleAssistant,
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					ID:   lo.ToPtr(callID),
+					ID:   new(callID),
 					Type: enum.ToolTypeFunction,
 					Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{
 						Name:      "get_weather",
@@ -89,7 +88,7 @@ func TestResponseProtocolConverter_ToResponseResponse_CustomToolCall(t *testing.
 			Message: &dto.OpenAIChatCompletionMessageParam{
 				Role: enum.RoleAssistant,
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					ID:   lo.ToPtr(callID),
+					ID:   new(callID),
 					Type: enum.ToolTypeCustom,
 					Custom: &dto.OpenAIChatCompletionMessageCustomToolCall{
 						Name:  "my_custom_tool",
@@ -147,7 +146,7 @@ func TestResponseProtocolConverter_ToResponseResponse_TextAndToolCall(t *testing
 				Role:    enum.RoleAssistant,
 				Content: &dto.OpenAIMessageContent{Text: "Let me check the weather."},
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					ID:   lo.ToPtr("call_1"),
+					ID:   new("call_1"),
 					Type: enum.ToolTypeFunction,
 					Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{
 						Name:      "get_weather",

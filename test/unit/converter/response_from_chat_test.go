@@ -37,7 +37,7 @@ func TestToResponseRequest_OmitsEmptyToolCallNamespace(t *testing.T) {
 		{
 			name: "function",
 			call: &dto.OpenAIChatCompletionMessageToolCall{
-				ID: lo.ToPtr("call_1"), Type: enum.ToolTypeFunction,
+				ID: new("call_1"), Type: enum.ToolTypeFunction,
 				Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Name: "lookup", Arguments: `{}`},
 			},
 			wantType: enum.ResponseInputItemTypeFunctionCall,
@@ -48,7 +48,7 @@ func TestToResponseRequest_OmitsEmptyToolCallNamespace(t *testing.T) {
 				Type: enum.ToolTypeCustom, Custom: &dto.OpenAICustomToolDefinition{Name: "patch"},
 			},
 			call: &dto.OpenAIChatCompletionMessageToolCall{
-				ID: lo.ToPtr("call_2"), Type: enum.ToolTypeFunction,
+				ID: new("call_2"), Type: enum.ToolTypeFunction,
 				Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Name: "patch", Arguments: `{"content":"patch"}`},
 			},
 			wantType: enum.ResponseInputItemTypeCustomToolCall,
@@ -56,7 +56,7 @@ func TestToResponseRequest_OmitsEmptyToolCallNamespace(t *testing.T) {
 		{
 			name: "direct custom",
 			call: &dto.OpenAIChatCompletionMessageToolCall{
-				ID: lo.ToPtr("call_3"), Type: enum.ToolTypeCustom,
+				ID: new("call_3"), Type: enum.ToolTypeCustom,
 				Custom: &dto.OpenAIChatCompletionMessageCustomToolCall{Name: "patch", Input: "patch"},
 			},
 			wantType: enum.ResponseInputItemTypeCustomToolCall,
@@ -113,23 +113,23 @@ func TestToResponseRequest_ToolConversationHistory(t *testing.T) {
 			{
 				Role: enum.RoleUser,
 				Content: &dto.OpenAIMessageContent{Parts: []*dto.OpenAIChatCompletionContentPart{
-					{Type: enum.ContentPartTypeText, Text: lo.ToPtr("看这图")},
+					{Type: enum.ContentPartTypeText, Text: new("看这图")},
 					{Type: enum.ContentPartTypeImageURL, ImageURL: &dto.OpenAIChatCompletionImageURL{URL: "https://img", Detail: "high"}},
 				}},
 			},
 			{
 				Role:             enum.RoleAssistant,
 				Content:          &dto.OpenAIMessageContent{Text: "我先查一下"},
-				ReasoningContent: lo.ToPtr("internal thinking"),
+				ReasoningContent: new("internal thinking"),
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					ID:       lo.ToPtr("call_1"),
+					ID:       new("call_1"),
 					Type:     enum.ToolTypeFunction,
 					Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Name: "get_weather", Arguments: `{"city":"SZ"}`},
 				}},
 			},
 			{
 				Role:       enum.RoleTool,
-				ToolCallID: lo.ToPtr("call_1"),
+				ToolCallID: new("call_1"),
 				Content:    &dto.OpenAIMessageContent{Text: "sunny"},
 			},
 		},
@@ -197,22 +197,22 @@ func TestToResponseRequest_ScalarAndToolMapping(t *testing.T) {
 	req := &dto.OpenAIChatCompletionReq{
 		Model:               "alias",
 		Messages:            []*dto.OpenAIChatCompletionMessageParam{chatTextMessage(enum.RoleUser, "hi")},
-		MaxCompletionTokens: lo.ToPtr(1024),
+		MaxCompletionTokens: new(1024),
 		ReasoningEffort:     "high",
 		Verbosity:           "low",
 		Metadata:            map[string]string{"k": "v"},
-		ParallelToolCalls:   lo.ToPtr(false),
-		PromptCacheKey:      lo.ToPtr("pck"),
+		ParallelToolCalls:   new(false),
+		PromptCacheKey:      new("pck"),
 		ResponseFormat: &dto.OpenAIResponseFormat{
 			Type: "json_schema",
 			JSONSchema: &dto.OpenAIJSONSchemaFormat{
 				Name:   "answer",
-				Strict: lo.ToPtr(true),
+				Strict: new(true),
 				Schema: &schema.JSONSchemaProperty{},
 			},
 		},
 		Tools: []dto.OpenAIChatCompletionTool{
-			{Type: enum.ToolTypeFunction, Function: &dto.OpenAIFunctionDefinition{Name: "f", Description: lo.ToPtr("d"), Strict: lo.ToPtr(true)}},
+			{Type: enum.ToolTypeFunction, Function: &dto.OpenAIFunctionDefinition{Name: "f", Description: new("d"), Strict: new(true)}},
 			{Type: enum.ToolTypeCustom, Custom: &dto.OpenAICustomToolDefinition{Name: "c"}},
 		},
 		ToolChoice: &dto.OpenAIChatCompletionToolChoiceParam{
@@ -251,7 +251,7 @@ func TestToResponseRequest_MaxTokensFallbackAndEmptyInstructions(t *testing.T) {
 	t.Parallel()
 	req := &dto.OpenAIChatCompletionReq{
 		Model:     "alias",
-		MaxTokens: lo.ToPtr(256),
+		MaxTokens: new(256),
 		Messages:  []*dto.OpenAIChatCompletionMessageParam{chatTextMessage(enum.RoleUser, "hi")},
 	}
 	got, err := (&converter.ResponseProtocolConverter{}).ToResponseRequest(req)
@@ -274,8 +274,8 @@ func TestToResponseRequest_Store(t *testing.T) {
 		expected bool
 	}{
 		{name: "omitted", expected: false},
-		{name: "explicit false", store: lo.ToPtr(false), expected: false},
-		{name: "explicit true", store: lo.ToPtr(true), expected: true},
+		{name: "explicit false", store: new(false), expected: false},
+		{name: "explicit true", store: new(true), expected: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -305,7 +305,7 @@ func TestToResponseRequest_RejectsMultipleChoices(t *testing.T) {
 	t.Parallel()
 	req := &dto.OpenAIChatCompletionReq{
 		Model:    "alias",
-		N:        lo.ToPtr(2),
+		N:        new(2),
 		Messages: []*dto.OpenAIChatCompletionMessageParam{chatTextMessage(enum.RoleUser, "hi")},
 	}
 	if _, err := (&converter.ResponseProtocolConverter{}).ToResponseRequest(req); err == nil {
@@ -326,14 +326,14 @@ func TestToResponseRequest_CustomToolHistoryUnwrapped(t *testing.T) {
 			{
 				Role: enum.RoleAssistant,
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					ID:       lo.ToPtr("call_9"),
+					ID:       new("call_9"),
 					Type:     enum.ToolTypeFunction,
 					Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Name: "apply_patch", Arguments: `{"content":"patch-body"}`},
 				}},
 			},
 			{
 				Role:       enum.RoleTool,
-				ToolCallID: lo.ToPtr("call_9"),
+				ToolCallID: new("call_9"),
 				Content:    &dto.OpenAIMessageContent{Text: "applied"},
 			},
 		},
@@ -375,12 +375,12 @@ func TestToResponseRequest_CustomToolHistoryWithoutDefinitions(t *testing.T) {
 				Role: enum.RoleAssistant,
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{
 					{
-						ID:     lo.ToPtr("call_custom"),
+						ID:     new("call_custom"),
 						Type:   enum.ToolTypeCustom,
 						Custom: &dto.OpenAIChatCompletionMessageCustomToolCall{Name: "format_note", Input: input},
 					},
 					{
-						ID:       lo.ToPtr("call_function"),
+						ID:       new("call_function"),
 						Type:     enum.ToolTypeFunction,
 						Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Name: "format_note", Arguments: `{}`},
 					},
@@ -388,14 +388,14 @@ func TestToResponseRequest_CustomToolHistoryWithoutDefinitions(t *testing.T) {
 			},
 			{
 				Role:       enum.RoleTool,
-				ToolCallID: lo.ToPtr("call_function"),
+				ToolCallID: new("call_function"),
 				Content:    &dto.OpenAIMessageContent{Text: "function result"},
 			},
 			{
 				Role:       enum.RoleTool,
-				ToolCallID: lo.ToPtr("call_custom"),
+				ToolCallID: new("call_custom"),
 				Content: &dto.OpenAIMessageContent{Parts: []*dto.OpenAIChatCompletionContentPart{
-					{Type: enum.ContentPartTypeText, Text: lo.ToPtr("custom result")},
+					{Type: enum.ContentPartTypeText, Text: new("custom result")},
 				}},
 			},
 		},

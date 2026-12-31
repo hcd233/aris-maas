@@ -34,7 +34,7 @@
 
 ### 自托管
 
-在本机用 Docker Compose 启动 PostgreSQL 和 Redis，用 Go 启动内嵌 Web 控制台的服务。需要 Docker Compose v2（支持 `--wait`）、Go 1.25.1+、Node.js 22+ 和 Make。
+在本机用 Docker Compose 启动 PostgreSQL 和 Redis，用 Go 启动内嵌 Web 控制台的服务。需要 Docker Compose v2（支持 `--wait`）、Go 1.26.12+、Node.js 22+ 和 Make。
 
 <details>
 <summary><strong>展开本地安装步骤</strong> · 准备配置、启动服务和首次登录</summary>
@@ -360,7 +360,7 @@ flowchart TB
 
 | 层 | 技术 |
 | --- | --- |
-| 后端 | Go 1.25.1 · Fiber v3 · Huma v2 · Cobra · Viper · Uber Fx |
+| 后端 | Go 1.26.12 · Fiber v3 · Huma v2 · Cobra · Viper · Uber Fx |
 | 数据 | PostgreSQL + GORM（会话、项目记忆与偏好）· Redis（缓存、限流、Cron 锁、设备清单与任务回放）· SQLite（测试）· Pond 协程池 |
 | 客户端 | `aris` CLI · 内嵌 `SKILL.md` · 本机守护进程 · Codex app-server / Pi RPC · NDJSON 事件流 |
 | 可观测 | Zap + Lumberjack · 腾讯云 CLS · Prometheus · fgprof · `X-Trace-Id` 链路追踪 |

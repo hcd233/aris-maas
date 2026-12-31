@@ -40,7 +40,7 @@ func NormalizeOpenAIStreamToolCalls(chunk *dto.OpenAIChatCompletionChunk, toolCa
 				toolCallIDs[*toolCall.Index] = lo.FromPtr(toolCall.ID)
 				continue
 			}
-			toolCall.ID = lo.ToPtr(toolCallIDs[*toolCall.Index])
+			toolCall.ID = new(toolCallIDs[*toolCall.Index])
 		}
 	}
 }

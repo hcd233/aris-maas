@@ -31,6 +31,7 @@ func TestMemoryWebPrivacy(t *testing.T) {
 	for _, path := range []string{
 		root, root + "/project/list", "/API/Web/V1/Memory/preference",
 		"/api/web/v1/%6demory/list", root + "/../other", root + "-other",
+		"/api/web/v1/other/../memory", "/api/web/v1/agent/../other", "/api/cli/v1/agent/../other",
 	} {
 		t.Run(path, func(t *testing.T) {
 			req := httptest.NewRequestWithContext(

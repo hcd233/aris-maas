@@ -21,7 +21,7 @@ func buildMessageBlock(spec MockSpec) *dto.AnthropicContentBlock {
 // SDK 的累加语义）会得到两倍正文；网关自身聚合因覆盖语义恰好掩盖该缺陷，落库与
 // 既有单测都发现不了。
 func buildEmptyMessageBlock() *dto.AnthropicContentBlock {
-	return &dto.AnthropicContentBlock{Type: enum.AnthropicContentBlockTypeText, Text: lo.ToPtr("")}
+	return &dto.AnthropicContentBlock{Type: enum.AnthropicContentBlockTypeText, Text: new("")}
 }
 
 // MessageStreamLen 流式事件总数：message_start + content_block_start + N×delta +

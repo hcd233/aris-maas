@@ -38,7 +38,7 @@ func (c *ResponseProtocolConverter) FromResponseRequest(req *dto.OpenAICreateRes
 		User:              req.User,
 	}
 	if req.MaxOutputTokens != nil {
-		chatReq.MaxCompletionTokens = lo.ToPtr(int(*req.MaxOutputTokens))
+		chatReq.MaxCompletionTokens = new(int(*req.MaxOutputTokens))
 	}
 	chatReq.PromptCacheRetention = lo.FromPtr(req.PromptCacheRetention)
 	chatReq.ServiceTier = lo.FromPtr(req.ServiceTier)
@@ -56,11 +56,11 @@ func (c *ResponseProtocolConverter) FromResponseRequest(req *dto.OpenAICreateRes
 	if req.StreamOptions != nil {
 		chatReq.StreamOptions = &dto.OpenAIChatCompletionStreamOptions{
 			IncludeObfuscation: req.StreamOptions.IncludeObfuscation,
-			IncludeUsage:       lo.ToPtr(true),
+			IncludeUsage:       new(true),
 		}
 	} else if req.Stream != nil && *req.Stream {
 		chatReq.StreamOptions = &dto.OpenAIChatCompletionStreamOptions{
-			IncludeUsage: lo.ToPtr(true),
+			IncludeUsage: new(true),
 		}
 	}
 	if len(req.Tools) > 0 {
@@ -295,7 +295,7 @@ func responseFunctionCallToChat(item *dto.ResponseInputItem) *dto.OpenAIChatComp
 	return &dto.OpenAIChatCompletionMessageParam{
 		Role: enum.RoleAssistant,
 		ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-			ID:   lo.ToPtr(callID),
+			ID:   new(callID),
 			Type: enum.ToolTypeFunction,
 			Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{
 				Name:      name,
@@ -430,13 +430,13 @@ func convertResponseToolToChat(tool *dto.ResponseTool) (dto.OpenAIChatCompletion
 			Type: enum.ToolTypeFunction,
 			Function: &dto.OpenAIFunctionDefinition{
 				Name:        tool.Custom.Name,
-				Description: lo.ToPtr(desc),
+				Description: new(desc),
 				Parameters: &schema.JSONSchemaProperty{
 					JSONSchemaProperty: vo.JSONSchemaProperty{
-						Type: lo.ToPtr(vo.JSONSchemaTypeValue{Single: enum.JSONSchemaTypeObject}),
+						Type: new(vo.JSONSchemaTypeValue{Single: enum.JSONSchemaTypeObject}),
 						Properties: &map[string]*vo.JSONSchemaProperty{
 							constant.CustomToolParamContent: {
-								Type: lo.ToPtr(vo.JSONSchemaTypeValue{Single: enum.JSONSchemaTypeString}),
+								Type: new(vo.JSONSchemaTypeValue{Single: enum.JSONSchemaTypeString}),
 							},
 						},
 						Required: []string{constant.CustomToolParamContent},
@@ -465,7 +465,7 @@ func convertResponseToolToChat(tool *dto.ResponseTool) (dto.OpenAIChatCompletion
 			Type: enum.ToolTypeFunction,
 			Function: &dto.OpenAIFunctionDefinition{
 				Name:        tool.Mcp.Type,
-				Description: lo.ToPtr(fmt.Sprintf(constant.ChatCompletionConvertToolDescMCPTemplate, tool.Mcp.ServerLabel)),
+				Description: new(fmt.Sprintf(constant.ChatCompletionConvertToolDescMCPTemplate, tool.Mcp.ServerLabel)),
 			},
 		}, true
 	case tool.CodeInterpreter != nil:
@@ -556,21 +556,21 @@ func chatMessageToResponseItems(msg *dto.OpenAIChatCompletionMessageParam, toolT
 				return buildCustomToolCallItem(lo.FromPtr(tc.ID), name, ns, tc.Function.Arguments), true
 			}
 			return &dto.ResponseInputItem{
-				Type:      lo.ToPtr(itemType),
+				Type:      new(itemType),
 				CallID:    tc.ID,
-				Name:      lo.ToPtr(name),
+				Name:      new(name),
 				Namespace: lo.EmptyableToPtr(ns),
-				Arguments: lo.ToPtr(tc.Function.Arguments),
+				Arguments: new(tc.Function.Arguments),
 			}, true
 		case tc.Custom != nil:
 			itemType := resolveToolCallOutputType(tc.Custom.Name, toolTypeMap)
 			name, ns := splitNamespacedName(tc.Custom.Name, namespaceMap)
 			return &dto.ResponseInputItem{
-				Type:      lo.ToPtr(itemType),
+				Type:      new(itemType),
 				CallID:    tc.ID,
-				Name:      lo.ToPtr(name),
+				Name:      new(name),
 				Namespace: lo.EmptyableToPtr(ns),
-				Input:     lo.ToPtr(tc.Custom.Input),
+				Input:     new(tc.Custom.Input),
 			}, true
 		}
 		return nil, false
@@ -602,10 +602,10 @@ func buildCustomToolCallItem(callID, name, namespace, arguments string) *dto.Res
 	input := unwrapCustomToolArguments(arguments)
 	return &dto.ResponseInputItem{
 		Type:      lo.ToPtr(enum.ResponseInputItemTypeCustomToolCall),
-		CallID:    lo.ToPtr(callID),
-		Name:      lo.ToPtr(name),
+		CallID:    new(callID),
+		Name:      new(name),
 		Namespace: lo.EmptyableToPtr(namespace),
-		Input:     lo.ToPtr(input),
+		Input:     new(input),
 	}
 }
 
@@ -782,7 +782,7 @@ func chatContentToResponseContent(content *dto.OpenAIMessageContent, textType st
 		return nil
 	}
 	if len(content.Parts) == 0 {
-		return []*dto.ResponseInputContent{{Type: textType, Text: lo.ToPtr(content.Text)}}
+		return []*dto.ResponseInputContent{{Type: textType, Text: new(content.Text)}}
 	}
 	return lo.FilterMap(content.Parts, func(part *dto.OpenAIChatCompletionContentPart, _ int) (*dto.ResponseInputContent, bool) {
 		if part == nil {
@@ -803,7 +803,7 @@ func chatContentToResponseContent(content *dto.OpenAIMessageContent, textType st
 			if part.ImageURL == nil {
 				return nil, false
 			}
-			c := &dto.ResponseInputContent{Type: enum.ResponseContentTypeInputImage, ImageURL: lo.ToPtr(part.ImageURL.URL)}
+			c := &dto.ResponseInputContent{Type: enum.ResponseContentTypeInputImage, ImageURL: new(part.ImageURL.URL)}
 			if part.ImageURL.Detail != "" {
 				detail := part.ImageURL.Detail
 				c.Detail = &detail

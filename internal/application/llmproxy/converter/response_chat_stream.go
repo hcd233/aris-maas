@@ -154,9 +154,9 @@ func (c *ResponseToChatStreamConverter) handleTextDelta(event string, data []byt
 	chunk := c.newChunk()
 	if event == enum.ResponseStreamEventOutputTextDelta {
 		c.textForPart(ev.ItemID, ev.OutputIndex, ev.ContentIndex).WriteString(ev.Delta)
-		chunk.Choices[0].Delta.Content = lo.ToPtr(ev.Delta)
+		chunk.Choices[0].Delta.Content = new(ev.Delta)
 	} else {
-		chunk.Choices[0].Delta.ReasoningContent = lo.ToPtr(c.reasoningDelta(ev))
+		chunk.Choices[0].Delta.ReasoningContent = new(c.reasoningDelta(ev))
 	}
 	c.markRole(chunk)
 	return []*dto.OpenAIChatCompletionChunk{chunk}, nil
@@ -194,7 +194,7 @@ func (c *ResponseToChatStreamConverter) handleToolArgumentDelta(data []byte, isC
 		return nil, nil
 	}
 	idx := c.resolveToolIndex(ev.ItemID)
-	tc := &dto.OpenAIChatCompletionMessageToolCall{Index: lo.ToPtr(idx)}
+	tc := &dto.OpenAIChatCompletionMessageToolCall{Index: new(idx)}
 	if isCustom {
 		tc.Custom = &dto.OpenAIChatCompletionMessageCustomToolCall{Input: ev.Delta}
 	} else {
@@ -226,7 +226,7 @@ func (c *ResponseToChatStreamConverter) handleOutputItemAdded(data []byte) ([]*d
 	if callID == "" {
 		callID = lo.FromPtr(ev.Item.ID)
 	}
-	tc := &dto.OpenAIChatCompletionMessageToolCall{Index: lo.ToPtr(idx), ID: lo.ToPtr(callID)}
+	tc := &dto.OpenAIChatCompletionMessageToolCall{Index: new(idx), ID: new(callID)}
 	if itemType == enum.ResponseInputItemTypeCustomToolCall {
 		tc.Type = enum.ToolTypeCustom
 		tc.Custom = &dto.OpenAIChatCompletionMessageCustomToolCall{Name: lo.FromPtr(ev.Item.Name)}
@@ -346,7 +346,7 @@ func (c *ResponseToChatStreamConverter) handleTerminalEvent(event string, data [
 	}
 	chunk := c.newChunk()
 	finishReason := c.finishReason(event, rsp)
-	chunk.Choices[0].FinishReason = lo.ToPtr(finishReason)
+	chunk.Choices[0].FinishReason = new(finishReason)
 	chunks = append(chunks, chunk)
 	usage := responseUsageToChat(rsp.Usage)
 	if usage == nil {
@@ -390,10 +390,10 @@ func responseUsageToChat(usage *dto.ResponseUsage) *dto.OpenAICompletionUsage {
 		out.TotalTokens = usage.InputTokens + usage.OutputTokens
 	}
 	if usage.InputTokensDetails != nil {
-		out.PromptTokensDetails = &dto.OpenAIPromptTokensDetails{CachedTokens: lo.ToPtr(usage.InputTokensDetails.CachedTokens)}
+		out.PromptTokensDetails = &dto.OpenAIPromptTokensDetails{CachedTokens: new(usage.InputTokensDetails.CachedTokens)}
 	}
 	if usage.OutputTokensDetails != nil {
-		out.CompletionTokensDetails = &dto.OpenAICompletionTokensDetails{ReasoningTokens: lo.ToPtr(usage.OutputTokensDetails.ReasoningTokens)}
+		out.CompletionTokensDetails = &dto.OpenAICompletionTokensDetails{ReasoningTokens: new(usage.OutputTokensDetails.ReasoningTokens)}
 	}
 	return out
 }

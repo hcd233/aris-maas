@@ -2,7 +2,7 @@
 
 > **使用场景**：需要理解项目架构、启动链路、请求链路、依赖注入、LLM 代理分层、优雅关闭时加载。
 
-- Go `1.25.1` 后端，提供 LLM 代理网关、用户、API Key、会话管理。
+- Go `1.26.12` 后端，提供 LLM 代理网关、用户、API Key、会话管理。
 - 服务端入口：`cmd/server/main.go` → `execute()` → `cmd/server/server.go` 的 `server start`；客户端入口位于 `cmd/client/`。
 - 启动链路：database、Redis、共享 HTTP Client、Pond 协程池 → `inflight.InitTracker()` → cron（由 `internal/bootstrap/modules/cron.go` 装配）→ Fiber 中间件链（Trace → Compress → Log → Recover → Metrics → Inflight → Guard → CORS → Locale；开发环境附加 Fgprof）→ 可选 `/docs` → API 路由。
 - 后端排障日志按 `traceID` 关联入口、上游、流消费和落库。字段与脱敏约定见[后端日志规范](../superpowers/specs/2026-11-21-backend-logging-design.md)。

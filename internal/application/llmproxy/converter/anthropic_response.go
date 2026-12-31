@@ -325,7 +325,7 @@ func convertResponseReasoningToAnthropic(item *dto.ResponseInputItem) *dto.Anthr
 		Content: &dto.AnthropicMessageContent{
 			Blocks: []*dto.AnthropicContentBlock{{
 				Type:     enum.AnthropicContentBlockTypeThinking,
-				Thinking: lo.ToPtr(thinking),
+				Thinking: new(thinking),
 			}},
 		},
 	}

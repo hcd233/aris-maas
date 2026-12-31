@@ -21,10 +21,10 @@ func buildNamespaceTools() []*dto.ResponseTool {
 			Name: "exec_command",
 			Parameters: &schema.JSONSchemaProperty{
 				JSONSchemaProperty: vo.JSONSchemaProperty{
-					Type: lo.ToPtr(vo.JSONSchemaTypeValue{Single: enum.JSONSchemaTypeObject}),
+					Type: new(vo.JSONSchemaTypeValue{Single: enum.JSONSchemaTypeObject}),
 				},
 			},
-			Strict: lo.ToPtr(true),
+			Strict: new(true),
 		},
 	}, {
 		Type: enum.ResponseToolTypeNamespace,
@@ -35,17 +35,17 @@ func buildNamespaceTools() []*dto.ResponseTool {
 			Tools: []*dto.ResponseNamespaceTool{{
 				Name:        "search_openai_docs",
 				Type:        enum.ResponseToolTypeFunction,
-				Description: lo.ToPtr("Search OpenAI docs"),
+				Description: new("Search OpenAI docs"),
 				Parameters: &schema.JSONSchemaProperty{
 					JSONSchemaProperty: vo.JSONSchemaProperty{
-						Type: lo.ToPtr(vo.JSONSchemaTypeValue{Single: enum.JSONSchemaTypeObject}),
+						Type: new(vo.JSONSchemaTypeValue{Single: enum.JSONSchemaTypeObject}),
 					},
 				},
-				Strict: lo.ToPtr(true),
+				Strict: new(true),
 			}, {
 				Name:        "fetch_openai_doc",
 				Type:        enum.ResponseToolTypeFunction,
-				Description: lo.ToPtr("Fetch a specific OpenAI doc"),
+				Description: new("Fetch a specific OpenAI doc"),
 			}},
 		},
 	}, {
@@ -57,11 +57,11 @@ func buildNamespaceTools() []*dto.ResponseTool {
 			Tools: []*dto.ResponseNamespaceTool{{
 				Name:        "click",
 				Type:        enum.ResponseToolTypeFunction,
-				Description: lo.ToPtr("Click at coordinates"),
+				Description: new("Click at coordinates"),
 			}, {
 				Name:        "type_text",
 				Type:        enum.ResponseToolTypeCustom,
-				Description: lo.ToPtr("Type text into the focused element"),
+				Description: new("Type text into the focused element"),
 			}},
 		},
 	}}
@@ -74,7 +74,7 @@ func TestFromResponseRequest_NamespaceFlatten(t *testing.T) {
 	t.Parallel()
 	conv := &converter.ResponseProtocolConverter{}
 	req := &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("deepseek-v4-flash"),
+		Model: new("deepseek-v4-flash"),
 		Tools: buildNamespaceTools(),
 		Input: &dto.ResponseInput{Text: "hello"},
 	}
@@ -198,7 +198,7 @@ func TestFromResponseRequest_NamespaceMapsSet(t *testing.T) {
 	t.Parallel()
 	conv := &converter.ResponseProtocolConverter{}
 	req := &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("deepseek-v4-flash"),
+		Model: new("deepseek-v4-flash"),
 		Tools: buildNamespaceTools(),
 		Input: &dto.ResponseInput{Text: "hello"},
 	}
@@ -243,7 +243,7 @@ func TestToResponseResponse_NamespaceToolCallSplit(t *testing.T) {
 			Message: &dto.OpenAIChatCompletionMessageParam{
 				Role: enum.RoleAssistant,
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					ID:   lo.ToPtr(callID),
+					ID:   new(callID),
 					Type: enum.ToolTypeFunction,
 					Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{
 						Name:      "mcp__openaiDeveloperDocs__search_openai_docs",
@@ -302,7 +302,7 @@ func TestToResponseResponse_NamespaceCustomToolCallSplit(t *testing.T) {
 			Message: &dto.OpenAIChatCompletionMessageParam{
 				Role: enum.RoleAssistant,
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					ID:   lo.ToPtr(callID),
+					ID:   new(callID),
 					Type: enum.ToolTypeCustom,
 					Custom: &dto.OpenAIChatCompletionMessageCustomToolCall{
 						Name:  "mcp__computer_use__type_text",
@@ -346,18 +346,18 @@ func TestFromResponseRequest_NamespacedFunctionCallInput(t *testing.T) {
 	conv := &converter.ResponseProtocolConverter{}
 	fcType := enum.ResponseInputItemTypeFunctionCall
 	req := &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("deepseek-v4-flash"),
+		Model: new("deepseek-v4-flash"),
 		Tools: buildNamespaceTools(),
 		Input: &dto.ResponseInput{
 			Items: []*dto.ResponseInputItem{{
 				Type:      &fcType,
-				CallID:    lo.ToPtr("call_prev1"),
-				Name:      lo.ToPtr("search_openai_docs"),
-				Namespace: lo.ToPtr("mcp__openaiDeveloperDocs"),
-				Arguments: lo.ToPtr(`{"query":"gpt-4"}`),
+				CallID:    new("call_prev1"),
+				Name:      new("search_openai_docs"),
+				Namespace: new("mcp__openaiDeveloperDocs"),
+				Arguments: new(`{"query":"gpt-4"}`),
 			}, {
 				Type:   lo.ToPtr(enum.ResponseInputItemTypeFunctionCallOutput),
-				CallID: lo.ToPtr("call_prev1"),
+				CallID: new("call_prev1"),
 				Output: &dto.ResponseInputItemOutput{
 					Text: `{"results":[]}`,
 				},
@@ -393,7 +393,7 @@ func TestFromResponseRequest_NamespaceNoSubtools(t *testing.T) {
 	t.Parallel()
 	conv := &converter.ResponseProtocolConverter{}
 	req := &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("test-model"),
+		Model: new("test-model"),
 		Tools: []*dto.ResponseTool{{
 			Type: enum.ResponseToolTypeNamespace,
 			Namespace: &dto.ResponseToolNamespace{

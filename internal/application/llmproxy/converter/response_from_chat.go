@@ -30,8 +30,8 @@ func (c *ResponseProtocolConverter) ToResponseRequest(req *dto.OpenAIChatComplet
 	}
 
 	out := &dto.OpenAICreateResponseReq{
-		Model:             lo.ToPtr(req.Model),
-		Stream:            lo.ToPtr(true),
+		Model:             new(req.Model),
+		Stream:            new(true),
 		Temperature:       req.Temperature,
 		TopP:              req.TopP,
 		TopLogprobs:       req.TopLogprobs,
@@ -39,27 +39,27 @@ func (c *ResponseProtocolConverter) ToResponseRequest(req *dto.OpenAIChatComplet
 		ParallelToolCalls: req.ParallelToolCalls,
 		PromptCacheKey:    req.PromptCacheKey,
 		SafetyIdentifier:  req.SafetyIdentifier,
-		Store:             cmp.Or(req.Store, lo.ToPtr(false)), // 保持 Chat Completions 默认关闭上游留存。
+		Store:             cmp.Or(req.Store, new(false)), // 保持 Chat Completions 默认关闭上游留存。
 		User:              req.User,
 	}
 	if req.MaxCompletionTokens != nil {
-		out.MaxOutputTokens = lo.ToPtr(int64(*req.MaxCompletionTokens))
+		out.MaxOutputTokens = new(int64(*req.MaxCompletionTokens))
 	} else if req.MaxTokens != nil {
-		out.MaxOutputTokens = lo.ToPtr(int64(*req.MaxTokens))
+		out.MaxOutputTokens = new(int64(*req.MaxTokens))
 	}
 	if req.PromptCacheRetention != "" {
-		out.PromptCacheRetention = lo.ToPtr(req.PromptCacheRetention)
+		out.PromptCacheRetention = new(req.PromptCacheRetention)
 	}
 	if req.ServiceTier != "" {
-		out.ServiceTier = lo.ToPtr(req.ServiceTier)
+		out.ServiceTier = new(req.ServiceTier)
 	}
 	if req.ReasoningEffort != "" {
-		out.Reasoning = &dto.ResponseReasoningConfig{Effort: lo.ToPtr(req.ReasoningEffort)}
+		out.Reasoning = &dto.ResponseReasoningConfig{Effort: new(req.ReasoningEffort)}
 	}
 	if req.Verbosity != "" || req.ResponseFormat != nil {
 		out.Text = &dto.ResponseTextConfig{Format: chatResponseFormatToResponseText(req.ResponseFormat)}
 		if req.Verbosity != "" {
-			out.Text.Verbosity = lo.ToPtr(req.Verbosity)
+			out.Text.Verbosity = new(req.Verbosity)
 		}
 	}
 
@@ -98,7 +98,7 @@ func (c *ResponseProtocolConverter) ToResponseRequest(req *dto.OpenAIChatComplet
 			})
 		}
 	}
-	out.Instructions = lo.ToPtr(strings.Join(instructions, constant.ResponseInstructionsJoinSeparator))
+	out.Instructions = new(strings.Join(instructions, constant.ResponseInstructionsJoinSeparator))
 	out.Input = &dto.ResponseInput{Items: items}
 	return out, nil
 }
@@ -149,7 +149,7 @@ func chatToolMessageToResponseOutput(msg *dto.OpenAIChatCompletionMessageParam, 
 		outputType = enum.ResponseInputItemTypeCustomToolCallOutput
 	}
 	item := &dto.ResponseInputItem{
-		Type:   lo.ToPtr(outputType),
+		Type:   new(outputType),
 		CallID: msg.ToolCallID,
 	}
 	if msg.Content != nil && len(msg.Content.Parts) > 0 {
@@ -185,8 +185,8 @@ func chatToolsToResponse(tools []dto.OpenAIChatCompletionTool) []*dto.ResponseTo
 			if tool.Custom.Format != nil {
 				custom.Format = &dto.ResponseCustomToolFormat{Type: tool.Custom.Format.Type}
 				if tool.Custom.Format.Grammar != nil {
-					custom.Format.Definition = lo.ToPtr(tool.Custom.Format.Grammar.Definition)
-					custom.Format.Syntax = lo.ToPtr(tool.Custom.Format.Grammar.Syntax)
+					custom.Format.Definition = new(tool.Custom.Format.Grammar.Definition)
+					custom.Format.Syntax = new(tool.Custom.Format.Grammar.Syntax)
 				}
 			}
 			return &dto.ResponseTool{Custom: custom}, true
@@ -212,9 +212,9 @@ func chatToolChoiceToResponse(tc *dto.OpenAIChatCompletionToolChoiceParam) (*dto
 	obj := &dto.ResponseToolChoiceObject{Type: named.Type}
 	switch named.Type {
 	case enum.ResponseToolChoiceTypeFunction:
-		obj.Name = lo.ToPtr(lo.FromPtr(named.Function).Name)
+		obj.Name = new(lo.FromPtr(named.Function).Name)
 	case enum.ResponseToolChoiceTypeCustom:
-		obj.Name = lo.ToPtr(lo.FromPtr(named.Custom).Name)
+		obj.Name = new(lo.FromPtr(named.Custom).Name)
 	case enum.ResponseToolChoiceTypeAllowedTools:
 		allowed := named.AllowedTools
 		if allowed == nil || len(allowed.Tools) == 0 {
@@ -255,7 +255,7 @@ func chatResponseFormatToResponseText(format *dto.OpenAIResponseFormat) *dto.Res
 	}
 	out := &dto.ResponseTextFormat{Type: format.Type}
 	if format.JSONSchema != nil {
-		out.Name = lo.ToPtr(format.JSONSchema.Name)
+		out.Name = new(format.JSONSchema.Name)
 		out.Description = format.JSONSchema.Description
 		out.Schema = format.JSONSchema.Schema
 		out.Strict = format.JSONSchema.Strict

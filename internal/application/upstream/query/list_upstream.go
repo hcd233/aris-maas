@@ -162,7 +162,7 @@ func (h *listUpstreamHandler) loadOAuthDisplays(ctx context.Context, pageIDs []u
 
 func (h *listUpstreamHandler) toGroupView(ctx context.Context, ep *llmagg.Endpoint, models []*llmagg.Model, usersByID map[uint]*identityaggregate.User, cred *vo.OAuthCredentialDisplay, isDemo, maskOAuth bool) *port.UpstreamGroupView {
 	mvs := lo.Map(models, func(m *llmagg.Model, _ int) *modelport.ModelView {
-		return lo.ToPtr(modelport.NewModelView(m, usersByID[m.UserID()], isDemo))
+		return new(modelport.NewModelView(m, usersByID[m.UserID()], isDemo))
 	})
 	// totalModelCount 是截断前口径：UI 据此显示"N 中显示 M"，
 	// 否则用户无法判断该端点到底有多少模型被藏起来了。

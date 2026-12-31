@@ -3,6 +3,7 @@ package headerpassthrough
 import (
 	"bufio"
 	"context"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -231,6 +232,7 @@ func TestHeaderPassthroughMiddleware_ExcludesClientAuthHeaders(t *testing.T) {
 func TestStreamResult_AppliesPassthroughResponseHeaders(t *testing.T) {
 	t.Parallel()
 	app := fiber.New()
+	app.Use(middleware.CompressMiddleware())
 	api := humafiber.New(app, huma.DefaultConfig("Aris Test", "1.0"))
 	api.UseMiddleware(func(ctx huma.Context, next func(huma.Context)) {
 		ctx = huma.WithValue(ctx, constant.CtxKeyPassthroughResponseHeaders, map[string]string{
@@ -252,13 +254,26 @@ func TestStreamResult_AppliesPassthroughResponseHeaders(t *testing.T) {
 		return response.AdaptProxyResult(ctx, result, nil, nil)
 	})
 
-	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/stream", http.NoBody)
-	resp, err := app.Test(req, fiber.TestConfig{Timeout: 0})
+	req := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodGet,
+		"/stream",
+		http.NoBody,
+	)
+	req.Header.Set(fiber.HeaderAcceptEncoding, "gzip")
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
 	if err != nil {
 		t.Fatalf("stream request: %v", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	if encoding := resp.Header.Get(fiber.HeaderContentEncoding); encoding != "" {
+		t.Fatalf("SSE response unexpectedly compressed: %s", encoding)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil || string(body) != "data: {\"ok\":true}\n\n" {
+		t.Fatalf("SSE frame = %q, err = %v", body, err)
+	}
 	if resp.Header.Get("X-Upstream-Cache") != "hit" {
 		t.Fatalf("X-Upstream-Cache = %q, want hit", resp.Header.Get("X-Upstream-Cache"))
 	}

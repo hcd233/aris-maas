@@ -11,7 +11,6 @@ import (
 	convapi "github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/samber/lo"
 )
 
 // parseSSEEvents 将 SSE 输出解析为 (event, data) 对列表
@@ -83,8 +82,8 @@ func TestStreamingToolCall_FunctionCall_OutputItemAdded(t *testing.T) {
 			Delta: &dto.OpenAIChatCompletionChunkDelta{
 				Role: enum.RoleAssistant,
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					Index: lo.ToPtr(0),
-					ID:    lo.ToPtr("call_abc"),
+					Index: new(0),
+					ID:    new("call_abc"),
 					Type:  enum.ToolTypeFunction,
 					Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{
 						Name: "get_weather",
@@ -155,8 +154,8 @@ func TestStreamingToolCall_FunctionCall_ArgumentsDelta(t *testing.T) {
 			Delta: &dto.OpenAIChatCompletionChunkDelta{
 				Role: enum.RoleAssistant,
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					Index: lo.ToPtr(0),
-					ID:    lo.ToPtr("call_abc"),
+					Index: new(0),
+					ID:    new("call_abc"),
 					Type:  enum.ToolTypeFunction,
 					Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{
 						Name: "get_weather",
@@ -173,7 +172,7 @@ func TestStreamingToolCall_FunctionCall_ArgumentsDelta(t *testing.T) {
 			Index: 0,
 			Delta: &dto.OpenAIChatCompletionChunkDelta{
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					Index: lo.ToPtr(0),
+					Index: new(0),
 					Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{
 						Arguments: `{"location":"Boston"`,
 					},
@@ -232,8 +231,8 @@ func TestStreamingToolCall_FunctionCall_OutputItemDone(t *testing.T) {
 			Delta: &dto.OpenAIChatCompletionChunkDelta{
 				Role: enum.RoleAssistant,
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					Index: lo.ToPtr(0),
-					ID:    lo.ToPtr("call_abc"),
+					Index: new(0),
+					ID:    new("call_abc"),
 					Type:  enum.ToolTypeFunction,
 					Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{
 						Name:      "get_weather",
@@ -257,7 +256,7 @@ func TestStreamingToolCall_FunctionCall_OutputItemDone(t *testing.T) {
 			Message: &dto.OpenAIChatCompletionMessageParam{
 				Role: enum.RoleAssistant,
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					ID:   lo.ToPtr("call_abc"),
+					ID:   new("call_abc"),
 					Type: enum.ToolTypeFunction,
 					Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{
 						Name:      "get_weather",
@@ -326,8 +325,8 @@ func TestStreamingToolCall_CustomToolCall_OutputItemAdded(t *testing.T) {
 			Delta: &dto.OpenAIChatCompletionChunkDelta{
 				Role: enum.RoleAssistant,
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{{
-					Index: lo.ToPtr(0),
-					ID:    lo.ToPtr("call_custom1"),
+					Index: new(0),
+					ID:    new("call_custom1"),
 					Type:  enum.ToolTypeCustom,
 					Custom: &dto.OpenAIChatCompletionMessageCustomToolCall{
 						Name: "my_custom",

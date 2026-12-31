@@ -717,7 +717,7 @@ func TestOpenAIProtocolConverter_ToAnthropicSSEResponse(t *testing.T) {
 		Choices: []*dto.OpenAIChatCompletionChunkChoice{{
 			Index: 0,
 			Delta: &dto.OpenAIChatCompletionChunkDelta{
-				Content: lo.ToPtr("Hello"),
+				Content: new("Hello"),
 			},
 		}},
 	}
@@ -820,7 +820,7 @@ func TestAnthropicProtocolConverter_ToOpenAISSEResponse_MessageDelta(t *testing.
 
 	deltaPayload := &dto.AnthropicSSEMessageDelta{
 		Delta: dto.AnthropicSSEMessageDeltaPayload{
-			StopReason: lo.ToPtr("end_turn"),
+			StopReason: new("end_turn"),
 		},
 		Usage: &dto.AnthropicUsage{
 			InputTokens:  100,
@@ -1087,7 +1087,7 @@ func TestAnthropicProtocolConverter_FromResponseAPIRequest_EmptyInput(t *testing
 	// 测试空 input 时不崩溃
 	conv := converter.AnthropicProtocolConverter{}
 	req := &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("gpt-4o"),
+		Model: new("gpt-4o"),
 		Input: &dto.ResponseInput{
 			Items: []*dto.ResponseInputItem{},
 		},

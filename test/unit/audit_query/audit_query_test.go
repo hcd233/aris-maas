@@ -16,7 +16,6 @@ import (
 	"github.com/hcd233/aris-mass/internal/common/model"
 	"github.com/hcd233/aris-mass/internal/domain/modelcall"
 	"github.com/hcd233/aris-mass/internal/domain/modelcall/aggregate"
-	"github.com/samber/lo"
 )
 
 // ─── fake repository ─────────────────────────────────────
@@ -463,7 +462,7 @@ func TestListAuditOption_UserScopeRestricted(t *testing.T) {
 
 	items, err := h.Handle(t.Context(), auditquery.ListAuditOptionQuery{
 		Field:  constant.AuditFilterFieldUser,
-		UserID: lo.ToPtr(uint(42)),
+		UserID: new(uint(42)),
 	})
 	if err != nil {
 		t.Fatalf("unexpected err: %v", err)
@@ -494,7 +493,7 @@ func TestListAuditOption_UserWithoutKeysReturnsEmpty(t *testing.T) {
 
 	items, err := h.Handle(t.Context(), auditquery.ListAuditOptionQuery{
 		Field:  constant.AuditFilterFieldModel,
-		UserID: lo.ToPtr(uint(42)),
+		UserID: new(uint(42)),
 	})
 	if err != nil {
 		t.Fatalf("unexpected err: %v", err)
@@ -540,7 +539,7 @@ func TestListAuditOption_ZeroUserReturnsEmpty(t *testing.T) {
 
 	items, err := h.Handle(t.Context(), auditquery.ListAuditOptionQuery{
 		Field:  constant.AuditFilterFieldModel,
-		UserID: lo.ToPtr(uint(0)),
+		UserID: new(uint(0)),
 	})
 	if err != nil {
 		t.Fatalf("unexpected err: %v", err)

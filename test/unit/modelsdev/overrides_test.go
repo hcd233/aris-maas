@@ -4,8 +4,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/application/model/port"
 )
 
@@ -52,15 +50,15 @@ func TestCatalogOverridesInSourceOrder(t *testing.T) {
 	for id, want := range map[string][]port.PricingTier{
 		"cross": {
 			{Input: 8, Output: 40, CacheRead: 0.4, CacheCreation: 10,
-				CacheCreation30m: lo.ToPtr(10.0), CacheCreation12h: lo.ToPtr(20.0)},
+				CacheCreation30m: new(10.0), CacheCreation12h: new(20.0)},
 			{ContextMin: 100000, Input: 12, Output: 40, CacheRead: 0.4, CacheCreation: 10,
-				CacheCreation30m: lo.ToPtr(10.0), CacheCreation12h: lo.ToPtr(20.0)},
+				CacheCreation30m: new(10.0), CacheCreation12h: new(20.0)},
 			{ContextMin: 150000, Input: 12, Output: 60, CacheRead: 0.4, CacheCreation: 10,
-				CacheCreation30m: lo.ToPtr(10.0), CacheCreation12h: lo.ToPtr(20.0)},
+				CacheCreation30m: new(10.0), CacheCreation12h: new(20.0)},
 			{ContextMin: 200000, Input: 12, Output: 60, CacheRead: 0.8, CacheCreation: 10,
-				CacheCreation30m: lo.ToPtr(10.0), CacheCreation12h: lo.ToPtr(20.0)},
+				CacheCreation30m: new(10.0), CacheCreation12h: new(20.0)},
 			{ContextMin: 300000, Input: 12, Output: 60, CacheRead: 0.8,
-				CacheCreation30m: lo.ToPtr(0.0), CacheCreation12h: lo.ToPtr(0.0)},
+				CacheCreation30m: new(0.0), CacheCreation12h: new(0.0)},
 		},
 		"reverse": {
 			{Input: 8, Output: 40},

@@ -146,8 +146,12 @@ func TestModelListRouteRegistered(t *testing.T) {
 		t.Fatalf("%s returned non-JSON body %q: %v", webModelListPath, body, err)
 	}
 	if rsp.Error == nil || rsp.Error.Code != constant.BizErrorCodeUnauthorized {
-		t.Fatalf("%s should reject unauthenticated requests with biz code %q, got %+v",
-			webModelListPath, constant.BizErrorCodeUnauthorized, rsp.Error)
+		t.Fatalf(
+			"%s should reject unauthenticated requests with biz code %d, got %+v",
+			webModelListPath,
+			constant.BizErrorCodeUnauthorized,
+			rsp.Error,
+		)
 	}
 	// 受保护意味着 handler 未被执行：不得返回任何模型行
 	if len(rsp.Items) != 0 {

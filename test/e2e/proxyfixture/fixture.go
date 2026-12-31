@@ -184,7 +184,7 @@ func (c Client) CreateRoute(t *testing.T, route Route) {
 	}
 	endpoint := dto.CreateEndpointReqBody{
 		Name: name, OwnerUserID: route.OwnerUserID, OpenaiBaseURL: &base,
-		APIKey: "sk-e2e", SupportOpenAIChatCompletion: lo.ToPtr(true),
+		APIKey: "sk-e2e", SupportOpenAIChatCompletion: new(true),
 	}
 	endpointID := *c.create(t, "endpoint", endpoint, nil, func() uint { return c.endpointID(t, name) })
 

@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
 	"github.com/hcd233/aris-mass/internal/common/enum"
@@ -76,7 +74,7 @@ func (p *mockOpenAIProxy) ReadChatCompletionStream(_ context.Context, _ io.ReadC
 		Usage: &dto.OpenAICompletionUsage{PromptTokens: 1, CompletionTokens: 1, TotalTokens: 2},
 		Choices: []*dto.OpenAIChatCompletionChunkChoice{{
 			Index: 0,
-			Delta: &dto.OpenAIChatCompletionChunkDelta{Content: lo.ToPtr("ok")},
+			Delta: &dto.OpenAIChatCompletionChunkDelta{Content: new("ok")},
 		}},
 	}
 	var err error
@@ -201,7 +199,7 @@ func (p *mockAnthropicProxyForOpenAI) ForwardCreateMessage(_ context.Context, ep
 		Type:    "message",
 		Role:    enum.RoleAssistant,
 		Model:   ep.Model,
-		Content: []*dto.AnthropicContentBlock{{Type: enum.AnthropicContentBlockTypeText, Text: lo.ToPtr("ok")}},
+		Content: []*dto.AnthropicContentBlock{{Type: enum.AnthropicContentBlockTypeText, Text: new("ok")}},
 		Usage:   &dto.AnthropicUsage{InputTokens: 1, OutputTokens: 1},
 	}, nil
 }
@@ -223,7 +221,7 @@ func (p *mockAnthropicProxyForOpenAI) ReadCreateMessageStream(_ context.Context,
 		ID:      "msg-test",
 		Type:    "message",
 		Role:    enum.RoleAssistant,
-		Content: []*dto.AnthropicContentBlock{{Type: enum.AnthropicContentBlockTypeText, Text: lo.ToPtr("ok")}},
+		Content: []*dto.AnthropicContentBlock{{Type: enum.AnthropicContentBlockTypeText, Text: new("ok")}},
 		Usage:   &dto.AnthropicUsage{InputTokens: 1, OutputTokens: 1},
 	}, nil
 }
@@ -300,7 +298,7 @@ func TestNativeChatWriteFailureKeepsCost(t *testing.T) {
 			tasks := &captureTaskSubmitter{}
 			uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, &mockOpenAIProxy{}, nil, tasks, nil, nil, nil, nil)
 			result, err := uc.CreateChatCompletion(t.Context(), &dto.OpenAIChatCompletionRequest{Body: &dto.OpenAIChatCompletionReq{
-				Model: "test-alias", Stream: lo.ToPtr(true),
+				Model: "test-alias", Stream: new(true),
 				Messages: []*dto.OpenAIChatCompletionMessageParam{{Role: enum.RoleUser, Content: &dto.OpenAIMessageContent{Text: "hi"}}},
 			}})
 			if err != nil {
@@ -476,7 +474,7 @@ func TestOpenAICreateResponse_NativeStream(t *testing.T) {
 
 	stream := true
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model:  lo.ToPtr("test-alias"),
+		Model:  new("test-alias"),
 		Stream: &stream,
 	}}
 
@@ -508,7 +506,7 @@ func TestOpenAICreateResponse_NativeUnary(t *testing.T) {
 
 	stream := false
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model:  lo.ToPtr("test-alias"),
+		Model:  new("test-alias"),
 		Stream: &stream,
 	}}
 
@@ -538,7 +536,7 @@ func TestOpenAICreateResponse_ModelNotFound(t *testing.T) {
 
 	stream := false
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model:  lo.ToPtr("nonexistent-model"),
+		Model:  new("nonexistent-model"),
 		Stream: &stream,
 	}}
 
@@ -595,7 +593,7 @@ func TestOpenAICreateResponse_ChatOnlyUsesChatCompatibility(t *testing.T) {
 
 	stream := false
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model:  lo.ToPtr("test-alias"),
+		Model:  new("test-alias"),
 		Input:  &dto.ResponseInput{Text: "Hello"},
 		Stream: &stream,
 	}}
@@ -623,7 +621,7 @@ func TestOpenAICreateResponse_AnthropicOnlyUsesAnthropicCompatibility(t *testing
 
 	stream := false
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model:  lo.ToPtr("test-alias"),
+		Model:  new("test-alias"),
 		Input:  &dto.ResponseInput{Text: "Hello"},
 		Stream: &stream,
 	}}
@@ -651,7 +649,7 @@ func TestOpenAICreateResponse_ChatAndAnthropicPrefersChatCompatibility(t *testin
 
 	stream := false
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model:  lo.ToPtr("test-alias"),
+		Model:  new("test-alias"),
 		Input:  &dto.ResponseInput{Text: "Hello"},
 		Stream: &stream,
 	}}
@@ -716,7 +714,7 @@ func TestOpenAICreateResponse_NativeStream_OpenErrorSkipsRead(t *testing.T) {
 
 	stream := true
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model:  lo.ToPtr("test-alias"),
+		Model:  new("test-alias"),
 		Stream: &stream,
 	}}
 

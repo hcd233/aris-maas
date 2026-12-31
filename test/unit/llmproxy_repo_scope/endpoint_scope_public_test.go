@@ -5,8 +5,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
 	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
@@ -48,13 +46,13 @@ func TestFindIDsByScope_IncludePublic(t *testing.T) {
 	ctx := context.Background()
 	repo := repository.NewEndpointRepository(db)
 
-	visible, err := repo.FindIDsByScope(ctx, lo.ToPtr(uint(101)), true)
+	visible, err := repo.FindIDsByScope(ctx, new(uint(101)), true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertEndpointIDs(t, visible, epA.ID, epPublic.ID)
 
-	ownOnly, err := repo.FindIDsByScope(ctx, lo.ToPtr(uint(101)), false)
+	ownOnly, err := repo.FindIDsByScope(ctx, new(uint(101)), false)
 	if err != nil {
 		t.Fatal(err)
 	}

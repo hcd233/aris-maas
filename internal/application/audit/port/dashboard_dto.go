@@ -117,7 +117,7 @@ func cacheHitRate(cacheReadTokens, promptTokens int64) *float64 {
 	if promptTokens <= 0 {
 		return nil
 	}
-	return lo.ToPtr(ratio(cacheReadTokens, promptTokens))
+	return new(ratio(cacheReadTokens, promptTokens))
 }
 
 // ToDashboardTopDTO 排行 → DTO（命中率分母为 0 时省略；占比分母为 0 时为 0）
@@ -125,7 +125,7 @@ func ToDashboardTopDTO(top *DashboardTop) *dto.DashboardTop {
 	items := lo.Map(top.Items, func(it *DashboardTopItem, _ int) *dto.DashboardTopItem {
 		var outputSpeed *float64
 		if it.StreamDurationMs > 0 {
-			outputSpeed = lo.ToPtr(ratio(it.StreamOutputTokens*constant.RuntimeMetricsMsPerSecond, it.StreamDurationMs))
+			outputSpeed = new(ratio(it.StreamOutputTokens*constant.RuntimeMetricsMsPerSecond, it.StreamDurationMs))
 		}
 		return &dto.DashboardTopItem{
 			Key:                   it.Key,

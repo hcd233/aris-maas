@@ -438,7 +438,7 @@ func TestOpenAICreateChatCompletion_CaptureSkipsToolResultUser(t *testing.T) {
 		Model: "test-alias",
 		Messages: []*dto.OpenAIChatCompletionMessageParam{
 			{Role: "user", Content: &dto.OpenAIMessageContent{Text: "please run the tool"}},
-			{Role: "user", ToolCallID: lo.ToPtr("call_1"), Content: &dto.OpenAIMessageContent{Text: "/save"}},
+			{Role: "user", ToolCallID: new("call_1"), Content: &dto.OpenAIMessageContent{Text: "/save"}},
 		},
 	}}
 
@@ -462,12 +462,12 @@ func TestOpenAICreateResponse_CaptureWithHistory(t *testing.T) {
 	uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, proxy, &mockAnthropicProxyForOpenAI{}, submitter, checker, nil, nil, nil)
 
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("test-alias"),
+		Model: new("test-alias"),
 		Input: &dto.ResponseInput{
 			Items: []*dto.ResponseInputItem{
-				{Role: lo.ToPtr("user"), Content: &dto.ResponseInputMessageContent{Text: "first question"}},
-				{Role: lo.ToPtr("assistant"), Content: &dto.ResponseInputMessageContent{Text: "first answer"}},
-				{Role: lo.ToPtr("user"), Content: &dto.ResponseInputMessageContent{Text: "please /save"}},
+				{Role: new("user"), Content: &dto.ResponseInputMessageContent{Text: "first question"}},
+				{Role: new("assistant"), Content: &dto.ResponseInputMessageContent{Text: "first answer"}},
+				{Role: new("user"), Content: &dto.ResponseInputMessageContent{Text: "please /save"}},
 			},
 		},
 	}}
@@ -497,12 +497,12 @@ func TestOpenAICreateResponse_CaptureWordOnlyInHistoryKeepsStore(t *testing.T) {
 	uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, proxy, &mockAnthropicProxyForOpenAI{}, submitter, checker, nil, nil, nil)
 
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("test-alias"),
+		Model: new("test-alias"),
 		Input: &dto.ResponseInput{
 			Items: []*dto.ResponseInputItem{
-				{Role: lo.ToPtr("user"), Content: &dto.ResponseInputMessageContent{Text: "history mentions /save"}},
-				{Role: lo.ToPtr("assistant"), Content: &dto.ResponseInputMessageContent{Text: "ok"}},
-				{Role: lo.ToPtr("user"), Content: &dto.ResponseInputMessageContent{Text: "normal question"}},
+				{Role: new("user"), Content: &dto.ResponseInputMessageContent{Text: "history mentions /save"}},
+				{Role: new("assistant"), Content: &dto.ResponseInputMessageContent{Text: "ok"}},
+				{Role: new("user"), Content: &dto.ResponseInputMessageContent{Text: "normal question"}},
 			},
 		},
 	}}
@@ -528,7 +528,7 @@ func TestOpenAICreateResponse_CaptureStringInputNoHistory(t *testing.T) {
 	uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, proxy, &mockAnthropicProxyForOpenAI{}, submitter, checker, nil, nil, nil)
 
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("test-alias"),
+		Model: new("test-alias"),
 		Input: &dto.ResponseInput{Text: "/save"},
 	}}
 
@@ -556,11 +556,11 @@ func TestOpenAICreateResponse_CaptureStream(t *testing.T) {
 
 	stream := true
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("test-alias"),
+		Model: new("test-alias"),
 		Input: &dto.ResponseInput{
 			Items: []*dto.ResponseInputItem{
-				{Role: lo.ToPtr("user"), Content: &dto.ResponseInputMessageContent{Text: "first"}},
-				{Role: lo.ToPtr("user"), Content: &dto.ResponseInputMessageContent{Text: "please /save"}},
+				{Role: new("user"), Content: &dto.ResponseInputMessageContent{Text: "first"}},
+				{Role: new("user"), Content: &dto.ResponseInputMessageContent{Text: "please /save"}},
 			},
 		},
 		Stream: &stream,

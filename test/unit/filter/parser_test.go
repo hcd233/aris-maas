@@ -8,8 +8,6 @@ import (
 	"github.com/hcd233/aris-mass/internal/common/filter"
 )
 
-func strPtr(s string) *string { return &s }
-
 func TestParse(t *testing.T) {
 	t.Parallel()
 
@@ -94,7 +92,7 @@ func TestToSQL(t *testing.T) {
 			ValueMap: map[string]*string{"unscored": nil},
 		},
 		"priority": {SQLColumn: "priority", IsNumeric: true,
-			ValueMap: map[string]*string{"high": strPtr("1"), "low": strPtr("3")},
+			ValueMap: map[string]*string{"high": new("1"), "low": new("3")},
 		},
 	}
 

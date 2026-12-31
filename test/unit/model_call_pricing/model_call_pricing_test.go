@@ -132,7 +132,7 @@ func TestPriceModelCall_OpenAICachedInputNotDoubleCharged(t *testing.T) {
 	task := &dto.ModelCallAuditTask{UpstreamStatusCode: http.StatusOK}
 	task.SetTokensFromOpenAIUsage(&dto.OpenAICompletionUsage{
 		PromptTokens:        1000,
-		PromptTokensDetails: &dto.OpenAIPromptTokensDetails{CachedTokens: lo.ToPtr(800)},
+		PromptTokensDetails: &dto.OpenAIPromptTokensDetails{CachedTokens: new(800)},
 	})
 	usecase.PriceModelCall(task, cachedPricing(t))
 	// 净输入 200×10 + 缓存读 800×1 = 2800 微单位；重复计费会得到 1000×10 + 800×1 = 10800
@@ -183,8 +183,8 @@ func TestPriceModelCall_ResponsesCacheWriteTTLs(t *testing.T) {
 		InputMicro:          10_000_000,
 		CacheReadMicro:      1_000_000,
 		CacheCreateMicro:    10_000_000,
-		CacheCreate30mMicro: lo.ToPtr(int64(12_500_000)),
-		CacheCreate12hMicro: lo.ToPtr(int64(25_000_000)),
+		CacheCreate30mMicro: new(int64(12_500_000)),
+		CacheCreate12hMicro: new(int64(25_000_000)),
 	}})
 	if err != nil {
 		t.Fatalf("NewPricing: %v", err)
@@ -219,8 +219,8 @@ func TestCacheCostSnapshot(t *testing.T) {
 	pricing, err := vo.NewPricing(enum.CurrencyUSD, []vo.PricingRule{{
 		InputMicro:          2_000_000,
 		CacheReadMicro:      200_000,
-		CacheCreate30mMicro: lo.ToPtr(int64(2_500_000)),
-		CacheCreate12hMicro: lo.ToPtr(int64(5_000_000)),
+		CacheCreate30mMicro: new(int64(2_500_000)),
+		CacheCreate12hMicro: new(int64(5_000_000)),
 	}})
 	if err != nil {
 		t.Fatalf("NewPricing: %v", err)
