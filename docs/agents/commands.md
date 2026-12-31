@@ -16,7 +16,8 @@
 - 前端 lint：`cd web && npm run lint`；自动修复：`npm run lint:fix`
 - 前端类型检查：`cd web && npm run typecheck`（`tsc --noEmit`）
 - 前端单测：`cd web && npm run test`（vitest）
-- 前端 CI 门禁全量（lint + format:check + typecheck + test，与 `lint.yml` 的 `web-lint` job 一致）：`make web-lint`
+- Web 类型同步：在 `web/` 执行 `npm ci`（Node.js ≥ 22.18.0）后，回仓库根目录执行 `make api-gen`，提交 `web/src/lib/api/generated/types.gen.ts`。`make api-check` 重新生成并比对，不覆盖源码。两者需要 Go，无需启动服务、数据库或 Redis。
+- 前端检查（api-check + lint + format:check + typecheck + test）：`make web-lint`
 - 前端格式化：`cd web && npm run format`（Prettier 写入，或 `make web-format`）；格式检查：`npm run format:check`（CI 用，或 `make web-format-check`）
 - 前端构建（同时同步到 `internal/web/dist/`）：`make web-build`；清理产物：`make web-clean`
 - 生产构建会自动包含前端：`make build` 在编译 Go 之前先跑 `web-build`

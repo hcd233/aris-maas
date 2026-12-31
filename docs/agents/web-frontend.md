@@ -32,7 +32,7 @@
 - `src/components/permission-guard.tsx`：基于 `auth-context` 的角色守卫。
 - `src/lib/api-client.ts`：对外唯一入口 `api`，由 `src/lib/api/*.ts` 各资源模块合并而成；请求、鉴权刷新、错误契约与流式鉴权包装 `fetchWithAuth` 在 `src/lib/api/core.ts`。统一 fetch 封装，自动带 `Authorization: Bearer <access_token>` 与 `Accept-Language`（取当前界面语言），未授权时调 `/api/web/v1/token/refresh` 刷新一次后重试。
 - `src/lib/auth-context.tsx`：登录态、`isAdmin/isUser` 判断、`access_token` / `refresh_token` 存储。
-- `src/lib/types.ts`：与后端 huma DTO 对应的 TS 类型；后端 DTO 改动时必须同步。
+- `src/lib/api/generated/types.gen.ts`：由 Web Huma 路由离线生成的 HTTP 类型，只用 `import type`，禁止手改。`src/lib/types.ts` 保留兼容导出、UI 视图和流式协议类型。
 - `src/hooks/use-mobile.ts`：响应式断点 hook。
 - `src/lib/utils.ts`：`cn`、通用辅助函数；新增公共 helper 一律放这里，禁止散落业务文件。
 
@@ -40,7 +40,7 @@
 
 - 中文界面文案直接使用中文名称，避免在名称后用括号附加英文译名或缩写。
 - 路由别名：使用 `@/components`、`@/lib`、`@/hooks`、`@/components/ui`（见 `components.json`），不要写相对路径回溯。
-- 调用后端：所有 HTTP 调用统一走 `src/lib/api-client.ts` 暴露的 `api.*` 方法，**禁止**业务组件里直接 `fetch`；新接口写进对应的 `src/lib/api/<资源>.ts`（方法名全局唯一，合并时同名会被后者覆盖）；新增接口时同步在 `types.ts` 增补 `XxxReq` / `XxxRsp`，命名与后端 huma DTO 一致。
+- 调用后端：所有 HTTP 调用统一走 `src/lib/api-client.ts` 暴露的 `api.*` 方法，**禁止**业务组件里直接 `fetch`；新接口写进对应的 `src/lib/api/<资源>.ts`（方法名全局唯一，合并时同名会被后者覆盖）；变更 Web 路由或 DTO 后，在仓库根目录运行 `make api-gen`，提交生成文件并跑 `make web-lint`。优先引用操作的 `XxxData["query"]`、正文 DTO 和 `XxxResponse`（见 `api/harness.ts`），不要重复抄写字段。新增可选 Handler 时同步 `internal/tool/webschema` 的注册占位和 `script/test-web-schema.mjs` 的覆盖断言。
 - 后端开发地址：`API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL`。本地联调先 `go run ./cmd/server server start --host localhost --port 8080`，再设置 `NEXT_PUBLIC_API_BASE_URL=http://localhost:8080` 后 `npm run dev`。
 - 鉴权：登录态由 `AuthProvider` 维护；需要管理员能力的页面用 `<PermissionGuard role="admin">` 包裹，不要自行重复判断 token。
 - UI 组件：优先复用 `src/components/ui/` 里的 shadcn 组件；新增基础组件用 `npx shadcn add <name>` 生成，不要手写散件。

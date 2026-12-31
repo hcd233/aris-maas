@@ -99,8 +99,28 @@ clean:
 	rm -f $(OUTPUT) aris
 	rm -rf $(CLIENT_OUTPUT_DIR)
 
-## web-lint: 前端门禁（ESLint + Prettier + tsc + vitest，与 CI lint.yml web-lint job 一致）
-web-lint:
+WEB_API_TYPES := web/src/lib/api/generated/types.gen.ts
+.PHONY: api-gen api-check api-prepare
+
+## api-gen: 从 Web 路由离线生成 TypeScript 类型（先在 web/ 安装 npm 依赖）
+api-gen: api-prepare
+	@mkdir -p $(dir $(WEB_API_TYPES))
+	cp build/web-api/types.gen.ts $(WEB_API_TYPES)
+
+## api-check: 校验 Web 类型是否同步，不覆盖工作区文件
+api-check: api-prepare
+	@cmp -s build/web-api/types.gen.ts $(WEB_API_TYPES) || { echo 'Web API 类型未同步，请运行 make api-gen 并提交生成文件。' >&2; exit 1; }
+
+# 只复制类型声明，不将中间规范或生成器的其他输出写入源码目录。
+api-prepare:
+	@mkdir -p build/web-api
+	go run ./internal/tool/webschema > build/web-api/openapi.json
+	node --test script/test-web-schema.mjs
+	cd web && npm run api:types
+	cd web && ./node_modules/.bin/prettier --stdin-filepath src/lib/api/generated/types.gen.ts < ../build/web-api/types/types.gen.ts > ../build/web-api/types.gen.ts
+
+## web-lint: 前端门禁（契约 + ESLint + Prettier + tsc + Vitest）
+web-lint: api-check
 	cd web && npm run lint && npm run format:check && npm run typecheck && npm test
 
 ## web-format: 前端格式化（Prettier 写入）

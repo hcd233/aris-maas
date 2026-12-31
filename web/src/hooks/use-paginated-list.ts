@@ -16,7 +16,7 @@ import { useRequestSeq } from "@/hooks/use-request-seq";
 
 /** 一页数据：业务错误由 api-client 抛出 ApiError，`extra` 携带列表之外的附加字段。 */
 export interface PageResult<T, X = undefined> {
-  items?: T[];
+  items?: T[] | null;
   pageInfo?: PageInfo;
   extra?: X;
 }

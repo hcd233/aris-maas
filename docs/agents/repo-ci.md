@@ -4,7 +4,7 @@
 
 ## CI 与仓库
 
-- `.github/workflows/lint.yml`：PR 到 `master` 不按路径过滤，保留 `go-lint`、`web-lint` 两个 required check。基础设施、Go 单测与客户端专项、静态分析、自装配 E2E、Agent 分别在独立 runner 上运行；`go-lint` 只接受所有前置作业成功，失败、取消和跳过均拦截。静态分析保留 `make lint-conv` 和 golangci-lint；基础设施保留 PR 图片检查（含 LFS）、actionlint 和 `make lint-infra`。Harness 聚合使用独立的 PostgreSQL 18 服务和事务临时表，缓存成本聚合使用 SQLite，两个测试必须实际执行并通过。Web 安装一次依赖，运行 `node --test script/test-ci.mjs`，再并行运行 ESLint、Prettier、类型检查和 Vitest，并逐一检查退出码。
+- `.github/workflows/lint.yml`：PR 到 `master` 不按路径过滤，保留 `go-lint`、`web-lint` 两个 required check。基础设施、Go 单测与客户端专项、静态分析、自装配 E2E、Agent 分别在独立 runner 上运行；`go-lint` 只接受所有前置作业成功，失败、取消和跳过均拦截。静态分析保留 `make lint-conv` 和 golangci-lint；基础设施保留 PR 图片检查（含 LFS）、actionlint 和 `make lint-infra`。Harness 聚合使用独立的 PostgreSQL 18 服务和事务临时表，缓存成本聚合使用 SQLite，两个测试必须实际执行并通过。Web 安装一次依赖，运行 `make api-check` 核对 Huma 契约与生成类型，运行 `node --test script/test-ci.mjs`，再并行运行 ESLint、Prettier、类型检查和 Vitest，并逐一检查退出码。
 - `.github/workflows/build-and-publish.yml`：发布直接由 push 路径过滤、版本标签、定时或手动触发。只读预构建和同一提交的 lint 并行；都成功后才下载本轮二进制、核对 SHA-256、恢复执行权限、构建并推送镜像。只在 `master` 的 push 或手动触发时预拉和部署，按 digest 部署，生产脚本核对 `DEPLOY_SHA` 后不再拉取分支。只跳过已被生产检出版本超越的旧提交。PR 不构建镜像。
 - `.github/workflows/master.yml`：为非发布的 `master` 推送补跑 lint；混合推送按整个 push 的差异去重。发布路径为 `internal/**`、`docker/**`、`cmd/**`、`web/**`、`k8s/**`、`script/**`、`build-and-publish.yml` 自身、`go.mod`、`go.sum`。修改范围时同步 `paths`、`paths-ignore` 和补检的 Git 路径列表。超过 GitHub 的 300 文件窗口或无法确认差异时优先保证检查覆盖。
 - 本地 hook 可通过 `bash .githooks/setup.sh` 安装；除非用户明确要求，不要绕过 hook。
