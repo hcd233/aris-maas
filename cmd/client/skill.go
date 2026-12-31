@@ -9,11 +9,11 @@ import (
 )
 
 func newSkillCommand() *cobra.Command {
-	group := &cobra.Command{Use: skillGroup, Aliases: []string{skillsAlias}, Short: i18n.Text(skillShortEN, skillShortZH)}
+	group := &cobra.Command{Use: skillGroup, Aliases: []string{skillsAlias}, Short: i18n.Text(skillShortEN, skillShortZH), Example: skillListExample}
 	var json bool
 	var requested string
 	list := &cobra.Command{
-		Use: listAction, Short: i18n.Text(skillListEN, skillListZH), Args: cobra.NoArgs,
+		Use: listAction, Example: skillListExample, Short: i18n.Text(skillListEN, skillListZH), Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return skills.List(cmd.Context(), cmd.OutOrStdout(), requested, version, json)
 		},
@@ -22,7 +22,8 @@ func newSkillCommand() *cobra.Command {
 	var opts skills.Options
 	install := &cobra.Command{
 		Use: skillInstall, Aliases: []string{skillAdd}, Short: i18n.Text(skillInstallEN, skillInstallZH),
-		Long: i18n.Text(skillHelpEN, skillHelpZH),
+		Long:    i18n.Text(skillHelpEN, skillHelpZH),
+		Example: skillInstallExample,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if cmd.Flags().Changed(projectGroup) && opts.Project == emptyOption || cmd.Flags().Changed(skillDirFlag) && opts.Dir == emptyOption {
 				return ierr.Newf(ierr.ErrValidation, i18n.Text(invalidFlagEN, invalidFlagZH), cmd.CommandPath())
@@ -40,7 +41,7 @@ func newSkillCommand() *cobra.Command {
 	f.StringVar(&opts.Dir, skillDirFlag, emptyOption, i18n.Text(skillDirEN, skillDirZH))
 	f.BoolVarP(&opts.Yes, skillYesFlag, skillYesShort, false, i18n.Text(skillYesEN, skillYesZH))
 	f.BoolVar(&opts.Force, skillForceFlag, false, i18n.Text(skillForceEN, skillForceZH))
-	f.BoolVar(&opts.DryRun, skillPreviewFlag, false, i18n.Text(skillPreviewEN, skillPreviewZH))
+	f.BoolVar(&opts.DryRun, dryRunFlag, false, i18n.Text(skillPreviewEN, skillPreviewZH))
 	for _, cmd := range []*cobra.Command{list, install} {
 		cmd.Flags().StringVar(&requested, constant.ArisClientCommandVersion, skillBundled, i18n.Text(skillVersionEN, skillVersionZH))
 	}

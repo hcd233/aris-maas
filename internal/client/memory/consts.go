@@ -27,6 +27,10 @@ const (
 	missingUserID       = 0
 	accountMismatch     = "memory_account_mismatch"
 	invalidInput        = "invalid_input"
+	outputFailed        = "output_failed"
+	conflictingInput    = "conflicting_input"
+	stdinLimit          = 64 << 10
+	overflowByte        = 1
 	pendingPrefix       = "memory-"
 	pendingSuffix       = ".pending"
 	privateFile         = 0o600

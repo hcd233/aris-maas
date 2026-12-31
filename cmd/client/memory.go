@@ -19,15 +19,24 @@ func memoryCommand(cmd *cobra.Command) bool {
 }
 
 func newMemoryCommand() *cobra.Command {
-	c := &cobra.Command{Use: memoryGroup, Short: i18n.Text(memoryShortEN, memoryShortZH)}
-	c.AddCommand(memoryWrite(memoryGroup, publishAction), memoryWrite(memoryGroup, updateAction), memoryWrite(memoryGroup, deleteAction))
-	c.AddCommand(memoryRead(memoryGroup, listAction, false), memoryRead(memoryGroup, getAction, true), memoryRead(memoryGroup, quotaAction, false))
+	c := &cobra.Command{Use: memoryGroup, Short: i18n.Text(memoryShortEN, memoryShortZH), Example: memoryListExample}
+	c.AddCommand(
+		memoryWrite(memoryGroup, publishAction, memoryPublishExample),
+		memoryWrite(memoryGroup, updateAction, memoryUpdateExample),
+		memoryWrite(memoryGroup, deleteAction, memoryDeleteExample),
+		memoryRead(memoryGroup, listAction, false, memoryListExample),
+		memoryRead(memoryGroup, getAction, true, memoryGetExample),
+		memoryRead(memoryGroup, quotaAction, false, memoryQuotaExample),
+	)
 	return c
 }
 
-func memoryRead(group, action string, argument bool) *cobra.Command {
+func memoryRead(group, action string, argument bool, example string) *cobra.Command {
 	o := memory.Options{Group: group, Action: action}
-	c := &cobra.Command{Use: action, Short: i18n.Text(readActionEN+group+commandSeparator+action, readActionZH+group+commandSeparator+action), Args: cobra.NoArgs}
+	c := &cobra.Command{
+		Use: action, Example: example, Args: cobra.NoArgs,
+		Short: i18n.Text(readActionEN+group+commandSeparator+action, readActionZH+group+commandSeparator+action),
+	}
 	if argument {
 		c.Args = cobra.ExactArgs(oneArgument)
 		c.Use += nameArgument

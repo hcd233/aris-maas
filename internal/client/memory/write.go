@@ -18,28 +18,23 @@ import (
 
 type WriteOptions struct {
 	Options
-	Title, Description, Text, NewName                                       string
-	HasTitle, HasDescription, HasText, HasName, HasStatus, Interactive, Yes bool
+	Title, Description, Text, NewName                     string
+	HasTitle, HasDescription, HasText, HasName, HasStatus bool
+	Interactive, Yes, DryRun                              bool
+	TextInput                                             io.Reader
 }
 
 func (o WriteOptions) needsTerminal() bool {
 	destructive := o.Action == actionDelete || o.Action == actionClear
-	return o.Interactive || (destructive && !o.Yes)
+	return o.Interactive || (destructive && !o.Yes && !o.DryRun)
 }
 
-func Write(ctx context.Context, o WriteOptions, out io.Writer) (err error) {
-	if !o.needsTerminal() {
-		return ExecuteWrite(ctx, o, nil, out)
-	}
-	tty, e := os.OpenFile(constant.ArisClientDevTTYPath, os.O_RDWR, existingFileMode)
-	if e != nil {
-		return Failure(terminalRequired)
-	}
-	defer func() { err = errors.Join(err, tty.Close()) }()
-	return ExecuteWrite(ctx, o, tty, out)
+func Write(ctx context.Context, o WriteOptions, out io.Writer) error {
+	return ExecuteWrite(ctx, o, nil, out)
 }
 
-func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io.Writer) error {
+// 先检查本地参数，再读管道、申请终端或请求凭据。
+func (o *WriteOptions) prepare() error {
 	if o.Group == projectGroup {
 		o.Project = o.Argument
 	}
@@ -51,10 +46,75 @@ func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io
 	if !create && (!o.HasVersion || o.Version < unsetVersion || o.Version == unsetVersion && o.Action != actionSet) {
 		return Failure(versionRequired)
 	}
+	if o.Action == actionPublish {
+		switch enum.MemoryKind(o.Kind) {
+		case enum.MemoryKnowledge, enum.MemoryExperience, enum.MemoryTask:
+		default:
+			return Failure(invalidKind)
+		}
+	}
+	if o.Interactive {
+		return nil
+	}
+	if o.TextInput != nil {
+		if o.Action == actionPublish && (strings.TrimSpace(o.Title) == emptyText || strings.TrimSpace(o.Description) == emptyText) {
+			return Failure(invalidText)
+		}
+		data, err := io.ReadAll(io.LimitReader(o.TextInput, stdinLimit+overflowByte))
+		if err != nil || len(data) > stdinLimit {
+			return Failure(invalidText)
+		}
+		o.Text, o.HasText = string(data), true
+	}
+	return o.validateFields()
+}
+
+func (o WriteOptions) validateFields() error {
+	switch o.Group + separator + o.Action {
+	case projectCreate:
+		if _, err := rules.NormalizeProject(o.Project, o.Description); err != nil {
+			return Failure(invalidProject)
+		}
+	case projectUpdate:
+		if !o.HasName && !o.HasDescription {
+			return Failure(emptyPatch)
+		}
+	case memoryPublish:
+		if _, err := rules.NormalizeText(m.Text{Title: o.Title, Description: o.Description, Body: o.Text}); err != nil {
+			return Failure(invalidText)
+		}
+	case memoryUpdate:
+		if !o.HasTitle && !o.HasDescription && !o.HasText && !o.HasStatus {
+			return Failure(emptyPatch)
+		}
+		if o.HasText && strings.TrimSpace(o.Text) == emptyText {
+			return Failure(invalidText)
+		}
+	case preferenceSet:
+		if _, err := rules.NormalizePreference(o.Text); err != nil {
+			return Failure(invalidPreference)
+		}
+	}
+	return nil
+}
+
+func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io.Writer) (err error) {
+	if err := o.prepare(); err != nil {
+		return err
+	}
+	if o.needsTerminal() && tty == nil {
+		file, e := os.OpenFile(constant.ArisClientDevTTYPath, os.O_RDWR, existingFileMode)
+		if e != nil {
+			return Failure(terminalRequired)
+		}
+		defer func() { err = errors.Join(err, file.Close()) }()
+		tty = file
+	}
 	s, e := Connect(ctx, o.Options)
 	if e != nil {
 		return e
 	}
+	create := o.Action == actionPublish || o.Action == actionCreate
 	var pending Pending
 	if create {
 		var receipt *dto.MemoryCreationRsp
@@ -63,7 +123,7 @@ func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io
 			return e
 		}
 		if receipt != nil {
-			return WriteResult(out, receipt, o.JSON)
+			return pending.finish(s, WriteResult(out, receipt, o.JSON))
 		}
 	}
 	return o.confirmWrite(ctx, s, pending, create, tty, out)
@@ -73,9 +133,6 @@ func (o WriteOptions) confirmWrite(ctx context.Context, s Session, pending Pendi
 	var e error
 	var in *bufio.Reader
 	if o.needsTerminal() {
-		if tty == nil {
-			return Failure(terminalRequired)
-		}
 		in = bufio.NewReader(tty)
 	}
 	if o.Interactive {
@@ -97,6 +154,9 @@ func (o WriteOptions) confirmWrite(ctx context.Context, s Session, pending Pendi
 	if e != nil {
 		return e
 	}
+	if o.DryRun {
+		return writeDeletionPreview(out, p)
+	}
 	if pending.ProjectVersion != unsetVersion && pending.ProjectVersion != p.Version {
 		if e := pending.clear(s); e != nil {
 			return e
@@ -115,13 +175,14 @@ func (o WriteOptions) confirmWrite(ctx context.Context, s Session, pending Pendi
 		}
 	}
 	result, e := o.send(ctx, s.Client, p, pending.RequestID)
+	if e == nil {
+		e = WriteResult(out, result, o.JSON)
+	}
 	if create {
-		e = pending.finish(s, e)
+		// 输出失败仍需保留请求凭证，让重试只取回执。
+		return pending.finish(s, e)
 	}
-	if e != nil {
-		return e
-	}
-	return WriteResult(out, result, o.JSON)
+	return e
 }
 
 func (o WriteOptions) projectPreview(ctx context.Context, c *api.Client, p *Preview) error {
@@ -133,6 +194,9 @@ func (o WriteOptions) projectPreview(ctx context.Context, c *api.Client, p *Prev
 	if e != nil {
 		return e
 	}
+	if old.Name != o.Project {
+		return Failure(invalidResponse)
+	}
 	if old.Version != o.Version {
 		return Failure(versionConflict)
 	}
@@ -141,9 +205,6 @@ func (o WriteOptions) projectPreview(ctx context.Context, c *api.Client, p *Prev
 		return o.deletionQuota(ctx, c, p)
 	}
 
-	if !o.HasName && !o.HasDescription {
-		return Failure(emptyPatch)
-	}
 	if o.HasName {
 		name = o.NewName
 	}
@@ -211,6 +272,12 @@ func (o WriteOptions) entryPreview(ctx context.Context, c *api.Client, p *Previe
 		if e != nil {
 			return e
 		}
+		if old.ID != o.Argument || old.Project != o.Project {
+			return Failure(invalidResponse)
+		}
+		if old.Version != o.Version {
+			return Failure(versionConflict)
+		}
 		p.Kind, p.OldStatus, p.Before = old.Kind, old.Status, old.Text()
 		if o.Action == actionDelete {
 			return nil
@@ -238,10 +305,6 @@ func (o WriteOptions) entryPreview(ctx context.Context, c *api.Client, p *Previe
 }
 
 func (o WriteOptions) applyEntryPatch(p *Preview) error {
-	if !o.HasTitle && !o.HasDescription && !o.HasText && !o.HasStatus {
-		return Failure(emptyPatch)
-	}
-
 	p.After = p.Before
 	p.Status = p.OldStatus
 	if o.HasTitle {

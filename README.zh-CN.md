@@ -159,6 +159,8 @@ aris model export
 
 [安装 CLI](#安装-aris-cli) 后，`aris init` 保存服务连接，`aris status --json` 检查配置和鉴权，`aris update` 更新版本。管理记忆时无需启动本机 Agent。
 
+脚本可通过密钥管理工具注入环境变量 `ARIS_API_KEY`，再执行 `aris init --non-interactive --host https://aris.example.com`。将示例地址换成可信的 HTTPS 服务，只有回环地址可用 HTTP。校验成功后，标准输出仅包含配置文件路径。设置专用记忆密钥仍需在终端运行 `aris init --memory-key`。
+
 ### 安装 Aris Skill
 
 当前支持 Codex、Claude Code、Pi 等 12 种工具。用 `aris skill list` 查看完整列表，再用 `aris skill install` 选择工具和安装目录。确认路径后重新加载目标工具。默认使用 CLI 内嵌的离线包，安装时无需 API Key。
@@ -204,7 +206,9 @@ aris memory get --project demo m3 --if-version 2 --json
 
 请把 `m3` 和 `2` 换成实际 ID 和版本。完成任务后，可用 `aris memory update --project demo m3 --status done --if-version 2` 直接标记完成。遇到版本冲突，重新列出目录并核对内容。查阅工程经验用 `--kind experience`，查项目知识用 `--kind knowledge`，两者都不带 `--status`。
 
-命令行参数可能出现在 shell 历史或进程列表中。需要在终端输入、预览并确认时，用 `--interactive` 替代文本参数。`project delete`、`memory delete` 和 `preference clear` 默认在终端确认。已核对目标的脚本可传 `--yes` 跳过确认，仍须传 `--if-version`。
+命令行参数可能出现在 shell 历史或进程列表中。发布、更新记忆和设置偏好时，可用 `--stdin` 替代 `--text`，例如 `aris memory update m3 --project demo --if-version 2 --stdin --json < notes.md`。输入上限为 64 KiB，内容仍受各分区的字符限额约束。需要在终端输入、预览并确认时，用 `--interactive` 替代文本参数。
+
+`project delete`、`memory delete` 和 `preference clear` 默认在终端确认。使用 `--dry-run` 可只读核对删除目标和版本，例如 `aris memory delete m3 --project demo --if-version 2 --dry-run --json`。已核对目标的脚本可传 `--yes` 跳过确认，仍须传 `--if-version`。
 
 | 命令 | 说明 |
 | --- | --- |
@@ -232,7 +236,7 @@ aris agent status
 <details>
 <summary>排查离线、更新版本与迁移旧授权</summary>
 
-运行 `aris agent logs --level warn -n 20` 查看最近的警告和错误。
+脚本可用 `aris agent status --json` 读取本机状态。`state` 区分 `stopped`、`registering` 和 `running`，`connected` 表示连接状态。运行 `aris agent logs --level warn -n 20` 查看最近的警告和错误。
 
 **升级与重启**　运行 `aris update` 后，运行中的 Agent 会自动切换到新版本，已停止的 Agent 不会被唤醒。也可以用 `aris agent restart` 手动重启，它使用已安装的版本，不重新下载。未运行时等同于 `aris agent start`。两种切换都会等当前任务结束。看到「已安排重启」后可关闭终端，用 `aris agent status` 查看进度和版本。其间执行 `aris agent stop` 会取消重启。
 

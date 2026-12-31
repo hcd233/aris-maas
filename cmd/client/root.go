@@ -20,6 +20,7 @@ func newRootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:           constant.ArisClientBinaryFileName,
 		Short:         short,
+		Example:       rootExample,
 		Version:       version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -46,15 +47,21 @@ func newRootCommand() *cobra.Command {
 }
 
 func configureCommand(cmd *cobra.Command) {
+	cmd.DisableFlagsInUseLine = true
+	if cmd.Example == emptyOption {
+		cmd.Example = cmd.CommandPath()
+	}
 	cmd.InitDefaultHelpFlag()
 	cmd.Flags().Lookup(helpCommand).Usage = fmt.Sprintf(i18n.Text(helpUsageEN, helpUsageZH), cmd.Name())
 	switch cmd.Name() {
 	case helpCommand:
+		cmd.Example = helpExample
 		cmd.Short = i18n.Text(helpShortEN, helpShortZH)
 		cmd.Long = cmd.Short
 		cmd.Run = nil
 		cmd.RunE = showHelp
 	case completionCommand:
+		cmd.Example = completionExample
 		cmd.Short = i18n.Text(completionShortEN, completionShortZH)
 		cmd.Long = i18n.Text(cmd.Long, completionGuideZH)
 		for _, shell := range cmd.Commands() {
@@ -183,7 +190,7 @@ func isUpdateCheckCommand(cmd *cobra.Command) bool {
 	if memoryCommand(cmd) || cmd.Hidden || cmd.HasSubCommands() {
 		return false
 	}
-	if cmd.Name() == helpCommand || cmd.Flags().Changed(jsonFlag) {
+	if cmd.Name() == helpCommand || cmd.Flags().Changed(jsonFlag) || cmd.Flags().Changed(nonInteractiveFlag) {
 		return false
 	}
 	if parent := cmd.Parent(); parent != nil && (parent.Name() == completionCommand || parent.Name() == skillGroup) {

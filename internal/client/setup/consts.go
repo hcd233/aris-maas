@@ -78,6 +78,17 @@ const (
 )
 
 const (
+	initRequiredEN   = "Set ARIS_API_KEY and run aris init --non-interactive --host https://aris.example.com"
+	initRequiredZH   = "请设置 ARIS_API_KEY 后执行 aris init --non-interactive --host https://aris.example.com"
+	initHintEN       = ". " + initRequiredEN
+	initHintZH       = "。" + initRequiredZH
+	interactiveKeyEN = "--memory-key requires a terminal. Run aris init --memory-key without --non-interactive"
+	interactiveKeyZH = "--memory-key 需要终端，请移除 --non-interactive 后执行 aris init --memory-key"
+	memoryCheckEN    = "Could not verify the existing memory key. Check that both keys belong to the same account."
+	memoryCheckZH    = "无法验证现有的专用记忆密钥，请确认两把密钥属于同一账号。"
+)
+
+const (
 	memoryKeyTitleEN = "Dedicated memory API key"
 	memoryKeyTitleZH = "专用记忆 API Key"
 )

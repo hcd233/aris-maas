@@ -6,10 +6,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func memoryWrite(group, action string) *cobra.Command {
+func memoryWrite(group, action, example string) *cobra.Command {
 	var o memory.WriteOptions
+	var stdin bool
 	o.Group, o.Action = group, action
-	cmd := &cobra.Command{Use: action, Args: cobra.NoArgs}
+	cmd := &cobra.Command{Use: action, Example: example, Args: cobra.NoArgs}
 	if group == projectGroup {
 		cmd.Use += nameArgument
 		cmd.Args = cobra.ExactArgs(oneArgument)
@@ -36,6 +37,9 @@ func memoryWrite(group, action string) *cobra.Command {
 		f.StringVar(&o.NewName, nameFlag, emptyOption, i18n.Text(nameUsageEN, nameUsageZH))
 	}
 	addTextFlags(cmd, &o)
+	if f.Lookup(textFlag) != nil {
+		f.BoolVar(&stdin, stdinFlag, false, i18n.Text(stdinUsageEN, stdinUsageZH))
+	}
 	cmd.RunE = func(c *cobra.Command, args []string) error {
 		if len(args) > noArguments {
 			o.Argument = args[commandIndex]
@@ -46,6 +50,12 @@ func memoryWrite(group, action string) *cobra.Command {
 		o.HasDescription = f.Changed(descriptionFlag)
 		o.HasText = f.Changed(textFlag)
 		o.HasStatus = f.Changed(statusFlag)
+		if stdin {
+			if o.HasText || o.Interactive {
+				return memory.Failure(conflictingInput)
+			}
+			o.TextInput = c.InOrStdin()
+		}
 		if o.Interactive && (o.HasTitle || o.HasDescription || o.HasText) {
 			return memory.Failure(conflictingInput)
 		}
@@ -60,6 +70,7 @@ func addTextFlags(cmd *cobra.Command, o *memory.WriteOptions) {
 	if action == deleteAction || action == clearAction {
 		cmd.Short = i18n.Text(confirmActionEN+action, confirmActionZH+action)
 		f.BoolVar(&o.Yes, yesFlag, false, i18n.Text(yesUsageEN, yesUsageZH))
+		f.BoolVar(&o.DryRun, dryRunFlag, false, i18n.Text(dryRunUsageEN, dryRunUsageZH))
 		return
 	}
 	cmd.Short = i18n.Text(directActionEN, directActionZH)

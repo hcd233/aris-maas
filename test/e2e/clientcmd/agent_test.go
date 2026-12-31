@@ -511,6 +511,24 @@ func agentInit(t *testing.T, c *agentCLI) {
 	}
 }
 
+func (c *agentCLI) checkStatusJSON(t *testing.T, first localStatus, state string) {
+	t.Helper()
+	data, err := c.command(t.Context(), "agent", "status", "--json").CombinedOutput()
+	var report struct {
+		State     string
+		Connected *bool
+	}
+	if err != nil || sonic.Unmarshal(data, &report) != nil || report.State != state ||
+		report.Connected == nil || *report.Connected {
+		t.Fatalf("agent status --json: %v %s", err, data)
+	}
+	for _, private := range []string{first.CWD, first.BootID, daemonTestKey, "configId", "grantId", "bootId", "cwd"} {
+		if strings.Contains(string(data), private) {
+			t.Fatal("agent status exposed private state")
+		}
+	}
+}
+
 func agentLifecycle(t *testing.T, c *agentCLI) {
 	t.Helper()
 	// 当前目录是相对 PATH 项，不能执行该目录下的工具。
@@ -528,6 +546,7 @@ func agentLifecycle(t *testing.T, c *agentCLI) {
 		t.Fatalf("daemon was not detached: %+v %v", first, err)
 	}
 	assertAgentText(t, c.run(t, "status", true), "运行中", "重连", first.CWD, "心跳", "活动任务", "Codex", "Pi")
+	c.checkStatusJSON(t, first, "running")
 	assertAgentText(t, c.run(t, "start", true), "运行中", "已有实例", "重连")
 	if c.registered.Load() != 1 || c.read().BootID != first.BootID {
 		t.Fatal("duplicate daemon")
@@ -557,6 +576,7 @@ func agentLifecycle(t *testing.T, c *agentCLI) {
 	assertAgentText(t, c.run(t, "stop", true), "已停止", "aris agent start")
 	assertAgentText(t, c.run(t, "stop", true), "未运行", "aris agent start")
 	assertAgentText(t, c.run(t, "status", true), "已停止", "aris agent logs")
+	c.checkStatusJSON(t, first, "stopped")
 	logs := c.run(t, "logs", true)
 	assertAgentText(t, logs, "disconnected", pollTrace, "reconnected", "task_failed", "unsupported", "stopped", `"pid": `)
 	for line := range strings.SplitSeq(logs, "\n") {

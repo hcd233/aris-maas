@@ -22,9 +22,10 @@ func newAgentLogsCommand() *cobra.Command {
 	var tail string
 	var json bool
 	cmd := &cobra.Command{
-		Use:   logsCommand,
-		Short: i18n.Text(agentLogsEN, agentLogsZH),
-		Args:  cobra.NoArgs,
+		Use:     logsCommand,
+		Example: logsExample,
+		Short:   i18n.Text(agentLogsEN, agentLogsZH),
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			opts.Tail = defaultLogTail
 			if cmd.Flags().Changed(tailFlag) {

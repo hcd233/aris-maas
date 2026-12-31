@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/hcd233/aris-mass/internal/client/agent"
@@ -27,7 +29,10 @@ func main() {
 func commandMessage(cmd *cobra.Command, err error) string {
 	if memoryCommand(cmd) {
 		jsonMode, flagErr := cmd.Flags().GetBool(jsonFlag)
-		return memory.Message(err, flagErr == nil && jsonMode)
+		if errors.Is(err, ierr.ErrValidation) {
+			jsonMode = memoryJSONRequested(cmd, os.Args[firstArgument:])
+		}
+		return memory.Message(err, flagErr == nil && jsonMode, cmd.Example)
 	}
 	if cmd.Name() == startCommand && cmd.HasParent() && cmd.Parent().Name() == agentCommand {
 		return agent.NewRenderer(cmd.ErrOrStderr()).StartFailure(ui.ErrorMessage(err))
@@ -45,6 +50,33 @@ func commandMessage(cmd *cobra.Command, err error) string {
 		}
 	}
 	return ui.ErrorMessage(err)
+}
+
+// pflag 在第一个无效选项处停止。仅在用法错误时补读 JSON 开关，跳过选项值和 -- 后的参数。
+func memoryJSONRequested(cmd *cobra.Command, args []string) bool {
+	var requested bool
+	for len(args) > noArguments {
+		arg := args[commandIndex]
+		args = args[firstArgument:]
+		if arg == flagPrefix {
+			break
+		}
+		name, ok := strings.CutPrefix(arg, flagPrefix)
+		if !ok {
+			continue
+		}
+		name, value, explicit := strings.Cut(name, flagEquals)
+		if name == jsonFlag {
+			requested = true
+			if explicit {
+				enabled, err := strconv.ParseBool(value)
+				requested = err == nil && enabled
+			}
+		} else if f := cmd.Flags().Lookup(name); !explicit && f != nil && f.NoOptDefVal == emptyOption && len(args) > noArguments {
+			args = args[firstArgument:]
+		}
+	}
+	return requested
 }
 
 // 保留 status --json 的机器诊断，写失败只放行标准输出的系统错误，不透传任意 cause。

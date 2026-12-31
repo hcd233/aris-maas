@@ -7,7 +7,7 @@ import (
 )
 
 func newModelCommand() *cobra.Command {
-	cmd := &cobra.Command{Use: modelCommand, Short: i18n.Text(modelShortEN, modelShortZH)}
+	cmd := &cobra.Command{Use: modelCommand, Short: i18n.Text(modelShortEN, modelShortZH), Example: modelExample}
 	cmd.AddCommand(newModelExportCommand())
 	return cmd
 }

@@ -6,8 +6,13 @@ import (
 )
 
 func newProjectCommand() *cobra.Command {
-	c := &cobra.Command{Use: projectGroup, Short: i18n.Text(projectShortEN, projectShortZH)}
-	c.AddCommand(memoryWrite(projectGroup, createAction), memoryWrite(projectGroup, updateAction), memoryWrite(projectGroup, deleteAction))
-	c.AddCommand(memoryRead(projectGroup, listAction, false), memoryRead(projectGroup, getAction, true))
+	c := &cobra.Command{Use: projectGroup, Short: i18n.Text(projectShortEN, projectShortZH), Example: projectListExample}
+	c.AddCommand(
+		memoryWrite(projectGroup, createAction, projectCreateExample),
+		memoryWrite(projectGroup, updateAction, projectUpdateExample),
+		memoryWrite(projectGroup, deleteAction, projectDeleteExample),
+		memoryRead(projectGroup, listAction, false, projectListExample),
+		memoryRead(projectGroup, getAction, true, projectGetExample),
+	)
 	return c
 }

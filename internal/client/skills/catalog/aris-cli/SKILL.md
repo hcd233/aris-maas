@@ -11,7 +11,7 @@ description: 用户要检查 Aris CLI 版本、服务连接、鉴权、模型配
 
 - 客户端缺失或版本不明时，执行 `aris version`。找不到命令就报告当前环境无法调用 CLI，停止依赖它的检查。
 - 连接、鉴权或模型配置问题用 `aris status --json`。已配置时这会向当前服务发出健康和鉴权请求。只检查用户授权的环境。
-- 本机 Agent 离线、任务未接收或同步滞后时，用 `aris agent status`。区分进程未运行、已运行但未连接、已连接但未同步。仅在怀疑连接或认证异常时补查客户端状态。
+- 本机 Agent 离线、任务未接收或同步滞后时，用 `aris agent status --json`。先看 `state`（`stopped`、`registering` 或 `running`），再看 `connected`、`lastSync` 和 `syncFailed`。重连时进程仍可能在运行。旧版不支持该选项时用 `aris agent status`。仅在怀疑连接或认证异常时补查客户端状态。
 
 ## 解释结果
 
