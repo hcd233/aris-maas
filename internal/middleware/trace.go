@@ -1,10 +1,13 @@
 package middleware
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
 
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/hcd233/aris-maas/internal/common/activity"
@@ -43,6 +46,17 @@ func TraceMiddleware() fiber.Handler {
 			outcome = constant.ActivityOutcomeOK
 		}
 		return err
+	}
+}
+
+// ActivityRouteMiddleware 在业务执行前给已观测的 HTTP 任务补充匹配的路由模板，不读取参数值或查询串。
+func ActivityRouteMiddleware() func(ctx huma.Context, next func(huma.Context)) {
+	return func(ctx huma.Context, next func(huma.Context)) {
+		c := humafiber.Unwrap(ctx)
+		if r := c.Route(); r != nil && !r.IsMiddleware() && r.Path != "" {
+			activity.Route(c.Context(), cmp.Or(r.Method, c.Method())+" "+r.Path)
+		}
+		next(ctx)
 	}
 }
 

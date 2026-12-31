@@ -18,6 +18,7 @@ type Task struct {
 	TaskID       string `json:"taskId"`
 	ParentTaskID string `json:"parentTaskId,omitempty"`
 	Op           string `json:"op"`
+	Route        string `json:"route,omitempty"`
 	Phase        string `json:"phase"`
 	Attempt      int    `json:"attempt,omitempty"`
 	StartedMs    int64  `json:"startedMs"`
@@ -30,6 +31,7 @@ type Event struct {
 	TaskID       string `json:"taskId"`
 	ParentTaskID string `json:"parentTaskId,omitempty"`
 	Op           string `json:"op,omitempty"`
+	Route        string `json:"route,omitempty"`
 	Phase        string `json:"phase,omitempty"`
 	Outcome      string `json:"outcome,omitempty"`
 	Attempt      int    `json:"attempt,omitempty"`
@@ -161,6 +163,9 @@ func (f *feed) apply(ev Event) bool {
 		return false
 	}
 	switch ev.Type {
+	case eventRoute:
+		t.Route = ev.Route
+		f.tasks[ev.TaskID] = t
 	case eventEnd:
 		delete(f.tasks, ev.TaskID)
 	case eventPhase:

@@ -9,6 +9,7 @@ import (
 	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/config"
+	"github.com/hcd233/aris-maas/internal/middleware"
 	"github.com/samber/lo"
 )
 
@@ -24,7 +25,7 @@ func init() {
 
 // NewHumaAPI 创建 Huma API 实例
 func NewHumaAPI(app *fiber.App) huma.API {
-	return humafiber.New(app, huma.Config{
+	api := humafiber.New(app, huma.Config{
 		OpenAPI: &huma.OpenAPI{
 			OpenAPI: constant.OpenAPIVersion,
 			Info: &huma.Info{
@@ -64,4 +65,6 @@ func NewHumaAPI(app *fiber.App) huma.API {
 		Formats:       huma.DefaultFormats,
 		DefaultFormat: constant.DefaultFormatJSON,
 	})
+	api.UseMiddleware(middleware.ActivityRouteMiddleware())
+	return api
 }

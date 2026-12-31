@@ -3,6 +3,7 @@ package activity
 
 import (
 	"context"
+	"regexp"
 	"runtime/trace"
 	"strconv"
 	"sync/atomic"
@@ -12,12 +13,14 @@ import (
 )
 
 var (
-	origin = time.Now()
-	nextID atomic.Uint64
+	origin       = time.Now()
+	nextID       atomic.Uint64
+	routePattern = regexp.MustCompile(`^[A-Z]{3,8} /[A-Za-z0-9/_.:*{}~-]*$`)
 )
 
 type span struct {
 	id, parent, op string
+	route          atomic.Pointer[string]
 	lastPulse      atomic.Int64
 	hasBegun       atomic.Bool
 	hasEnded       atomic.Bool
@@ -37,6 +40,11 @@ func ValidOp(op string) bool {
 		return true
 	}
 	return false
+}
+
+// ValidRoute 只接受方法与静态路由模板，拒绝查询串、转义符、空白和控制字符。
+func ValidRoute(route string) bool {
+	return len(route) <= maxRouteLen && routePattern.MatchString(route)
 }
 
 func validPhase(phase string) bool {
@@ -128,6 +136,23 @@ func Attempt(ctx context.Context, n int) {
 	if t := lookup(ctx); t != nil && !t.hasEnded.Load() {
 		publish(Event{Type: eventPhase, TaskID: t.id, Phase: constant.ActivityPhaseAttempt, Attempt: n})
 	}
+}
+
+// Route 记录当前任务命中的路由模板标签，不开启新阶段。
+func Route(ctx context.Context, route string) {
+	t := lookup(ctx)
+	if t == nil || t.hasEnded.Load() || !ValidRoute(route) {
+		return
+	}
+	prev := t.route.Load()
+	if prev != nil && *prev == route {
+		return
+	}
+	t.route.Store(new(route))
+	if t.hasBegun.Load() && trace.IsEnabled() {
+		trace.Log(ctx, constant.RuntimeTraceRoute, t.id+"|"+route)
+	}
+	publish(Event{Type: eventRoute, TaskID: t.id, Route: route})
 }
 
 // Pulse 每个任务每个时间桶最多投递一次，不保留流正文。

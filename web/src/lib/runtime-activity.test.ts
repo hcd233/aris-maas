@@ -260,3 +260,82 @@ it("回放优先显示业务 G，只有未标注区间才能看到最近一项�
   expect(latest?.step.taskId).toBeUndefined();
   expect(latest?.lastTask?.taskId).toBe("T6");
 });
+
+describe("任务实况的具体接口路由标签", () => {
+  it("快照与 route 事件更新 lane.route，不新增时间线阶段，后续阶段与结束保留路由", async () => {
+    const withRoute = {
+      ...snapshot,
+      tasks: [
+        {
+          taskId: "T1",
+          op: "web_api",
+          route: "GET /api/web/v1/session/list",
+          phase: "processing",
+          phaseMs: 50,
+          startedMs: 10,
+        },
+      ],
+    };
+    const batchWithRoute = {
+      ...batch,
+      events: [
+        batch.events[0],
+        { type: "route", taskId: "T2", route: "POST /api/cli/v1/agent/poll", atMs: 105 },
+        { type: "phase", taskId: "T2", phase: "processing", atMs: 120 },
+        { type: "end", taskId: "T2", outcome: "ok", atMs: 150 },
+      ],
+    };
+    const [, after] = await collect(withRoute, batchWithRoute);
+    const t1 = after.lanes.get("T1")!;
+    expect(t1.route).toBe("GET /api/web/v1/session/list");
+    const t2 = after.lanes.get("T2")!;
+    expect(t2.route).toBe("POST /api/cli/v1/agent/poll");
+    expect(t2.steps).toHaveLength(2);
+    expect(t2.end).toBe(150);
+  });
+
+  it("拒绝包含查询串、空格、非字符串或超长路由的快照与事件", async () => {
+    for (const bad of [
+      "GET /api/web/v1/x?token=a",
+      "GET /has space",
+      "GET " + "a".repeat(200),
+      42,
+      "get /x",
+    ]) {
+      await expect(
+        collect({
+          ...snapshot,
+          tasks: [{ taskId: "T1", op: "web_api", route: bad, phase: "processing", phaseMs: 50 }],
+        }),
+      ).rejects.toThrow();
+      await expect(
+        collect(snapshot, {
+          ...batch,
+          events: [{ type: "route", taskId: "T1", route: bad, atMs: 105 }],
+        }),
+      ).rejects.toThrow();
+    }
+  });
+
+  it("调度录制片段把 route 写入 step.route", () => {
+    const tape = traceRecording({
+      pod: "p",
+      bootId: "b",
+      captureId: "c",
+      truncated: false,
+      durationUs: 100,
+      segments: [
+        {
+          goId: "1",
+          state: "running",
+          startUs: 0,
+          endUs: 100,
+          taskId: "T1",
+          op: "web_api",
+          route: "GET /api/web/v1/session/list",
+        },
+      ],
+    });
+    expect(tape.lanes.get("g1")?.steps[0].route).toBe("GET /api/web/v1/session/list");
+  });
+});

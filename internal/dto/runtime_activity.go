@@ -34,6 +34,7 @@ type RuntimeTraceSegment struct {
 	EndUs        int64  `json:"endUs" doc:"相对录制起点的结束时间（微秒）"`
 	Reason       string `json:"reason,omitempty" doc:"等待类别"`
 	Op           string `json:"op,omitempty" doc:"业务操作"`
+	Route        string `json:"route,omitempty" doc:"路由模板标签（含方法，不含参数值与查询串）"`
 	TaskID       string `json:"taskId,omitempty" doc:"任务编号"`
 	ParentTaskID string `json:"parentTaskId,omitempty" doc:"父任务编号"`
 }

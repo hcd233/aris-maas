@@ -1,16 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  CircleDot,
-  Maximize,
-  Minimize,
-  Pause,
-  Play,
-  RotateCcw,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleDot, Pause, Play, RotateCcw } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { BusinessErrorCode, parseError } from "@/lib/api-errors";
 import { useT } from "@/lib/i18n";
@@ -209,8 +200,6 @@ function Player({ tape, tabs, visible, action, message, status }: PlayerProps) {
   const [hover, setHover] = useState("");
   const [page, setPage] = useState(0);
   const [windowSize, setWindowSize] = useState("10");
-  const root = useRef<HTMLDivElement>(null);
-  const [full, setFull] = useState(false);
   const source = hold ?? tape;
   const limit = replay ? Math.max(0, Math.round(source.atMs * 1000) - 1) / 1000 : source.atMs;
   const running = live ? !hold && status === "live" : playing;
@@ -242,12 +231,6 @@ function Player({ tape, tabs, visible, action, message, status }: PlayerProps) {
     timer = window.setTimeout(tick, Math.min(80, (limit - from) / rate));
     return () => window.clearTimeout(timer);
   }, [live, rate, limit, seek, tier]);
-
-  useEffect(() => {
-    const change = () => setFull(document.fullscreenElement === root.current);
-    document.addEventListener("fullscreenchange", change);
-    return () => document.removeEventListener("fullscreenchange", change);
-  }, []);
 
   function pauseAt(at: number, id = picked) {
     if (live) setHold(source);
@@ -282,11 +265,8 @@ function Player({ tape, tabs, visible, action, message, status }: PlayerProps) {
 
   return (
     <TooltipProvider>
-      <div
-        ref={root}
-        className="flex min-w-0 flex-col gap-3 fullscreen:overflow-y-auto fullscreen:bg-background fullscreen:p-4"
-      >
-        <header className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-col gap-3 xl:h-[calc(100dvh-5rem)] xl:min-h-[40rem]">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <h1 className={PAGE_TITLE_CLASS}>{t("monitor.title")}</h1>
             {tabs}
@@ -327,27 +307,11 @@ function Player({ tape, tabs, visible, action, message, status }: PlayerProps) {
             >
               <StateSwap active={running} off={<Play />} on={<Pause />} />
             </Button>
-            {typeof document !== "undefined" && document.fullscreenEnabled && (
-              <Button
-                className="hidden lg:inline-flex"
-                size="icon-sm"
-                variant="outline"
-                aria-label={t("activity.expand")}
-                title={t("activity.expand")}
-                onClick={() =>
-                  void (
-                    full ? document.exitFullscreen() : root.current?.requestFullscreen()
-                  )?.catch(() => {})
-                }
-              >
-                <StateSwap active={full} off={<Maximize />} on={<Minimize />} />
-              </Button>
-            )}
           </div>
         </header>
 
-        <Card className="@container shrink-0 gap-0 py-0">
-          <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-border/70 px-4 py-2 text-xs">
+        <Card className="@container min-h-0 flex-1 gap-0 py-0">
+          <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b border-border/70 px-4 py-2 text-xs">
             <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
               <span
                 className={cn(
@@ -386,55 +350,39 @@ function Player({ tape, tabs, visible, action, message, status }: PlayerProps) {
             </div>
           </div>
 
-          {rows.length > 0 ? (
-            <div className="grid grid-cols-[minmax(0,1fr)_44%] @min-[43rem]:grid-cols-[minmax(0,1fr)_clamp(21rem,30%,26rem)]">
-              <ActivityTimeline
-                rows={rows}
-                selected={group}
-                hover={hover}
-                onHover={setHover}
-                onPick={(id, at) => pauseAt(replay ? at : cursor, id)}
-                cursor={cursor}
-                limit={limit}
-                speed={rate}
-                windowMs={windowMs}
-                visible={visible}
-              />
-              <ActivityList
-                rows={rows}
-                group={group}
-                hover={hover}
-                onHover={setHover}
-                onPick={(id) => {
-                  const row = rows.find((lane) => lane.id === id);
-                  const at = row?.lastTask?.end;
-                  pauseAt(
-                    replay && at && at <= cursor
-                      ? Math.max(0, Math.round(at * 1000) - 1) / 1000
-                      : cursor,
-                    id,
-                  );
-                }}
-                replay={replay}
-              />
-            </div>
-          ) : (
-            <div
-              className="grid min-h-60 place-items-center p-6 text-center text-muted-foreground"
-              role="status"
-            >
-              {t(
-                "activity." +
-                  (status === "connecting" || status === "denied" || status === "gap"
-                    ? status
-                    : live
-                      ? "idle"
-                      : "empty"),
-              )}
-            </div>
-          )}
+          <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_44%] grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_clamp(23rem,36%,30rem)]">
+            <ActivityTimeline
+              rows={rows}
+              selected={group}
+              hover={hover}
+              onHover={setHover}
+              onPick={(id, at) => pauseAt(replay ? at : cursor, id)}
+              cursor={cursor}
+              limit={limit}
+              speed={rate}
+              windowMs={windowMs}
+              visible={visible}
+            />
+            <ActivityList
+              rows={rows}
+              group={group}
+              hover={hover}
+              onHover={setHover}
+              onPick={(id) => {
+                const row = rows.find((lane) => lane.id === id);
+                const at = row?.lastTask?.end;
+                pauseAt(
+                  replay && at && at <= cursor
+                    ? Math.max(0, Math.round(at * 1000) - 1) / 1000
+                    : cursor,
+                  id,
+                );
+              }}
+              replay={replay}
+            />
+          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-3 text-xs text-muted-foreground">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-3 text-xs text-muted-foreground">
             <div className="flex flex-wrap gap-x-5 gap-y-2">
               {[
                 [
@@ -495,7 +443,7 @@ function Player({ tape, tabs, visible, action, message, status }: PlayerProps) {
           </div>
         </Card>
         {(!live || hold) && (
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
             <input
               type="range"
               aria-label={t("activity.cursor")}
@@ -530,7 +478,7 @@ function Player({ tape, tabs, visible, action, message, status }: PlayerProps) {
             }}
           />
         )}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {source.truncated && (
             <span role="alert" className="text-warning">
               {t("activity.truncated")}

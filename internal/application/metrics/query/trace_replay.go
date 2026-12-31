@@ -163,6 +163,14 @@ func (p *traceReplay) annotate(id trace.GoID, log trace.Log) {
 	}
 	var task, parent, op string
 	switch log.Category {
+	case constant.RuntimeTraceRoute:
+		taskID, route, ok := strings.Cut(log.Message, "|")
+		if !ok || s.TaskID == "" || s.TaskID != taskID || !activity.ValidRoute(route) {
+			return
+		}
+		s.Route = route
+		p.open[id] = s
+		return
 	case constant.RuntimeTraceActivity:
 		var rest string
 		task, rest, _ = strings.Cut(log.Message, "|")
@@ -180,7 +188,7 @@ func (p *traceReplay) annotate(id trace.GoID, log trace.Log) {
 	}
 	p.emit(s)
 	s.StartUs = p.rsp.DurationUs
-	s.TaskID, s.ParentTaskID, s.Op = task, parent, op
+	s.TaskID, s.ParentTaskID, s.Op, s.Route = task, parent, op, ""
 	p.open[id] = s
 }
 

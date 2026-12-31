@@ -97,6 +97,8 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.12.2
+          # 诊断缓存含源码绝对路径，显式传入工作区让缓存键随仓库路径变化。
+          working-directory: ${{ github.workspace }}
           args: ./cmd/... ./internal/... ./test/...
 
   go-integration:
