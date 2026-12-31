@@ -86,37 +86,32 @@
 | 按 ID 删除 | DELETE | `/{resource}?id={id}` | `DELETE /endpoint?id=1` |
 | 特殊动作 | POST/GET | `/{resource}/{action}` | `POST /cron/trigger`、`GET /audit/model/log/list` |
 
-### 常用资源路由索引
+### API Routes
 
-以 `internal/router/` 的实际注册为准（`GET /endpoint/list` 已被 `/upstream/list` + `/model/list` 取代，endpoint 组只保留写操作）。
-
-| 资源 | 分组路径 | 操作路径 |
-|------|---------|---------|
-| Ops | `/`（无鉴权） | `GET /health`、`GET /ready`、`GET /ssehealth`、`GET /install.sh` |
+| Resource | Base Path | Endpoints |
+| --- | --- | --- |
+| Ops | `/` | `GET /health`, `GET /ready`, `GET /ssehealth`, `GET /install.sh` |
 | Token | `/api/web/v1/token` | `POST /refresh` |
-| OAuth2 | `/api/web/v1/oauth2` | `GET /login`、`POST /callback` |
-| User | `/api/web/v1/user` | `GET /current`、`PATCH /`、`GET /list`、`POST /approve`、`POST /demote`、`DELETE /delete`、`POST /demo`、`POST /demo/restore` |
-| APIKey | `/api/web/v1/apikey` | `POST /`、`GET /list`、`DELETE /` |
-| Session | `/api/web/v1/session` | `GET /list`、`GET /`、`GET /metadata`、`GET /message/list`、`GET /image`、`GET /tool/list`、`DELETE /`、`POST /score`、`DELETE /score`、`GET /option/list` |
-| SessionShare | `/api/web/v1/session` | `POST /share`、`GET /share/list`、`DELETE /share` |
-| SessionShare（公开） | `/api/web/v1/session` | `GET /share/metadata`、`GET /share/message/list`、`GET /share/tool/list` |
-| Endpoint | `/api/web/v1/endpoint` | `POST /`、`PATCH /`、`DELETE /` |
-| Model | `/api/web/v1/model` | `GET /list`、`POST /`、`PATCH /`、`DELETE /` |
+| OAuth2 | `/api/web/v1/oauth2` | `GET /login`, `POST /callback` |
+| User | `/api/web/v1/user` | `GET /current`, `PATCH /`, `GET /list`, `POST /approve`, `POST /demote`, `DELETE /delete`, `POST /demo`, `POST /demo/restore` |
+| APIKey | `/api/web/v1/apikey` | `POST /`, `GET /list`, `DELETE /` |
+| Session | `/api/web/v1/session` | `GET /list`, `GET /`, `GET /metadata`, `GET /message/list`, `GET /image`, `GET /tool/list`, `DELETE /`, `POST /score`, `DELETE /score`, `GET /option/list` |
+| SessionShare | `/api/web/v1/session` | `POST /share`, `GET /share/list`, `DELETE /share`, `GET /share/metadata`, `GET /share/message/list`, `GET /share/tool/list` |
+| Endpoint | `/api/web/v1/endpoint` | `POST /`, `PATCH /`, `DELETE /` |
+| Model | `/api/web/v1/model` | `GET /list`, `POST /`, `PATCH /`, `DELETE /` |
 | Upstream | `/api/web/v1/upstream` | `GET /list` |
-| Audit | `/api/web/v1/audit` | `GET /model/log/list`、`GET /model/option/list`、`GET /stats/dashboard/overview`、`GET /stats/dashboard/model/series`、`GET /stats/dashboard/error/list`、`GET /stats/dashboard/endpoint/list`、`GET /stats/dashboard/top/list`、`GET /stats/dashboard/heatmap`、`GET /stats/dashboard/harness/list`、`GET /stats/dashboard/cache/list` |
-| CronAudit | `/api/web/v1/audit` | `GET /cron/log/list`、`GET /cron/option/list` |
-| DemoAudit | `/api/web/v1/audit` | `GET /demo/log/list`、`GET /demo/option/list` |
-| Cron | `/api/web/v1/cron` | `GET /list`、`PATCH /`、`POST /trigger` |
-| Trigger | `/api/web/v1/trigger` | `POST /`、`GET /list`、`PATCH /`、`DELETE /` |
-| Metrics | `/api/web/v1/metrics` | `GET /runtime` |
-| Metrics（仅管理员） | `/api/web/v1/metrics` | `GET /runtime/activity/stream`、`POST /runtime/trace/capture` |
-| Dataset | `/api/web/v1/dataset` | `GET /preview`、`GET /export`（NDJSON 流）、`GET /sample` |
-| Demo（公开） | `/api/web/v1/demo` | `POST /login`、`GET /status` |
-| Demo | `/api/web/v1/demo` | `GET /config`、`PATCH /config`、`GET /sessions/list`、`POST /sessions`、`DELETE /sessions` |
-| Harness | `/api/web/v1/harness` | `GET /rule/list`、`POST /rule`、`PATCH /rule`、`DELETE /rule`、`POST /rule/preview` |
+| Audit | `/api/web/v1/audit` | `GET /model/log/list`, `GET /model/option/list`, `GET /stats/dashboard/overview`, `GET /stats/dashboard/model/series`, `GET /stats/dashboard/error/list`, `GET /stats/dashboard/endpoint/list`, `GET /stats/dashboard/top/list`, `GET /stats/dashboard/heatmap`, `GET /stats/dashboard/harness/list`, `GET /stats/dashboard/cache/list` |
+| CronAudit | `/api/web/v1/audit` | `GET /cron/log/list`, `GET /cron/option/list` |
+| DemoAudit | `/api/web/v1/audit` | `GET /demo/log/list`, `GET /demo/option/list` |
+| Cron | `/api/web/v1/cron` | `GET /list`, `PATCH /`, `POST /trigger` |
+| Trigger | `/api/web/v1/trigger` | `POST /`, `GET /list`, `PATCH /`, `DELETE /` |
+| Metrics | `/api/web/v1/metrics` | `GET /runtime`, `GET /runtime/activity/stream`, `POST /runtime/trace/capture` |
+| Dataset | `/api/web/v1/dataset` | `GET /preview`, `GET /export`, `GET /sample` |
+| Demo | `/api/web/v1/demo` | `POST /login`, `GET /status`, `GET /config`, `PATCH /config`, `GET /sessions/list`, `POST /sessions`, `DELETE /sessions` |
+| Harness | `/api/web/v1/harness` | `GET /rule/list`, `POST /rule`, `PATCH /rule`, `DELETE /rule`, `POST /rule/preview` |
 | Playground | `/api/web/v1/playground` | `POST /chat` |
-| Agent Web | `/api/web/v1/agent` | `GET /machine/list`、`GET /catalog`、`POST /task`、`GET /task`、`GET /task/latest`、`GET /task/stream` |
-| Agent CLI | `/api/cli/v1/agent` | `POST /register`、`POST /report`、`POST /poll`、`POST /event`、`POST /offline` |
-| Client | `/api/cli/v1` | `GET /model/list`、`GET /aris/client/check` |
-| OpenAI | `/api/openai/v1` | `GET /models`、`POST /chat/completions`、`POST /responses` |
-| Anthropic | `/api/anthropic/v1` | `GET /models`、`POST /messages`、`POST /messages/count_tokens` |
+| Agent Web | `/api/web/v1/agent` | `GET /machine/list`, `GET /catalog`, `POST /task`, `GET /task`, `GET /task/latest`, `GET /task/stream` |
+| Agent CLI | `/api/cli/v1/agent` | `POST /register`, `POST /report`, `POST /poll`, `POST /event`, `POST /offline` |
+| Client | `/api/cli/v1` | `GET /model/list`, `GET /aris/client/check` |
+| OpenAI | `/api/openai/v1` | `GET /models`, `POST /chat/completions`, `POST /responses` |
+| Anthropic | `/api/anthropic/v1` | `GET /models`, `POST /messages`, `POST /messages/count_tokens` |
