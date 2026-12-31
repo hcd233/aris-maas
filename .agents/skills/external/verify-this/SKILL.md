@@ -1,25 +1,74 @@
 ---
 name: verify-this
-description: Use when a bug fix needs a before/after repro or a concrete UI, CLI, API, performance or memory claim needs local evidence. 适用于“验证修复是否生效”、对照改动前后行为；不用于常规完工检查或主观评价。
+description: "Verify a claim with fresh local evidence: restate it falsifiably, capture baseline and treatment, compare artifacts, and return VERIFIED, NOT VERIFIED, or INCONCLUSIVE."
 ---
 
-# 验证具体结论
+# Verify This
 
-一次只验证一个可被推翻的断言。先写清在什么条件下、观察什么、达到什么标准才算成立。如果“更好”没有可观察的定义，先澄清标准。
+Verification is not a recap. It proves or disproves a specific claim with repeatable evidence.
 
-1. 选能暴露问题的最小本地路径：回归测试、终端交互、浏览器操作、HTTP 响应或内存剖析。性能数字另用 `benchmark-checklist`。优先复用仓库用例；交互验证不能替代要求入库的 E2E。
-2. 在修复前的版本或仍能复现问题的状态上采集基线。记录版本、命令、输入、初始状态和实际结果。不要为获取基线覆盖未提交的改动。
-3. 在改动后重放同一操作。保持数据、环境、预热和故障注入时序一致，重置有副作用的测试状态。确认两次都执行了目标路径，没有跳过或命中无关缓存。
-4. 比较原始结果。优先使用合成输入；只报告脱敏的最小证据，不保存真实请求正文、凭据或会话记录。缺少可比基线时说明缺口，不用单次通过替代前后对照。
+## When To Use
 
-| 判定 | 条件 |
-| --- | --- |
-| `VERIFIED` | 对照有效，变化方向正确且达标。 |
-| `NOT VERIFIED` | 对照有效，但结果不变、变差或未达标。 |
-| `INCONCLUSIVE` | 缺基线、测量失败、噪声过大或环境差异使结论不可靠。 |
+- The user asks "verify this", "prove it works", "did this fix it", or "show me the evidence".
+- A bug fix needs a before/after repro.
+- A UI, CLI, API, performance, or memory claim needs measurement.
+- A test passes but the user-visible behavior still needs confirmation.
 
-先给一个判定，再写断言、基线、改后值、差异、目标及干扰因素。只对实际覆盖的场景下结论。
+Do not use this for vague claims like "the code is cleaner". Ask for a measurable claim first.
 
-例：`VERIFIED` — 同一请求超时后重试一次，两版都从隔离空库开始。记录数从 2 行降至 1 行（减少 1 行，目标恰好 1 行）。这只验证了该重试时序。
+## Workflow
 
-改编自 [Cursor Team Kit · verify-this](https://github.com/cursor/plugins/blob/af458a9b16b38f5777f6961c27cd628910380dfa/cursor-team-kit/skills/verify-this/SKILL.md) · [MIT](LICENSE)。
+1. Restate the claim in falsifiable form: condition, metric, and threshold.
+2. Pick the smallest local surface that can disprove it.
+3. Capture a baseline from the old state: merge base, parent commit, failing branch, or current broken repro.
+4. Capture treatment from the changed state with the same command, data, warmup, and environment.
+5. Compare raw artifacts: numbers, screenshots, terminal transcripts, HTTP responses, profiles, heap snapshots, or test output.
+6. Return exactly one verdict: `VERIFIED`, `NOT VERIFIED`, or `INCONCLUSIVE`.
+
+## Local Surfaces
+
+- Code behavior: focused unit/integration tests or a minimal repro script.
+- CLI/TUI behavior: `control-cli`, terminal transcript, or demo recording.
+- UI behavior: `control-ui`, screenshots, accessibility snapshots, or browser traces.
+- API behavior: local HTTP/RPC request and response diff.
+- Performance: same-machine baseline/treatment timings or CPU profiles.
+- Memory: heap snapshots before and after the suspected operation.
+
+## Artifact Layout
+
+When safe to write artifacts:
+
+```text
+/tmp/verify-this/<claim-slug>/
+├── claim.md
+├── timeline.md
+├── baseline/
+├── treatment/
+├── diff/
+└── verdict.md
+```
+
+If artifacts may contain sensitive code, prompts, screenshots, HTTP bodies, or heap data, keep only the minimal inline evidence unless the user agrees to disk storage.
+
+## Verdict Rules
+
+- `VERIFIED`: baseline and treatment differ in the predicted direction, by the claimed threshold, with no obvious confound.
+- `NOT VERIFIED`: the behavior is unchanged, moves the wrong way, or misses the threshold.
+- `INCONCLUSIVE`: no valid baseline, noisy signal, failed measurement, or an environment difference invalidates the comparison.
+
+## Output
+
+Use this shape:
+
+```text
+VERIFIED | NOT VERIFIED | INCONCLUSIVE
+Claim: <falsifiable claim>
+
+Evidence:
+<metric/artifact>: baseline=<...>, treatment=<...>, delta=<...>, threshold=<...>
+
+Reasoning:
+<one tight paragraph naming the evidence and any confounds>
+```
+
+Do not soften a negative result. A clear `NOT VERIFIED` is useful.

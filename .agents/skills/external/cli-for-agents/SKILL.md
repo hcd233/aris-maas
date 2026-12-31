@@ -1,28 +1,87 @@
 ---
 name: cli-for-agents
-description: Use when designing or reviewing a CLI, its help examples, or its behavior under automation. 适用于命令行接口设计、无终端卡住、脚本解析失败和重试副作用；仅使用已有命令时不触发。
+description: >-
+  Designs or reviews CLIs so coding agents can run them reliably: non-interactive
+  flags, layered --help with examples, stdin/pipelines, fast actionable errors,
+  idempotency, dry-run, and predictable structure. Use when building a CLI,
+  adding commands, writing --help, or when the user mentions agents, terminals,
+  or automation-friendly CLIs.
 ---
 
-# 面向 Agent 的 CLI 设计与审查
+# CLI for agents
 
-让自动化调用无需猜参数、等待键盘或解析装饰文本。先检查现有命令定义、逐级帮助和测试，沿用项目的命名与权限契约。不要为套用清单擅自新增命令或改变已有输出。
+Human-oriented CLIs often block agents: interactive prompts, huge upfront docs, and help text without copy-pasteable examples. Prefer patterns that work headlessly and compose in pipelines.
 
-| 检查 | 预期行为 |
-| --- | --- |
-| 发现与帮助 | 稳定的“资源 + 动作”结构。每层 `--help` 只解释本层，子命令给可复制、已核实的真实示例。不要推测参数名。 |
-| 非交互调用 | 普通输入可由参数或明确的 stdin 管道提供，不把密钥放进命令行。仅在有终端且需要交互时进入向导。无终端缺必填项时立即非零退出，给出缺项及纠正示例。 |
-| 可解析输出 | 成功时返回可复用的 ID、版本或路径。按命令契约区分 stdout 和 stderr。Aris Memory 的 `--json` 成功结果写 stdout，失败时非零退出，结构化错误写 stderr。不要在 JSON 中混入进度、颜色或提示符。 |
-| 重试与幂等 | 同一操作重跑不应重复写入。同内容跳过，写入结果不明时先查状态。遇到 `--if-version` 冲突时重读并核对差异，不能盲目换新版本号覆盖。 |
-| 预览与确认 | 写操作优先提供无副作用的预览。区分跳过提示、覆盖冲突和授权；确认参数不能绕过权限或必需的版本检查。 |
+## Non-interactive first
 
-例如，先看 `rtk proxy aris skill install --help`，再预览本项目的 Cursor 安装目标：
+- Every input should be expressible as a flag or flag value. Do not require arrow keys, menus, or timed prompts.
+- If flags are missing, **then** fall back to interactive mode—not the other way around.
+
+**Bad:** `mycli deploy` → `? Which environment? (use arrow keys)`  
+**Good:** `mycli deploy --env staging`
+
+## Discoverability without dumping context
+
+- Agents discover subcommands incrementally: `mycli`, then `mycli deploy --help`. Do not print the entire manual on every run.
+- Let each subcommand own its documentation so unused commands stay out of context.
+
+## `--help` that works
+
+- Every subcommand has `--help`.
+- Every `--help` includes **Examples** with real invocations. Examples do more than prose for pattern-matching.
 
 ```text
-rtk proxy aris skill install --all --agent cursor --project . --dry-run
+Options:
+  --env     Target environment (staging, production)
+  --tag     Image tag (default: latest)
+  --force   Skip confirmation
+
+Examples:
+  mycli deploy --env staging
+  mycli deploy --env production --tag v1.2.3
+  mycli deploy --env staging --force
 ```
 
-预览只列出计划，不创建文件。对这个命令，`--yes` 只跳过提示，替换不同内容需单独明确授权并使用 `--force`。
+## stdin, flags, and pipelines
 
-审查时用隔离目录测试有无终端、缺参、管道、重复执行和冲突。分别核对退出码、stdout、stderr 以及文件或服务端实际变化，报告复现条件和最小修正。
+- Accept stdin where it makes sense (e.g. `cat config.json | mycli config import --stdin`).
+- Avoid odd positional ordering and avoid falling back to interactive prompts for missing values.
+- Support chaining: `mycli deploy --env staging --tag $(mycli build --output tag-only)`.
 
-改编自 [CLI for Agents · cli-for-agents](https://github.com/cursor/plugins/blob/af458a9b16b38f5777f6961c27cd628910380dfa/cli-for-agent/skills/cli-for-agents/SKILL.md) · [MIT](LICENSE)。
+## Fail fast with actionable errors
+
+- On missing required flags: exit immediately with a clear message and a **correct example invocation**, not a hang.
+
+```text
+Error: No image tag specified.
+  mycli deploy --env staging --tag <image-tag>
+  Available tags: mycli build list --output tags
+```
+
+## Idempotency
+
+- Agents retry often. The same successful command run twice should be safe (no-op or explicit "already done"), not duplicate side effects.
+
+## Destructive actions
+
+- Add `--dry-run` (or equivalent) so agents can preview plans before committing.
+- Offer `--yes` / `--force` to skip confirmations while keeping the safe default for humans.
+
+## Predictable structure
+
+- Use a consistent pattern everywhere, e.g. `resource` + `verb`: if `mycli service list` exists, `mycli deploy list` and `mycli config list` should follow the same shape.
+
+## Success output
+
+- On success, return machine-useful data: IDs, URLs, durations. Plain text is fine; avoid relying on decorative output alone.
+
+```text
+deployed v1.2.3 to staging
+url: https://staging.myapp.com
+deploy_id: dep_abc123
+duration: 34s
+```
+
+## When reviewing an existing CLI
+
+- Check: non-interactive path, layered help, examples on `--help`, stdin/pipeline story, error messages with invocations, idempotency, dry-run, confirmation bypass flags, consistent command structure, structured success output.
