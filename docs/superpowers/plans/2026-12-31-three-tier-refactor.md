@@ -49,7 +49,7 @@
 - Test: `test/unit/llmproxy_usecase/` 下既有或新增聚焦用例
 
 **Interfaces:**
-- Produces（包内未导出）：`type forwardCall struct`（字段含 `sub`、`met` 或原块所需依赖、`base callOutcome`、`kind enum.ProtocolKind`、`fb []byte` 等，按源码精确类型定义）；`(*forwardCall).fail` / `jsonOK` / `convFail` 返回 `(port.Result, error)`；`submitTriggerDenyAudit`；`checkLastPromptCapture[T]`、`lastPromptIndex[T]`、`collectHistory[T]`。
+- Produces（包内未导出）：`type forwardCall struct`（字段含 `sub`、`met` 或原块所需依赖、`base callOutcome`、`kind enum.ProtocolKind`、`fb []byte` 等，按源码精确类型定义）；`(*forwardCall).fail` / `jsonOK` / `convFail` 返回 `(port.Result, error)`；`submitTriggerDenyAudit`；`checkLastPromptCapture[T]`、`lastPromptIndex[T]`（`collectHistory[T]` 经审查逃逸分析确认每条多一次堆切片分配、收益不足，已回退为原直白循环）。
 
 - [ ] 先跑并补必要钉住测试（开流失败审计、转换失败 500、deny 审计 `UpstreamStatusCode` 为 0、capture/omit 短路顺序）。
 - [ ] Serena 编辑实现，用 `lo`/`mo` 收敛切片查找与可选值处理，跑 `go test -count=1 ./test/unit/llmproxy_usecase/` 及 trigger 相关包。
@@ -77,7 +77,7 @@
 
 **Files:**
 - Create: `web/src/hooks/use-api-resource.ts`、`web/src/hooks/use-async-action.ts`
-- Modify: `web/src/hooks/use-paginated-list.ts`、迁移 `session-detail-client.tsx`、`app/share/page.tsx`、`demo-config-card.tsx`、`dataset/page.tsx`、`use-dashboard-query.ts`、`harness/page.tsx`、`cron/page.tsx`、`apikeys/page.tsx`、`trigger/page.tsx`、`users/page.tsx` 中指定范围
+- Modify: `web/src/hooks/use-paginated-list.ts`、迁移 `session-detail-client.tsx`、`app/share/page.tsx`、`demo-config-card.tsx`、`dataset/page.tsx`、`harness/page.tsx`、`cron/page.tsx`、`apikeys/page.tsx`、`trigger/page.tsx`、`users/page.tsx` 中指定范围（`use-dashboard-query.ts` 因刷新保留旧 `data`/`scope` 专用契约保留基线不动）
 - Test: `web/src/hooks/use-api-resource.test.ts`、`use-async-action.test.ts`、扩展 `use-paginated-list.test.ts`（复用 `web/test/render-hook.ts`）
 
 - [ ] 读 `web/test/render-hook.ts` 与现有 hook 测试写法；先写新 hook 单测（竞态、abort、Activity 同 key 重跑保留 data、单飞、onSuccess 异常隔离）。
