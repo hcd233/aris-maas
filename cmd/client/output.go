@@ -23,6 +23,15 @@ func interactiveMode(cmd *cobra.Command) bool {
 	return err == nil && enabled
 }
 
+func writeView[T any](cmd *cobra.Command, v T, render func() string) error {
+	out := cmd.OutOrStdout()
+	if jsonMode(cmd) {
+		return ui.JSONEncoder(out).Encode(v)
+	}
+	_, err := fmt.Fprintln(out, render())
+	return err
+}
+
 func validateModes(cmd *cobra.Command) error {
 	if !jsonMode(cmd) || !interactiveMode(cmd) {
 		return nil

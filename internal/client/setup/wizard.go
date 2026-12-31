@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/charmbracelet/huh"
 	"github.com/hcd233/aris-mass/internal/client/api"
@@ -259,32 +258,34 @@ func promptAPIKey(in io.Reader, out io.Writer, existing string) (string, error) 
 	return key, nil
 }
 
-func checkHealthWithRetry(
-	ctx context.Context,
-	client *api.Client,
-	ttyIn io.Reader,
-	ttyOut, out io.Writer,
-	host string,
-) error {
-	title := fmt.Sprintf(i18n.T(msgConnecting), host)
-	// 有上限：client/host 在循环外定型，无上限时输错地址会永远重试同一个值
+type retrySpec struct {
+	title     string
+	okLabel   string
+	failLabel string
+	lastKey   string
+	retryKey  string
+	run       func(context.Context) (string, error)
+}
+
+func runWithRetry(ctx context.Context, ttyIn io.Reader, ttyOut, out io.Writer, s retrySpec) error {
+	// 有上限：检查目标在循环外定型，无上限时输错目标会永远重试同一个值
 	for attempt := range maxAttempts {
-		var latency time.Duration
-		err := ui.RunWithSpinner(ctx, ttyIn, ttyOut, title, func(ctx context.Context) error {
-			var checkErr error
-			latency, checkErr = client.CheckHealth(ctx)
-			return checkErr
+		var detail string
+		err := ui.RunWithSpinner(ctx, ttyIn, ttyOut, s.title, func(ctx context.Context) error {
+			var runErr error
+			detail, runErr = s.run(ctx)
+			return runErr
 		})
 		if err == nil {
-			ui.PrintLines(out, ui.CheckRowOK(host, ui.Reachable(latency)))
+			ui.PrintLines(out, ui.CheckRowOK(s.okLabel, detail))
 			return nil
 		}
-		ui.PrintLines(out, ui.CheckRowFail(host, ui.ErrorMessage(err)))
+		ui.PrintLines(out, ui.CheckRowFail(s.failLabel, ui.ErrorMessage(err)))
 		if attempt == lastAttempt {
-			ui.PrintLines(out, i18n.T(msgCheckAddress))
+			ui.PrintLines(out, i18n.T(s.lastKey))
 			return err
 		}
-		retry, confirmErr := confirm(ttyIn, ttyOut, i18n.T(msgRetryConnection))
+		retry, confirmErr := confirm(ttyIn, ttyOut, i18n.T(s.retryKey))
 		if confirmErr != nil {
 			return confirmErr
 		}
@@ -295,31 +296,39 @@ func checkHealthWithRetry(
 	return nil
 }
 
+func checkHealthWithRetry(
+	ctx context.Context,
+	client *api.Client,
+	ttyIn io.Reader,
+	ttyOut, out io.Writer,
+	host string,
+) error {
+	// 有上限：client/host 在循环外定型，无上限时输错地址会永远重试同一个值
+	return runWithRetry(ctx, ttyIn, ttyOut, out, retrySpec{
+		title:     fmt.Sprintf(i18n.T(msgConnecting), host),
+		okLabel:   host,
+		failLabel: host,
+		lastKey:   msgCheckAddress,
+		retryKey:  msgRetryConnection,
+		run: func(ctx context.Context) (string, error) {
+			latency, err := client.CheckHealth(ctx)
+			return ui.Reachable(latency), err
+		},
+	})
+}
+
 func checkAPIKeyWithRetry(ctx context.Context, client *api.Client, ttyIn io.Reader, ttyOut, out io.Writer) error {
-	title := i18n.T(msgValidatingKey)
 	// 与健康检查同理：key 在循环外定型，必须有重试上限并提示改用 env/重新 init
-	for attempt := range maxAttempts {
-		err := ui.RunWithSpinner(ctx, ttyIn, ttyOut, title, func(ctx context.Context) error {
-			return client.CheckAPIKey(ctx)
-		})
-		if err == nil {
-			ui.PrintLines(out, ui.CheckRowOK(i18n.T(msgKeyPrompt), noDetail))
-			return nil
-		}
-		ui.PrintLines(out, ui.CheckRowFail(i18n.T(msgKeyFailure), ui.ErrorMessage(err)))
-		if attempt == lastAttempt {
-			ui.PrintLines(out, i18n.T(msgCheckKey))
-			return err
-		}
-		retry, confirmErr := confirm(ttyIn, ttyOut, i18n.T(msgRetryKey))
-		if confirmErr != nil {
-			return confirmErr
-		}
-		if !retry {
-			return err
-		}
-	}
-	return nil
+	return runWithRetry(ctx, ttyIn, ttyOut, out, retrySpec{
+		title:     i18n.T(msgValidatingKey),
+		okLabel:   i18n.T(msgKeyPrompt),
+		failLabel: i18n.T(msgKeyFailure),
+		lastKey:   msgCheckKey,
+		retryKey:  msgRetryKey,
+		run: func(ctx context.Context) (string, error) {
+			return noDetail, client.CheckAPIKey(ctx)
+		},
+	})
 }
 
 // NormalizeHost 归一化服务器地址：去空白与尾部斜杠，要求 http(s):// 前缀

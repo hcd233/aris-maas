@@ -176,53 +176,45 @@ func (OpenCodeTarget) Write(path, host, apiKey string, models []api.ClientModel)
 }
 
 func (b *batch) prepareOpenCode() error {
-	path, models := b.conn.Path, b.models
-	cfg, err := readJSONObject(path)
-	if err != nil {
-		return err
-	}
-	section := clientModelKeyProvider
-	if b.conn.isModern {
-		section = clientModelKeyProviders
-	}
-	providers := childMap(cfg, section)
-	migrateLegacyProvider(providers)
-	provider := childMap(providers, clientModelProviderID)
-	b.configureOpenCode(provider)
-	entries := childMap(provider, clientModelKeyModels)
-	for _, m := range models {
-		caps := m.Capabilities
-		if len(caps) == emptyLength {
-			caps = defaultCapabilities()
-		}
-		entry := opencodeModel{
-			Name:       upperFirst(m.Alias),
-			Modalities: &modalitiesSpec{Input: caps, Output: []string{enum.InputModalityText}},
-			Reasoning:  len(m.ReasoningEfforts) > emptyLength,
-			Variants:   toOpenCodeVariants(m.ReasoningEfforts),
-			Cost:       toOpenCodeCost(m.Cost),
-			Limit: limitSpec{
-				Context: positiveOr(m.ContextLength, clientModelDefaultContext),
-				Output:  positiveOr(m.MaxOutputTokens, clientModelOpenCodeDefaultOutput),
-			},
-			Temperature: true,
-			ToolCall:    true,
-		}
-		entry.Attachment = slices.ContainsFunc(caps, func(c string) bool {
-			return slices.Contains(constant.ClientModelAttachmentModalities, c)
-		})
+	models := b.models
+	return b.editJSON(func(cfg map[string]any) {
+		section := clientModelKeyProvider
 		if b.conn.isModern {
-			entries[m.Alias] = modernModel(entry, m)
-		} else {
-			entries[m.Alias] = entry
+			section = clientModelKeyProviders
 		}
-	}
-
-	data, err := sonicMarshal(cfg)
-	if err != nil {
-		return err
-	}
-	return b.add(data)
+		providers := childMap(cfg, section)
+		migrateLegacyProvider(providers)
+		provider := childMap(providers, clientModelProviderID)
+		b.configureOpenCode(provider)
+		entries := childMap(provider, clientModelKeyModels)
+		for _, m := range models {
+			caps := m.Capabilities
+			if len(caps) == emptyLength {
+				caps = defaultCapabilities()
+			}
+			entry := opencodeModel{
+				Name:       upperFirst(m.Alias),
+				Modalities: &modalitiesSpec{Input: caps, Output: []string{enum.InputModalityText}},
+				Reasoning:  len(m.ReasoningEfforts) > emptyLength,
+				Variants:   toOpenCodeVariants(m.ReasoningEfforts),
+				Cost:       toOpenCodeCost(m.Cost),
+				Limit: limitSpec{
+					Context: positiveOr(m.ContextLength, clientModelDefaultContext),
+					Output:  positiveOr(m.MaxOutputTokens, clientModelOpenCodeDefaultOutput),
+				},
+				Temperature: true,
+				ToolCall:    true,
+			}
+			entry.Attachment = slices.ContainsFunc(caps, func(c string) bool {
+				return slices.Contains(constant.ClientModelAttachmentModalities, c)
+			})
+			if b.conn.isModern {
+				entries[m.Alias] = modernModel(entry, m)
+			} else {
+				entries[m.Alias] = entry
+			}
+		}
+	})
 }
 
 // ─── Pi ───
@@ -262,48 +254,58 @@ func (PiTarget) Write(path, host, apiKey string, models []api.ClientModel) error
 }
 
 func (b *batch) preparePi() error {
-	path, apiKey, models := b.conn.Path, b.apiKey, b.models
-	cfg, err := readJSONObject(path)
-	if err != nil {
-		return err
-	}
-	providers := childMap(cfg, clientModelKeyProviders)
-	migrateLegacyProvider(providers)
-	provider := childMap(providers, clientModelProviderID)
-	// name/baseUrl/apiKey 由本工具管理，每次导出覆盖：保留旧值会让存量配置永远停在错误地址。
-	// models 保持 merge 语义：服务端列表内的同名条目整体刷新（否则调价后仍是旧价），
-	// 用户自己添加的模型（不在服务端列表内）原样保留。
-	provider[clientModelKeyName] = clientModelProviderID
-	provider[clientModelKeyBaseUrl] = b.conn.baseURL(b.protocol)
-	provider[clientModelKeyAPIKey] = apiKey
-	provider[clientModelKeyAPI] = b.protocol
-	rawModels, _ := provider[clientModelKeyModels].([]any)
-	// 服务端列表内的同名条目原地刷新（否则调价后重导出仍是旧价），其余条目（用户自加）不动。
-	index := make(map[string]int, len(rawModels))
-	for i, rm := range rawModels {
-		obj, ok := rm.(map[string]any)
+	apiKey, models := b.apiKey, b.models
+	return b.editJSON(func(cfg map[string]any) {
+		providers := childMap(cfg, clientModelKeyProviders)
+		migrateLegacyProvider(providers)
+		provider := childMap(providers, clientModelProviderID)
+		// name/baseUrl/apiKey 由本工具管理，每次导出覆盖：保留旧值会让存量配置永远停在错误地址。
+		// models 保持 merge 语义：服务端列表内的同名条目整体刷新（否则调价后仍是旧价），
+		// 用户自己添加的模型（不在服务端列表内）原样保留。
+		provider[clientModelKeyName] = clientModelProviderID
+		provider[clientModelKeyBaseUrl] = b.conn.baseURL(b.protocol)
+		provider[clientModelKeyAPIKey] = apiKey
+		provider[clientModelKeyAPI] = b.protocol
+		rawModels, _ := provider[clientModelKeyModels].([]any)
+		// 服务端列表内的同名条目原地刷新（否则调价后重导出仍是旧价），其余条目（用户自加）不动。
+		rawModels, _ = upsertModelEntries(rawModels, models, clientModelKeyID, false, newPiModel)
+		provider[clientModelKeyModels] = rawModels
+	})
+}
+
+// upsertModelEntries 按 keyField 建立最后出现的下标索引并原地刷新同名条目，未选中的用户条目保持不动。
+// updateIndex 控制追加新项后是否回写索引（Pi 不回写以保留同名追加语义，Qoder 回写供默认模型校验复用）。
+func upsertModelEntries[T any](
+	rawModels []any,
+	models []api.ClientModel,
+	keyField string,
+	updateIndex bool,
+	build func(api.ClientModel) T,
+) (out []any, index map[string]int) {
+	index = lo.Reduce(rawModels, func(acc map[string]int, raw any, i int) map[string]int {
+		obj, ok := raw.(map[string]any)
 		if !ok {
-			continue
+			return acc
 		}
-		if id, ok := obj[clientModelKeyID].(string); ok {
-			index[id] = i
+		id, ok := obj[keyField].(string)
+		if !ok {
+			return acc
 		}
-	}
+		acc[id] = i
+		return acc
+	}, make(map[string]int, len(rawModels)))
 	for _, m := range models {
-		entry := newPiModel(m)
+		entry := build(m)
 		if i, ok := index[m.Alias]; ok {
 			rawModels[i] = entry
 			continue
 		}
+		if updateIndex {
+			index[m.Alias] = len(rawModels)
+		}
 		rawModels = append(rawModels, entry)
 	}
-	provider[clientModelKeyModels] = rawModels
-
-	data, err := sonicMarshal(cfg)
-	if err != nil {
-		return err
-	}
-	return b.add(data)
+	return rawModels, index
 }
 
 // newPiModel 生成 Pi 单模型配置：Pi 的 input 只接受 text/image（pdf/video/audio

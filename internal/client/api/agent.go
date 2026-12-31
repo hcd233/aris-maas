@@ -8,54 +8,67 @@ import (
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 )
 
+func postAgentChecked[O, I any](
+	ctx context.Context,
+	c *AgentClient,
+	path string,
+	in I,
+	valid func(O) bool,
+) (O, error) {
+	out, traceID, err := postAgent[O, I](ctx, c, path, in)
+	if err == nil && valid != nil && !valid(out) {
+		var zero O
+		return zero, withAgentTrace(ierr.ErrProxyResponse, traceID)
+	}
+	return out, withAgentTrace(err, traceID)
+}
+
 func (c *AgentClient) Register(ctx context.Context, in wire.RegisterInput) (wire.RegisterResult, error) {
-	out, traceID, err := postAgent[wire.RegisterResult](
+	return postAgentChecked[wire.RegisterResult](
 		ctx,
 		c,
 		constant.ArisClientAgentRegisterPath,
 		in,
+		func(out wire.RegisterResult) bool {
+			hasIdentity := out.MachineID != emptyField && !out.ServerTime.IsZero()
+			hasIntervals := out.HeartbeatSeconds >= minIntervalSeconds && out.OfflineSeconds >= minIntervalSeconds
+			return hasIdentity && hasIntervals && out.CatalogRevisions != nil
+		},
 	)
-	hasIdentity := out.MachineID != emptyField && !out.ServerTime.IsZero()
-	hasIntervals := out.HeartbeatSeconds >= minIntervalSeconds && out.OfflineSeconds >= minIntervalSeconds
-	if err == nil && (!hasIdentity || !hasIntervals || out.CatalogRevisions == nil) {
-		return wire.RegisterResult{}, withAgentTrace(ierr.ErrProxyResponse, traceID)
-	}
-	return out, withAgentTrace(err, traceID)
 }
 
 func (c *AgentClient) Report(ctx context.Context, in wire.ReportInput) (wire.ReportResult, error) {
-	out, traceID, err := postAgent[wire.ReportResult](
+	return postAgentChecked[wire.ReportResult](
 		ctx,
 		c,
 		constant.ArisClientAgentReportPath,
 		in,
+		func(out wire.ReportResult) bool {
+			// 重试已暂存的页时进度可能领先，只有齐页才确认发布。
+			validProgress := out.NextPart > in.Part && out.NextPart <= in.Parts
+			validCommit := out.Committed == (out.NextPart == in.Parts)
+			return out.Generation == in.Generation && validProgress && validCommit
+		},
 	)
-	// 重试已暂存的页时进度可能领先，只有齐页才确认发布。
-	validProgress := out.NextPart > in.Part && out.NextPart <= in.Parts
-	validCommit := out.Committed == (out.NextPart == in.Parts)
-	if err == nil && (out.Generation != in.Generation || !validProgress || !validCommit) {
-		return wire.ReportResult{}, withAgentTrace(ierr.ErrProxyResponse, traceID)
-	}
-	return out, withAgentTrace(err, traceID)
 }
 
 func (c *AgentClient) Poll(ctx context.Context, in wire.PollInput) (wire.PollResult, error) {
-	out, traceID, err := postAgent[wire.PollResult](
+	return postAgentChecked[wire.PollResult](
 		ctx,
 		c,
 		constant.ArisClientAgentPollPath,
 		in,
+		func(out wire.PollResult) bool {
+			if out.ServerTime.IsZero() || out.Leases == nil || out.CatalogRevisions == nil {
+				return false
+			}
+			if task := out.Task; task != nil {
+				hasTarget := task.MachineID != emptyField && task.Harness != emptyField && task.WorkspaceID != emptyField
+				return hasTarget && task.TaskID != emptyField && task.Action != emptyField
+			}
+			return true
+		},
 	)
-	if err == nil && (out.ServerTime.IsZero() || out.Leases == nil || out.CatalogRevisions == nil) {
-		return wire.PollResult{}, withAgentTrace(ierr.ErrProxyResponse, traceID)
-	}
-	if task := out.Task; task != nil {
-		hasTarget := task.MachineID != emptyField && task.Harness != emptyField && task.WorkspaceID != emptyField
-		if !hasTarget || task.TaskID == emptyField || task.Action == emptyField {
-			return wire.PollResult{}, withAgentTrace(ierr.ErrProxyResponse, traceID)
-		}
-	}
-	return out, withAgentTrace(err, traceID)
 }
 
 // EventReceipt 只在本机保留响应编号，直到 Outbox 用完整批次校验回执。
@@ -86,14 +99,11 @@ func (c *AgentClient) Event(ctx context.Context, in wire.EventInput) (EventRecei
 }
 
 func (c *AgentClient) Offline(ctx context.Context, in wire.OfflineInput) (wire.OfflineResult, error) {
-	out, traceID, err := postAgent[wire.OfflineResult](
+	return postAgentChecked[wire.OfflineResult](
 		ctx,
 		c,
 		constant.ArisClientAgentOfflinePath,
 		in,
+		func(out wire.OfflineResult) bool { return out.Offline },
 	)
-	if err == nil && !out.Offline {
-		return wire.OfflineResult{}, withAgentTrace(ierr.ErrProxyResponse, traceID)
-	}
-	return out, withAgentTrace(err, traceID)
 }
