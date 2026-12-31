@@ -54,18 +54,26 @@ func TestMemorySkillContract(t *testing.T) {
 	defer h.Close()
 	binary := buildClient(t, projectRoot(t), "")
 	home := memoryHome(t, h.URL)
-	for _, line := range []string{"aris memory list --project demo --kind experience --json", "aris memory get --project demo m3 --if-version 2 --json"} {
-		if !strings.Contains(string(doc), line) {
-			t.Fatal(line)
+	for _, line := range []string{
+		"aris memory list --project demo --kind experience",
+		"aris memory get --project demo m3 --if-version 2",
+	} {
+		if !strings.Contains(string(doc), "\n"+line+"\n") {
+			t.Fatalf("missing skill example: %s", line)
 		}
 		c := exec.CommandContext(t.Context(), binary, strings.Fields(line)[1:]...)
 		c.Env = append(os.Environ(), "HOME="+home)
 		b, e := c.CombinedOutput()
-		if e != nil {
-			t.Fatal(string(b))
+		out := string(b)
+		if e != nil || !strings.HasPrefix(out, "# ") {
+			t.Fatalf("%s: expected Markdown, got %q (error: %v)", line, out, e)
 		}
-		if strings.Contains(line, " list ") && (!strings.Contains(string(b), "description") || strings.Contains(string(b), "body")) {
-			t.Fatal(string(b))
+		if strings.Contains(line, " list ") {
+			if !strings.Contains(out, "适用于不同账号读取同一条消息的情况。") || strings.Contains(out, "回归测试") {
+				t.Fatal(out)
+			}
+		} else if !strings.Contains(out, "回归测试") {
+			t.Fatal(out)
 		}
 	}
 	if gets.Load() != 1 {

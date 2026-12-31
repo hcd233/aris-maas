@@ -164,7 +164,7 @@ aris model export --interactive
 [安装 CLI](#安装-aris-cli) 后，用 `aris status` 检查配置和鉴权，`aris version` 查看版本，`aris update` 升级。管理记忆时无需启动本机 Agent。
 
 - 命令结果和帮助默认输出 Markdown，缺少必填参数时直接报错。加 `--interactive` 才会启动向导、提示输入或显示进度。后台更新提醒仅在交互模式下显示。
-- 脚本可加 `--json` 获取带缩进的 JSON，例如从 `aris version --json` 读取 `version` 字段。`--json` 与 `--interactive` 互斥。
+- Agent 直接读取默认的 Markdown 输出，无需加 `--json`。脚本需要解析 JSON 时可加该选项，例如从 `aris version --json` 读取 `version` 字段。`--json` 与 `--interactive` 互斥。
 - 用 `ARIS_LANG=en`、`ARIS_LANG=zh` 或 `ARIS_LANG=ja` 指定英语、简体中文或日语。未指定时自动检测语言。
 
 脚本可通过密钥管理工具注入环境变量 `ARIS_API_KEY`，再执行 `aris init --host https://aris.example.com`。将示例地址换成可信的 HTTPS 服务，只有回环地址可用 HTTP。旧脚本可保留 `--non-interactive`。要设置专用记忆密钥，同时注入 `ARIS_MEMORY_API_KEY` 并加 `--memory-key`。CLI 确认两把密钥属于同一账号后才会保存。
@@ -176,7 +176,7 @@ aris model export --interactive
 | 官方 Skill | 调用场景 | 操作范围 |
 | --- | --- | --- |
 | [aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) | 查架构约束、接续任务、沉淀排障经验 | 按项目列目录，按 ID 和版本读取条目。经授权可管理项目、记忆和跨项目偏好 |
-| [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) | 排查客户端配置、鉴权或 Agent 离线 | `aris version`、`aris status --json`、`aris agent status`。不导出配置、不启停进程 |
+| [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) | 排查客户端配置、鉴权或 Agent 离线 | `aris version`、`aris status`、`aris agent status`。不导出配置、不启停进程 |
 
 <details>
 <summary>安装范围、预览和版本选择</summary>
@@ -204,25 +204,25 @@ aris skill install --all --dir ./custom-skills --version latest --dry-run
 
 ```sh
 # 设备 A 已有项目时可跳过 create
-aris project create demo --description '网关示例项目' --json
-aris memory publish --project demo --kind task --title '缓存回归' --description '验证缓存失效' --text '已覆盖过期场景，待测手动清理。' --json
+aris project create demo --description '网关示例项目'
+aris memory publish --project demo --kind task --title '缓存回归' --description '验证缓存失效' --text '已覆盖过期场景，待测手动清理。'
 
-# 设备 B：先看进行中的任务，再用列表中同一条记录的 id 和 version 读取
-aris memory list --project demo --kind task --status active --json
-aris memory get --project demo m3 --if-version 2 --json
+# 设备 B：先看进行中的任务，再用列表中同一条记录的 ID 和版本号读取
+aris memory list --project demo --kind task --status active
+aris memory get --project demo m3 --if-version 2
 ```
 
 请把 `m3` 和 `2` 换成实际 ID 和版本。完成任务后，可用 `aris memory update --project demo m3 --status done --if-version 2` 直接标记完成。遇到版本冲突，重新列出目录并核对内容。查阅工程经验用 `--kind experience`，查项目知识用 `--kind knowledge`，两者都不带 `--status`。
 
-命令行参数可能出现在 shell 历史或进程列表中。发布、更新记忆和设置偏好时，可用 `--stdin` 替代 `--text`，例如 `aris memory update m3 --project demo --if-version 2 --stdin --json < notes.md`。输入上限为 64 KiB，内容仍受各分区的字符限额约束。需要在终端输入、预览并确认时，用 `--interactive` 替代文本参数。
+命令行参数可能出现在 shell 历史或进程列表中。发布、更新记忆和设置偏好时，可用 `--stdin` 替代 `--text`，例如 `aris memory update m3 --project demo --if-version 2 --stdin < notes.md`。输入上限为 64 KiB，内容仍受各分区的字符限额约束。需要在终端输入、预览并确认时，用 `--interactive` 替代文本参数。
 
-`project delete`、`memory delete` 和 `preference clear` 必须传 `--if-version` 并明确指定操作方式。先用 `--dry-run` 只读核对目标和版本，例如 `aris memory delete m3 --project demo --if-version 2 --dry-run --json`。核对后，将 `--dry-run` 换成 `--yes` 即可执行。需要在终端确认时，使用 `--interactive` 并去掉 `--json`。
+`project delete`、`memory delete` 和 `preference clear` 必须传 `--if-version` 并明确指定操作方式。先用 `--dry-run` 只读核对目标和版本，例如 `aris memory delete m3 --project demo --if-version 2 --dry-run`。核对后，将 `--dry-run` 换成 `--yes` 即可执行。需要在终端确认时，改用 `--interactive`。
 
 | 命令 | 说明 |
 | --- | --- |
-| `aris project list --limit 10 --json` · `aris project get demo --json` | 列出账号下的项目，按名称查看指定项目 |
-| `aris memory quota --project demo --json` | 查看项目知识、任务记忆、工程经验三个分区的条数和字符用量 |
-| `aris preference get --json` · `aris preference set --text '默认使用中文' --if-version 0` | 设置偏好会替换完整正文。请使用读取到的版本，仅在返回 0 时传 0 |
+| `aris project list --limit 10` · `aris project get demo` | 列出账号下的项目，按名称查看指定项目 |
+| `aris memory quota --project demo` | 查看项目知识、任务记忆、工程经验三个分区的条数和字符用量 |
+| `aris preference get` · `aris preference set --text '默认使用中文' --if-version 0` | 设置偏好会替换完整正文。请使用读取到的版本，仅在返回 0 时传 0 |
 
 任务可以完成或重新开启。已完成的任务仍占用配额。
 

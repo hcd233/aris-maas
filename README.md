@@ -164,7 +164,7 @@ Install a **skill** to let a tool look up information. Publish a **Memory** entr
 After [installing the CLI](#install-the-aris-cli), run `aris status` to check settings and authentication, `aris version` to see the installed version and `aris update` to upgrade. You can manage memory without running the local agent.
 
 - Commands and help default to Markdown and never prompt for missing arguments. Use `--interactive` for wizards, prompts and progress indicators. Background update notices only appear in interactive mode.
-- Use `--json` for indented JSON. For example, read the `version` field from `aris version --json`. You cannot combine `--json` with `--interactive`.
+- Agents can read the default Markdown without `--json`. Scripts can request indented JSON, for example to read the `version` field from `aris version --json`. You cannot combine `--json` with `--interactive`.
 - Set `ARIS_LANG` to `en`, `zh` or `ja` to override automatic language detection.
 
 For unattended setup, inject `ARIS_API_KEY` through your secret manager and run `aris init --host https://aris.example.com`. Replace the example URL with your trusted HTTPS service. HTTP is allowed only on loopback. Older scripts can keep `--non-interactive`. To use a dedicated memory key, also inject `ARIS_MEMORY_API_KEY` and add `--memory-key`. The CLI verifies that both keys belong to the same account before saving them.
@@ -176,7 +176,7 @@ Aris supports 12 tools, including Codex, Claude Code and Pi. Run `aris skill lis
 | Official skill | Use it to | Scope |
 | --- | --- | --- |
 | [aris-memory](internal/client/skills/catalog/aris-memory/SKILL.md) | Check constraints, resume work or record fixes | List summaries by project and fetch entries by ID and version. Manage projects, entries and account preferences when authorized |
-| [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) | Diagnose CLI settings, authentication or an offline Agent | `aris version`, `aris status --json`, `aris agent status`. No config exports or process changes |
+| [aris-cli](internal/client/skills/catalog/aris-cli/SKILL.md) | Diagnose CLI settings, authentication or an offline Agent | `aris version`, `aris status`, `aris agent status`. No config exports or process changes |
 
 <details>
 <summary>Installation scope, previews and versions</summary>
@@ -204,25 +204,25 @@ This example uses a project named `demo` and assumes `aris init` points to the s
 
 ```sh
 # On device A, skip create for an existing project.
-aris project create demo --description 'Gateway demo' --json
-aris memory publish --project demo --kind task --title 'Cache regression' --description 'Test cache invalidation' --text 'Expiry covered. Test manual eviction next.' --json
+aris project create demo --description 'Gateway demo'
+aris memory publish --project demo --kind task --title 'Cache regression' --description 'Test cache invalidation' --text 'Expiry covered. Test manual eviction next.'
 
-# Device B: select an active task and use its id and version from the same list entry.
-aris memory list --project demo --kind task --status active --json
-aris memory get --project demo m3 --if-version 2 --json
+# Device B: select an active task and use the ID and version from the same list entry.
+aris memory list --project demo --kind task --status active
+aris memory get --project demo m3 --if-version 2
 ```
 
 Replace `m3` and `2` with the actual ID and version. Use `aris memory update --project demo m3 --status done --if-version 2` to mark the task complete immediately. On a version conflict, list again and review the entry. For past fixes use `--kind experience`. For project knowledge use `--kind knowledge`. Omit `--status` for both.
 
 Command arguments may appear in shell history or process listings. Use `--stdin` in place of `--text` to read up to 64 KiB from a pipe or file. To enter, preview and confirm text in a terminal, use `--interactive` in place of text arguments.
 
-`project delete`, `memory delete` and `preference clear` require `--if-version` and an explicit choice. Preview the target with `--dry-run`, for example `aris memory delete m3 --project demo --if-version 2 --dry-run --json`. After checking the target, replace `--dry-run` with `--yes` to proceed. For a terminal confirmation, use `--interactive` without `--json`.
+`project delete`, `memory delete` and `preference clear` require `--if-version` and an explicit choice. Preview the target with `--dry-run`, for example `aris memory delete m3 --project demo --if-version 2 --dry-run`. After checking the target, replace `--dry-run` with `--yes` to proceed. For a terminal confirmation, use `--interactive` instead.
 
 | Command | Description |
 | --- | --- |
-| `aris project list --limit 10 --json` · `aris project get demo --json` | List projects in your account and look up one by name |
-| `aris memory quota --project demo --json` | Check entry counts and character usage for knowledge, tasks and experience |
-| `aris preference get --json` · `aris preference set --text 'Reply in English' --if-version 0` | Setting preferences replaces the full text. Pass the version returned by `get`. Use 0 only when it returns 0 |
+| `aris project list --limit 10` · `aris project get demo` | List projects in your account and look up one by name |
+| `aris memory quota --project demo` | Check entry counts and character usage for knowledge, tasks and experience |
+| `aris preference get` · `aris preference set --text 'Reply in English' --if-version 0` | Setting preferences replaces the full text. Pass the version returned by `get`. Use 0 only when it returns 0 |
 
 You can complete or reopen a task. Completed tasks still count toward the quota.
 
