@@ -6,7 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strconv"
+	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-mass/internal/common/constant"
@@ -75,232 +75,225 @@ func (c *Client) memoryRequest(ctx context.Context, method, path string, q url.V
 	return nil
 }
 
-func (c *Client) MemoryIdentity(ctx context.Context, r *dto.MemoryIdentityReq) (*dto.MemoryIdentityRsp, error) {
-	q := url.Values{}
+func queryMemory(
+	ctx context.Context,
+	c *Client,
+	method, path string,
+	q url.Values,
+	out memoryResponse,
+	valid func() bool,
+) error {
+	if err := c.memoryRequest(ctx, method, path, q, nil, out); err != nil {
+		return err
+	}
+	if valid != nil && !valid() {
+		return invalidMemoryResponseError()
+	}
+	return nil
+}
 
+func bodyMemory(
+	ctx context.Context,
+	c *Client,
+	method, path string,
+	q url.Values,
+	body any,
+	out memoryResponse,
+	valid func() bool,
+) error {
+	payload, err := sonic.Marshal(body)
+	if err != nil {
+		return ierr.ErrDTOMarshal
+	}
+	if err := c.memoryRequest(ctx, method, path, q, payload, out); err != nil {
+		return err
+	}
+	if valid != nil && !valid() {
+		return invalidMemoryResponseError()
+	}
+	return nil
+}
+
+func invalidMemoryResponseError() error {
+	return &MemoryError{MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: memoryInvalidResponse}}
+}
+
+func hasMemoryWriteStamp(version int64, updatedAt time.Time) bool {
+	return version > unsetQueryValue && !updatedAt.IsZero()
+}
+
+func (c *Client) MemoryIdentity(ctx context.Context, _ *dto.MemoryIdentityReq) (*dto.MemoryIdentityRsp, error) {
 	var out dto.MemoryIdentityRsp
-	if e := c.memoryRequest(ctx, http.MethodGet, constant.MemoryIdentityRoutePath, q, nil, &out); e != nil {
-		return nil, e
+	if err := queryMemory(ctx, c, http.MethodGet, constant.MemoryIdentityRoutePath, nil, &out, nil); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryCreation(ctx context.Context, r *dto.MemoryCreationReq) (*dto.MemoryCreationRsp, error) {
-	q := url.Values{}
-	q.Set(operationQuery, r.Type)
-	q.Set(projectQuery, r.Project)
-	q.Set(requestIDQuery, r.RequestID)
-
 	var out dto.MemoryCreationRsp
-	if e := c.memoryRequest(ctx, http.MethodGet, constant.MemoryCreationRoutePath, q, nil, &out); e != nil {
-		return nil, e
+	q := buildQueryFields(
+		requiredQueryField(operationQuery, r.Type),
+		requiredQueryField(projectQuery, r.Project),
+		requiredQueryField(requestIDQuery, r.RequestID),
+	)
+	if err := queryMemory(ctx, c, http.MethodGet, constant.MemoryCreationRoutePath, q, &out, nil); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryCreateProject(ctx context.Context, r *dto.MemoryCreateProjectReq) (*dto.MemoryCreateProjectRsp, error) {
-	q := url.Values{}
-
-	payload, err := sonic.Marshal(r.Body)
-	if err != nil {
-		return nil, ierr.ErrDTOMarshal
-	}
 	var out dto.MemoryCreateProjectRsp
-	if e := c.memoryRequest(ctx, http.MethodPost, constant.MemoryCreateProjectRoutePath, q, payload, &out); e != nil {
-		return nil, e
-	}
-	if out.Version <= unsetQueryValue || out.UpdatedAt.IsZero() || out.Name == emptyField {
-		return nil, &MemoryError{MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: memoryInvalidResponse}}
+	if err := bodyMemory(ctx, c, http.MethodPost, constant.MemoryCreateProjectRoutePath, nil, r.Body, &out, func() bool {
+		return hasMemoryWriteStamp(out.Version, out.UpdatedAt) && out.Name != emptyField
+	}); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryListProjects(ctx context.Context, r *dto.MemoryListProjectsReq) (*dto.MemoryListProjectsRsp, error) {
-	q := url.Values{}
-	if r.Limit != unsetQueryValue {
-		q.Set(limitQuery, strconv.Itoa(r.Limit))
-	}
-	q.Set(cursorQuery, r.Cursor)
-
 	var out dto.MemoryListProjectsRsp
-	if e := c.memoryRequest(ctx, http.MethodGet, constant.MemoryListProjectsRoutePath, q, nil, &out); e != nil {
-		return nil, e
+	q := buildQueryFields(optionalIntQueryField(limitQuery, int64(r.Limit)), requiredQueryField(cursorQuery, r.Cursor))
+	if err := queryMemory(ctx, c, http.MethodGet, constant.MemoryListProjectsRoutePath, q, &out, nil); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryGetProject(ctx context.Context, r *dto.MemoryGetProjectReq) (*dto.MemoryGetProjectRsp, error) {
-	q := url.Values{}
-	q.Set(nameQuery, r.Name)
-
 	var out dto.MemoryGetProjectRsp
-	if e := c.memoryRequest(ctx, http.MethodGet, constant.MemoryCreateProjectRoutePath, q, nil, &out); e != nil {
-		return nil, e
+	q := buildQueryFields(requiredQueryField(nameQuery, r.Name))
+	if err := queryMemory(ctx, c, http.MethodGet, constant.MemoryCreateProjectRoutePath, q, &out, nil); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryUpdateProject(ctx context.Context, r *dto.MemoryUpdateProjectReq) (*dto.MemoryUpdateProjectRsp, error) {
-	q := url.Values{}
-	q.Set(nameQuery, r.Name)
-	payload, err := sonic.Marshal(r.Body)
-	if err != nil {
-		return nil, ierr.ErrDTOMarshal
-	}
 	var out dto.MemoryUpdateProjectRsp
-	if e := c.memoryRequest(ctx, http.MethodPatch, constant.MemoryCreateProjectRoutePath, q, payload, &out); e != nil {
-		return nil, e
-	}
-	if out.Version <= unsetQueryValue || out.UpdatedAt.IsZero() || out.Name == emptyField {
-		return nil, &MemoryError{MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: memoryInvalidResponse}}
+	q := buildQueryFields(requiredQueryField(nameQuery, r.Name))
+	if err := bodyMemory(ctx, c, http.MethodPatch, constant.MemoryCreateProjectRoutePath, q, r.Body, &out, func() bool {
+		return hasMemoryWriteStamp(out.Version, out.UpdatedAt) && out.Name != emptyField
+	}); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryDeleteProject(ctx context.Context, r *dto.MemoryDeleteProjectReq) (*dto.MemoryDeleteProjectRsp, error) {
-	q := url.Values{}
-	q.Set(nameQuery, r.Name)
-	q.Set(expectedVersionQuery, strconv.FormatInt(r.ExpectedVersion, decimalBase))
-
 	var out dto.MemoryDeleteProjectRsp
-	if e := c.memoryRequest(ctx, http.MethodDelete, constant.MemoryCreateProjectRoutePath, q, nil, &out); e != nil {
-		return nil, e
+	q := buildQueryFields(
+		requiredQueryField(nameQuery, r.Name),
+		requiredIntQueryField(expectedVersionQuery, r.ExpectedVersion),
+	)
+	if err := queryMemory(ctx, c, http.MethodDelete, constant.MemoryCreateProjectRoutePath, q, &out, nil); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
-func (c *Client) MemoryGetPreference(ctx context.Context, r *dto.MemoryGetPreferenceReq) (*dto.MemoryGetPreferenceRsp, error) {
-	q := url.Values{}
-
+func (c *Client) MemoryGetPreference(ctx context.Context, _ *dto.MemoryGetPreferenceReq) (*dto.MemoryGetPreferenceRsp, error) {
 	var out dto.MemoryGetPreferenceRsp
-	if e := c.memoryRequest(ctx, http.MethodGet, constant.MemoryGetPreferenceRoutePath, q, nil, &out); e != nil {
-		return nil, e
+	if err := queryMemory(ctx, c, http.MethodGet, constant.MemoryGetPreferenceRoutePath, nil, &out, nil); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryPutPreference(ctx context.Context, r *dto.MemoryPutPreferenceReq) (*dto.MemoryPutPreferenceRsp, error) {
-	q := url.Values{}
-
-	payload, err := sonic.Marshal(r.Body)
-	if err != nil {
-		return nil, ierr.ErrDTOMarshal
-	}
 	var out dto.MemoryPutPreferenceRsp
-	if e := c.memoryRequest(ctx, http.MethodPut, constant.MemoryGetPreferenceRoutePath, q, payload, &out); e != nil {
-		return nil, e
-	}
-	if out.Version <= unsetQueryValue || out.UpdatedAt.IsZero() {
-		return nil, &MemoryError{MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: memoryInvalidResponse}}
+	if err := bodyMemory(ctx, c, http.MethodPut, constant.MemoryGetPreferenceRoutePath, nil, r.Body, &out, func() bool {
+		return hasMemoryWriteStamp(out.Version, out.UpdatedAt)
+	}); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryClearPreference(ctx context.Context, r *dto.MemoryClearPreferenceReq) (*dto.MemoryClearPreferenceRsp, error) {
-	q := url.Values{}
-	q.Set(expectedVersionQuery, strconv.FormatInt(r.ExpectedVersion, decimalBase))
-
 	var out dto.MemoryClearPreferenceRsp
-	if e := c.memoryRequest(ctx, http.MethodDelete, constant.MemoryGetPreferenceRoutePath, q, nil, &out); e != nil {
-		return nil, e
-	}
-	if out.Version <= unsetQueryValue || out.UpdatedAt.IsZero() {
-		return nil, &MemoryError{MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: memoryInvalidResponse}}
+	q := buildQueryFields(requiredIntQueryField(expectedVersionQuery, r.ExpectedVersion))
+	if err := queryMemory(ctx, c, http.MethodDelete, constant.MemoryGetPreferenceRoutePath, q, &out, func() bool {
+		return hasMemoryWriteStamp(out.Version, out.UpdatedAt)
+	}); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryQuota(ctx context.Context, r *dto.MemoryQuotaReq) (*dto.MemoryQuotaRsp, error) {
-	q := url.Values{}
-	q.Set(projectQuery, r.Project)
-
 	var out dto.MemoryQuotaRsp
-	if e := c.memoryRequest(ctx, http.MethodGet, constant.MemoryQuotaRoutePath, q, nil, &out); e != nil {
-		return nil, e
+	q := buildQueryFields(requiredQueryField(projectQuery, r.Project))
+	if err := queryMemory(ctx, c, http.MethodGet, constant.MemoryQuotaRoutePath, q, &out, nil); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryList(ctx context.Context, r *dto.MemoryListReq) (*dto.MemoryListRsp, error) {
-	q := url.Values{}
-	q.Set(projectQuery, r.Project)
-	if r.Limit != unsetQueryValue {
-		q.Set(limitQuery, strconv.Itoa(r.Limit))
-	}
-	q.Set(cursorQuery, r.Cursor)
-	if r.Kind != emptyField {
-		q.Set(kindQuery, string(r.Kind))
-	}
-	if r.Status != emptyField {
-		q.Set(statusQuery, string(r.Status))
-	}
-
 	var out dto.MemoryListRsp
-	if e := c.memoryRequest(ctx, http.MethodGet, constant.MemoryListRoutePath, q, nil, &out); e != nil {
-		return nil, e
+	q := buildQueryFields(
+		requiredQueryField(projectQuery, r.Project),
+		optionalIntQueryField(limitQuery, int64(r.Limit)),
+		requiredQueryField(cursorQuery, r.Cursor),
+		optionalTextQueryField(kindQuery, string(r.Kind)),
+		optionalTextQueryField(statusQuery, string(r.Status)),
+	)
+	if err := queryMemory(ctx, c, http.MethodGet, constant.MemoryListRoutePath, q, &out, nil); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryGet(ctx context.Context, r *dto.MemoryGetReq) (*dto.MemoryGetRsp, error) {
-	q := url.Values{}
-	q.Set(projectQuery, r.Project)
-	q.Set(entryIDQuery, r.ID)
-	if r.ExpectedVersion != unsetQueryValue {
-		q.Set(expectedVersionQuery, strconv.FormatInt(r.ExpectedVersion, decimalBase))
-	}
-
 	var out dto.MemoryGetRsp
-	if e := c.memoryRequest(ctx, http.MethodGet, constant.MemoryGetRoutePath, q, nil, &out); e != nil {
-		return nil, e
+	q := buildQueryFields(
+		requiredQueryField(projectQuery, r.Project),
+		requiredQueryField(entryIDQuery, r.ID),
+		optionalIntQueryField(expectedVersionQuery, r.ExpectedVersion),
+	)
+	if err := queryMemory(ctx, c, http.MethodGet, constant.MemoryGetRoutePath, q, &out, nil); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryPublish(ctx context.Context, r *dto.MemoryPublishReq) (*dto.MemoryPublishRsp, error) {
-	q := url.Values{}
-	q.Set(projectQuery, r.Project)
-	payload, err := sonic.Marshal(r.Body)
-	if err != nil {
-		return nil, ierr.ErrDTOMarshal
-	}
 	var out dto.MemoryPublishRsp
-	if e := c.memoryRequest(ctx, http.MethodPost, constant.MemoryGetRoutePath, q, payload, &out); e != nil {
-		return nil, e
-	}
-	if out.Version <= unsetQueryValue || out.UpdatedAt.IsZero() || out.ID == emptyField || out.Project != r.Project {
-		return nil, &MemoryError{MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: memoryInvalidResponse}}
+	q := buildQueryFields(requiredQueryField(projectQuery, r.Project))
+	if err := bodyMemory(ctx, c, http.MethodPost, constant.MemoryGetRoutePath, q, r.Body, &out, func() bool {
+		return hasMemoryWriteStamp(out.Version, out.UpdatedAt) && out.ID != emptyField && out.Project == r.Project
+	}); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryUpdate(ctx context.Context, r *dto.MemoryUpdateReq) (*dto.MemoryUpdateRsp, error) {
-	q := url.Values{}
-	q.Set(projectQuery, r.Project)
-	q.Set(entryIDQuery, r.ID)
-	payload, err := sonic.Marshal(r.Body)
-	if err != nil {
-		return nil, ierr.ErrDTOMarshal
-	}
 	var out dto.MemoryUpdateRsp
-	if e := c.memoryRequest(ctx, http.MethodPatch, constant.MemoryGetRoutePath, q, payload, &out); e != nil {
-		return nil, e
-	}
-	if out.Version <= unsetQueryValue || out.UpdatedAt.IsZero() || out.ID == emptyField || out.Project != r.Project {
-		return nil, &MemoryError{MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: memoryInvalidResponse}}
+	q := buildQueryFields(
+		requiredQueryField(projectQuery, r.Project),
+		requiredQueryField(entryIDQuery, r.ID),
+	)
+	if err := bodyMemory(ctx, c, http.MethodPatch, constant.MemoryGetRoutePath, q, r.Body, &out, func() bool {
+		return hasMemoryWriteStamp(out.Version, out.UpdatedAt) && out.ID != emptyField && out.Project == r.Project
+	}); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) MemoryDelete(ctx context.Context, r *dto.MemoryDeleteReq) (*dto.MemoryDeleteRsp, error) {
-	q := url.Values{}
-	q.Set(projectQuery, r.Project)
-	q.Set(entryIDQuery, r.ID)
-	q.Set(expectedVersionQuery, strconv.FormatInt(r.ExpectedVersion, decimalBase))
-
 	var out dto.MemoryDeleteRsp
-	if e := c.memoryRequest(ctx, http.MethodDelete, constant.MemoryGetRoutePath, q, nil, &out); e != nil {
-		return nil, e
+	q := buildQueryFields(
+		requiredQueryField(projectQuery, r.Project),
+		requiredQueryField(entryIDQuery, r.ID),
+		requiredIntQueryField(expectedVersionQuery, r.ExpectedVersion),
+	)
+	if err := queryMemory(ctx, c, http.MethodDelete, constant.MemoryGetRoutePath, q, &out, nil); err != nil {
+		return nil, err
 	}
 	return &out, nil
 }
