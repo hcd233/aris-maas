@@ -1,4 +1,4 @@
-// Package setup 实现 aris init 交互式配置向导（huh 表单 + spinner 异步反馈）。
+// Package setup 实现 aris init 的终端向导和非交互配置。
 package setup
 
 import (
@@ -24,6 +24,7 @@ import (
 
 // InitOptions aris init 运行参数
 type InitOptions struct {
+	NonInteractive                     bool
 	ConfigureMemoryKey, ClearMemoryKey bool
 	Host                               string
 	Paths                              clientconfig.Paths
@@ -51,7 +52,14 @@ func RunInit(ctx context.Context, opts InitOptions) error {
 		out = os.Stdout
 	}
 
+	if opts.NonInteractive {
+		return opts.initNonInteractive(ctx, paths, out)
+	}
+
 	message := i18n.Text(constant.ArisClientInitNonInteractiveMessage, terminalRequiredZH)
+	if !opts.ConfigureMemoryKey {
+		message += i18n.Text(initHintEN, initHintZH)
+	}
 	ttyIn, ttyOut, cleanup, err := ui.TerminalIO(in, message)
 	if err != nil {
 		return err
@@ -121,6 +129,59 @@ func RunInit(ctx context.Context, opts InitOptions) error {
 		i18n.Text(nextStepEN, nextStepZH),
 	))
 	return nil
+}
+
+func (opts InitOptions) initNonInteractive(ctx context.Context, paths clientconfig.Paths, out io.Writer) error {
+	key := strings.TrimSpace(os.Getenv(apiKeyEnv))
+	if strings.TrimSpace(opts.Host) == emptyInput || key == emptyInput {
+		return ierr.New(ierr.ErrValidation, i18n.Text(initRequiredEN, initRequiredZH))
+	}
+	if opts.ConfigureMemoryKey {
+		return ierr.New(ierr.ErrValidation, i18n.Text(interactiveKeyEN, interactiveKeyZH))
+	}
+	host, err := NormalizeHost(opts.Host)
+	if err != nil {
+		return err
+	}
+	origin, err := api.AgentOrigin(host, key)
+	if err != nil {
+		return err
+	}
+	store := clientconfig.NewStore(paths)
+	cfg, err := store.Load(ctx)
+	if err != nil {
+		return err
+	}
+	if cfg.Host != host {
+		cfg.MemoryAPIKey = emptyInput
+	}
+	cfg.Host, cfg.APIKey = host, key
+
+	// 校验只访问显式指定的地址，回环 HTTP 不经环境代理。
+	var hc http.Client
+	if opts.HTTPClient != nil {
+		hc = *opts.HTTPClient
+	}
+	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	if origin.Scheme == constant.HTTPSchemeHTTP && hc.Transport == nil {
+		hc.Transport = &http.Transport{}
+	}
+	client := api.New(host, key, &hc)
+	if _, err := client.CheckHealth(ctx); err != nil {
+		return err
+	}
+	if err := client.CheckAPIKey(ctx); err != nil {
+		return err
+	}
+	opts.HTTPClient = &hc
+	if err := configureMemoryKey(ctx, opts, &cfg, nil, nil); err != nil {
+		return ierr.Wrap(ierr.ErrValidation, err, i18n.Text(memoryCheckEN, memoryCheckZH))
+	}
+	if err := store.Save(ctx, cfg); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(out, paths.ConfigFile())
+	return err
 }
 
 func configureMemoryKey(ctx context.Context, opts InitOptions, cfg *clientconfig.Config, ttyIn io.Reader, ttyOut io.Writer) error {

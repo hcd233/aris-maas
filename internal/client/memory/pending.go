@@ -78,7 +78,7 @@ func (s Session) recover(ctx context.Context, op, project string) (pending Pendi
 			if !p.matches(receipt) {
 				return p, nil, Failure(recoveryFailed)
 			}
-			return p, receipt, p.clear(s)
+			return p, receipt, nil
 		case stateDeleted, stateRenamed:
 			if e := p.clear(s); e != nil {
 				return p, nil, e
@@ -105,8 +105,14 @@ func (p Pending) matches(r *dto.MemoryCreationRsp) bool {
 
 func (p Pending) finish(s Session, err error) error {
 	var failure *api.MemoryError
-	if err != nil && (!errors.As(err, &failure) || failure.Reason == httpError || failure.Reason == invalidResponse || failure.Reason == requestFailed) {
-		return err
+	if err != nil {
+		if !errors.As(err, &failure) {
+			return err
+		}
+		switch failure.Reason {
+		case outputFailed, httpError, invalidResponse, requestFailed:
+			return err
+		}
 	}
 	if e := p.clear(s); e != nil {
 		return e

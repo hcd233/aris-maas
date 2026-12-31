@@ -38,6 +38,16 @@ const (
 )
 
 const (
+	nonInteractiveFlag    = "non-interactive"
+	nonInteractiveUsageEN = "Require --host (HTTPS or loopback HTTP) and ARIS_API_KEY, without prompts or --memory-key"
+	nonInteractiveUsageZH = "不提示输入。须提供 --host（HTTPS 或本机回环 HTTP）和 ARIS_API_KEY，不能同时用 --memory-key"
+	agentStopped          = "stopped"
+	agentRegistering      = "registering"
+	agentRunning          = "running"
+	pendingPID            = 0
+)
+
+const (
 	agentShortEN     = "Manage the local Agent"
 	agentShortZH     = "管理本机 Agent"
 	agentStartEN     = "Start the Agent in the background and connect to this account"
@@ -94,8 +104,8 @@ const (
 	modelShortEN   = "Manage local agent model configuration"
 	modelShortZH   = "管理本机 Agent 的模型配置"
 	exportTargets  = " (opencode/pi/codex/claude-code/dsh/qoder/minimax-code)"
-	exportShortEN  = "Export aris models to a local agent harness" + exportTargets
-	exportShortZH  = "将 Aris 模型导出到本机 Agent 工具" + exportTargets
+	exportShortEN  = "Interactively export aris models to a local agent harness" + exportTargets
+	exportShortZH  = "通过交互式终端将 Aris 模型导出到本机 Agent 工具" + exportTargets
 	updateShortEN  = "Update aris to the latest release"
 	updateShortZH  = "将 aris 更新到最新版本"
 	versionShortEN = "Print the aris client version"
@@ -189,7 +199,10 @@ macOS（使用 Homebrew）：
 
 const (
 	usageEN = `Usage:
-  {{.CommandPath}}{{if .HasAvailableSubCommands}} [command]{{else}} [flags]{{end}}{{if .HasAvailableSubCommands}}
+  {{.UseLine}}{{if .HasAvailableSubCommands}} [command]{{else}} [flags]{{end}}{{if .HasExample}}
+
+Examples:
+  {{.Example}}{{end}}{{if .HasAvailableSubCommands}}
 
 Available Commands:{{range .Commands}}{{if or .IsAvailableCommand (eq .Name "help")}}
   {{rpad .Name .NamePadding }} {{.Short}}{{end}}{{end}}{{end}}{{if .HasAvailableLocalFlags}}
@@ -200,7 +213,10 @@ Flags:
 Use "{{.CommandPath}} [command] --help" for more information about a command.{{end}}
 `
 	usageZH = `用法：
-  {{.CommandPath}}{{if .HasAvailableSubCommands}} [命令]{{else}} [选项]{{end}}{{if .HasAvailableSubCommands}}
+  {{.UseLine}}{{if .HasAvailableSubCommands}} [命令]{{else}} [选项]{{end}}{{if .HasExample}}
+
+示例：
+  {{.Example}}{{end}}{{if .HasAvailableSubCommands}}
 
 可用命令：{{range .Commands}}{{if or .IsAvailableCommand (eq .Name "help")}}
   {{rpad .Name .NamePadding }} {{.Short}}{{end}}{{end}}{{end}}{{if .HasAvailableLocalFlags}}
@@ -227,7 +243,7 @@ const (
 	skillForceFlag   = "force"
 	skillYesFlag     = "yes"
 	skillYesShort    = "y"
-	skillPreviewFlag = "dry-run"
+	dryRunFlag       = "dry-run"
 	skillBundled     = "bundled"
 	skillShortEN     = "List and install official Aris skills"
 	skillShortZH     = "查看与安装 Aris 官方 Skill"
@@ -235,8 +251,8 @@ const (
 	skillListZH      = "列出可用 Skill、描述和 Agent 标识"
 	skillInstallEN   = "Choose skills and agents, then preview installation paths"
 	skillInstallZH   = "选择 Skill 和 Agent，预览并安装"
-	skillHelpEN      = "Run aris skill install for the wizard. Use --agent with a project (default: current directory) or --global. Use --dir to target a skills directory directly.\n\n  aris skill install aris-memory aris-cli -a codex,claude-code -g\n  aris skill install --all --dir ./custom-skills --dry-run"
-	skillHelpZH      = "直接运行 aris skill install 进入向导。用 --agent 安装到当前项目、指定项目或全局。用 --dir 直接指定 Skill 目录。\n\n  aris skill install aris-memory aris-cli -a codex,claude-code -g\n  aris skill install --all --dir ./custom-skills --dry-run"
+	skillHelpEN      = "Run aris skill install for the wizard. Use --agent with a project (default: current directory) or --global. Use --dir to target a skills directory directly."
+	skillHelpZH      = "直接运行 aris skill install 进入向导。用 --agent 安装到当前项目、指定项目或全局。用 --dir 直接指定 Skill 目录。"
 	skillVersionEN   = "Skill package (bundled, latest or vX.Y.Z)"
 	skillVersionZH   = "Skill 包版本（bundled、latest 或 vX.Y.Z）"
 	skillNameEN      = "Skill names (repeat or separate by commas)"
@@ -331,4 +347,41 @@ const (
 const (
 	expectedVersionUsageEN = "Expected version"
 	expectedVersionUsageZH = "期望版本"
+	flagPrefix             = "--"
+	flagEquals             = "="
+	stdinFlag              = "stdin"
+	stdinUsageEN           = "Read up to 64 KiB from stdin until EOF (excludes --text and --interactive)"
+	stdinUsageZH           = "从标准输入读取正文直到 EOF（最多 64 KiB），不能与 --text 或 --interactive 同用"
+	dryRunUsageEN          = "Check the target and version without deleting or prompting"
+	dryRunUsageZH          = "核对目标和版本，不删除、不提示确认"
+)
+
+// 错误提示也使用这些静态示例，不拼接用户输入或凭据。
+const (
+	rootExample         = "aris status --json\n  aris memory --help"
+	helpExample         = "aris help memory get"
+	initExample         = "aris init --host https://aris.example.com --non-interactive"
+	statusExample       = "aris status --json"
+	modelExample        = "aris model export --help"
+	agentExample        = "aris agent status --json"
+	logsExample         = "aris agent logs --tail 20 --level warn --json"
+	skillListExample    = "aris skill list --json"
+	skillInstallExample = "aris skill install aris-memory aris-cli -a codex,claude-code -g --dry-run\n" +
+		"  aris skill install --all --dir ./custom-skills --dry-run"
+	projectListExample   = "aris project list --limit 10 --json"
+	projectGetExample    = "aris project get demo --json"
+	projectCreateExample = "aris project create demo --description 'CLI tests' --json"
+	projectUpdateExample = "aris project update demo --if-version 1 --description 'Smoke tests' --json"
+	projectDeleteExample = "aris project delete demo --if-version 1 --dry-run --json"
+	memoryListExample    = "aris memory list --project demo --kind task --status active --json"
+	memoryGetExample     = "aris memory get m1 --project demo --if-version 1 --json"
+	memoryQuotaExample   = "aris memory quota --project demo --json"
+	memoryPublishExample = "aris memory publish --project demo --kind task --title 'CLI' " +
+		"--description 'Test help' --text 'Check examples' --json"
+	memoryUpdateExample    = "aris memory update m1 --project demo --if-version 1 --stdin --json < notes.md"
+	memoryDeleteExample    = "aris memory delete m1 --project demo --if-version 1 --dry-run --json"
+	preferenceGetExample   = "aris preference get --json"
+	preferenceSetExample   = "aris preference set --if-version 1 --stdin --json < preferences.md"
+	preferenceClearExample = "aris preference clear --if-version 1 --dry-run --json"
+	completionExample      = "aris completion bash"
 )

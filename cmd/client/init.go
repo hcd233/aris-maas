@@ -8,16 +8,18 @@ import (
 
 func newInitCommand() *cobra.Command {
 	var host string
-	var memoryKey, clearMemoryKey bool
+	var memoryKey, clearMemoryKey, nonInteractive bool
 	cmd := &cobra.Command{
-		Use:   initCommand,
-		Short: i18n.Text(initShortEN, initShortZH),
-		Args:  cobra.NoArgs,
+		Use:     initCommand,
+		Example: initExample,
+		Short:   i18n.Text(initShortEN, initShortZH),
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return setup.RunInit(cmd.Context(), setup.InitOptions{
 				Host: host, ConfigureMemoryKey: memoryKey, ClearMemoryKey: clearMemoryKey,
-				In:  cmd.InOrStdin(),
-				Out: cmd.OutOrStdout(),
+				NonInteractive: nonInteractive,
+				In:             cmd.InOrStdin(),
+				Out:            cmd.OutOrStdout(),
 			})
 		},
 	}
@@ -26,6 +28,12 @@ func newInitCommand() *cobra.Command {
 		hostFlag,
 		defaultHost,
 		i18n.Text(hostUsageEN, hostUsageZH),
+	)
+	cmd.Flags().BoolVar(
+		&nonInteractive,
+		nonInteractiveFlag,
+		false,
+		i18n.Text(nonInteractiveUsageEN, nonInteractiveUsageZH),
 	)
 	cmd.Flags().BoolVar(&memoryKey, memoryKeyFlag, false, i18n.Text(memoryKeyUsageEN, memoryKeyUsageZH))
 	cmd.Flags().BoolVar(&clearMemoryKey, clearMemoryKeyFlag, false, i18n.Text(clearMemoryKeyUsageEN, clearMemoryKeyUsageZH))

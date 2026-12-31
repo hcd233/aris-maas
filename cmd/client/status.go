@@ -9,9 +9,10 @@ import (
 func newStatusCommand() *cobra.Command {
 	var jsonOutput bool
 	cmd := &cobra.Command{
-		Use:   statusCommand,
-		Short: i18n.Text(statusShortEN, statusShortZH),
-		Args:  cobra.NoArgs,
+		Use:     statusCommand,
+		Example: statusExample,
+		Short:   i18n.Text(statusShortEN, statusShortZH),
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return status.RunStatus(cmd.Context(), status.StatusOptions{
 				In:   cmd.InOrStdin(),

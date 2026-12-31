@@ -2,10 +2,12 @@ package memory_test
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -30,6 +32,29 @@ func (t *tty) Read(p []byte) (int, error) {
 	return t.Reader.Read(p)
 }
 func (t *tty) Write(p []byte) (int, error) { return t.Buffer.Write(p) }
+func TestMemoryStdin(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	o := m.WriteOptions{
+		Options: m.Options{Group: "memory", Action: "publish", Project: "demo", Kind: "task"},
+	}
+	missingTitle := strings.NewReader("unread")
+	o.TextInput = missingTitle
+	if err := m.Write(t.Context(), o, io.Discard); err == nil || missingTitle.Len() != len("unread") {
+		t.Fatal("missing title must fail before consuming stdin")
+	}
+	o.Title, o.Description = "test", "pipe"
+	for _, tc := range []struct {
+		size   int
+		reason string
+	}{{64 << 10, "not_configured"}, {64<<10 + 1, "invalid_text"}} {
+		o.TextInput = strings.NewReader(strings.Repeat("x", tc.size))
+		err := m.Write(t.Context(), o, io.Discard)
+		if err == nil || m.Message(err, false, "") != tc.reason {
+			t.Errorf("stdin %d bytes: %v", tc.size, err)
+		}
+	}
+}
+
 func TestMemoryConfirmation(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -49,11 +74,17 @@ func TestMemoryConfirmation(t *testing.T) {
 				t.Error(err)
 			}
 		case "/api/cli/v1/memory":
-			writes.Add(1)
+			attempt := writes.Add(1)
 			if !strings.Contains(string(b), "SECRET") {
 				t.Error("missing body")
 			}
-			w.WriteHeader(502)
+			if attempt == 1 {
+				w.WriteHeader(502)
+				return
+			}
+			if _, err := io.WriteString(w, `{"project":"demo","id":"m9","version":1,"updatedAt":"2026-12-27T01:02:03Z"}`); err != nil {
+				t.Error(err)
+			}
 		case "/api/cli/v1/memory/creation":
 			if lookups.Add(1) == 1 {
 				if _, err := io.WriteString(w, `{"state":"created"}`); err != nil {
@@ -99,4 +130,30 @@ func TestMemoryConfirmation(t *testing.T) {
 	if writes.Load() != 1 || lookups.Load() != 2 {
 		t.Fatal("duplicate")
 	}
+
+	t.Run("publish and recovered receipt both fail to reach stdout", func(t *testing.T) {
+		priorWrites, priorLookups := writes.Load(), lookups.Load()
+		reader, broken := io.Pipe()
+		if err := reader.Close(); err != nil {
+			t.Fatal(err)
+		}
+		defer broken.Close()
+		for attempt := range 2 {
+			err := m.ExecuteWrite(t.Context(), o, nil, broken)
+			if !errors.Is(err, io.ErrClosedPipe) || m.Message(err, true, "") != `{"reason":"output_failed"}` {
+				t.Fatalf("attempt %d: got %v, want closed pipe", attempt, err)
+			}
+		}
+		var out bytes.Buffer
+		if err := m.ExecuteWrite(t.Context(), o, nil, &out); err != nil || !strings.Contains(out.String(), "m9") {
+			t.Fatalf("retry: %v, output %q", err, out.String())
+		}
+		posts, gets := writes.Load()-priorWrites, lookups.Load()-priorLookups
+		if posts != 1 || gets != 2 {
+			t.Errorf("want one publish and two receipt lookups, got %d and %d", posts, gets)
+		}
+		if pending, err := filepath.Glob(filepath.Join(paths.Root, "memory-*.pending")); err != nil || len(pending) != 0 {
+			t.Fatalf("pending after successful output: %v, %v", pending, err)
+		}
+	})
 }
