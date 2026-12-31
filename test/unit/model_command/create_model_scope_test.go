@@ -151,9 +151,6 @@ func (f *noopUserRepo) ListUsers(context.Context, model.CommonParam, enum.Permis
 }
 func (f *noopUserRepo) DeleteCascade(context.Context, uint) error { return nil }
 
-// uptr 测试用 uint 指针 helper（scope 三态：nil=admin 全量，非 nil 精确匹配）。
-func uptr(id uint) *uint { return &id }
-
 func validCreateCmd(endpointID uint, scope *uint) port.CreateModelCommand {
 	return port.CreateModelCommand{
 		ScopeUserID:   scope,
@@ -170,7 +167,7 @@ func TestCreateModel_OwnEndpoint(t *testing.T) {
 	repo := &recordingModelRepo{}
 	h := command.NewCreateModelHandler(newScopedEndpointRepo(), repo)
 
-	if _, err := h.Handle(context.Background(), validCreateCmd(1, uptr(101))); err != nil {
+	if _, err := h.Handle(context.Background(), validCreateCmd(1, new(uint(101)))); err != nil {
 		t.Fatalf("create on own endpoint failed: %v", err)
 	}
 	if repo.gotOwner != 101 || repo.gotEndpoint != 1 {
@@ -183,7 +180,7 @@ func TestCreateModel_CrossTenantRejected(t *testing.T) {
 	t.Parallel()
 	h := command.NewCreateModelHandler(newScopedEndpointRepo(), &recordingModelRepo{})
 
-	_, err := h.Handle(context.Background(), validCreateCmd(2, uptr(101)))
+	_, err := h.Handle(context.Background(), validCreateCmd(2, new(uint(101))))
 	if err == nil {
 		t.Fatal("cross-tenant create must be rejected")
 	}
@@ -215,7 +212,7 @@ func TestCreateModel_PersistsPricing(t *testing.T) {
 	}
 	repo := &recordingModelRepo{}
 	h := command.NewCreateModelHandler(newScopedEndpointRepo(), repo)
-	cmd := validCreateCmd(1, uptr(101))
+	cmd := validCreateCmd(1, new(uint(101)))
 	cmd.Pricing = pricing
 	if _, err := h.Handle(t.Context(), cmd); err != nil {
 		t.Fatalf("create failed: %v", err)

@@ -113,7 +113,7 @@ func TestTriggerOmit_StreamSkipsStore_OpenAIResponse(t *testing.T) {
 	req := func(text string) *dto.OpenAICreateResponseRequest {
 		stream := true
 		return &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-			Model: lo.ToPtr("test-alias"),
+			Model: new("test-alias"),
 			Input: &dto.ResponseInput{Items: []*dto.ResponseInputItem{
 				{Role: lo.ToPtr(enum.RoleUser), Content: &dto.ResponseInputMessageContent{Text: text}},
 			}},

@@ -97,7 +97,7 @@ func TestUpdateModel_CrossTenantEndpointRejected(t *testing.T) {
 	repo := &updateModelRepo{model: mustOwnedModel(t)}
 	h := command.NewUpdateModelHandler(newScopedEndpointRepo(), repo)
 
-	_, err := h.Handle(context.Background(), updateCmd(uptr(101), uptr(2)))
+	_, err := h.Handle(context.Background(), updateCmd(new(uint(101)), new(uint(2))))
 	if !errors.Is(err, ierr.ErrDataNotExists) {
 		t.Fatalf("cross-tenant endpoint swap must be ErrDataNotExists, got %v", err)
 	}
@@ -112,7 +112,7 @@ func TestUpdateModel_AdminOwnerMismatchRejected(t *testing.T) {
 	repo := &updateModelRepo{model: mustOwnedModel(t)}
 	h := command.NewUpdateModelHandler(newScopedEndpointRepo(), repo)
 
-	_, err := h.Handle(context.Background(), updateCmd(nil, uptr(2)))
+	_, err := h.Handle(context.Background(), updateCmd(nil, new(uint(2))))
 	if !errors.Is(err, ierr.ErrNoPermission) {
 		t.Fatalf("admin mismatched swap must be ErrNoPermission, got %v", err)
 	}
@@ -127,7 +127,7 @@ func TestUpdateModel_OwnEndpointSwapAllowed(t *testing.T) {
 	repo := &updateModelRepo{model: mustOwnedModel(t)}
 	h := command.NewUpdateModelHandler(newScopedEndpointRepo(), repo)
 
-	if _, err := h.Handle(context.Background(), updateCmd(uptr(101), uptr(1))); err != nil {
+	if _, err := h.Handle(context.Background(), updateCmd(new(uint(101)), new(uint(1)))); err != nil {
 		t.Fatalf("own endpoint swap should succeed: %v", err)
 	}
 	if repo.updated == nil {
@@ -141,7 +141,7 @@ func TestUpdateModel_TargetEndpointNotFound(t *testing.T) {
 	repo := &updateModelRepo{model: mustOwnedModel(t)}
 	h := command.NewUpdateModelHandler(newScopedEndpointRepo(), repo)
 
-	_, err := h.Handle(context.Background(), updateCmd(uptr(101), uptr(999)))
+	_, err := h.Handle(context.Background(), updateCmd(new(uint(101)), new(uint(999))))
 	if !errors.Is(err, ierr.ErrDataNotExists) {
 		t.Fatalf("want ErrDataNotExists, got %v", err)
 	}
@@ -153,7 +153,7 @@ func TestUpdateModel_WithoutEndpointSwapNoCheck(t *testing.T) {
 	repo := &updateModelRepo{model: mustOwnedModel(t)}
 	h := command.NewUpdateModelHandler(newScopedEndpointRepo(), repo)
 
-	if _, err := h.Handle(context.Background(), updateCmd(uptr(101), nil)); err != nil {
+	if _, err := h.Handle(context.Background(), updateCmd(new(uint(101)), nil)); err != nil {
 		t.Fatalf("update without endpoint swap should succeed: %v", err)
 	}
 	if repo.updated == nil {
@@ -170,10 +170,10 @@ func TestUpdateModel_RenameWithSyncUsesAtomicPath(t *testing.T) {
 	repo := &updateModelRepo{model: m}
 	h := command.NewUpdateModelHandler(newScopedEndpointRepo(), repo)
 
-	cmd := updateCmd(uptr(101), nil)
+	cmd := updateCmd(new(uint(101)), nil)
 	newID := "new-id"
 	cmd.ModelID = &newID
-	cmd.SyncHistory = boolPtr(true)
+	cmd.SyncHistory = new(true)
 
 	counts, err := h.Handle(context.Background(), cmd)
 	if err != nil {
@@ -201,7 +201,7 @@ func TestUpdateModel_RenameWithoutSyncSkipsSync(t *testing.T) {
 	repo := &updateModelRepo{model: m}
 	h := command.NewUpdateModelHandler(newScopedEndpointRepo(), repo)
 
-	cmd := updateCmd(uptr(101), nil)
+	cmd := updateCmd(new(uint(101)), nil)
 	newID := "new-id"
 	cmd.ModelID = &newID
 
@@ -224,10 +224,10 @@ func TestUpdateModel_UnchangedIDWithSyncIsIdempotent(t *testing.T) {
 	repo := &updateModelRepo{model: m}
 	h := command.NewUpdateModelHandler(newScopedEndpointRepo(), repo)
 
-	cmd := updateCmd(uptr(101), nil)
+	cmd := updateCmd(new(uint(101)), nil)
 	sameID := "same-id"
 	cmd.ModelID = &sameID
-	cmd.SyncHistory = boolPtr(true)
+	cmd.SyncHistory = new(true)
 
 	if _, err := h.Handle(context.Background(), cmd); err != nil {
 		t.Fatalf("idempotent rename: %v", err)
@@ -239,8 +239,6 @@ func TestUpdateModel_UnchangedIDWithSyncIsIdempotent(t *testing.T) {
 		t.Fatal("plain update should be persisted")
 	}
 }
-
-func boolPtr(b bool) *bool { return &b }
 
 // FindPublicByAlias 公开池 fake：本文件用例不涉及。
 func (r *updateModelRepo) FindPublicByAlias(context.Context, vo.EndpointAlias) ([]*aggregate.Model, error) {

@@ -24,7 +24,7 @@ func (*OpenAIProtocolConverter) FromAnthropicRequest(req *dto.AnthropicCreateMes
 		Stream:              req.Stream,
 		Temperature:         req.Temperature,
 		TopP:                req.TopP,
-		MaxCompletionTokens: lo.ToPtr(req.MaxTokens),
+		MaxCompletionTokens: new(req.MaxTokens),
 	}
 
 	// 转换 system prompt
@@ -155,7 +155,7 @@ func (*OpenAIProtocolConverter) handleTextDelta(choice *dto.OpenAIChatCompletion
 		if _, started := tracker.startedTextBlocks[choice.Index]; !started {
 			*events = append(*events, newContentBlockStartEvent(choice.Index, &dto.AnthropicContentBlock{
 				Type: enum.AnthropicContentBlockTypeText,
-				Text: lo.ToPtr(""),
+				Text: new(""),
 			}))
 			tracker.startedTextBlocks[choice.Index] = struct{}{}
 		}
@@ -170,7 +170,7 @@ func (*OpenAIProtocolConverter) handleThinkingDelta(choice *dto.OpenAIChatComple
 		if _, started := tracker.startedTextBlocks[thinkingKey]; !started {
 			*events = append(*events, newContentBlockStartEvent(choice.Index, &dto.AnthropicContentBlock{
 				Type:     enum.AnthropicContentBlockTypeThinking,
-				Thinking: lo.ToPtr(""),
+				Thinking: new(""),
 			}))
 			tracker.startedTextBlocks[thinkingKey] = struct{}{}
 		}

@@ -71,7 +71,7 @@ func chatViaResponseToolEvents() [][2]string {
 func chatViaResponseRequest(stream bool) *dto.OpenAIChatCompletionRequest {
 	return &dto.OpenAIChatCompletionRequest{Body: &dto.OpenAIChatCompletionReq{
 		Model:  "test-alias",
-		Stream: lo.ToPtr(stream),
+		Stream: new(stream),
 		Messages: []*dto.OpenAIChatCompletionMessageParam{
 			{Role: enum.RoleSystem, Content: &dto.OpenAIMessageContent{Text: "sys"}},
 			{Role: enum.RoleUser, Content: &dto.OpenAIMessageContent{Text: "Hello"}},
@@ -228,7 +228,7 @@ func TestForwardChatViaResponse_StreamUsage(t *testing.T) {
 	resolver := &mockResolver{resolveEndpoint: buildCompatEndpoint("response-only", false, true, false), resolveModel: buildTestModel()}
 	uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, proxy, &mockAnthropicProxyForOpenAI{}, submitter, nil, nil, nil, nil)
 	req := chatViaResponseRequest(true)
-	req.Body.StreamOptions = &dto.OpenAIChatCompletionStreamOptions{IncludeUsage: lo.ToPtr(true)}
+	req.Body.StreamOptions = &dto.OpenAIChatCompletionStreamOptions{IncludeUsage: new(true)}
 
 	result, err := uc.CreateChatCompletion(t.Context(), req)
 	if err != nil {
@@ -358,7 +358,7 @@ func TestCreateChatCompletion_MultipleChoicesRequiresNativeEndpoint(t *testing.T
 			resolver := &multiCandidateResolver{cands: tc.candidates}
 			uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, proxy, &mockAnthropicProxyForOpenAI{}, &mockTaskSubmitter{}, nil, nil, nil, nil)
 			req := chatViaResponseRequest(false)
-			req.Body.N = lo.ToPtr(2)
+			req.Body.N = new(2)
 			result, err := uc.CreateChatCompletion(t.Context(), req)
 			if tc.wantNative {
 				if err != nil || result == nil || !proxy.chatUnaryCalled || len(proxy.lastBody) != 0 {

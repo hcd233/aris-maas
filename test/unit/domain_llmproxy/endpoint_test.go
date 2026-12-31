@@ -4,8 +4,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
@@ -150,7 +148,7 @@ func TestEndpointPatch_IndependentFields(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := ep.Update(aggregate.EndpointPatch{SupportOpenAIResponse: lo.ToPtr(false)}); err != nil {
+	if err := ep.Update(aggregate.EndpointPatch{SupportOpenAIResponse: new(false)}); err != nil {
 		t.Fatal(err)
 	}
 	if ep.SupportOpenAIResponse() || !ep.SupportOpenAIChatCompletion() || !ep.SupportOpenAIDecision() ||
@@ -161,7 +159,7 @@ func TestEndpointPatch_IndependentFields(t *testing.T) {
 		t.Fatal("a capability-only patch must not change any base URL")
 	}
 
-	if err := ep.Update(aggregate.EndpointPatch{AnthropicBaseURL: lo.ToPtr("")}); err != nil {
+	if err := ep.Update(aggregate.EndpointPatch{AnthropicBaseURL: new("")}); err != nil {
 		t.Fatal(err)
 	}
 	if ep.AnthropicBaseURL() != "" || ep.OpenaiBaseURL() != openAI || ep.GoogleBaseURL() != google {
@@ -182,8 +180,8 @@ func TestUpdate_RejectsCapabilityWithoutBaseURL(t *testing.T) {
 	ep := aggregate.RehydrateEndpoint(6, "tokenhub", "https://tokenhub.example.com/v1", "", "sk-test", true, true, false, false, enum.EndpointAuthAPIKey)
 
 	err := ep.Update(aggregate.EndpointPatch{
-		Name:                    lo.ToPtr("renamed"),
-		SupportAnthropicMessage: lo.ToPtr(true),
+		Name:                    new("renamed"),
+		SupportAnthropicMessage: new(true),
 	})
 	if !errors.Is(err, ierr.ErrValidation) {
 		t.Fatalf("Update() error = %v, want ErrValidation", err)
@@ -196,8 +194,8 @@ func TestUpdate_RejectsCapabilityWithoutBaseURL(t *testing.T) {
 	}
 
 	if err := ep.Update(aggregate.EndpointPatch{
-		AnthropicBaseURL:        lo.ToPtr("https://tokenhub.example.com/v1"),
-		SupportAnthropicMessage: lo.ToPtr(true),
+		AnthropicBaseURL:        new("https://tokenhub.example.com/v1"),
+		SupportAnthropicMessage: new(true),
 	}); err != nil {
 		t.Fatalf("补齐 anthropic baseURL 后应允许开启能力: %v", err)
 	}
@@ -211,7 +209,7 @@ func TestUpdate_RejectsClearingBaseURLWhileCapabilityOn(t *testing.T) {
 	t.Parallel()
 	ep := aggregate.RehydrateEndpoint(1, "ep", "https://o.example.com", "https://a.example.com", "sk-test", true, false, true, false, enum.EndpointAuthAPIKey)
 
-	if err := ep.Update(aggregate.EndpointPatch{AnthropicBaseURL: lo.ToPtr("")}); !errors.Is(err, ierr.ErrValidation) {
+	if err := ep.Update(aggregate.EndpointPatch{AnthropicBaseURL: new("")}); !errors.Is(err, ierr.ErrValidation) {
 		t.Fatalf("Update() error = %v, want ErrValidation", err)
 	}
 	if ep.AnthropicBaseURL() != "https://a.example.com" {

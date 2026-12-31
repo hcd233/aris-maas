@@ -23,7 +23,6 @@ import (
 	"github.com/hcd233/aris-mass/internal/handler"
 	"github.com/hcd233/aris-mass/internal/infrastructure/cache"
 	"github.com/hcd233/aris-mass/internal/util"
-	"github.com/samber/lo"
 )
 
 type mockShareEntry struct {
@@ -482,7 +481,7 @@ func TestParseExpiresIn(t *testing.T) {
 		t.Parallel()
 		now := time.Now()
 		target := now.Add(48 * time.Hour)
-		customAt := lo.ToPtr(target.Unix())
+		customAt := new(target.Unix())
 		got, err := util.ParseExpiresIn("custom", customAt)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)

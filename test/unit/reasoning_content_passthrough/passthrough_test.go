@@ -7,7 +7,6 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/samber/lo"
 )
 
 type testCase struct {
@@ -92,9 +91,9 @@ func TestReasoningContentWithToolCallsPreserved(t *testing.T) {
 			{
 				Role:             enum.RoleAssistant,
 				Content:          &dto.OpenAIMessageContent{Text: ""},
-				ReasoningContent: lo.ToPtr("some reasoning"),
+				ReasoningContent: new("some reasoning"),
 				ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{
-					{ID: lo.ToPtr("call_1"), Type: enum.ToolTypeFunction, Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Name: "test", Arguments: "{}"}},
+					{ID: new("call_1"), Type: enum.ToolTypeFunction, Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Name: "test", Arguments: "{}"}},
 				},
 			},
 		},
@@ -122,7 +121,7 @@ func buildReqBody(t *testing.T, msgs []testMessage) *dto.OpenAIChatCompletionReq
 			Role: m.Role,
 		}
 		if m.ReasoningContent != "" {
-			msg.ReasoningContent = lo.ToPtr(m.ReasoningContent)
+			msg.ReasoningContent = new(m.ReasoningContent)
 		}
 		if m.Content != nil {
 			if s, ok := m.Content.(string); ok {

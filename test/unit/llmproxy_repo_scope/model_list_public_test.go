@@ -47,7 +47,7 @@ func TestPaginateModels_IncludePublic(t *testing.T) {
 
 	repo := repository.NewModelRepository(db)
 	param := model.CommonParam{PageParam: model.PageParam{Page: 1, PageSize: 20}}
-	scope := lo.ToPtr(uint(101))
+	scope := new(uint(101))
 
 	withPublic, _, err := repo.PaginateWithFilter(context.Background(), param, llmproxy.ModelListFilter{IncludePublic: true}, scope)
 	if err != nil {

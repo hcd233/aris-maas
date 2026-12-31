@@ -1,6 +1,6 @@
 module github.com/hcd233/aris-mass
 
-go 1.25.1
+go 1.26.12
 
 require (
 	github.com/alicebob/miniredis/v2 v2.38.0

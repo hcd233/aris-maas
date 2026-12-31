@@ -8,8 +8,6 @@ import (
 
 	"github.com/hcd233/aris-mass/internal/util/urlguard"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/application/endpoint/command"
 	"github.com/hcd233/aris-mass/internal/application/endpoint/port"
 	"github.com/hcd233/aris-mass/internal/common/model"
@@ -145,8 +143,8 @@ func TestUpdateEndpoint_RejectsSSRFBaseURL(t *testing.T) {
 		openai    *string
 		anthropic *string
 	}{
-		{"openai update points to link local", lo.ToPtr("http://169.254.169.254"), nil},
-		{"anthropic update points to localhost", nil, lo.ToPtr("http://localhost:9200")},
+		{"openai update points to link local", new("http://169.254.169.254"), nil},
+		{"anthropic update points to localhost", nil, new("http://localhost:9200")},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

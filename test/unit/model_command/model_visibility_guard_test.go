@@ -4,8 +4,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/application/model/command"
 	"github.com/hcd233/aris-mass/internal/application/model/port"
 	"github.com/hcd233/aris-mass/internal/common/enum"
@@ -43,7 +41,7 @@ func TestCreateModel_NonAdminCannotWritePublicEndpointModel(t *testing.T) {
 	handler := command.NewCreateModelHandler(endpointRepo, modelRepo)
 
 	_, err := handler.Handle(t.Context(), port.CreateModelCommand{
-		ScopeUserID:     lo.ToPtr(uint(101)),
+		ScopeUserID:     new(uint(101)),
 		IsAdmin:         false,
 		Alias:           "gpt-x",
 		UpstreamModel:   "up-x",
@@ -90,7 +88,7 @@ func TestUpdateModel_NonAdminCannotUpdatePublicEndpointModel(t *testing.T) {
 
 	alias := "hijack"
 	_, err := handler.Handle(t.Context(), port.UpdateModelCommand{
-		ScopeUserID: lo.ToPtr(uint(101)),
+		ScopeUserID: new(uint(101)),
 		IsAdmin:     false,
 		ID:          7,
 		Alias:       &alias,
@@ -107,7 +105,7 @@ func TestDeleteModel_NonAdminCannotDeletePublicEndpointModel(t *testing.T) {
 	handler := command.NewDeleteModelHandler(modelRepo, endpointRepo)
 
 	err := handler.Handle(t.Context(), port.DeleteModelCommand{
-		ScopeUserID: lo.ToPtr(uint(101)),
+		ScopeUserID: new(uint(101)),
 		IsAdmin:     false,
 		ModelID:     7,
 	})

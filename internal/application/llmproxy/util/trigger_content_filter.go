@@ -164,7 +164,7 @@ func buildOpenAIResponseContentFilterRsp(model string) *dto.OpenAICreateResponse
 		Model:     model,
 		Output: []*dto.ResponseInputItem{{
 			Type:   lo.ToPtr(enum.ResponseInputItemTypeMessage),
-			ID:     lo.ToPtr(fmt.Sprintf(constant.ResponseItemIDTemplate, responseID)),
+			ID:     new(fmt.Sprintf(constant.ResponseItemIDTemplate, responseID)),
 			Status: lo.ToPtr(constant.ResponseStreamFieldStatusCompleted),
 			Role:   lo.ToPtr(enum.RoleAssistant),
 			Content: &dto.ResponseInputMessageContent{Parts: []*dto.ResponseInputContent{{
@@ -300,7 +300,7 @@ func buildAnthropicContentFilterStream(model string) *port.StreamResult {
 		}}))},
 		{event: enum.AnthropicSSEEventTypeContentBlockStart, data: lo.Must1(sonic.Marshal(&dto.AnthropicSSEContentBlockStart{
 			Index:        0,
-			ContentBlock: &dto.AnthropicContentBlock{Type: enum.AnthropicContentBlockTypeText, Text: lo.ToPtr("")},
+			ContentBlock: &dto.AnthropicContentBlock{Type: enum.AnthropicContentBlockTypeText, Text: new("")},
 		}))},
 		{event: enum.AnthropicSSEEventTypeContentBlockDelta, data: lo.Must1(sonic.Marshal(&dto.AnthropicSSEContentBlockDelta{
 			Index: 0,

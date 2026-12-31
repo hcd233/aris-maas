@@ -24,11 +24,11 @@ COPY web/out/ /app/out/
 FROM ${FRONTEND_SOURCE} AS frontend-final
 
 # 阶段2a: Go 源码构建（本地默认，含 upx 压缩）
-FROM golang:1.25.1-alpine3.22 AS source-builder
+FROM golang:1.26.12-alpine3.24 AS source-builder
 
 ENV CGO_ENABLED=0
 
-# Alpine 3.22 的镜像分支随安全更新替换 APK 修订；仅此构建阶段跟随该分支的 UPX。
+# Alpine 3.24 的镜像分支随安全更新替换 APK 修订；仅此构建阶段跟随该分支的 UPX。
 # hadolint ignore=DL3018
 RUN apk add --no-cache upx
 

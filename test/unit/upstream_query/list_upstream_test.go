@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/application/upstream/port"
 	"github.com/hcd233/aris-mass/internal/application/upstream/query"
 	"github.com/hcd233/aris-mass/internal/common/enum"
@@ -349,7 +347,7 @@ func TestListUpstream_ScopeIsolation(t *testing.T) {
 
 	groups, modelTotal, pageInfo, err := h.Handle(context.Background(), port.ListUpstreamQuery{
 		CommonParam: model.CommonParam{PageParam: model.PageParam{Page: 1, PageSize: 10}},
-		ScopeUserID: lo.ToPtr(uBob),
+		ScopeUserID: new(uBob),
 	})
 	if err != nil {
 		t.Fatalf("Handle failed: %v", err)

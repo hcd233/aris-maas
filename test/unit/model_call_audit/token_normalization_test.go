@@ -3,8 +3,6 @@ package model_call_audit
 import (
 	"testing"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/dto"
 	"github.com/hcd233/aris-mass/internal/dto/openai"
 )
@@ -17,7 +15,7 @@ func TestSetTokensFromOpenAIUsage_NormalizesCachedInput(t *testing.T) {
 	task.SetTokensFromOpenAIUsage(&dto.OpenAICompletionUsage{
 		PromptTokens:        1000,
 		CompletionTokens:    50,
-		PromptTokensDetails: &dto.OpenAIPromptTokensDetails{CachedTokens: lo.ToPtr(800)},
+		PromptTokensDetails: &dto.OpenAIPromptTokensDetails{CachedTokens: new(800)},
 	})
 	if task.InputTokens != 200 {
 		t.Errorf("InputTokens = %d, want 200 (prompt_tokens - cached)", task.InputTokens)
@@ -37,8 +35,8 @@ func TestSetTokensFromOpenAIUsage_DeepSeekStyleCacheHit(t *testing.T) {
 	task := &dto.ModelCallAuditTask{}
 	task.SetTokensFromOpenAIUsage(&dto.OpenAICompletionUsage{
 		PromptTokens:          1000,
-		PromptCacheHitTokens:  lo.ToPtr(600),
-		PromptCacheMissTokens: lo.ToPtr(400),
+		PromptCacheHitTokens:  new(600),
+		PromptCacheMissTokens: new(400),
 	})
 	if task.InputTokens != 400 || task.CacheReadInputTokens != 600 {
 		t.Errorf("tokens = (%d, %d), want (400, 600)", task.InputTokens, task.CacheReadInputTokens)
@@ -52,7 +50,7 @@ func TestSetTokensFromOpenAIUsage_ClampsDirtyUsage(t *testing.T) {
 	task := &dto.ModelCallAuditTask{}
 	task.SetTokensFromOpenAIUsage(&dto.OpenAICompletionUsage{
 		PromptTokens:        10,
-		PromptTokensDetails: &dto.OpenAIPromptTokensDetails{CachedTokens: lo.ToPtr(30)},
+		PromptTokensDetails: &dto.OpenAIPromptTokensDetails{CachedTokens: new(30)},
 	})
 	if task.InputTokens != 0 {
 		t.Errorf("InputTokens = %d, want 0", task.InputTokens)
@@ -94,7 +92,7 @@ func TestSetTokensFromResponseUsage_CacheWriteCompatibility(t *testing.T) {
 		{
 			name:     "total only",
 			input:    1_000,
-			details:  dto.ResponseInputTokensDetail{CachedTokens: 100, CacheWriteTokens: lo.ToPtr(400)},
+			details:  dto.ResponseInputTokensDetail{CachedTokens: 100, CacheWriteTokens: new(400)},
 			netInput: 500, write: 400, wantTTLUnknown: true,
 		},
 		{
@@ -109,7 +107,7 @@ func TestSetTokensFromResponseUsage_CacheWriteCompatibility(t *testing.T) {
 			name:  "inconsistent totals",
 			input: 1_000,
 			details: dto.ResponseInputTokensDetail{
-				CachedTokens: 600, CacheWriteTokens: lo.ToPtr(450),
+				CachedTokens: 600, CacheWriteTokens: new(450),
 				CacheWriteTokensDetails: &openai.ResponseCacheWriteTokensDetail{TTL30mTokens: 100, TTL12hTokens: 500},
 			},
 			write: 400, write12h: 400, wantIncomplete: true,
@@ -160,8 +158,8 @@ func TestSetTokensFromAnthropicUsage_OfficialSemantics(t *testing.T) {
 		Usage: &dto.AnthropicUsage{
 			InputTokens:              100,
 			OutputTokens:             20,
-			CacheCreationInputTokens: lo.ToPtr(30),
-			CacheReadInputTokens:     lo.ToPtr(50),
+			CacheCreationInputTokens: new(30),
+			CacheReadInputTokens:     new(50),
 		},
 	})
 	if task.InputTokens != 100 {
@@ -180,8 +178,8 @@ func TestSetTokensFromAnthropicUsage_DeepSeekStyle(t *testing.T) {
 	task.SetTokensFromAnthropicUsage(&dto.AnthropicMessage{
 		Usage: &dto.AnthropicUsage{
 			InputTokens:           1000,
-			PromptCacheHitTokens:  lo.ToPtr(700),
-			PromptCacheMissTokens: lo.ToPtr(300),
+			PromptCacheHitTokens:  new(700),
+			PromptCacheMissTokens: new(300),
 		},
 	})
 	if task.InputTokens != 300 || task.CacheReadInputTokens != 700 {
@@ -197,7 +195,7 @@ func TestSetTokensFromAnthropicUsage_HitWithoutMiss(t *testing.T) {
 	task.SetTokensFromAnthropicUsage(&dto.AnthropicMessage{
 		Usage: &dto.AnthropicUsage{
 			InputTokens:          100,
-			PromptCacheHitTokens: lo.ToPtr(40),
+			PromptCacheHitTokens: new(40),
 		},
 	})
 	if task.InputTokens != 100 {

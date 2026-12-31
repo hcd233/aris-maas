@@ -35,7 +35,7 @@ func TestMarshalOpenAIChatCompletionBodyForModel_UsesUpstreamModelWithoutMutatin
 
 func TestMarshalOpenAIResponseBodyForModel_UsesUpstreamModelWithoutMutatingRequest(t *testing.T) {
 	t.Parallel()
-	req := &dto.OpenAICreateResponseReq{Model: lo.ToPtr("exposed-response-model")}
+	req := &dto.OpenAICreateResponseReq{Model: new("exposed-response-model")}
 
 	body := proxyutil.MarshalOpenAIResponseBodyForModel(req, "upstream-response-model")
 	bodyStr := string(body)
@@ -62,7 +62,7 @@ func TestMarshalOpenAIResponseBodyForModel_NormalizesInputItemSummaryWithoutMuta
 		Text: "invalid message summary",
 	}}
 	req := &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("gpt-5.5"),
+		Model: new("gpt-5.5"),
 		Input: &dto.ResponseInput{
 			Items: []*dto.ResponseInputItem{
 				{
@@ -75,12 +75,12 @@ func TestMarshalOpenAIResponseBodyForModel_NormalizesInputItemSummaryWithoutMuta
 				},
 				{
 					Type:    lo.ToPtr(enum.ResponseInputItemTypeReasoning),
-					Status:  lo.ToPtr("completed"),
+					Status:  new("completed"),
 					Summary: &summary,
 				},
 				{
 					Type:   lo.ToPtr(enum.ResponseInputItemTypeReasoning),
-					Status: lo.ToPtr("completed"),
+					Status: new("completed"),
 				},
 			},
 		},

@@ -18,7 +18,7 @@ func TestResponseProtocolConverter_FromResponseRequest_TextPartsNotJoined(t *tes
 	conv := &converter.ResponseProtocolConverter{}
 
 	req := &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("gpt-5.4"),
+		Model: new("gpt-5.4"),
 		Input: &dto.ResponseInput{
 			Items: []*dto.ResponseInputItem{
 				{
@@ -28,11 +28,11 @@ func TestResponseProtocolConverter_FromResponseRequest_TextPartsNotJoined(t *tes
 						Parts: []*dto.ResponseInputContent{
 							{
 								Type: enum.ResponseContentTypeInputText,
-								Text: lo.ToPtr("first paragraph"),
+								Text: new("first paragraph"),
 							},
 							{
 								Type: enum.ResponseContentTypeInputText,
-								Text: lo.ToPtr("second paragraph"),
+								Text: new("second paragraph"),
 							},
 						},
 					},

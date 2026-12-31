@@ -4,8 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
 	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
@@ -33,7 +31,7 @@ func TestEndpointRepo_VisibilityRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := repo.FindByID(ctx, id, lo.ToPtr(uint(101)))
+	got, err := repo.FindByID(ctx, id, new(uint(101)))
 	if err != nil {
 		t.Fatal(err)
 	}

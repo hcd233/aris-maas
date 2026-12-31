@@ -22,7 +22,6 @@ import (
 	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/samber/lo"
 )
 
 // buildForwardBody 复刻 OpenAIUseCase.forwardChatNative 中的 body 构建流程：
@@ -39,7 +38,7 @@ func TestForwardNative_MaxTokensPreserved(t *testing.T) {
 	t.Parallel()
 	req := &dto.OpenAIChatCompletionReq{
 		Model:     "gpt-5.5",
-		MaxTokens: lo.ToPtr(32000),
+		MaxTokens: new(32000),
 		Messages: []*dto.OpenAIChatCompletionMessageParam{
 			{Role: enum.RoleSystem, Content: &dto.OpenAIMessageContent{Text: "You are helpful"}},
 			{Role: enum.RoleUser, Content: &dto.OpenAIMessageContent{Text: "Hello"}},
@@ -63,7 +62,7 @@ func TestForwardNative_MaxCompletionTokensPreserved(t *testing.T) {
 	t.Parallel()
 	req := &dto.OpenAIChatCompletionReq{
 		Model:               "gpt-5.5",
-		MaxCompletionTokens: lo.ToPtr(16000),
+		MaxCompletionTokens: new(16000),
 		Messages: []*dto.OpenAIChatCompletionMessageParam{
 			{Role: enum.RoleUser, Content: &dto.OpenAIMessageContent{Text: "Hi"}},
 		},
@@ -86,8 +85,8 @@ func TestForwardNative_BothFieldsPreserved(t *testing.T) {
 	t.Parallel()
 	req := &dto.OpenAIChatCompletionReq{
 		Model:               "gpt-5.5",
-		MaxTokens:           lo.ToPtr(8000),
-		MaxCompletionTokens: lo.ToPtr(8000),
+		MaxTokens:           new(8000),
+		MaxCompletionTokens: new(8000),
 		Messages: []*dto.OpenAIChatCompletionMessageParam{
 			{Role: enum.RoleUser, Content: &dto.OpenAIMessageContent{Text: "Hi"}},
 		},
@@ -110,7 +109,7 @@ func TestForwardNative_ModelAliasReplaced(t *testing.T) {
 	t.Parallel()
 	req := &dto.OpenAIChatCompletionReq{
 		Model:     "gpt-5.5", // 用户层别名
-		MaxTokens: lo.ToPtr(1024),
+		MaxTokens: new(1024),
 		Messages: []*dto.OpenAIChatCompletionMessageParam{
 			{Role: enum.RoleUser, Content: &dto.OpenAIMessageContent{Text: "Hi"}},
 		},

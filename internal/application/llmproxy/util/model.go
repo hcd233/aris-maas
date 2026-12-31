@@ -25,10 +25,10 @@ func MarshalOpenAIChatCompletionBodyForModel(req *dto.OpenAIChatCompletionReq, m
 	if body.Stream != nil && *body.Stream {
 		if body.StreamOptions == nil {
 			body.StreamOptions = &dto.OpenAIChatCompletionStreamOptions{
-				IncludeUsage: lo.ToPtr(true),
+				IncludeUsage: new(true),
 			}
 		} else if body.StreamOptions.IncludeUsage == nil || !*body.StreamOptions.IncludeUsage {
-			body.StreamOptions.IncludeUsage = lo.ToPtr(true)
+			body.StreamOptions.IncludeUsage = new(true)
 		}
 	}
 

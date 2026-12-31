@@ -17,9 +17,6 @@ import (
 	"github.com/hcd233/aris-mass/test/unit/sqlitetest"
 )
 
-func ptr(v int64) *int64      { return &v }
-func strPtr(v string) *string { return &v }
-
 func TestCacheSavingsAggregation(t *testing.T) {
 	t.Parallel()
 	db := sqlitetest.OpenPrivateMemoryDB(t)
@@ -30,12 +27,12 @@ func TestCacheSavingsAggregation(t *testing.T) {
 	rows := []*dbmodel.ModelCallAudit{
 		{APIKeyID: 1, ModelID: "gpt", Endpoint: "ep-a", CreatedAt: at, UpstreamStatusCode: 200, PricingCurrency: "USD",
 			InputTokens: 20, CacheReadInputTokens: 60, CacheCreationInputTokens: 10, OutputTokens: 40,
-			InputCostMicro: ptr(6_000), CacheReadCostMicro: ptr(1_200), CacheCreationCostMicro: ptr(2_500),
-			UncachedInputCostMicro: ptr(20_000), CacheCostStatus: strPtr("comparable")},
+			InputCostMicro: new(int64(6_000)), CacheReadCostMicro: new(int64(1_200)), CacheCreationCostMicro: new(int64(2_500)),
+			UncachedInputCostMicro: new(int64(20_000)), CacheCostStatus: new("comparable")},
 		{APIKeyID: 1, ModelID: "gpt", Endpoint: "ep-a", CreatedAt: at, UpstreamStatusCode: 200, PricingCurrency: "USD",
 			CacheCreationInputTokens: 10,
-			InputCostMicro:           ptr(0), CacheReadCostMicro: ptr(0), CacheCreationCostMicro: ptr(5_000),
-			UncachedInputCostMicro: ptr(2_000), CacheCostStatus: strPtr("comparable")},
+			InputCostMicro:           new(int64(0)), CacheReadCostMicro: new(int64(0)), CacheCreationCostMicro: new(int64(5_000)),
+			UncachedInputCostMicro: new(int64(2_000)), CacheCostStatus: new("comparable")},
 		{APIKeyID: 2, ModelID: "gpt", Endpoint: "ep-b", CreatedAt: at, UpstreamStatusCode: 200, PricingCurrency: "USD",
 			CacheReadInputTokens: 900},
 		{APIKeyID: 2, ModelID: "gpt", Endpoint: "ep-b", CreatedAt: at, UpstreamStatusCode: 500, PricingCurrency: "USD"},
@@ -43,8 +40,8 @@ func TestCacheSavingsAggregation(t *testing.T) {
 	rows = append(rows, &dbmodel.ModelCallAudit{
 		APIKeyID: 1, ModelID: "gpt", Endpoint: "ep-a", CreatedAt: at.Add(3 * time.Hour),
 		UpstreamStatusCode: 200, PricingCurrency: "USD",
-		InputCostMicro: ptr(0), CacheReadCostMicro: ptr(0), CacheCreationCostMicro: ptr(0),
-		UncachedInputCostMicro: ptr(900_000), CacheCostStatus: strPtr("comparable"),
+		InputCostMicro: new(int64(0)), CacheReadCostMicro: new(int64(0)), CacheCreationCostMicro: new(int64(0)),
+		UncachedInputCostMicro: new(int64(900_000)), CacheCostStatus: new("comparable"),
 	})
 	for _, row := range rows {
 		if err := db.Create(row).Error; err != nil {

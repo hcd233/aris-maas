@@ -42,7 +42,7 @@ func NewAnthropicCaptureReply(reply, exposedModel string, stream bool) port.Resu
 		Usage:      &dto.AnthropicUsage{},
 		Content: []*dto.AnthropicContentBlock{{
 			Type: enum.AnthropicContentBlockTypeText,
-			Text: lo.ToPtr(reply),
+			Text: new(reply),
 		}},
 	}
 	if !stream {
@@ -68,7 +68,7 @@ func NewAnthropicCaptureReply(reply, exposedModel string, stream bool) port.Resu
 		Index: 0,
 		ContentBlock: &dto.AnthropicContentBlock{
 			Type: enum.AnthropicContentBlockTypeText,
-			Text: lo.ToPtr(""),
+			Text: new(""),
 		},
 	}))
 	textDelta := lo.Must1(sonic.Marshal(&dto.AnthropicSSEContentBlockDelta{
@@ -142,7 +142,7 @@ func NewOpenAIChatCaptureReply(reply, exposedModel string, stream bool) port.Res
 		}))
 	}
 	roleChunk := marshalChunk(&dto.OpenAIChatCompletionChunkDelta{Role: enum.RoleAssistant}, nil)
-	contentChunk := marshalChunk(&dto.OpenAIChatCompletionChunkDelta{Content: lo.ToPtr(reply)}, nil)
+	contentChunk := marshalChunk(&dto.OpenAIChatCompletionChunkDelta{Content: new(reply)}, nil)
 	finishChunk := marshalChunk(&dto.OpenAIChatCompletionChunkDelta{}, lo.ToPtr(enum.FinishReasonStop))
 	events := []presetEvent{
 		{data: roleChunk},
@@ -171,13 +171,13 @@ func NewOpenAIResponseCaptureReply(reply, exposedModel string, stream bool) port
 		Model:     exposedModel,
 		Output: []*dto.ResponseInputItem{{
 			Type:   lo.ToPtr(enum.ResponseInputItemTypeMessage),
-			ID:     lo.ToPtr(itemID),
+			ID:     new(itemID),
 			Status: lo.ToPtr(constant.ResponseStreamFieldStatusCompleted),
 			Role:   lo.ToPtr(enum.RoleAssistant),
 			Content: &dto.ResponseInputMessageContent{
 				Parts: []*dto.ResponseInputContent{{
 					Type: constant.ResponseStreamFieldOutputTextType,
-					Text: lo.ToPtr(reply),
+					Text: new(reply),
 				}},
 			},
 		}},

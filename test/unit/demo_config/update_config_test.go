@@ -29,8 +29,6 @@ func (r *fakeConfigRepo) Save(ctx context.Context, entity *port.DemoConfigEntity
 	return nil
 }
 
-func boolPtr(v bool) *bool { return &v }
-
 func TestUpdateDemoConfig_MergesPartialFields(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -40,7 +38,7 @@ func TestUpdateDemoConfig_MergesPartialFields(t *testing.T) {
 	}}
 	handler := democommand.NewUpdateDemoConfigHandler(repo)
 
-	view, err := handler.Handle(ctx, port.UpdateDemoConfigCommand{LoginEnabled: boolPtr(true)})
+	view, err := handler.Handle(ctx, port.UpdateDemoConfigCommand{LoginEnabled: new(true)})
 	if err != nil {
 		t.Fatalf("update failed: %v", err)
 	}

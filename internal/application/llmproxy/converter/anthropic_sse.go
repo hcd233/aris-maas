@@ -75,7 +75,7 @@ func convertOpenAIMessageToAnthropicContent(msg *dto.OpenAIChatCompletionMessage
 	if len(blocks) == 0 {
 		blocks = append(blocks, &dto.AnthropicContentBlock{
 			Type: enum.AnthropicContentBlockTypeText,
-			Text: lo.ToPtr(""),
+			Text: new(""),
 		})
 	}
 

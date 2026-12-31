@@ -25,7 +25,7 @@ func chatStreamChunks() []*dto.OpenAIChatCompletionChunk {
 			Model:   "gpt-x",
 			Object:  "chat.completion.chunk",
 			Choices: []*dto.OpenAIChatCompletionChunkChoice{
-				{Index: 0, Delta: &dto.OpenAIChatCompletionChunkDelta{Role: enum.RoleAssistant, Content: lo.ToPtr("Hel")}},
+				{Index: 0, Delta: &dto.OpenAIChatCompletionChunkDelta{Role: enum.RoleAssistant, Content: new("Hel")}},
 			},
 		},
 		{
@@ -35,9 +35,9 @@ func chatStreamChunks() []*dto.OpenAIChatCompletionChunk {
 			Object:  "chat.completion.chunk",
 			Choices: []*dto.OpenAIChatCompletionChunkChoice{
 				{Index: 0, Delta: &dto.OpenAIChatCompletionChunkDelta{
-					Content: lo.ToPtr("lo"),
+					Content: new("lo"),
 					ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{
-						{Index: lo.ToPtr(0), ID: lo.ToPtr("call_1"), Type: enum.ToolTypeFunction, Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Name: "get_"}},
+						{Index: new(0), ID: new("call_1"), Type: enum.ToolTypeFunction, Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Name: "get_"}},
 					},
 				}},
 			},
@@ -49,12 +49,12 @@ func chatStreamChunks() []*dto.OpenAIChatCompletionChunk {
 			Object:  "chat.completion.chunk",
 			Choices: []*dto.OpenAIChatCompletionChunkChoice{
 				{Index: 0, Delta: &dto.OpenAIChatCompletionChunkDelta{
-					ReasoningContent: lo.ToPtr("think-1"),
+					ReasoningContent: new("think-1"),
 					ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{
-						{Index: lo.ToPtr(0), Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Name: "time", Arguments: `{"tz"`}},
+						{Index: new(0), Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Name: "time", Arguments: `{"tz"`}},
 					},
 				}},
-				{Index: 1, Delta: &dto.OpenAIChatCompletionChunkDelta{Content: lo.ToPtr("alt")}},
+				{Index: 1, Delta: &dto.OpenAIChatCompletionChunkDelta{Content: new("alt")}},
 			},
 		},
 		{
@@ -65,7 +65,7 @@ func chatStreamChunks() []*dto.OpenAIChatCompletionChunk {
 			Choices: []*dto.OpenAIChatCompletionChunkChoice{
 				{Index: 0, Delta: &dto.OpenAIChatCompletionChunkDelta{
 					ToolCalls: []*dto.OpenAIChatCompletionMessageToolCall{
-						{Index: lo.ToPtr(0), Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Arguments: `":"UTC"}`}},
+						{Index: new(0), Function: &dto.OpenAIChatCompletionMessageFunctionToolCall{Arguments: `":"UTC"}`}},
 					},
 				}, FinishReason: lo.ToPtr(enum.FinishReasonToolCalls)},
 			},

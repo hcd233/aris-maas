@@ -131,7 +131,7 @@ func TestListModel_NestedBackfill(t *testing.T) {
 	h := query.NewListModelHandler(mRepo, epRepo, uRepo)
 	views, page, err := h.Handle(t.Context(), port.ListModelQuery{
 		CommonParam: baseParam(),
-		ScopeUserID: lo.ToPtr(uint(101)),
+		ScopeUserID: new(uint(101)),
 	})
 	if err != nil {
 		t.Fatalf("handle: %v", err)
@@ -204,7 +204,7 @@ func TestListModel_DemoMasksUpstreamModel(t *testing.T) {
 	views, _, err := h.Handle(t.Context(), port.ListModelQuery{
 		CommonParam: baseParam(),
 		IsDemo:      true,
-		ScopeUserID: lo.ToPtr(uint(101)),
+		ScopeUserID: new(uint(101)),
 	})
 	if err != nil {
 		t.Fatalf("handle: %v", err)
@@ -270,7 +270,7 @@ func TestListModel_FilterPassthrough(t *testing.T) {
 	h := query.NewListModelHandler(mRepo, epRepo, uRepo)
 	if _, _, err := h.Handle(t.Context(), port.ListModelQuery{
 		CommonParam: baseParam(),
-		ScopeUserID: lo.ToPtr(uint(101)),
+		ScopeUserID: new(uint(101)),
 		Status:      "disabled",
 		EndpointID:  7,
 		Capability:  enum.InputModalityImage,

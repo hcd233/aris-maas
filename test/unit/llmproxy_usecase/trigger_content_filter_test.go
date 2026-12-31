@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/samber/lo"
 
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
@@ -216,7 +215,7 @@ func TestOpenAICreateResponse_DenyTriggerStream(t *testing.T) {
 
 	stream := true
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model:  lo.ToPtr("test-alias"),
+		Model:  new("test-alias"),
 		Stream: &stream,
 		Input:  &dto.ResponseInput{Text: "敏感词"},
 	}}

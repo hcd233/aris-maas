@@ -4,8 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/application/endpoint/command"
 	"github.com/hcd233/aris-mass/internal/application/endpoint/port"
 	"github.com/hcd233/aris-mass/internal/common/enum"
@@ -75,9 +73,9 @@ func TestUpdateEndpoint_RejectsCapabilityWithoutBaseURL(t *testing.T) {
 
 	err := h.Handle(t.Context(), port.UpdateEndpointCommand{
 		EndpointID:              6,
-		Name:                    lo.ToPtr("tokenhub"),
-		SupportOpenAIResponse:   lo.ToPtr(true),
-		SupportAnthropicMessage: lo.ToPtr(true),
+		Name:                    new("tokenhub"),
+		SupportOpenAIResponse:   new(true),
+		SupportAnthropicMessage: new(true),
 	})
 	if err == nil {
 		t.Fatal("开启 Anthropic 能力却不给 anthropic baseURL 时必须拒绝")
@@ -95,8 +93,8 @@ func TestUpdateEndpoint_AllowsCapabilityWithBaseURL(t *testing.T) {
 
 	err := h.Handle(t.Context(), port.UpdateEndpointCommand{
 		EndpointID:              6,
-		AnthropicBaseURL:        lo.ToPtr("https://tokenhub.example.com/v1"),
-		SupportAnthropicMessage: lo.ToPtr(true),
+		AnthropicBaseURL:        new("https://tokenhub.example.com/v1"),
+		SupportAnthropicMessage: new(true),
 	})
 	if err != nil {
 		t.Fatalf("补齐 baseURL 的更新不应被拒绝: %v", err)

@@ -5,8 +5,6 @@ import (
 
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/vo"
 	"github.com/hcd233/aris-mass/internal/dto"
@@ -23,8 +21,8 @@ func base64Image() *dto.AnthropicContentBlock {
 		Type: enum.AnthropicContentBlockTypeImage,
 		Source: &dto.AnthropicContentSource{
 			Type:      enum.ImageSourceTypeBase64,
-			MediaType: lo.ToPtr("image/png"),
-			Data:      lo.ToPtr(pngData),
+			MediaType: new("image/png"),
+			Data:      new(pngData),
 		},
 	}
 }
@@ -32,18 +30,18 @@ func base64Image() *dto.AnthropicContentBlock {
 func urlImage() *dto.AnthropicContentBlock {
 	return &dto.AnthropicContentBlock{
 		Type:   enum.AnthropicContentBlockTypeImage,
-		Source: &dto.AnthropicContentSource{Type: enum.ImageSourceTypeURL, URL: lo.ToPtr(imageURL)},
+		Source: &dto.AnthropicContentSource{Type: enum.ImageSourceTypeURL, URL: new(imageURL)},
 	}
 }
 
 func textBlock(s string) *dto.AnthropicContentBlock {
-	return &dto.AnthropicContentBlock{Type: enum.AnthropicContentBlockTypeText, Text: lo.ToPtr(s)}
+	return &dto.AnthropicContentBlock{Type: enum.AnthropicContentBlockTypeText, Text: new(s)}
 }
 
 func toolResult(blocks ...*dto.AnthropicContentBlock) *dto.AnthropicContentBlock {
 	return &dto.AnthropicContentBlock{
 		Type:      enum.AnthropicContentBlockTypeToolResult,
-		ToolUseID: lo.ToPtr("toolu_1"),
+		ToolUseID: new("toolu_1"),
 		Content:   &dto.AnthropicToolResultContent{Blocks: blocks},
 	}
 }

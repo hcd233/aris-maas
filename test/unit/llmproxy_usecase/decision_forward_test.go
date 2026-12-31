@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/samber/lo"
 
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
@@ -24,7 +23,7 @@ func TestMarshalOpenAIDecisionBodyForModel_RewritesModelOnly(t *testing.T) {
 	name := "damaged"
 	req := &dto.OpenAICreateDecisionReq{
 		Model: "exposed-alias",
-		Input: dto.DecisionInput{Text: lo.ToPtr("The package arrived with a broken screen.")},
+		Input: dto.DecisionInput{Text: new("The package arrived with a broken screen.")},
 		Questions: []*dto.DecisionQuestion{{
 			Type:         "predicate",
 			Name:         &name,
@@ -84,7 +83,7 @@ func newDecisionRequest() *dto.OpenAICreateDecisionRequest {
 	name := "damaged"
 	return &dto.OpenAICreateDecisionRequest{Body: &dto.OpenAICreateDecisionReq{
 		Model: "test-alias",
-		Input: dto.DecisionInput{Text: lo.ToPtr("The package arrived with a broken screen.")},
+		Input: dto.DecisionInput{Text: new("The package arrived with a broken screen.")},
 		Questions: []*dto.DecisionQuestion{{
 			Type:         "predicate",
 			Name:         &name,
@@ -187,7 +186,7 @@ func TestCreateDecision_ImageInputStoredAsParts(t *testing.T) {
 		Input: dto.DecisionInput{Messages: []*dto.DecisionInputMessage{{
 			Role: "user",
 			Content: dto.ResponseInputMessageContent{Parts: []*dto.ResponseInputContent{
-				{Type: "input_text", Text: lo.ToPtr("damaged?")},
+				{Type: "input_text", Text: new("damaged?")},
 				{Type: "input_image", ImageURL: &imageURL, Detail: &detail},
 			}},
 		}}},

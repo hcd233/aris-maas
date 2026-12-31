@@ -8,7 +8,6 @@ import (
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
 	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/samber/lo"
 )
 
 // fakeTriggerChecker 可配置的 TriggerChecker 假实现：
@@ -57,7 +56,7 @@ func TestOpenAICreateResponse_DenyTriggerInput(t *testing.T) {
 	uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, proxy, &mockAnthropicProxyForOpenAI{}, &mockTaskSubmitter{}, trigger, nil, nil, nil)
 
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("test-alias"),
+		Model: new("test-alias"),
 		Input: &dto.ResponseInput{Text: "这条消息包含触发词内容"},
 	}}
 
@@ -88,8 +87,8 @@ func TestOpenAICreateResponse_DenyTriggerInstructions(t *testing.T) {
 	uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, proxy, &mockAnthropicProxyForOpenAI{}, &mockTaskSubmitter{}, trigger, nil, nil, nil)
 
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model:        lo.ToPtr("test-alias"),
-		Instructions: lo.ToPtr("系统指令里也有触发词"),
+		Model:        new("test-alias"),
+		Instructions: new("系统指令里也有触发词"),
 	}}
 
 	_, err := uc.CreateResponse(context.Background(), req)
@@ -108,11 +107,11 @@ func TestOpenAICreateResponse_DenyTriggerItemContent(t *testing.T) {
 	uc := usecase.NewOpenAIUseCase(resolver, &mockListModels{}, proxy, &mockAnthropicProxyForOpenAI{}, &mockTaskSubmitter{}, trigger, nil, nil, nil)
 
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model: lo.ToPtr("test-alias"),
+		Model: new("test-alias"),
 		Input: &dto.ResponseInput{Items: []*dto.ResponseInputItem{
 			{Content: &dto.ResponseInputMessageContent{Text: "包含触发词的消息文本"}},
 			{Queries: []string{"file-search 查询含触发词"}},
-			{Arguments: lo.ToPtr(`{"query":"函数参数含触发词"}`)},
+			{Arguments: new(`{"query":"函数参数含触发词"}`)},
 		}},
 	}}
 
@@ -133,7 +132,7 @@ func TestOpenAICreateResponse_OmitSkipsStore(t *testing.T) {
 
 	stream := false
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model:  lo.ToPtr("test-alias"),
+		Model:  new("test-alias"),
 		Stream: &stream,
 		Input:  &dto.ResponseInput{Text: "omit 词内容"},
 	}}
@@ -164,7 +163,7 @@ func TestOpenAICreateResponse_NoTriggerPassesThrough(t *testing.T) {
 
 	stream := false
 	req := &dto.OpenAICreateResponseRequest{Body: &dto.OpenAICreateResponseReq{
-		Model:  lo.ToPtr("test-alias"),
+		Model:  new("test-alias"),
 		Stream: &stream,
 		Input:  &dto.ResponseInput{Text: "正常内容"},
 	}}

@@ -2,7 +2,6 @@ package modelsdev
 
 import (
 	"github.com/hcd233/aris-mass/internal/application/model/port"
-	"github.com/samber/lo"
 	"reflect"
 	"testing"
 )
@@ -35,10 +34,10 @@ func TestCatalogWriteTTL(t *testing.T) {
 		"claude-sonnet-4-6": {Input: 3, Output: 15, CacheRead: 0.006, CacheCreation: 3.75, CacheCreation1h: 6},
 		"kimi-k3.1-pro":     {CacheRead: 0.2, CacheCreation: 2, CacheCreation1h: 4},
 		"short":             {Input: 3, Output: 15, CacheRead: 0.006, CacheCreation: 4},
-		"responses":         {Input: 3, Output: 15, CacheRead: 0.006, CacheCreation: 10, CacheCreation30m: lo.ToPtr(10.0), CacheCreation12h: lo.ToPtr(20.0)},
-		"freeTTL":           {Input: 3, Output: 15, CacheRead: 0.006, CacheCreation30m: lo.ToPtr(0.0), CacheCreation12h: lo.ToPtr(0.0)},
-		"only30":            {Input: 3, Output: 15, CacheRead: 0.006, CacheCreation: 10, CacheCreation30m: lo.ToPtr(10.0)},
-		"equal":             {CacheCreation: 10, CacheCreation30m: lo.ToPtr(10.0)},
+		"responses":         {Input: 3, Output: 15, CacheRead: 0.006, CacheCreation: 10, CacheCreation30m: new(10.0), CacheCreation12h: new(20.0)},
+		"freeTTL":           {Input: 3, Output: 15, CacheRead: 0.006, CacheCreation30m: new(0.0), CacheCreation12h: new(0.0)},
+		"only30":            {Input: 3, Output: 15, CacheRead: 0.006, CacheCreation: 10, CacheCreation30m: new(10.0)},
+		"equal":             {CacheCreation: 10, CacheCreation30m: new(10.0)},
 	} {
 		s := cachedSpec(t, id)
 		if s.PricingIssue != "" || !reflect.DeepEqual(s.Quote.Tiers, []port.PricingTier{want}) {

@@ -28,10 +28,6 @@ type conversionCase struct {
 	ResponseBody sonic.NoCopyRawMessage `json:"response_body"`
 }
 
-func stringPtr(value string) *string {
-	return &value
-}
-
 func loadCases(t *testing.T) []conversionCase {
 	t.Helper()
 	data, err := os.ReadFile("./fixtures/cases.json")
@@ -320,8 +316,8 @@ func TestFillResponseTerminalOutputUsesAccumulatedItems(t *testing.T) {
 	t.Parallel()
 	payload := []byte(`{"type":"response.completed","response":{"id":"resp_x","object":"response","status":"completed","output":[],"usage":{"input_tokens":2,"output_tokens":1,"total_tokens":3}}}`)
 	accumulated := []*dto.ResponseInputItem{
-		{Type: stringPtr(enum.ResponseInputItemTypeReasoning), ID: stringPtr("rs_1")},
-		{Type: stringPtr(enum.ResponseInputItemTypeFunctionCall), ID: stringPtr("fc_1"), Name: stringPtr("exec"), Arguments: stringPtr("{}")},
+		{Type: new(enum.ResponseInputItemTypeReasoning), ID: new("rs_1")},
+		{Type: new(enum.ResponseInputItemTypeFunctionCall), ID: new("fc_1"), Name: new("exec"), Arguments: new("{}")},
 	}
 
 	patched, changed, err := proxyutil.FillResponseTerminalOutput(payload, accumulated)
@@ -356,7 +352,7 @@ func TestFillResponseTerminalOutputUsesAccumulatedItems(t *testing.T) {
 func TestFillResponseTerminalOutputKeepsExistingOutput(t *testing.T) {
 	t.Parallel()
 	payload := []byte(`{"type":"response.completed","response":{"id":"resp_x","object":"response","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]}}`)
-	accumulated := []*dto.ResponseInputItem{{Type: stringPtr(enum.ResponseInputItemTypeReasoning), ID: stringPtr("rs_1")}}
+	accumulated := []*dto.ResponseInputItem{{Type: new(enum.ResponseInputItemTypeReasoning), ID: new("rs_1")}}
 
 	patched, changed, err := proxyutil.FillResponseTerminalOutput(payload, accumulated)
 	if err != nil {

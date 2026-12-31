@@ -8,7 +8,6 @@ run:
   tests: true
   # 超时时间
   timeout: 5m
-  go: "1.25.1"
 
 linters:
   # 关闭默认 linter 集合，完全自定义

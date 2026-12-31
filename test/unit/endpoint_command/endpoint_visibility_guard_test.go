@@ -88,7 +88,7 @@ func TestUpdateEndpoint_NonAdminCannotModifyPublic(t *testing.T) {
 
 	name := "hijack"
 	err := handler.Handle(t.Context(), port.UpdateEndpointCommand{
-		ScopeUserID: lo.ToPtr(uint(101)),
+		ScopeUserID: new(uint(101)),
 		EndpointID:  7,
 		Name:        &name,
 		IsAdmin:     false,
@@ -120,7 +120,7 @@ func TestDeleteEndpoint_NonAdminCannotDeletePublic(t *testing.T) {
 	repo := &fakeEndpointRepo{ep: publicEndpoint(t)}
 	handler := command.NewDeleteEndpointHandler(repo)
 
-	if err := handler.Handle(t.Context(), port.DeleteEndpointCommand{ScopeUserID: lo.ToPtr(uint(101)), EndpointID: 7, IsAdmin: false}); err == nil {
+	if err := handler.Handle(t.Context(), port.DeleteEndpointCommand{ScopeUserID: new(uint(101)), EndpointID: 7, IsAdmin: false}); err == nil {
 		t.Fatal("non-admin must not delete a public endpoint")
 	}
 	if repo.deleted {

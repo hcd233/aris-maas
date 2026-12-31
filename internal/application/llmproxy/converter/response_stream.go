@@ -159,11 +159,11 @@ func ensureItemID(item *dto.ResponseInputItem, itemType, responseID string) {
 	case enum.ResponseInputItemTypeFunctionCall, enum.ResponseInputItemTypeCustomToolCall,
 		enum.ResponseInputItemTypeLocalShellCall:
 		callID := lo.FromPtr(item.CallID)
-		item.ID = lo.ToPtr(toolCallItemID(callID))
+		item.ID = new(toolCallItemID(callID))
 	case enum.ResponseInputItemTypeMessage:
-		item.ID = lo.ToPtr(fmt.Sprintf(constant.ResponseItemIDTemplate, responseID))
+		item.ID = new(fmt.Sprintf(constant.ResponseItemIDTemplate, responseID))
 	default:
-		item.ID = lo.ToPtr(fmt.Sprintf(constant.ResponseItemIDTemplate, responseID))
+		item.ID = new(fmt.Sprintf(constant.ResponseItemIDTemplate, responseID))
 	}
 }
 

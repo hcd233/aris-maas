@@ -12,8 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/samber/lo"
-
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/model"
 	"github.com/hcd233/aris-mass/internal/domain/llmproxy"
@@ -82,7 +80,7 @@ func TestEndpointRepo_CreatePreservesDisabledChat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := repo.FindByID(t.Context(), id, lo.ToPtr(uint(101)))
+	saved, err := repo.FindByID(t.Context(), id, new(uint(101)))
 	if err != nil || saved == nil {
 		t.Fatalf("find created endpoint: %v", err)
 	}
@@ -127,7 +125,7 @@ func TestEndpointRepo_UserIsolation(t *testing.T) {
 	repo := repository.NewEndpointRepository(db)
 
 	// scope=101 看不到 202 的端点
-	ep, err := repo.FindByID(ctx, epB.ID, lo.ToPtr(uint(101)))
+	ep, err := repo.FindByID(ctx, epB.ID, new(uint(101)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +134,7 @@ func TestEndpointRepo_UserIsolation(t *testing.T) {
 	}
 
 	// scope=101 能看到自己的
-	ep, err = repo.FindByID(ctx, epA.ID, lo.ToPtr(uint(101)))
+	ep, err = repo.FindByID(ctx, epA.ID, new(uint(101)))
 	if err != nil {
 		t.Fatalf("own lookup: %v", err)
 	}
@@ -154,14 +152,14 @@ func TestEndpointRepo_UserIsolation(t *testing.T) {
 	}
 
 	// scope=0 精确匹配共享池：能看到 user_id=0 的端点，看不到他人的
-	ep, err = repo.FindByID(ctx, epShared.ID, lo.ToPtr(uint(0)))
+	ep, err = repo.FindByID(ctx, epShared.ID, new(uint(0)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ep == nil {
 		t.Fatal("shared-pool scope (0) must match user_id=0 endpoint exactly")
 	}
-	ep, err = repo.FindByID(ctx, epA.ID, lo.ToPtr(uint(0)))
+	ep, err = repo.FindByID(ctx, epA.ID, new(uint(0)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +168,7 @@ func TestEndpointRepo_UserIsolation(t *testing.T) {
 	}
 
 	// 分页过滤
-	list, page, err := repo.Paginate(ctx, model.CommonParam{}, lo.ToPtr(uint(101)))
+	list, page, err := repo.Paginate(ctx, model.CommonParam{}, new(uint(101)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +199,7 @@ func TestEndpointRepo_UserIsolation(t *testing.T) {
 	}
 
 	// 删除越权无效
-	if err := repo.Delete(ctx, epB.ID, lo.ToPtr(uint(101))); err != nil {
+	if err := repo.Delete(ctx, epB.ID, new(uint(101))); err != nil {
 		t.Fatal(err)
 	}
 	var cnt int64
@@ -211,7 +209,7 @@ func TestEndpointRepo_UserIsolation(t *testing.T) {
 	}
 
 	// 本人删除有效
-	if err := repo.Delete(ctx, epA.ID, lo.ToPtr(uint(101))); err != nil {
+	if err := repo.Delete(ctx, epA.ID, new(uint(101))); err != nil {
 		t.Fatal(err)
 	}
 	db.Model(&dbmodel.Endpoint{}).Where("id = ? AND deleted_at = 0", epA.ID).Count(&cnt)
@@ -227,7 +225,7 @@ func TestEndpointRepo_UserIsolation(t *testing.T) {
 	if len(allIDs) != 3 {
 		t.Fatalf("admin FindIDsByScope = %d ids, want 3", len(allIDs))
 	}
-	sharedIDs, err := repo.FindIDsByScope(ctx, lo.ToPtr(uint(0)), false)
+	sharedIDs, err := repo.FindIDsByScope(ctx, new(uint(0)), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +275,7 @@ func TestEndpointRepo_ReadsInconsistentRow(t *testing.T) {
 	}
 
 	// 修复路径：读出来 → 补 anthropic baseURL → 落库，应自愈
-	if err := ep.Update(aggregate.EndpointPatch{AnthropicBaseURL: lo.ToPtr("https://a.example.com")}); err != nil {
+	if err := ep.Update(aggregate.EndpointPatch{AnthropicBaseURL: new("https://a.example.com")}); err != nil {
 		t.Fatalf("repair update rejected: %v", err)
 	}
 	if err := repo.Update(t.Context(), ep); err != nil {
@@ -303,14 +301,14 @@ func TestModelRepo_UserIsolation(t *testing.T) {
 	repo := repository.NewModelRepository(db)
 
 	// FindByAlias 按 userID 过滤（网关解析语义）
-	ms, err := repo.FindByAlias(ctx, vo.EndpointAlias("gpt-x"), lo.ToPtr(uint(202)))
+	ms, err := repo.FindByAlias(ctx, vo.EndpointAlias("gpt-x"), new(uint(202)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(ms) != 0 {
 		t.Fatal("user 202 must not resolve user 101's alias")
 	}
-	ms, err = repo.FindByAlias(ctx, vo.EndpointAlias("gpt-x"), lo.ToPtr(uint(101)))
+	ms, err = repo.FindByAlias(ctx, vo.EndpointAlias("gpt-x"), new(uint(101)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +317,7 @@ func TestModelRepo_UserIsolation(t *testing.T) {
 	}
 
 	// FindByAlias 共享池语义（0）：只返回 user_id=0 的行
-	ms, err = repo.FindByAlias(ctx, vo.EndpointAlias("gpt-shared"), lo.ToPtr(uint(0)))
+	ms, err = repo.FindByAlias(ctx, vo.EndpointAlias("gpt-shared"), new(uint(0)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +326,7 @@ func TestModelRepo_UserIsolation(t *testing.T) {
 	}
 
 	// FindByID 隔离
-	m, err := repo.FindByID(ctx, mA.ID, lo.ToPtr(uint(202)))
+	m, err := repo.FindByID(ctx, mA.ID, new(uint(202)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +335,7 @@ func TestModelRepo_UserIsolation(t *testing.T) {
 	}
 
 	// 分页过滤
-	list, page, err := repo.Paginate(ctx, model.CommonParam{}, lo.ToPtr(uint(202)))
+	list, page, err := repo.Paginate(ctx, model.CommonParam{}, new(uint(202)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -355,7 +353,7 @@ func TestModelRepo_UserIsolation(t *testing.T) {
 	}
 
 	// 删除越权无效
-	if err := repo.Delete(ctx, mA.ID, lo.ToPtr(uint(202))); err != nil {
+	if err := repo.Delete(ctx, mA.ID, new(uint(202))); err != nil {
 		t.Fatal(err)
 	}
 	var cnt int64

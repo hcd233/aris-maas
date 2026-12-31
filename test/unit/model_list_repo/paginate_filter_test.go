@@ -83,7 +83,7 @@ func TestPaginateWithFilter_ScopeIsolation(t *testing.T) {
 	}
 
 	// scope=101 只见自己的 2 条，绝不含 202/共享池
-	mine, minePage, err := repo.PaginateWithFilter(ctx, param, llmproxy.ModelListFilter{}, lo.ToPtr(uint(101)))
+	mine, minePage, err := repo.PaginateWithFilter(ctx, param, llmproxy.ModelListFilter{}, new(uint(101)))
 	if err != nil {
 		t.Fatalf("scoped paginate: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestPaginateWithFilter_StatusAndCapability(t *testing.T) {
 	seedModels(t, db)
 	repo := repository.NewModelRepository(db)
 	param := model.CommonParam{PageParam: model.PageParam{Page: 1, PageSize: 50}}
-	scope := lo.ToPtr(uint(101))
+	scope := new(uint(101))
 	ctx := t.Context()
 
 	// status=disabled 只返回停用的 b-disabled
@@ -140,7 +140,7 @@ func TestPaginateWithFilter_SortFieldWhitelist(t *testing.T) {
 	db := newTestDB(t)
 	seedModels(t, db)
 	repo := repository.NewModelRepository(db)
-	scope := lo.ToPtr(uint(101))
+	scope := new(uint(101))
 	ctx := t.Context()
 
 	// 错开 scope 内两条的 created_at，使"回退保留方向"可断言（seed 默认同刻写入）
