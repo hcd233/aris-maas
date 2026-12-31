@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/hcd233/aris-mass/internal/client/model"
-	"github.com/hcd233/aris-mass/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/client/ui"
 )
 
 func TestExportPreflight(t *testing.T) {

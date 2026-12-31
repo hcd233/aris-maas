@@ -16,9 +16,9 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/client/agent"
-	"github.com/hcd233/aris-mass/internal/client/atomicfile"
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/client/agent"
+	"github.com/hcd233/aris-maas/internal/client/atomicfile"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 func TestAgentRestart(t *testing.T) {

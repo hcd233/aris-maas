@@ -4,12 +4,12 @@ import (
 	"context"
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/application/session/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/domain/apikey"
-	"github.com/hcd233/aris-mass/internal/domain/session"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/application/session/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/domain/apikey"
+	"github.com/hcd233/aris-maas/internal/domain/session"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 // NewDeleteSessionHandler 构造删除命令处理器

@@ -7,12 +7,12 @@ import (
 	"go.uber.org/fx"
 	"gorm.io/gorm"
 
-	demoport "github.com/hcd233/aris-mass/internal/application/demo/port"
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
-	identityservice "github.com/hcd233/aris-mass/internal/domain/identity/service"
-	"github.com/hcd233/aris-mass/internal/handler"
-	"github.com/hcd233/aris-mass/internal/router"
-	"github.com/hcd233/aris-mass/internal/web"
+	demoport "github.com/hcd233/aris-maas/internal/application/demo/port"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/usecase"
+	identityservice "github.com/hcd233/aris-maas/internal/domain/identity/service"
+	"github.com/hcd233/aris-maas/internal/handler"
+	"github.com/hcd233/aris-maas/internal/router"
+	"github.com/hcd233/aris-maas/internal/web"
 )
 
 type routeParams struct {

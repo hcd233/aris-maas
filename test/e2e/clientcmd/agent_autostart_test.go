@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/client/config"
+	"github.com/hcd233/aris-maas/internal/client/config"
 )
 
 const (

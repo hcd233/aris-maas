@@ -8,10 +8,10 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
 )
 
 //go:embed dashboard_harness.sql

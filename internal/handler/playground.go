@@ -5,11 +5,11 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/hcd233/aris-mass/internal/api/response"
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/infrastructure/metrics"
+	"github.com/hcd233/aris-maas/internal/api/response"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/infrastructure/metrics"
 )
 
 // PlaygroundHandler Playground 模型调试台处理器

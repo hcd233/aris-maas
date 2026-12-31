@@ -8,9 +8,9 @@ package session_export_repository
 import (
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/domain/session"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
+	"github.com/hcd233/aris-maas/internal/domain/session"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
 )
 
 func TestFindSessionForExportAt_OffsetAndScope(t *testing.T) {

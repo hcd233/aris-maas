@@ -38,17 +38,17 @@ import (
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 
-	endpointcommand "github.com/hcd233/aris-mass/internal/application/endpoint/command"
-	modelcommand "github.com/hcd233/aris-mass/internal/application/model/command"
-	upstreamquery "github.com/hcd233/aris-mass/internal/application/upstream/query"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/config"
-	"github.com/hcd233/aris-mass/internal/handler"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/jwt"
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
-	"github.com/hcd233/aris-mass/internal/router"
+	endpointcommand "github.com/hcd233/aris-maas/internal/application/endpoint/command"
+	modelcommand "github.com/hcd233/aris-maas/internal/application/model/command"
+	upstreamquery "github.com/hcd233/aris-maas/internal/application/upstream/query"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/config"
+	"github.com/hcd233/aris-maas/internal/handler"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/jwt"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
+	"github.com/hcd233/aris-maas/internal/router"
 )
 
 // e2eStubHandlers 嵌入接口空结构体：注册期满足方法集、不解引用（client_route_test.go 惯例）

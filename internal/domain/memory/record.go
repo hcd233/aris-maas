@@ -5,9 +5,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	view "github.com/hcd233/aris-mass/internal/common/memoryview"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	view "github.com/hcd233/aris-maas/internal/common/memoryview"
 )
 
 func clean(s string) string {

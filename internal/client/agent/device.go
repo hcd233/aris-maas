@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/client/atomicfile"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/client/atomicfile"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // LoadDevice 在配置根目录下读取设备身份。只有首次启动时创建，损坏时保留原件。

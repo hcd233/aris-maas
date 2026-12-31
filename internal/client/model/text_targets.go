@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // ─── Claude Code ───
@@ -85,8 +85,10 @@ var tomlProviderHeader = regexp.MustCompile(
 
 // tomlLegacyProviderHeader 匹配品牌升级前的 provider 表头，导出时一并清理。
 var tomlLegacyProviderHeader = regexp.MustCompile(
-	tomlProviderPatternStart + regexp.QuoteMeta(clientModelLegacyProviderID) + tomlProviderPatternEnd,
+	tomlProviderPatternStart + tomlLegacyProviderIDs + tomlProviderPatternEnd,
 )
+
+var tomlProfileProvider = regexp.MustCompile(tomlProfileIDPattern)
 
 // tomlProfilesHeader 匹配 [profiles.*] 表头：Codex profile 合法使用 model / model_provider 同名键
 var tomlProfilesHeader = regexp.MustCompile(tomlProfilesPattern)
@@ -167,7 +169,7 @@ func (b *batch) prepareCodex() error {
 	}
 	providerBlock := []string{
 		tomlProviderStart + tomlQuote(clientModelProviderID) + tomlTableEnd,
-		tomlNamePrefix + tomlQuote(clientModelLabelArisMass),
+		tomlNamePrefix + tomlQuote(clientModelLabelArisMaaS),
 		tomlBaseURLPrefix + tomlQuote(host+constant.OpenAIProxyPrefix),
 		tomlWireAPI,
 		tomlTokenPrefix + tomlQuote(apiKey),
@@ -265,6 +267,9 @@ func cleanCodexConfig(lines []string) codexCleanResult {
 			}
 			if dropRootKeys && tomlRootModelKeys.MatchString(line) {
 				continue
+			}
+			if !dropRootKeys && !inMemories {
+				line = tomlProfileProvider.ReplaceAllString(line, tomlProfileProviderValue)
 			}
 		}
 		result.append(line, inMemories, seenTable)

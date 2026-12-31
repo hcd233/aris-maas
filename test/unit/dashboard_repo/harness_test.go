@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
 )
 
 func TestHarnessEvaluationFiltersBeforeExpansion(t *testing.T) {

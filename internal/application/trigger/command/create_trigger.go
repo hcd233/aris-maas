@@ -6,10 +6,10 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/hcd233/aris-mass/internal/application/trigger/port"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/trigger"
-	"github.com/hcd233/aris-mass/internal/domain/trigger/aggregate"
+	"github.com/hcd233/aris-maas/internal/application/trigger/port"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/trigger"
+	"github.com/hcd233/aris-maas/internal/domain/trigger/aggregate"
 )
 
 type createTriggerHandler struct {

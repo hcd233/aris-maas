@@ -4,12 +4,12 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/application/endpoint/command"
-	"github.com/hcd233/aris-mass/internal/application/endpoint/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/application/endpoint/command"
+	"github.com/hcd233/aris-maas/internal/application/endpoint/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
 )
 
 // endpointRepoStub 用预置聚合根处理 Patch，并记录写入次数。

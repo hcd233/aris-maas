@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/tool/lintconv"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/tool/lintconv"
 )
 
 type fixtureCase struct {
@@ -54,7 +54,7 @@ func TestClientLiterals(t *testing.T) { //nolint:paralleltest // t.Chdir 修改�
 	const source = `package client
 import log "log/slog"
 import "time"
-import "github.com/hcd233/aris-mass/internal/common/ierr"
+import "github.com/hcd233/aris-maas/internal/common/ierr"
 const label = "a" + "b"
 type item struct { Name string ` + "`json:\"name\"`" + ` }
 var empty = ""
@@ -239,7 +239,7 @@ func loadFixtureCases(t *testing.T) []fixtureCase {
 
 func writeModule(t *testing.T, root string) {
 	t.Helper()
-	content := "module github.com/hcd233/aris-mass\n\ngo 1.25.1\n\nrequire go.uber.org/zap v1.27.0\n"
+	content := "module github.com/hcd233/aris-maas\n\ngo 1.25.1\n\nrequire go.uber.org/zap v1.27.0\n"
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte(content), 0o600); err != nil {
 		t.Fatalf("write go.mod: %v", err)
 	}

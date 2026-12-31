@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall"
 )
 
 func (f *fakeRepo) QueryHarnessEvaluation(

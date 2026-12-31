@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/application/audit/port"
-	"github.com/hcd233/aris-mass/internal/application/audit/query"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	commonutil "github.com/hcd233/aris-mass/internal/common/util"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall"
+	"github.com/hcd233/aris-maas/internal/application/audit/port"
+	"github.com/hcd233/aris-maas/internal/application/audit/query"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	commonutil "github.com/hcd233/aris-maas/internal/common/util"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall"
 )
 
 var (

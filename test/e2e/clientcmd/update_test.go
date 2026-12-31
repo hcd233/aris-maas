@@ -21,7 +21,7 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // releaseArchive 将二进制打包为 release 资产并返回归档与摘要

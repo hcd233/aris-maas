@@ -4,9 +4,9 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"github.com/hcd233/aris-mass/internal/application/agentconnection/port"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/application/agentconnection/port"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 func ValidateSubmit(ctx context.Context, actor port.Actor, in wire.TaskInput) error {

@@ -4,10 +4,10 @@ import (
 	"context"
 	"slices"
 
-	"github.com/hcd233/aris-mass/internal/application/trigger/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/trigger"
+	"github.com/hcd233/aris-maas/internal/application/trigger/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/trigger"
 )
 
 type updateTriggerHandler struct {

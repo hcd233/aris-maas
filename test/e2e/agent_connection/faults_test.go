@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 )
 
 // 只对已由 API 成功处理的请求注入一次断链。原生进程的两次等待将 3、4、5 分开提交。

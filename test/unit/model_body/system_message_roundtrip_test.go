@@ -11,9 +11,9 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/dto"
+	proxyutil "github.com/hcd233/aris-maas/internal/application/llmproxy/util"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // TestMarshalOpenAIChatCompletionBody_UpstreamModel 验证模型名正确替换且不修改原请求

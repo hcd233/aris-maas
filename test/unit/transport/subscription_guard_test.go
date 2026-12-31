@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/inflight"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/config"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
-	"github.com/hcd233/aris-mass/internal/infrastructure/transport"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/inflight"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/config"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/infrastructure/transport"
 )
 
 // setSubscriptionGuardConfig 改写订阅信号量与重试相关全局配置，测试结束恢复。

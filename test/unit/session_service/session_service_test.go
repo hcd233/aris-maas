@@ -7,9 +7,9 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	convvo "github.com/hcd233/aris-mass/internal/common/vo"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
+	convvo "github.com/hcd233/aris-maas/internal/common/vo"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
 )
 
 // messageFixture represents a message entry in the fixture JSON

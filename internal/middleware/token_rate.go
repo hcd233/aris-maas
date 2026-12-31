@@ -14,13 +14,13 @@ import (
 	"github.com/samber/lo"
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/api/response"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/ratelimit"
-	"github.com/hcd233/aris-mass/internal/i18n"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/api/response"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/ratelimit"
+	"github.com/hcd233/aris-maas/internal/i18n"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 // tokenBucketPeekLua 令牌桶余额探查脚本：refill 后返回当前余额，不扣减。

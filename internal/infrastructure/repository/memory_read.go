@@ -3,10 +3,10 @@ package repository
 import (
 	"context"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
-	dbm "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
+	dbm "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
 	"gorm.io/gorm"
 )
 

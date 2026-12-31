@@ -13,13 +13,13 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/samber/lo"
 
-	"github.com/hcd233/aris-mass/internal/api/response"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/handler"
-	"github.com/hcd233/aris-mass/internal/i18n"
-	"github.com/hcd233/aris-mass/internal/middleware"
+	"github.com/hcd233/aris-maas/internal/api/response"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/handler"
+	"github.com/hcd233/aris-maas/internal/i18n"
+	"github.com/hcd233/aris-maas/internal/middleware"
 )
 
 func memoryOperation(id, method, path string) huma.Operation {

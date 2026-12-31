@@ -13,8 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/client/config"
-	m "github.com/hcd233/aris-mass/internal/client/memory"
+	"github.com/hcd233/aris-maas/internal/client/config"
+	m "github.com/hcd233/aris-maas/internal/client/memory"
 )
 
 type tty struct {

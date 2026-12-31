@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	model "github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/dto"
+	model "github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // sessionDTOCase represents a test case loaded from fixtures/cases.json

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/oauthquota"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/oauthquota"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 type mergeCall struct {

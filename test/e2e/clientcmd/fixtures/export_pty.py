@@ -21,7 +21,7 @@ memory_key = 'memory-only-pty-fixture'
 path = home / '.pi/agent/models.json'
 path.parent.mkdir(parents=True)
 provider = {'api': 'openai-responses', 'baseUrl': host + '/api/openai/v1', 'models': [{'id': 'local-only'}]}
-path.write_text(json.dumps({'providers': {'aris-mass': provider}}))
+path.write_text(json.dumps({'providers': {'aris-maas': provider}}))
 backup = path.with_name('models.json.bak')
 original = path.read_bytes()
 
@@ -93,9 +93,9 @@ run(True, cancel=True)
 assert path.read_bytes() == original and not backup.exists()
 run(True)
 assert backup.read_bytes() == original
-assert json.loads(path.read_text())['providers']['aris-mass']['api'] == 'anthropic-messages'
+assert json.loads(path.read_text())['providers']['aris-maas']['api'] == 'anthropic-messages'
 run(False)
-current = json.loads(path.read_text())['providers']['aris-mass']
+current = json.loads(path.read_text())['providers']['aris-maas']
 assert current['api'] == 'anthropic-messages'
 assert memory_key not in path.read_text() and memory_key not in backup.read_text()
 assert {m['id'] for m in current['models']} == {'demo', 'local-only'}

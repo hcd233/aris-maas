@@ -1,6 +1,6 @@
-# Makefile for aris-mass
+# Makefile for aris-maas
 
-APP_NAME   := aris-mass
+APP_NAME   := aris-maas
 SERVER_MAIN := ./cmd/server
 CLIENT_MAIN := ./cmd/client
 CLIENT_OUTPUT_DIR := build/client

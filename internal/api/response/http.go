@@ -11,11 +11,11 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/gofiber/fiber/v3"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/inflight"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/inflight"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/logger"
 	"github.com/samber/lo"
 )
 

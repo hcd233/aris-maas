@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/hcd233/aris-mass/internal/client/agent"
+	"github.com/hcd233/aris-maas/internal/client/agent"
 )
 
 func TestAgentRender(t *testing.T) {

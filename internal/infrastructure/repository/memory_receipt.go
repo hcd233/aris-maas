@@ -9,9 +9,9 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
-	dbm "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
+	dbm "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
 	"gorm.io/gorm"
 )
 

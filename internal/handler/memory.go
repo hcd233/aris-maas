@@ -6,13 +6,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/hcd233/aris-mass/internal/api/response"
-	"github.com/hcd233/aris-mass/internal/application/memory/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/api/response"
+	"github.com/hcd233/aris-maas/internal/application/memory/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 type MemoryHandler struct {

@@ -3,8 +3,8 @@ package llmproxy_usecase
 import (
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/usecase"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 // Chat 入口命中 Responses-only 端点（如 Codex 订阅）时应走 Chat→Response 转换，

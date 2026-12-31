@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	clientui "github.com/hcd233/aris-mass/internal/client/ui"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	clientui "github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 func TestRunCommitHonorsCancellationBoundary(t *testing.T) {

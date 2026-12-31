@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/client/config"
+	"github.com/hcd233/aris-maas/internal/client/config"
 )
 
 func modelExportFixture(t *testing.T) (python, binary, host string) {
@@ -100,7 +100,7 @@ sys.exit(os.WEXITSTATUS(status) if os.WIFEXITED(status) else 2)
 			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			const original = `{"providers":{"aris-mass":{"api":"openai-responses","models":[{"id":"local-only"}]}}}`
+			const original = `{"providers":{"aris-maas":{"api":"openai-responses","models":[{"id":"local-only"}]}}}`
 			if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -128,7 +128,7 @@ sys.exit(os.WEXITSTATUS(status) if os.WIFEXITED(status) else 2)
 					}
 				}
 				want = append(want, tc.prompts...)
-				for _, text := range append(want, "local-only", "Anthropic Messages", "aris-mass") {
+				for _, text := range append(want, "local-only", "Anthropic Messages", "aris-maas") {
 					if !strings.Contains(string(out), text) {
 						t.Errorf("missing %q in export output", text)
 					}
@@ -149,7 +149,7 @@ sys.exit(os.WEXITSTATUS(status) if os.WIFEXITED(status) else 2)
 			if err != nil {
 				t.Fatal(err)
 			}
-			protocol, err := sonic.Get(data, "providers", "aris-mass", "api")
+			protocol, err := sonic.Get(data, "providers", "aris-maas", "api")
 			if err != nil {
 				t.Fatal("missing exported protocol")
 			}

@@ -17,9 +17,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/test/e2e/e2eguard"
-	"github.com/hcd233/aris-mass/test/e2e/proxyfixture"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/test/e2e/e2eguard"
+	"github.com/hcd233/aris-maas/test/e2e/proxyfixture"
 )
 
 func mustE2EEnv(t *testing.T) (baseURL, adminToken string) {

@@ -13,8 +13,8 @@ import (
 	"github.com/bytedance/sonic"
 	"gopkg.in/yaml.v3"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/model"
 )
 
 func TestMiniMaxCodeExportAndStatus(t *testing.T) {
@@ -75,7 +75,7 @@ func TestMiniMaxCodeExportAndStatus(t *testing.T) {
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	demo := cfg.Providers["aris-mass"].Models["demo"]
+	demo := cfg.Providers["aris-maas"].Models["demo"]
 	if demo.Source != "manual" || !slices.Equal(demo.Modalities.Input, []string{"text", "image", "video"}) ||
 		!slices.Equal(demo.Thinking.Efforts, []string{"low", "high", "max"}) {
 		t.Fatalf("missing explicit model capabilities: %+v", demo)

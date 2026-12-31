@@ -3,8 +3,8 @@ package model_call_audit
 import (
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/dto/openai"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/dto/openai"
 )
 
 // TestSetTokensFromOpenAIUsage_NormalizesCachedInput 覆盖 OpenAI Chat 语义：

@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/application/cronaudit/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/application/cronaudit/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // listCronCallAuditOptionsHandler 获取 CronCallAudit 筛选项处理器

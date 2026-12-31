@@ -4,11 +4,11 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	demoport "github.com/hcd233/aris-mass/internal/application/demo/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/handler"
-	"github.com/hcd233/aris-mass/internal/middleware"
+	demoport "github.com/hcd233/aris-maas/internal/application/demo/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/handler"
+	"github.com/hcd233/aris-maas/internal/middleware"
 )
 
 func initAuditRouter(auditGroup huma.API, auditHandler handler.AuditHandler, cronHandler handler.CronHandler, demoAccessor demoport.DemoModuleAccessor, auditSubmitter demoport.DemoSubmitter) {

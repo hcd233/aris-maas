@@ -5,16 +5,16 @@ import (
 	"errors"
 	"testing"
 
-	sessionport "github.com/hcd233/aris-mass/internal/application/session/port"
-	"github.com/hcd233/aris-mass/internal/application/session/query"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/domain/apikey"
-	"github.com/hcd233/aris-mass/internal/domain/session"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/handler"
+	sessionport "github.com/hcd233/aris-maas/internal/application/session/port"
+	"github.com/hcd233/aris-maas/internal/application/session/query"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/domain/apikey"
+	"github.com/hcd233/aris-maas/internal/domain/session"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/handler"
 )
 
 type metadataRepo struct {

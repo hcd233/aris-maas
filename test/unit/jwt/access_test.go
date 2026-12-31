@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/infrastructure/jwt"
+	"github.com/hcd233/aris-maas/internal/infrastructure/jwt"
 )
 
 type identityOnly struct{}

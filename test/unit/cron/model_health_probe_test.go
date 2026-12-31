@@ -9,10 +9,10 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/cron"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/service"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/cron"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/service"
 )
 
 type probeFakeHealth struct {

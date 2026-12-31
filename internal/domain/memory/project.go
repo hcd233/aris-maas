@@ -1,8 +1,8 @@
 package memory
 
 import (
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	view "github.com/hcd233/aris-mass/internal/common/memoryview"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	view "github.com/hcd233/aris-maas/internal/common/memoryview"
 )
 
 func Fail(s *ierr.InternalError, reason string) error {

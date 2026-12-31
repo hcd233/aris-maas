@@ -5,9 +5,9 @@
 __debug*
 
 # Binary files
-aris-mass
+aris-maas
 /client
-server
+/server
 test_embed
 *.bin
 *.exe

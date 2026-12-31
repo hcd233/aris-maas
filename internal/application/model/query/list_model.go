@@ -6,13 +6,13 @@ import (
 	"github.com/samber/lo"
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/application/model/port"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/domain/identity"
-	identityaggregate "github.com/hcd233/aris-mass/internal/domain/identity/aggregate"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy"
-	llmagg "github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/application/model/port"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/domain/identity"
+	identityaggregate "github.com/hcd233/aris-maas/internal/domain/identity/aggregate"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy"
+	llmagg "github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 type listModelHandler struct {

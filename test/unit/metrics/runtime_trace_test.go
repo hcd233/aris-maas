@@ -17,10 +17,10 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/internal/application/metrics/query"
-	"github.com/hcd233/aris-mass/internal/common/activity"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/application/metrics/query"
+	"github.com/hcd233/aris-maas/internal/common/activity"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 func TestCaptureRuntimeTrace_InvalidRequest(t *testing.T) {

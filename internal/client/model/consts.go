@@ -1,5 +1,7 @@
 package model
 
+import "github.com/hcd233/aris-maas/internal/common/constant"
+
 const (
 	msgExportCapacity        = "model.exportCapacity"
 	msgExportRequired        = "model.exportRequired"
@@ -259,8 +261,11 @@ const (
 // Codex TOML：保留表头、转义和字段原文，不参与界面翻译。
 const (
 	tomlTablePattern         = `^\s*\[{1,2}\s*[A-Za-z0-9_."'-]+(?:\s*\.\s*[A-Za-z0-9_."'-]+)*\s*\]{1,2}\s*(?:#.*)?$`
-	tomlProviderPatternStart = `^\s*\[\s*model_providers\s*\.\s*(?:"?`
-	tomlProviderPatternEnd   = `"?)\s*\]\s*(?:#.*)?$`
+	tomlProviderPatternStart = `^\s*\[\s*model_providers\s*\.\s*["']?`
+	tomlProviderPatternEnd   = `["']?\s*\]\s*(?:#.*)?$`
+	tomlLegacyProviderIDs    = `(?:` + constant.LegacyProjectName + `|` + clientModelLegacyProviderID + `)`
+	tomlProfileIDPattern     = `^(\s*["']?model_provider["']?\s*=\s*["'])` + tomlLegacyProviderIDs + `(["']\s*(?:#.*)?)$`
+	tomlProfileProviderValue = `${1}` + clientModelProviderID + `${2}`
 	tomlProfilesPattern      = `^\s*\[\s*profiles\s*\.`
 	tomlMemoriesPattern      = `^\s*\[\s*"?memories"?\s*\]\s*(?:#.*)?$`
 	tomlRootKeysPattern      = `^\s*(model|model_provider|model_context_window)\s*=`
@@ -305,7 +310,7 @@ const (
 	modernResponses = "@opencode/ai/providers/openai-compatible/responses"
 	modernMessages  = "@opencode/ai/providers/anthropic-compatible"
 	// clientModelProviderID 本工具写入各 harness 的 provider 标识
-	clientModelProviderID = "aris-mass"
+	clientModelProviderID = constant.ProjectName
 	// clientModelLegacyProviderID 品牌升级前的 provider 标识。
 	// 导出时把旧键整体迁移到新键并删除旧键，避免用户配置里留下孤儿 provider。
 	clientModelLegacyProviderID = "aris-proxy"
@@ -374,7 +379,8 @@ const (
 	// clientModelKeyAuthType Qoder provider 鉴权方式字段
 	clientModelKeyAuthType = "authType"
 	// clientModelKeyModel Qoder 模型条目的模型名（也是 provider 的默认模型字段）
-	clientModelKeyModel = "model"
+	clientModelKeyModel      = "model"
+	clientModelKeySmallModel = "small_model"
 
 	clientModelOpenCodePath      = ".config/opencode/opencode.json"
 	clientModelPiPath            = ".pi/agent/models.json"
@@ -451,8 +457,8 @@ const (
 	clientModelParentRel    = ".."
 	clientModelParentRelSep = "../"
 
-	// clientModelLabelArisMass Codex provider 展示名
-	clientModelLabelArisMass = "Aris MaaS"
+	// clientModelLabelArisMaaS Codex provider 展示名
+	clientModelLabelArisMaaS = "Aris MaaS"
 	// clientModelDefaultMemoryModel memories 表模型缺省值
 	clientModelDefaultMemoryModel = ""
 	// clientModelKeyEnv Claude Code settings.json 的 env 键

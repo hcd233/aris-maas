@@ -3,10 +3,10 @@ package port
 import (
 	"github.com/samber/lo"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // ratio 安全除法（分母为 0 时为 0）

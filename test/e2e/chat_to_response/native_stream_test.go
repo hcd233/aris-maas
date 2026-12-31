@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
 )
 
 func TestNativeChatStreamTermination(t *testing.T) {

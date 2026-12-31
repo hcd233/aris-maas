@@ -6,10 +6,10 @@ import (
 	"github.com/samber/lo"
 	"go.uber.org/zap"
 
-	sessionport "github.com/hcd233/aris-mass/internal/application/session/port"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/session"
-	"github.com/hcd233/aris-mass/internal/logger"
+	sessionport "github.com/hcd233/aris-maas/internal/application/session/port"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/session"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 type listSessionMessagesHandler struct {

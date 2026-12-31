@@ -2,8 +2,8 @@
 package usecase
 
 import (
-	"github.com/hcd233/aris-mass/internal/application/memory/port"
-	"github.com/hcd233/aris-mass/internal/domain/memory"
+	"github.com/hcd233/aris-maas/internal/application/memory/port"
+	"github.com/hcd233/aris-maas/internal/domain/memory"
 )
 
 func NewService(store memory.Store) port.Service {

@@ -5,11 +5,11 @@ import (
 	"maps"
 	"testing"
 
-	sessionport "github.com/hcd233/aris-mass/internal/application/session/port"
-	"github.com/hcd233/aris-mass/internal/application/session/query"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/handler"
+	sessionport "github.com/hcd233/aris-maas/internal/application/session/port"
+	"github.com/hcd233/aris-maas/internal/application/session/query"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/handler"
 )
 
 type sessionMetadataSource struct{ view *sessionport.SessionMetaView }

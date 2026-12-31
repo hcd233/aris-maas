@@ -12,17 +12,17 @@ import (
 	"github.com/samber/lo"
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
-	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
-	"github.com/hcd233/aris-mass/internal/common/activity"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/config"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/converter"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/port"
+	proxyutil "github.com/hcd233/aris-maas/internal/application/llmproxy/util"
+	"github.com/hcd233/aris-maas/internal/common/activity"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/config"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 func (u *openAIUseCase) forwardResponseNative(ctx context.Context, req *dto.OpenAICreateResponseRequest, m *aggregate.Model, ep *aggregate.Endpoint, upstream vo.UpstreamEndpoint, stream bool) (port.Result, error) {

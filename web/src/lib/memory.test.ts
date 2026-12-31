@@ -22,9 +22,9 @@ describe("记忆页签本地记忆", () => {
     }
     saveMemoryTab(77, null);
     expect(readMemoryTab(77)).toBeNull();
-    saveMemoryTab(77, "aris-mass");
-    expect(store.get("aris.memory.tab.v1.77")).toBe(JSON.stringify("aris-mass"));
-    expect(readMemoryTab(77)).toBe("aris-mass");
+    saveMemoryTab(77, "aris-maas");
+    expect(store.get("aris.memory.tab.v1.77")).toBe(JSON.stringify("aris-maas"));
+    expect(readMemoryTab(77)).toBe("aris-maas");
   });
 
   it("按账号隔离并允许存储不可用时不抛错", () => {

@@ -1,7 +1,7 @@
 // Package model defines the database schema for the model.
 package model
 
-import "github.com/hcd233/aris-mass/internal/common/vo"
+import "github.com/hcd233/aris-maas/internal/common/vo"
 
 // Message 消息数据库模型
 type Message struct {

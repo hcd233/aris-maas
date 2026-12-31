@@ -12,17 +12,17 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/redis/go-redis/v9"
 
-	sessioncommand "github.com/hcd233/aris-mass/internal/application/session/command"
-	sessionport "github.com/hcd233/aris-mass/internal/application/session/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/common/vo"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/handler"
-	"github.com/hcd233/aris-mass/internal/infrastructure/cache"
-	"github.com/hcd233/aris-mass/internal/util"
+	sessioncommand "github.com/hcd233/aris-maas/internal/application/session/command"
+	sessionport "github.com/hcd233/aris-maas/internal/application/session/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/common/vo"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/handler"
+	"github.com/hcd233/aris-maas/internal/infrastructure/cache"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 type mockShareEntry struct {

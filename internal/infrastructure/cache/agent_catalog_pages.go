@@ -5,9 +5,9 @@ import (
 	"strconv"
 
 	"github.com/bytedance/sonic"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // 页体存储空 catalogId，读出时填充当前 UUID。仅在真实溢出时移动会话，重新核算变动后的页数位宽。

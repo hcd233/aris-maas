@@ -1,7 +1,7 @@
 // Package constant 常量
 package constant
 
-import "github.com/hcd233/aris-mass/internal/common/enum"
+import "github.com/hcd233/aris-maas/internal/common/enum"
 
 const (
 	// CtxKeyActivity 仅传递本进程的任务标识及生命周期，不持有原始请求。

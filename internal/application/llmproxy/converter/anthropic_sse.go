@@ -2,8 +2,8 @@ package converter
 
 import (
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/dto"
 	"github.com/samber/lo"
 )
 

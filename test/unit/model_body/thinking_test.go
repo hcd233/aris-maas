@@ -6,9 +6,9 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/dto"
+	proxyutil "github.com/hcd233/aris-maas/internal/application/llmproxy/util"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 func TestMarshalOpenAIChatCompletionBodyForModel_IncludesThinkingParam(t *testing.T) {

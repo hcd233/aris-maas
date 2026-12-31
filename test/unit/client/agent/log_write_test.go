@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/client/agent"
-	"github.com/hcd233/aris-mass/internal/client/config"
+	"github.com/hcd233/aris-maas/internal/client/agent"
+	"github.com/hcd233/aris-maas/internal/client/config"
 )
 
 const testLogBoot = "3f464abb-4879-42c7-a2bd-923f88fabdd1"

@@ -7,15 +7,15 @@ import (
 	"github.com/samber/lo"
 	"gorm.io/gorm"
 
-	"github.com/hcd233/aris-mass/internal/application/cronaudit/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/filter"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/cache"
-	"github.com/hcd233/aris-mass/internal/infrastructure/database/dao"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/application/cronaudit/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/filter"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/cache"
+	"github.com/hcd233/aris-maas/internal/infrastructure/database/dao"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 // cronCallAuditRepository CronCallAuditRepository 的 GORM 实现

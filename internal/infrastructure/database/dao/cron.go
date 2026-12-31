@@ -1,6 +1,6 @@
 package dao
 
-import dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
+import dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
 
 // CronJobDAO CronJob 数据访问对象
 type CronJobDAO struct{ baseDAO[dbmodel.CronJob] }

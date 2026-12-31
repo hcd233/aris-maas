@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/config"
-	"github.com/hcd233/aris-mass/internal/infrastructure/objectstore"
+	"github.com/hcd233/aris-maas/internal/config"
+	"github.com/hcd233/aris-maas/internal/infrastructure/objectstore"
 )
 
 type recordedRequest struct {

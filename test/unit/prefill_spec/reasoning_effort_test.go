@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/application/model/port"
-	"github.com/hcd233/aris-mass/internal/application/model/query"
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/application/model/port"
+	"github.com/hcd233/aris-maas/internal/application/model/query"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 // 命中时推理强度档位随规格一起透传

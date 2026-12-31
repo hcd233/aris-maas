@@ -7,9 +7,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/bytedance/sonic"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 var (

@@ -6,7 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 )
 
 // Model 以可发布的选项对应一个本机调用标识；原生对象和认证配置不进入此结构。

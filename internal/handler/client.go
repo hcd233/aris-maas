@@ -7,9 +7,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/hcd233/aris-mass/internal/api/response"
-	llmproxyport "github.com/hcd233/aris-mass/internal/application/llmproxy/port"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/api/response"
+	llmproxyport "github.com/hcd233/aris-maas/internal/application/llmproxy/port"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // ClientHandler 客户端接口处理器

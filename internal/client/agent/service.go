@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/hcd233/aris-mass/internal/client/atomicfile"
-	"github.com/hcd233/aris-mass/internal/client/config"
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/client/atomicfile"
+	"github.com/hcd233/aris-maas/internal/client/config"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // trustedPathDirs 只保留绝对目录并去重，与后台进程启动时的 PATH 过滤一致。

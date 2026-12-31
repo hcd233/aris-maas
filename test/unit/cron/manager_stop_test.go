@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
-	cronmgmtport "github.com/hcd233/aris-mass/internal/application/cronmgmt/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/cron"
-	"github.com/hcd233/aris-mass/internal/domain/conversation"
-	"github.com/hcd233/aris-mass/internal/infrastructure/pool"
+	cronmgmtport "github.com/hcd233/aris-maas/internal/application/cronmgmt/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/cron"
+	"github.com/hcd233/aris-maas/internal/domain/conversation"
+	"github.com/hcd233/aris-maas/internal/infrastructure/pool"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )

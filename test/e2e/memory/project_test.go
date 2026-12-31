@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
-	repo "github.com/hcd233/aris-mass/internal/infrastructure/repository"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
+	repo "github.com/hcd233/aris-maas/internal/infrastructure/repository"
 )
 
 func TestMemoryProject(t *testing.T) {

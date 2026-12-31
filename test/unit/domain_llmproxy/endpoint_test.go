@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
 )
 
 func TestCreateEndpoint_AllowsSingleProtocolEndpoint(t *testing.T) {

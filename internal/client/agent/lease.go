@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // lease 与活动表由 Runner 同一把锁保护。计时器独立于轮询和上行确认。

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/hcd233/aris-mass/internal/infrastructure/modelsdev"
+	"github.com/hcd233/aris-maas/internal/infrastructure/modelsdev"
 	"github.com/redis/go-redis/v9"
 )
 

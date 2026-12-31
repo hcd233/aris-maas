@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/vo"
+	"github.com/hcd233/aris-maas/internal/common/vo"
 )
 
 // ThinkExtractMessage 推理内容提取任务的消息候选。

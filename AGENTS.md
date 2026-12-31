@@ -7,7 +7,7 @@
 - Agent 调用 Aris CLI 时直接读取默认的 Markdown 输出，无需加 `--json`。
 - **每个项目任务只在开始时加载一次 Aris Memory**。在搜代码或修改文件前分别执行以下两项查询，一项失败不得跳过另一项。同一任务的后续对话（追问、补充要求、继续执行、提交或推送）直接复用已有结果，不逐轮重查。
   - 个人偏好（跨项目）：`rtk proxy aris preference get`，不带 `--project`。
-  - 工程经验（本项目）：`rtk proxy aris memory list --project aris-mass --kind experience`。本仓库及其 worktree 已确认使用 `aris-mass`，用户另指定项目时替换 `--project` 的值。仅此查询返回 `project_not_found` 时走[首次建项流程](docs/agents/code-tools.md#首次建项)。
+  - 工程经验（本项目）：`rtk proxy aris memory list --project aris-maas --kind experience`。本仓库及其 worktree 已确认使用 `aris-maas`，用户另指定项目时替换 `--project` 的值。仅此查询返回 `project_not_found` 时走[首次建项流程](docs/agents/code-tools.md#首次建项)。
 - **图片规则**：仅 README（含多语言版本）可以引用图片。其他文档禁止嵌入或链接任何图片。禁止向 Git 提交图片文件，README 也不例外。详见 [仓库与 CI](docs/agents/repo-ci.md#图片规则)。
 - 编写或修改 Go 代码前，必须按 [docs/agents/workflow.md](docs/agents/workflow.md) 的「Go 后端 Skill 加载清单」加载对应 skill，并先跑 `use-modern-go` 的 `list`；项目硬约束（[docs/agents/go-backend.md](docs/agents/go-backend.md)）优先级高于任何 skill 的通用建议。
 

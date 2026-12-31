@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/client/agent/native"
+	"github.com/hcd233/aris-maas/internal/client/agent/native"
 )
 
 type clientInfo struct {

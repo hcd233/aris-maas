@@ -2,7 +2,7 @@
 
 package ui
 
-import "github.com/hcd233/aris-mass/internal/common/ierr"
+import "github.com/hcd233/aris-maas/internal/common/ierr"
 
 // canInterruptCurrentThread 非 Linux 平台缺少线程定向信号，无法确定性复现提交中途中断。
 const canInterruptCurrentThread = false

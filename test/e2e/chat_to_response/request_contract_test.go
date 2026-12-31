@@ -8,7 +8,7 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 func respondWithToolStream(w http.ResponseWriter, _ *http.Request) {

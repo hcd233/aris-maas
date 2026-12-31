@@ -5,7 +5,7 @@ import (
 	"context"
 	"time"
 
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 )
 
 // Actor 仅由鉴权上下文与设备凭据派生。Web 请求只使用 UserID。

@@ -7,10 +7,10 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/client/ui"
-	"github.com/hcd233/aris-mass/internal/common/memoryview"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/memoryview"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 type markdown struct {

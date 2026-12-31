@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 // TestMessageStoreTaskCarriesAPIKeyID 存储任务必须携带 APIKeyID。

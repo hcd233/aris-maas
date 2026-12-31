@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 )
 
 type Adapter interface {

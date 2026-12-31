@@ -339,7 +339,7 @@
   "model.invalidQoderProtocol": "Qoder のプロトコルが不明、または一致しません",
   "model.labelKeepEach": "各接続の設定を維持",
   "model.miniMaxAnchored": "MiniMax Code の設定でアンカー付きの YAML の値は置き換えられません",
-  "model.miniMaxIDTaken": "MiniMax Code のプロバイダー aris-mass はすでに使用されています",
+  "model.miniMaxIDTaken": "MiniMax Code のプロバイダー aris-maas はすでに使用されています",
   "model.miniMaxInherited": "MiniMax Code の設定で継承された YAML フィールドは更新できません",
   "model.miniMaxMapping": "MiniMax Code の設定にはマッピングが必要です",
   "model.miniMaxScalarKeys": "MiniMax Code の設定にはスカラーキーが必要です",

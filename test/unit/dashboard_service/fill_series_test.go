@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/application/audit/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/application/audit/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 // 定宽粒度的桶边界按 Unix 纪元整除（UTC 下与整点 / 零点对齐），步长恒定，与 SQL 侧 date_bin 纪元原点一致

@@ -5,9 +5,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
 )
 
 func TestFindIDsByScope_IncludePublic(t *testing.T) {

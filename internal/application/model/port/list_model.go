@@ -4,12 +4,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	commonutil "github.com/hcd233/aris-mass/internal/common/util"
-	identityaggregate "github.com/hcd233/aris-mass/internal/domain/identity/aggregate"
-	llmagg "github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	commonutil "github.com/hcd233/aris-maas/internal/common/util"
+	identityaggregate "github.com/hcd233/aris-maas/internal/domain/identity/aggregate"
+	llmagg "github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 // ListModelUserView 归属用户只读投影

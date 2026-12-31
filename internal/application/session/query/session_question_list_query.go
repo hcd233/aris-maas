@@ -5,8 +5,8 @@ import (
 
 	"github.com/samber/lo"
 
-	sessionport "github.com/hcd233/aris-mass/internal/application/session/port"
-	"github.com/hcd233/aris-mass/internal/domain/session"
+	sessionport "github.com/hcd233/aris-maas/internal/application/session/port"
+	"github.com/hcd233/aris-maas/internal/domain/session"
 )
 
 type listSessionQuestionsHandler struct {

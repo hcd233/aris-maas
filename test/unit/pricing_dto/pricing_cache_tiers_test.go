@@ -3,8 +3,8 @@ package pricing_dto
 import (
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/application/model/port"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/application/model/port"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // TestPricingDTOOptionalCacheTiers 验证 Responses 30m/12h 写入价区分省略与显式零价。

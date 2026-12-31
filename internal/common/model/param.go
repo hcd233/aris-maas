@@ -1,6 +1,6 @@
 package model
 
-import "github.com/hcd233/aris-mass/internal/common/enum"
+import "github.com/hcd233/aris-maas/internal/common/enum"
 
 // PageInfo 分页信息
 type PageInfo struct {

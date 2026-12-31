@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/api"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/client/model"
 )
 
 var fixtureModels = []api.ClientModel{
@@ -44,13 +44,13 @@ func TestOpenCodeWrite_CreatesAndMerges(t *testing.T) {
 	if !ok {
 		t.Fatalf("opencode.json missing provider block:\n%s", s)
 	}
-	provider, ok := providers["aris-mass"].(map[string]any)
+	provider, ok := providers["aris-maas"].(map[string]any)
 	if !ok {
-		t.Fatalf("opencode.json missing provider.aris-mass:\n%s", s)
+		t.Fatalf("opencode.json missing provider.aris-maas:\n%s", s)
 	}
 	options, ok := provider["options"].(map[string]any)
 	if !ok {
-		t.Fatalf("opencode.json missing provider.aris-mass.options:\n%s", s)
+		t.Fatalf("opencode.json missing provider.aris-maas.options:\n%s", s)
 	}
 	if got := options["baseURL"]; got != "https://aris.example.com/api/openai/v1" {
 		t.Fatalf("opencode provider baseURL must carry the openai proxy prefix, got %v", got)
@@ -84,9 +84,9 @@ func TestPiWrite_CreatesFile(t *testing.T) {
 	if !ok {
 		t.Fatalf("pi models.json missing top-level providers wrapper:\n%s", data)
 	}
-	provider, ok := providers["aris-mass"].(map[string]any)
+	provider, ok := providers["aris-maas"].(map[string]any)
 	if !ok {
-		t.Fatalf("pi models.json missing providers.aris-mass:\n%s", data)
+		t.Fatalf("pi models.json missing providers.aris-maas:\n%s", data)
 	}
 	if provider["baseUrl"] != "https://aris.example.com/api/openai/v1" {
 		t.Fatalf("pi provider baseUrl mismatch: %v", provider["baseUrl"])
@@ -106,7 +106,7 @@ func TestPiWrite_MergesExistingModels(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "models.json")
-	if err := os.WriteFile(path, []byte(`{"providers":{"aris-mass":{"baseUrl":"https://old.example.com","models":[{"id":"existing"}]}}}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"providers":{"aris-maas":{"baseUrl":"https://old.example.com","models":[{"id":"existing"}]}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	target := model.PiTarget{}
@@ -122,7 +122,7 @@ func TestPiWrite_MergesExistingModels(t *testing.T) {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 	providers := root["providers"].(map[string]any)
-	provider := providers["aris-mass"].(map[string]any)
+	provider := providers["aris-maas"].(map[string]any)
 	// provider 已存在时 baseUrl/apiKey 仍由本工具覆盖：保留旧值会让存量配置永远停在错误地址
 	if provider["baseUrl"] != "https://aris.example.com/api/openai/v1" {
 		t.Fatalf("stale provider baseUrl must be overwritten: %v", provider["baseUrl"])
@@ -140,7 +140,7 @@ func TestOpenCodeWrite_OverwritesStaleBaseURL(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "opencode.json")
-	stale := `{"provider":{"aris-mass":{"options":{"baseURL":"https://old.example.com"},"models":{"existing":{"name":"Existing"}}}}}`
+	stale := `{"provider":{"aris-maas":{"options":{"baseURL":"https://old.example.com"},"models":{"existing":{"name":"Existing"}}}}}`
 	if err := os.WriteFile(path, []byte(stale), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestOpenCodeWrite_OverwritesStaleBaseURL(t *testing.T) {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 	providers := cfg["provider"].(map[string]any)
-	provider := providers["aris-mass"].(map[string]any)
+	provider := providers["aris-maas"].(map[string]any)
 	options := provider["options"].(map[string]any)
 	// provider 已存在时 baseURL/apiKey 仍由本工具覆盖：保留旧值会让存量配置永远停在错误地址
 	if options["baseURL"] != "https://aris.example.com/api/openai/v1" {
@@ -179,7 +179,7 @@ func TestOpenCodeWrite_PreservesUnmanagedKeys(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "opencode.json")
 	existing := `{"$schema":"https://opencode.ai/config.json","theme":"tokyonight","mcp":{"docs":{"type":"local"}},` +
-		`"provider":{"aris-mass":{"options":{"timeout":30000,"baseURL":"https://old"},"models":{"mine":{"name":"Mine"}}},` +
+		`"provider":{"aris-maas":{"options":{"timeout":30000,"baseURL":"https://old"},"models":{"mine":{"name":"Mine"}}},` +
 		`"anthropic":{"options":{"apiKey":"user-key"}}}}`
 	if err := os.WriteFile(path, []byte(existing), 0o600); err != nil {
 		t.Fatal(err)
@@ -207,7 +207,7 @@ func TestOpenCodeWrite_PreservesUnmanagedKeys(t *testing.T) {
 	if _, ok := providers["anthropic"].(map[string]any); !ok {
 		t.Fatalf("other providers must be preserved:\n%s", data)
 	}
-	provider := providers["aris-mass"].(map[string]any)
+	provider := providers["aris-maas"].(map[string]any)
 	options := provider["options"].(map[string]any)
 	if options["timeout"] != float64(30000) {
 		t.Fatalf("unmanaged provider option must be preserved: %v", options["timeout"])
@@ -257,7 +257,7 @@ func TestPiWrite_FiltersUnsupportedModalitiesAndWritesCost(t *testing.T) {
 	if err := sonic.Unmarshal(data, &root); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	entries := root["providers"].(map[string]any)["aris-mass"].(map[string]any)["models"].([]any)
+	entries := root["providers"].(map[string]any)["aris-maas"].(map[string]any)["models"].([]any)
 	omni := entries[0].(map[string]any)
 	if got := omni["input"].([]any); len(got) != 2 || got[0] != "text" || got[1] != "image" {
 		t.Fatalf("pi input must keep only text/image, got %v", got)
@@ -296,7 +296,7 @@ func TestOpenCodeWrite_WritesCostOnlyWhenPriced(t *testing.T) {
 	if err := sonic.Unmarshal(data, &cfg); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	entries := cfg["provider"].(map[string]any)["aris-mass"].(map[string]any)["models"].(map[string]any)
+	entries := cfg["provider"].(map[string]any)["aris-maas"].(map[string]any)["models"].(map[string]any)
 	cost, ok := entries["omni"].(map[string]any)["cost"].(map[string]any)
 	if !ok {
 		t.Fatalf("priced model must carry cost:\n%s", data)
@@ -313,7 +313,7 @@ func TestOpenCodeWrite_WritesCostOnlyWhenPriced(t *testing.T) {
 func TestPiWrite_RefreshesExportedModelsAndKeepsUserModels(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "models.json")
-	existing := `{"providers":{"aris-mass":{"apiKey":"old","models":[` +
+	existing := `{"providers":{"aris-maas":{"apiKey":"old","models":[` +
 		`{"id":"gpt-4o","name":"gpt-4o","cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0}},` +
 		`{"id":"mine","name":"Mine","cost":{"input":9,"output":9,"cacheRead":1,"cacheWrite":1}}]}}}`
 	if err := os.WriteFile(path, []byte(existing), 0o600); err != nil {
@@ -336,7 +336,7 @@ func TestPiWrite_RefreshesExportedModelsAndKeepsUserModels(t *testing.T) {
 	if err := sonic.Unmarshal(data, &root); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	entries := root["providers"].(map[string]any)["aris-mass"].(map[string]any)["models"].([]any)
+	entries := root["providers"].(map[string]any)["aris-maas"].(map[string]any)["models"].([]any)
 	if len(entries) != 2 {
 		t.Fatalf("expected refreshed + user model, got %d:\n%s", len(entries), data)
 	}
@@ -371,7 +371,7 @@ func TestPiWrite_RefreshesExportedModelsAndKeepsUserModels(t *testing.T) {
 	if err := sonic.Unmarshal(second, &root); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	entries = root["providers"].(map[string]any)["aris-mass"].(map[string]any)["models"].([]any)
+	entries = root["providers"].(map[string]any)["aris-maas"].(map[string]any)["models"].([]any)
 	if len(entries) != 2 {
 		t.Fatalf("re-export must not duplicate entries, got %d:\n%s", len(entries), second)
 	}
@@ -399,7 +399,7 @@ func TestOpenCodeWrite_PDFEnablesAttachment(t *testing.T) {
 	if err := sonic.Unmarshal(data, &cfg); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	entries := cfg["provider"].(map[string]any)["aris-mass"].(map[string]any)["models"].(map[string]any)
+	entries := cfg["provider"].(map[string]any)["aris-maas"].(map[string]any)["models"].(map[string]any)
 	if entries["pdf"].(map[string]any)["attachment"] != true {
 		t.Fatalf("pdf model must enable attachment:\n%s", data)
 	}
@@ -408,7 +408,35 @@ func TestOpenCodeWrite_PDFEnablesAttachment(t *testing.T) {
 	}
 }
 
-// 品牌升级：旧 aris-proxy provider 必须整体迁移到 aris-mass，且保留用户自加模型。
+// 存量配置中的模型引用要跟随 provider 迁移，不能留下指向已删除键的默认模型。
+func TestOpenCodeWriteMigratesProviderReferences(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "opencode.json")
+	putConfig(t, path, `{"model":"aris-mass/mine","small_model":"other/small",
+		"provider":{
+			"aris-mass":{"options":{"timeout":30000,"retries":1},"models":{"mine":{}}},
+			"aris-maas":{"options":{"retries":2},"models":{"keep":{}}}
+		}}`)
+	if err := (model.OpenCodeTarget{}).Write(path, gateway, "test-key", fixtureModels[:1]); err != nil {
+		t.Fatal(err)
+	}
+	cfg := readJSONMap(t, path)
+	providers := cfg["provider"].(map[string]any)
+	if len(providers) != 1 || cfg["model"] != "aris-maas/mine" || cfg["small_model"] != "other/small" {
+		t.Fatal("provider migration broke the configured model references")
+	}
+	provider := providers["aris-maas"].(map[string]any)
+	options := provider["options"].(map[string]any)
+	if options["timeout"] != float64(30000) || options["retries"] != float64(2) {
+		t.Fatal("migration lost handwritten options or overwrote newer ones")
+	}
+	models := provider["models"].(map[string]any)
+	if models["mine"] == nil || models["keep"] == nil || models["gpt-4o"] == nil {
+		t.Fatal("provider migration lost a local or exported model")
+	}
+}
+
+// 品牌升级：旧 aris-proxy provider 必须整体迁移到 aris-maas，且保留用户自加模型。
 func TestOpenCodeWrite_MigratesLegacyProvider(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "opencode.json")
@@ -432,11 +460,11 @@ func TestOpenCodeWrite_MigratesLegacyProvider(t *testing.T) {
 	if _, ok := providers["aris-proxy"]; ok {
 		t.Fatalf("legacy provider must be removed:\n%s", data)
 	}
-	provider, ok := providers["aris-mass"].(map[string]any)
+	provider, ok := providers["aris-maas"].(map[string]any)
 	if !ok {
 		t.Fatalf("migrated provider missing:\n%s", data)
 	}
-	if provider["name"] != "aris-mass" {
+	if provider["name"] != "aris-maas" {
 		t.Fatalf("provider name must follow the new id, got %v", provider["name"])
 	}
 	models := provider["models"].(map[string]any)
@@ -452,7 +480,8 @@ func TestOpenCodeWrite_MigratesLegacyProvider(t *testing.T) {
 func TestPiWrite_MigratesLegacyProvider(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "models.json")
-	legacy := `{"providers":{"aris-proxy":{"apiKey":"old","models":[{"id":"mine","name":"Mine"}]}}}`
+	legacy := `{"providers":{"aris-proxy":{"models":[{"id":"mine","name":"Mine"}]},
+		"aris-mass":{"models":[{"id":"local"}]}}}`
 	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -471,7 +500,7 @@ func TestPiWrite_MigratesLegacyProvider(t *testing.T) {
 	if _, ok := providers["aris-proxy"]; ok {
 		t.Fatalf("legacy provider must be removed:\n%s", data)
 	}
-	provider, ok := providers["aris-mass"].(map[string]any)
+	provider, ok := providers["aris-maas"].(map[string]any)
 	if !ok {
 		t.Fatalf("migrated provider missing:\n%s", data)
 	}
@@ -480,7 +509,7 @@ func TestPiWrite_MigratesLegacyProvider(t *testing.T) {
 		obj := entry.(map[string]any)
 		ids[obj["id"].(string)] = true
 	}
-	if !ids["mine"] || !ids["gpt-4o"] {
+	if len(providers) != 1 || !ids["mine"] || !ids["local"] || !ids["gpt-4o"] {
 		t.Fatalf("user and exported models must both survive migration: %v\n%s", ids, data)
 	}
 }

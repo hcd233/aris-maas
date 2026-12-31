@@ -1,7 +1,7 @@
 // Package constant 客户端模型导出常量
 package constant
 
-import "github.com/hcd233/aris-mass/internal/common/enum"
+import "github.com/hcd233/aris-maas/internal/common/enum"
 
 // ClientModelDisplayNameBrands alias 分词 → 品牌惯例写法：只收录首字母大写无法还原的品牌
 // （如 deepseek → DeepSeek、mimo → MiMo、gpt → GPT、glm → GLM），其余分词按首字母大写处理

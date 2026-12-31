@@ -2,8 +2,8 @@
 package dao
 
 import (
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
 	"gorm.io/gorm/clause"
 )
 

@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	auditport "github.com/hcd233/aris-mass/internal/application/audit/port"
-	auditquery "github.com/hcd233/aris-mass/internal/application/audit/query"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/filter"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall/aggregate"
+	auditport "github.com/hcd233/aris-maas/internal/application/audit/port"
+	auditquery "github.com/hcd233/aris-maas/internal/application/audit/query"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/filter"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall/aggregate"
 )
 
 // ─── fake repository ─────────────────────────────────────

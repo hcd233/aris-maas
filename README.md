@@ -40,8 +40,8 @@ Run PostgreSQL and Redis with Docker Compose and serve the embedded console from
 <summary><strong>Local setup</strong> · Configure the services, start Aris and sign in</summary>
 
 ```sh
-git clone https://github.com/hcd233/aris-mass.git
-cd aris-mass
+git clone https://github.com/hcd233/aris-mass.git aris-maas
+cd aris-maas
 cp env/api.env.template env/api.env
 cp env/postgresql.env.template env/postgresql.env
 cp env/redis.env.template env/redis.env
@@ -568,7 +568,7 @@ The server reads [`env/api.env`](env/api.env.template). Configure PostgreSQL, Re
 | Single-host server | [docker-compose-single.yml](docker/docker-compose-single.yml) | Requires `IMAGE_TAG`, `env/api.env`, the external `1panel-network` network and database and cache access from the containers. The API starts after migration on host port `7070`, mapped to `8080`. |
 | Development instance | [docker-compose-dev-single.yml](docker/docker-compose-dev-single.yml) | Reads `env/api-dev.env` and publishes host port `7060`. |
 
-Adapt both server templates to the image. The [current image](docker/dockerfile) already sets `/app/aris-mass` as its entrypoint. Pass only the subcommand and arguments in `command`. The runtime image lacks `curl`. Replace the template's health check or probe `/health` and `/ready` from outside the container.
+Adapt both server templates to the image. The [current image](docker/dockerfile) already sets `/app/aris-maas` as its entrypoint. Pass only the subcommand and arguments in `command`. The runtime image lacks `curl`. Replace the template's health check or probe `/health` and `/ready` from outside the container.
 
 ### Kubernetes and releases
 

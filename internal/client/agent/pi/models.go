@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hcd233/aris-mass/internal/client/agent/native"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/client/agent/native"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 // Pi 1.6.1 的映射区分缺省和显式 null；不要把原生模型的配置投影到清单。

@@ -8,7 +8,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/hcd233/aris-mass/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
 )
 
 // StepHeader 渲染向导步骤标题，如 "[1/4] Connect to server"

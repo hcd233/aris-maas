@@ -20,7 +20,7 @@
 ## 配置契约
 
 - 目标请求路径为 `/api/openai/v1/chat/completions`、`/api/openai/v1/responses`、`/api/anthropic/v1/messages`。基地址要按目标 SDK 的追加规则生成，不能把最终路径当基地址。协议、适配器、鉴权和地址必须配套改变，不能只换一个字符串。
-- Pi：`providers.aris-mass` 的 `api`、`baseUrl`；DSH：`llm-pi-ai` 的 `providers.aris` 下 `api`、`baseURL`，保留 `apiKeyEnv` 和独立凭据文件；MiniMax Code：`custom_provider` 下 `api`、`options.baseURL`，保持 `configuration_source: manual`、手写字段和默认模型。三种协议对应 `openai-completions`、`openai-responses`、`anthropic-messages`。同一网关下非标准 ID 的连接不得因切换而在重导出时被意外接管或复制；不能可靠识别时拒绝覆盖。保持 MiniMax 现有非 Aris Responses 隔离和 YAML 键安全校验。
+- Pi：`providers.aris-maas` 的 `api`、`baseUrl`；DSH：`llm-pi-ai` 的 `providers.aris` 下 `api`、`baseURL`，保留 `apiKeyEnv` 和独立凭据文件；MiniMax Code：`custom_provider` 下 `api`、`options.baseURL`，保持 `configuration_source: manual`、手写字段和默认模型。三种协议对应 `openai-completions`、`openai-responses`、`anthropic-messages`。同一网关下非标准 ID 的连接不得因切换而在重导出时被意外接管或复制；不能可靠识别时拒绝覆盖。保持 MiniMax 现有非 Aris Responses 隔离和 YAML 键安全校验。
 - OpenCode：保留已识别配置代际，区分 `provider/npm/options` 与 `providers/package/settings`，不双写。核实目标版本的运行时适配器、地址和鉴权后再开放对应选择。保留 `aris-proxy` 迁移和用户手写项。Pi 同样保留旧键迁移。
 - Qoder：国际版和国内版路径同时存在时均纳入预检与结果；保留原 provider ID、默认模型和其他配置。不能只靠 OpenAI 的共用地址取遍历首项。多个合法候选先按路径与 ID 明确选择，无法唯一确认时停止。两个文件各自是一条连接。若原协议不同，首项默认 `Keep each connection`：分别沿用文件内原协议，空连接按 Chat 新建。显式选择同一新协议才统一，并按文件列出变化、合并一次确认。厂商 UI 支持不等于本地持久化结构已验证，不能猜测 `type/protocol/authType` 或隐含字段；取得可核对的脱敏样例或等效官方契约后再启用。未证实的组合必须列为未完成，不能静默写 Chat。
 - 同一连接的非协议字段沿用既有各目标合并语义，保留价格、模态、推理档位、名称和其他实例。可识别的旧版 Aris 缺省配置按对应旧格式处理，未知显式值不视为空配置。无关连接与手工覆盖不得被误写。

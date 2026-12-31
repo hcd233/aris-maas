@@ -5,11 +5,11 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/config"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/memoryview"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/config"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/memoryview"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 func ResolveClient(ctx context.Context, cfg config.Config, hc *http.Client) (*api.Client, memoryview.Identity, error) {

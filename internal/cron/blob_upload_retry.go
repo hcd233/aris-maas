@@ -14,13 +14,13 @@ import (
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	commonmodel "github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/domain/blob"
-	"github.com/hcd233/aris-mass/internal/infrastructure/blobstore"
-	"github.com/hcd233/aris-mass/internal/infrastructure/objectstore"
-	"github.com/hcd233/aris-mass/internal/lock"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	commonmodel "github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/domain/blob"
+	"github.com/hcd233/aris-maas/internal/infrastructure/blobstore"
+	"github.com/hcd233/aris-maas/internal/infrastructure/objectstore"
+	"github.com/hcd233/aris-maas/internal/lock"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 // BlobUploadRetryCron 消息图片补传定时任务

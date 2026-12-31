@@ -9,8 +9,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/model"
 )
 
 func keys(w *model.Wizard, inputs ...string) {
@@ -28,7 +28,7 @@ func TestWizardKeys(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()
 	path := model.PiTarget{}.ConfigPaths(home)[0]
-	const original = `{"providers":{"aris-mass":{"api":"openai-responses","models":[{"id":"not-selected"}]}}}`
+	const original = `{"providers":{"aris-maas":{"api":"openai-responses","models":[{"id":"not-selected"}]}}}`
 	putConfig(t, path, original)
 	w := model.NewWizard(home, gateway, fixtureModels)
 	keys(w, "enter")

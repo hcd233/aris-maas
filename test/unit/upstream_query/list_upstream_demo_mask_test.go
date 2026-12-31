@@ -4,14 +4,14 @@ import (
 	"context"
 	"testing"
 
-	modelport "github.com/hcd233/aris-mass/internal/application/model/port"
-	"github.com/hcd233/aris-mass/internal/application/upstream/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	commonutil "github.com/hcd233/aris-mass/internal/common/util"
-	useragg "github.com/hcd233/aris-mass/internal/domain/identity/aggregate"
-	llmagg "github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
-	llmvo "github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	modelport "github.com/hcd233/aris-maas/internal/application/model/port"
+	"github.com/hcd233/aris-maas/internal/application/upstream/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	commonutil "github.com/hcd233/aris-maas/internal/common/util"
+	useragg "github.com/hcd233/aris-maas/internal/domain/identity/aggregate"
+	llmagg "github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
+	llmvo "github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 // demo 脱敏守护：demo 视角（IsDemo）下 endpoint 的 base URL 与 model 的

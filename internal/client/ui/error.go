@@ -4,9 +4,9 @@ import (
 	"cmp"
 	"strings"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // ErrorMessage 仅展示最外层的本地提示。不穿透请求错误去读取机读诊断，也不回显底层原因。

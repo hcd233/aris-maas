@@ -3,16 +3,16 @@ package command
 import (
 	"context"
 
-	"github.com/hcd233/aris-mass/internal/util/urlguard"
+	"github.com/hcd233/aris-maas/internal/util/urlguard"
 
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/application/endpoint/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/application/endpoint/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 type createEndpointHandler struct {

@@ -3,11 +3,11 @@ package anthropic_image
 import (
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/converter"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/vo"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/vo"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 const (

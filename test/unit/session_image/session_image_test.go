@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	sessionport "github.com/hcd233/aris-mass/internal/application/session/port"
-	sessionquery "github.com/hcd233/aris-mass/internal/application/session/query"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/blob"
+	sessionport "github.com/hcd233/aris-maas/internal/application/session/port"
+	sessionquery "github.com/hcd233/aris-maas/internal/application/session/query"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/blob"
 )
 
 var validSHA = strings.Repeat("ab", 32)

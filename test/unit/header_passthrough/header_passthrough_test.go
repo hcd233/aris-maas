@@ -16,16 +16,16 @@ import (
 	humago "github.com/danielgtaylor/huma/v2/adapters/humago"
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/hcd233/aris-mass/internal/api/response"
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/inflight"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
-	"github.com/hcd233/aris-mass/internal/infrastructure/httpclient"
-	"github.com/hcd233/aris-mass/internal/infrastructure/transport"
-	"github.com/hcd233/aris-mass/internal/middleware"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/api/response"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/inflight"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/infrastructure/httpclient"
+	"github.com/hcd233/aris-maas/internal/infrastructure/transport"
+	"github.com/hcd233/aris-maas/internal/middleware"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 func TestGetPassthroughHeaders_NoHeaders(t *testing.T) {

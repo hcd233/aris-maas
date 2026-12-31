@@ -3,8 +3,8 @@ package dto
 import (
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
 )
 
 type MemoryDiagnostic struct {

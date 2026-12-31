@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/client/agent"
+	"github.com/hcd233/aris-maas/internal/client/agent"
 )
 
 const (

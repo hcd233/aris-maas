@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
-	rules "github.com/hcd233/aris-mass/internal/domain/memory"
-	repo "github.com/hcd233/aris-mass/internal/infrastructure/repository"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
+	rules "github.com/hcd233/aris-maas/internal/domain/memory"
+	repo "github.com/hcd233/aris-maas/internal/infrastructure/repository"
 )
 
 func setup(t *testing.T) (rules.Store, m.Actor, m.Project) {

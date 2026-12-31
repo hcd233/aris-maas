@@ -3,7 +3,7 @@ package modelsdev
 import (
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/infrastructure/modelsdev"
+	"github.com/hcd233/aris-maas/internal/infrastructure/modelsdev"
 )
 
 func TestCatalogDuplicatePriceKeys(t *testing.T) {

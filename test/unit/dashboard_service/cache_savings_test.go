@@ -8,11 +8,11 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/internal/application/audit/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	commonutil "github.com/hcd233/aris-mass/internal/common/util"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall"
+	"github.com/hcd233/aris-maas/internal/application/audit/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	commonutil "github.com/hcd233/aris-maas/internal/common/util"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall"
 )
 
 // TestCacheSavingsSummary 设计稿两条可比样本 + 一条旧成功记录：基准 22,000、净节省 7,300、约 33.18%、覆盖 2/3。

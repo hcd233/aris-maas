@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/api/response"
-	convapi "github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/api/response"
+	convapi "github.com/hcd233/aris-maas/internal/application/llmproxy/converter"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // parseSSEEvents 将 SSE 输出解析为 (event, data) 对列表

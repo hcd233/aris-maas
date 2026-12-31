@@ -3,7 +3,7 @@ package agentwire
 import (
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 type RegisterInput struct {

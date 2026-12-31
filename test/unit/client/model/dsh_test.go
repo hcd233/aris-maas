@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/api"
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/hcd233/aris-mass/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/client/model"
 )
 
 // dshPatchFixture 模拟用户手工维护的 dsh profile patch：含注释、无关条目与 aris provider

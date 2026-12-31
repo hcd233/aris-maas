@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
 )
 
 // TestMessagesNameTheirCommand 回归：交互命令曾共用同一个常量，报错文案与用户实际执行的命令不符。

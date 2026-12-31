@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/client/agent/native"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/client/agent/native"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 // model/list 的 id 不是 turn/start 的调用标识。只解码本机可执行与展示所需的字段。

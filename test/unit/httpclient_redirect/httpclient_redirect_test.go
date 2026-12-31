@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/infrastructure/httpclient"
+	"github.com/hcd233/aris-maas/internal/infrastructure/httpclient"
 )
 
 // TestInitHTTPClient_DoesNotFollowRedirects 共享上游客户端不得跟随 3xx：

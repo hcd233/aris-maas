@@ -3,9 +3,9 @@ package aggregate
 import (
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall/vo"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall/vo"
 )
 
 // ReconstructAuditInput 从持久层重建聚合的输入参数

@@ -9,13 +9,13 @@ import (
 	"github.com/samber/lo"
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/api/response"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	apikeyagg "github.com/hcd233/aris-mass/internal/domain/apikey/aggregate"
-	"github.com/hcd233/aris-mass/internal/i18n"
-	"github.com/hcd233/aris-mass/internal/logger"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/api/response"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	apikeyagg "github.com/hcd233/aris-maas/internal/domain/apikey/aggregate"
+	"github.com/hcd233/aris-maas/internal/i18n"
+	"github.com/hcd233/aris-maas/internal/logger"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 // PlaygroundAPIKeyFinder 按 ID 查询 API Key（apikey.APIKeyRepository 的子集；未找到返回 nil, nil）

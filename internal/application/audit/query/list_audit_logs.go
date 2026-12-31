@@ -7,16 +7,16 @@ import (
 	"github.com/samber/lo"
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/application/audit/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/filter"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	commonutil "github.com/hcd233/aris-mass/internal/common/util"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall/aggregate"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/application/audit/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/filter"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	commonutil "github.com/hcd233/aris-maas/internal/common/util"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall/aggregate"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 var validSortFields = map[string]bool{

@@ -3,7 +3,7 @@ package constant
 import (
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 // 消息图片外置（blobs 表 + 对象存储）相关常量

@@ -13,7 +13,7 @@ import (
 // 校验实际导入，而不是文件名：重命名或拆分文件不改变依赖方向。
 func TestPackageBoundaries(t *testing.T) {
 	t.Parallel()
-	const internal = "github.com/hcd233/aris-mass/internal/"
+	const internal = "github.com/hcd233/aris-maas/internal/"
 	const proxy = internal + "application/llmproxy/"
 	for dir, forbidden := range map[string][]string{
 		"application/llmproxy/usecase":   {internal + "infrastructure/transport"},

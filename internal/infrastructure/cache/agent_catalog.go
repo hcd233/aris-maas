@@ -12,12 +12,12 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
-	"github.com/hcd233/aris-mass/internal/application/agentconnection/command"
-	"github.com/hcd233/aris-mass/internal/application/agentconnection/port"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/application/agentconnection/command"
+	"github.com/hcd233/aris-maas/internal/application/agentconnection/port"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 func (s *AgentStore) Report(ctx context.Context, a port.Actor, in wire.ReportInput) (wire.ReportResult, error) {

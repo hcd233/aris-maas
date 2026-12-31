@@ -5,19 +5,19 @@ networks:
 
 services:
 
-  aris-mass-db-migrate:
-    image: ghcr.io/hcd233/aris-mass:${IMAGE_TAG}
-    container_name: aris-mass-db-migrate
+  aris-maas-db-migrate:
+    image: ghcr.io/hcd233/aris-maas:${IMAGE_TAG}
+    container_name: aris-maas-db-migrate
     restart: no
     networks:
       - 1panel-network
     env_file:
       - ../env/api.env
-    command: ["/app/aris-mass", "database", "migrate"]
+    command: ["/app/aris-maas", "database", "migrate"]
 
-  aris-mass:
-    image: ghcr.io/hcd233/aris-mass:${IMAGE_TAG}
-    container_name: aris-mass
+  aris-maas:
+    image: ghcr.io/hcd233/aris-maas:${IMAGE_TAG}
+    container_name: aris-maas
     restart: always
     networks:
       - 1panel-network
@@ -28,7 +28,7 @@ services:
     volumes:
       - ../logs:/app/logs
     depends_on:
-      aris-mass-db-migrate:
+      aris-maas-db-migrate:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "curl", "-f", "http://0.0.0.0:8080/health"]
@@ -36,6 +36,6 @@ services:
       timeout: 5s
       retries: 5
 
-    command: ["/app/aris-mass", "server", "start", "--host", "0.0.0.0", "--port", "8080"]
+    command: ["/app/aris-maas", "server", "start", "--host", "0.0.0.0", "--port", "8080"]
 
 # docker compose -f docker/docker-compose-single.yml up -d

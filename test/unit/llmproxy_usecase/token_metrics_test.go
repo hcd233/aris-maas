@@ -4,11 +4,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/dto"
-	metricspkg "github.com/hcd233/aris-mass/internal/infrastructure/metrics"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/port"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/usecase"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/dto"
+	metricspkg "github.com/hcd233/aris-maas/internal/infrastructure/metrics"
 	"github.com/prometheus/client_golang/prometheus"
 )
 

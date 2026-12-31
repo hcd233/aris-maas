@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/infrastructure/transport"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/infrastructure/transport"
 )
 
 // benchDialogueBody 生成指定长度的重复长对话 JSON 片段（高可压缩）。

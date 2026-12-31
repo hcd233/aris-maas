@@ -1,10 +1,10 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: aris-mass
-  namespace: aris-mass
+  name: aris-maas
+  namespace: aris-maas
   labels:
-    app: aris-mass
+    app: aris-maas
 spec:
   replicas: 2
   revisionHistoryLimit: 3
@@ -15,11 +15,11 @@ spec:
       maxSurge: 2
   selector:
     matchLabels:
-      app: aris-mass
+      app: aris-maas
   template:
     metadata:
       labels:
-        app: aris-mass
+        app: aris-maas
     spec:
       securityContext:
         fsGroup: 65532
@@ -27,9 +27,9 @@ spec:
       terminationGracePeriodSeconds: 480
       containers:
       - name: app
-        image: ghcr.io/hcd233/aris-mass:PLACEHOLDER
+        image: ghcr.io/hcd233/aris-maas:PLACEHOLDER
         imagePullPolicy: Always
-        command: ["/app/aris-mass", "server", "start", "--host", "0.0.0.0", "--port", "8080"]
+        command: ["/app/aris-maas", "server", "start", "--host", "0.0.0.0", "--port", "8080"]
         ports:
         - name: http
           containerPort: 8080
@@ -39,9 +39,9 @@ spec:
           value: "440MiB"
         envFrom:
         - configMapRef:
-            name: aris-mass-config
+            name: aris-maas-config
         - secretRef:
-            name: aris-mass-secret
+            name: aris-maas-secret
         volumeMounts:
         - name: logs
           mountPath: /app/logs

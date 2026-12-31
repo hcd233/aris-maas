@@ -6,13 +6,13 @@ import (
 	"net"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/util/urlguard"
+	"github.com/hcd233/aris-maas/internal/util/urlguard"
 
-	"github.com/hcd233/aris-mass/internal/application/endpoint/command"
-	"github.com/hcd233/aris-mass/internal/application/endpoint/port"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/application/endpoint/command"
+	"github.com/hcd233/aris-maas/internal/application/endpoint/port"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
 )
 
 // 命令层 baseURL 校验会做 DNS 解析；注入固定公网解析结果，

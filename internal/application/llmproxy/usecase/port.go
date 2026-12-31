@@ -5,8 +5,8 @@ import (
 	"context"
 	"io"
 
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // TokenUsageRecorder 累加每次上游调用的输入、输出 token 数量。

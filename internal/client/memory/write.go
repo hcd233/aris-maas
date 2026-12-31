@@ -8,12 +8,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
-	rules "github.com/hcd233/aris-mass/internal/domain/memory"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
+	rules "github.com/hcd233/aris-maas/internal/domain/memory"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 type WriteOptions struct {

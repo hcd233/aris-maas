@@ -8,8 +8,8 @@ import (
 	"github.com/samber/lo"
 	"go.uber.org/zap"
 
-	sessionport "github.com/hcd233/aris-mass/internal/application/session/port"
-	"github.com/hcd233/aris-mass/internal/logger"
+	sessionport "github.com/hcd233/aris-maas/internal/application/session/port"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 func detailPageIDs(ids []uint, page, pageSize int) (pageIDs []uint, start int) {

@@ -1,6 +1,6 @@
 package dto
 
-import "github.com/hcd233/aris-mass/internal/common/agentwire"
+import "github.com/hcd233/aris-maas/internal/common/agentwire"
 
 type AgentRegisterReq struct {
 	DeviceToken string                   `header:"X-Aris-Device" required:"true"`

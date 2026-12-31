@@ -3,8 +3,8 @@ package message_checksum
 import (
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/vo"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/vo"
 )
 
 // goldenCase 固定存储身份：普通消息保持兼容；工具调用从保留调用 ID 开始使用新摘要

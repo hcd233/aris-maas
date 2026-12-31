@@ -6,8 +6,8 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
-	"github.com/hcd233/aris-mass/internal/dto"
+	proxyutil "github.com/hcd233/aris-maas/internal/application/llmproxy/util"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // stableToolReqBody function tool 参数含多个属性（map），用于暴露 map 迭代顺序随机导致的字节漂移。

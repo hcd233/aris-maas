@@ -5,8 +5,8 @@ package agent
 import (
 	"context"
 
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 func installPlatformService(_, _ string, _ []string) error {

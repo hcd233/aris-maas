@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 var partToken = regexp.MustCompile(partIdentifierExpression)

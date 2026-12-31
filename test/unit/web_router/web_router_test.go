@@ -11,7 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/hcd233/aris-mass/internal/router"
+	"github.com/hcd233/aris-maas/internal/router"
 )
 
 // TestRegisterWebRouter_ServesWebRootWithoutTrailingSlash /web 不再 301 到 /web/，

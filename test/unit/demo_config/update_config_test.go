@@ -6,10 +6,10 @@ import (
 	"errors"
 	"testing"
 
-	democommand "github.com/hcd233/aris-mass/internal/application/demo/command"
-	"github.com/hcd233/aris-mass/internal/application/demo/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	democommand "github.com/hcd233/aris-maas/internal/application/demo/command"
+	"github.com/hcd233/aris-maas/internal/application/demo/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // fakeConfigRepo 内存版 DemoConfigRepository

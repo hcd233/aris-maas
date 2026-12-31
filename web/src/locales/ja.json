@@ -872,7 +872,7 @@
   "login.failed_no_tokens": "ログイン失敗：トークンを受信できませんでした",
   "login.demo_or": "または",
   "login.demo_continue": "デモアカウントで続行",
-  "layout.aris_mass": "Aris MaaS",
+  "layout.aris_maas": "Aris MaaS",
   "layout.user": "ユーザー",
   "layout.sidebar_toggle": "サイドバーの切り替え",
   "layout.language": "言語",

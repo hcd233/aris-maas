@@ -11,7 +11,7 @@ services:
     volumes:
       - postgresql-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hcd233 -d aris-mass"]
+      test: ["CMD-SHELL", "pg_isready -U hcd233 -d aris-maas"]
       interval: 5s
       retries: 10
 

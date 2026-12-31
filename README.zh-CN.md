@@ -40,8 +40,8 @@
 <summary><strong>展开本地安装步骤</strong> · 准备配置、启动服务和首次登录</summary>
 
 ```sh
-git clone https://github.com/hcd233/aris-mass.git
-cd aris-mass
+git clone https://github.com/hcd233/aris-mass.git aris-maas
+cd aris-maas
 cp env/api.env.template env/api.env
 cp env/postgresql.env.template env/postgresql.env
 cp env/redis.env.template env/redis.env
@@ -568,7 +568,7 @@ flowchart TB
 | 单机运行服务 | [docker-compose-single.yml](docker/docker-compose-single.yml) | 需要 `IMAGE_TAG`、`env/api.env`、外部网络 `1panel-network` 和容器可访问的数据库与缓存。迁移完成后启动 API，端口 `7070 → 8080`。 |
 | 开发实例 | [docker-compose-dev-single.yml](docker/docker-compose-dev-single.yml) | 读取 `env/api-dev.env`，使用宿主机端口 `7060`。 |
 
-两个服务模板都需按镜像调整。[当前镜像](docker/dockerfile) 已将 `/app/aris-mass` 设为入口，`command` 只需传子命令和参数。运行镜像不含 `curl`，请从容器外检查 `/health` 和 `/ready`，或替换模板中的健康检查。
+两个服务模板都需按镜像调整。[当前镜像](docker/dockerfile) 已将 `/app/aris-maas` 设为入口，`command` 只需传子命令和参数。运行镜像不含 `curl`，请从容器外检查 `/health` 和 `/ready`，或替换模板中的健康检查。
 
 ### Kubernetes 与发布
 

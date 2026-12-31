@@ -12,8 +12,8 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
-	"github.com/hcd233/aris-mass/internal/logger"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/logger"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )

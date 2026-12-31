@@ -7,15 +7,15 @@ import (
 
 	"github.com/samber/lo"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
-	"github.com/hcd233/aris-mass/internal/application/trigger"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	triggerdomain "github.com/hcd233/aris-mass/internal/domain/trigger"
-	"github.com/hcd233/aris-mass/internal/domain/trigger/aggregate"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/port"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/usecase"
+	"github.com/hcd233/aris-maas/internal/application/trigger"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	triggerdomain "github.com/hcd233/aris-maas/internal/domain/trigger"
+	"github.com/hcd233/aris-maas/internal/domain/trigger/aggregate"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // realTriggerRepo 供真实 TriggerService 使用的词条仓库 fake。

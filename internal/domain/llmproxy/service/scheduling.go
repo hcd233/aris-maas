@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 // EndpointSink 订阅端点的沉底标记（被上游 429 后排到所在档末尾）。

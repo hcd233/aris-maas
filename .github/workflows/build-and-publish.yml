@@ -25,7 +25,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  IMAGE_NAME: ${{ github.repository_owner }}/aris-maas
 
 permissions:
   contents: read
@@ -87,14 +87,14 @@ jobs:
         id: binary
         run: |
           gzip -t internal/web/dist/index.html.gz
-          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o aris-mass ./cmd/server
-          echo "sha256=$(sha256sum aris-mass | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o aris-maas ./cmd/server
+          echo "sha256=$(sha256sum aris-maas | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v6
         id: upload
         with:
           name: server-${{ github.run_attempt }}
-          path: aris-mass
+          path: aris-maas
           if-no-files-found: error
           compression-level: 1
           # 仅重跑失败作业时不会重新执行 prepare，覆盖 GitHub 的重跑窗口。
@@ -121,8 +121,8 @@ jobs:
         env:
           EXPECTED_SHA256: ${{ needs.prepare.outputs.sha256 }}
         run: |
-          printf '%s  aris-mass\n' "$EXPECTED_SHA256" | sha256sum -c -
-          chmod 0755 aris-mass
+          printf '%s  aris-maas\n' "$EXPECTED_SHA256" | sha256sum -c -
+          chmod 0755 aris-maas
 
       # runner 预装 docker/buildx，直接原生构建推送（免去 setup-buildx/login/metadata 三个 action）
       - name: Build and push image

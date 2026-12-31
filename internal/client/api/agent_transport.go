@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"io"
 	"net"
 	"net/http"
@@ -15,9 +15,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/model"
 )
 
 // AgentClient 将设备凭据限定在当前服务的五个出站操作内。

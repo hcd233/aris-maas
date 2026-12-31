@@ -1,8 +1,8 @@
 package vo
 
 import (
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/util"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/util"
 )
 
 // APIKeySecret API Key 密钥值（对客户端隐藏的敏感数据）

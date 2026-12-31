@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
-	sessioncommand "github.com/hcd233/aris-mass/internal/application/session/command"
-	sessionport "github.com/hcd233/aris-mass/internal/application/session/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/domain/apikey"
-	sessionaggregate "github.com/hcd233/aris-mass/internal/domain/session/aggregate"
-	sessionvo "github.com/hcd233/aris-mass/internal/domain/session/vo"
+	sessioncommand "github.com/hcd233/aris-maas/internal/application/session/command"
+	sessionport "github.com/hcd233/aris-maas/internal/application/session/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/domain/apikey"
+	sessionaggregate "github.com/hcd233/aris-maas/internal/domain/session/aggregate"
+	sessionvo "github.com/hcd233/aris-maas/internal/domain/session/vo"
 )
 
 type mockSessionRepo struct {

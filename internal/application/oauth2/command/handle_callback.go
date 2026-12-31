@@ -15,17 +15,17 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/oauth2"
 
-	"github.com/hcd233/aris-mass/internal/application/oauth2/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/identity"
-	identityaggregate "github.com/hcd233/aris-mass/internal/domain/identity/aggregate"
-	identityservice "github.com/hcd233/aris-mass/internal/domain/identity/service"
-	identityvo "github.com/hcd233/aris-mass/internal/domain/identity/vo"
-	oauthsvc "github.com/hcd233/aris-mass/internal/domain/oauth2/service"
-	oauthvo "github.com/hcd233/aris-mass/internal/domain/oauth2/vo"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/application/oauth2/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/identity"
+	identityaggregate "github.com/hcd233/aris-maas/internal/domain/identity/aggregate"
+	identityservice "github.com/hcd233/aris-maas/internal/domain/identity/service"
+	identityvo "github.com/hcd233/aris-maas/internal/domain/identity/vo"
+	oauthsvc "github.com/hcd233/aris-maas/internal/domain/oauth2/service"
+	oauthvo "github.com/hcd233/aris-maas/internal/domain/oauth2/vo"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 // ============================================================

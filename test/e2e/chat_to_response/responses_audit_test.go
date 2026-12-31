@@ -13,14 +13,14 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	auditquery "github.com/hcd233/aris-mass/internal/application/audit/query"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/handler"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/pool"
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
+	auditquery "github.com/hcd233/aris-maas/internal/application/audit/query"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/handler"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/pool"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
 )
 
 func TestResponsesCachePricingAndRoutingAudit(t *testing.T) {

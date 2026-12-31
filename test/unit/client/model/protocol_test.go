@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/client/model"
 )
 
 const gateway = "https://aris.example"
@@ -78,10 +78,14 @@ func TestProtocolChanges(t *testing.T) {
 		t.Fatalf("wrong change: %+v", change)
 	}
 	for _, text := range []string{
-		`{"providers":{"aris-mass":{"api":"typo"}}}`,
-		`{"providers":{"aris-mass":{"api":true}}}`,
-		`{"providers":{"aris-mass":{"models":[{"id":"manual","api":"openai-responses"}]}}}`,
+		`{"providers":{"aris-maas":{"api":"typo"}}}`,
+		`{"providers":{"aris-maas":{"models":"invalid"},"aris-mass":{"models":[{"id":"mine"}]}}}`,
+		`{"providers":{"aris-maas":{},"aris-mass":{"api":"openai-responses"}}}`,
+		`{"providers":{"aris-proxy":{},"aris-mass":{"api":"anthropic-messages"}}}`,
 		`{"providers":{"aris-mass":{"models":[{"id":"manual","baseUrl":"https://other.example"}]}}}`,
+		`{"providers":{"aris-maas":{"api":true}}}`,
+		`{"providers":{"aris-maas":{"models":[{"id":"manual","api":"openai-responses"}]}}}`,
+		`{"providers":{"aris-maas":{"models":[{"id":"manual","baseUrl":"https://other.example"}]}}}`,
 	} {
 		putConfig(t, path, text)
 		if _, err := model.InspectTarget(target, home, gateway); err == nil {

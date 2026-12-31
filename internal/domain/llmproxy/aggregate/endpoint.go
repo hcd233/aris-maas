@@ -4,10 +4,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	commonagg "github.com/hcd233/aris-mass/internal/domain/common/aggregate"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	commonagg "github.com/hcd233/aris-maas/internal/domain/common/aggregate"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 // GoogleConfig 配置一个 Google 原生端点；零值表示未启用。

@@ -3,7 +3,7 @@ package database
 import (
 	"context"
 
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 	"gorm.io/gorm"
 )
 

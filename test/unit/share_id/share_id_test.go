@@ -3,9 +3,9 @@ package share_id
 import (
 	"testing"
 
-	sessionvo "github.com/hcd233/aris-mass/internal/domain/session/vo"
+	sessionvo "github.com/hcd233/aris-maas/internal/domain/session/vo"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // TestGenerateShareID_Length 验证生成结果的长度等于入参 length。

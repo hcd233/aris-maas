@@ -9,12 +9,12 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/hcd233/aris-mass/internal/api/response"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/api/response"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/model"
 
 	// 触发 internal/api 包的 init()，验证其中对 huma.NewError 的全局替换。
-	_ "github.com/hcd233/aris-mass/internal/api"
+	_ "github.com/hcd233/aris-maas/internal/api"
 )
 
 // TestErrorStatusCode 验证业务错误码 → HTTP 状态码映射函数本身。

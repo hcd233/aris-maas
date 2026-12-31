@@ -3,9 +3,9 @@ package api
 import (
 	"context"
 
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 func (c *AgentClient) Register(ctx context.Context, in wire.RegisterInput) (wire.RegisterResult, error) {

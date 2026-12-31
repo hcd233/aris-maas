@@ -10,7 +10,7 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 func TestAnthropicStreamMissingTerminal(t *testing.T) {

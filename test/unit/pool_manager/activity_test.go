@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/activity"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall"
-	mcaggregate "github.com/hcd233/aris-mass/internal/domain/modelcall/aggregate"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/infrastructure/pool"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/common/activity"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall"
+	mcaggregate "github.com/hcd233/aris-maas/internal/domain/modelcall/aggregate"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/infrastructure/pool"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 type blockedAudit struct {

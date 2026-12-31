@@ -3,7 +3,7 @@ package inflight_test
 import (
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/common/inflight"
+	"github.com/hcd233/aris-maas/internal/common/inflight"
 )
 
 func TestNewTracker_IsUsable(t *testing.T) {

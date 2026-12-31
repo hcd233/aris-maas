@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/config"
-	"github.com/hcd233/aris-mass/internal/cron"
-	"github.com/hcd233/aris-mass/internal/domain/conversation"
-	"github.com/hcd233/aris-mass/internal/infrastructure/pool"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/config"
+	"github.com/hcd233/aris-maas/internal/cron"
+	"github.com/hcd233/aris-maas/internal/domain/conversation"
+	"github.com/hcd233/aris-maas/internal/infrastructure/pool"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )

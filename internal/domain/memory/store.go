@@ -3,7 +3,7 @@ package memory
 import (
 	"context"
 
-	view "github.com/hcd233/aris-mass/internal/common/memoryview"
+	view "github.com/hcd233/aris-maas/internal/common/memoryview"
 )
 
 type Store interface {

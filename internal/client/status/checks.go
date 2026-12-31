@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	clientconfig "github.com/hcd233/aris-mass/internal/client/config"
-	"github.com/hcd233/aris-mass/internal/client/model"
-	"github.com/hcd233/aris-mass/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	clientconfig "github.com/hcd233/aris-maas/internal/client/config"
+	"github.com/hcd233/aris-maas/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/client/ui"
 )
 
 // Report aris status 全部检查结果
