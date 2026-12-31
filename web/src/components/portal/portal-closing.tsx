@@ -73,7 +73,7 @@ export function PortalFooter({ cta }: { cta: Cta }) {
             rel="noopener noreferrer"
             className={cn(linkCls, "font-mono text-xs")}
           >
-            hcd233/aris-mass
+            hcd233/aris-maas
           </a>
         </nav>
       </div>

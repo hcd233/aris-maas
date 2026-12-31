@@ -124,7 +124,7 @@ Codex（含 Codex CLI / Codex Desktop）会把每一次会话完整持久化为�
 
   - `commit_hash: string` — 当前 commit，如 `"9ceefffd189987670fa7e3bf6004e556404113f2"`
   - `branch: string` — 当前分支，如 `"master"`
-  - `repository_url: string` — 远程地址，如 `"git@github.com:hcd233/aris-mass.git"`
+  - `repository_url: string` — 远程地址，如 `"git@github.com:hcd233/aris-maas.git"`
 
 - `memory_mode: optional string`
 
@@ -171,7 +171,7 @@ Codex（含 Codex CLI / Codex Desktop）会把每一次会话完整持久化为�
     "git": {
       "commit_hash": "9ceefffd189987670fa7e3bf6004e556404113f2",
       "branch": "master",
-      "repository_url": "git@github.com:hcd233/aris-mass.git"
+      "repository_url": "git@github.com:hcd233/aris-maas.git"
     }
   }
 }

@@ -2,15 +2,15 @@
 
 [English](README.md) · **简体中文**
 
-[![Build](https://github.com/hcd233/aris-mass/actions/workflows/build-and-publish.yml/badge.svg?branch=master)](https://github.com/hcd233/aris-mass/actions/workflows/build-and-publish.yml)
-[![CLI](https://github.com/hcd233/aris-mass/actions/workflows/release-client.yml/badge.svg)](https://github.com/hcd233/aris-mass/releases)
+[![Build](https://github.com/hcd233/aris-maas/actions/workflows/build-and-publish.yml/badge.svg?branch=master)](https://github.com/hcd233/aris-maas/actions/workflows/build-and-publish.yml)
+[![CLI](https://github.com/hcd233/aris-maas/actions/workflows/release-client.yml/badge.svg)](https://github.com/hcd233/aris-maas/releases)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 **面向个人开发者的 AI 模型网关与 Agent 工作平台。**
 
 让常用工具通过同一个网关调用不同供应商的模型。你可以在控制台查看每次调用的估算费用，把高分对话导出为训练集，也可以从浏览器接着操作另一台电脑上的 Codex 或 Pi 会话。
 
-[体验控制台](https://api.lvlvko.top/web/login/) · [界面预览](https://api.lvlvko.top/web/#capabilities) · [快速开始](#快速开始) · [下载 CLI](https://github.com/hcd233/aris-mass/releases) · [文档导航](#更多文档)
+[体验控制台](https://api.lvlvko.top/web/login/) · [界面预览](https://api.lvlvko.top/web/#capabilities) · [快速开始](#快速开始) · [下载 CLI](https://github.com/hcd233/aris-maas/releases) · [文档导航](#更多文档)
 
 ## 为什么选择 Aris
 
@@ -40,7 +40,7 @@
 <summary><strong>展开本地安装步骤</strong> · 准备配置、启动服务和首次登录</summary>
 
 ```sh
-git clone https://github.com/hcd233/aris-mass.git aris-maas
+git clone https://github.com/hcd233/aris-maas.git
 cd aris-maas
 cp env/api.env.template env/api.env
 cp env/postgresql.env.template env/postgresql.env
@@ -86,7 +86,7 @@ curl -sS "$ARIS_ORIGIN/api/openai/v1/chat/completions" \
 
 ### 安装 Aris CLI
 
-从 [Releases](https://github.com/hcd233/aris-mass/releases) 下载对应平台的压缩包（macOS / Linux，amd64 / arm64），核对同名 `.sha256`，解压后将 `aris` 放入 `PATH`。如果用 `make build-client` 在仓库根目录构建，请将下方命令中的 `aris` 换成 `./aris`，或先把它加入 `PATH`。
+从 [Releases](https://github.com/hcd233/aris-maas/releases) 下载对应平台的压缩包（macOS / Linux，amd64 / arm64），核对同名 `.sha256`，解压后将 `aris` 放入 `PATH`。如果用 `make build-client` 在仓库根目录构建，请将下方命令中的 `aris` 换成 `./aris`，或先把它加入 `PATH`。
 
 ```sh
 aris init --interactive

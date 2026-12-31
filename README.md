@@ -2,15 +2,15 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-[![Build](https://github.com/hcd233/aris-mass/actions/workflows/build-and-publish.yml/badge.svg?branch=master)](https://github.com/hcd233/aris-mass/actions/workflows/build-and-publish.yml)
-[![CLI](https://github.com/hcd233/aris-mass/actions/workflows/release-client.yml/badge.svg)](https://github.com/hcd233/aris-mass/releases)
+[![Build](https://github.com/hcd233/aris-maas/actions/workflows/build-and-publish.yml/badge.svg?branch=master)](https://github.com/hcd233/aris-maas/actions/workflows/build-and-publish.yml)
+[![CLI](https://github.com/hcd233/aris-maas/actions/workflows/release-client.yml/badge.svg)](https://github.com/hcd233/aris-maas/releases)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 **A personal AI gateway for model access and coding agents.**
 
 Give a model an alias and use it across your tools through one gateway URL. Open the console to check the estimated cost of a request, turn useful conversations into training data, or pick up a coding session on another computer.
 
-[Try the console](https://api.lvlvko.top/web/login/) · [Preview the interface](https://api.lvlvko.top/web/#capabilities) · [Quick start](#quick-start) · [Download the CLI](https://github.com/hcd233/aris-mass/releases) · [Documentation](#documentation)
+[Try the console](https://api.lvlvko.top/web/login/) · [Preview the interface](https://api.lvlvko.top/web/#capabilities) · [Quick start](#quick-start) · [Download the CLI](https://github.com/hcd233/aris-maas/releases) · [Documentation](#documentation)
 
 ## Why Aris
 
@@ -40,7 +40,7 @@ Run PostgreSQL and Redis with Docker Compose and serve the embedded console from
 <summary><strong>Local setup</strong> · Configure the services, start Aris and sign in</summary>
 
 ```sh
-git clone https://github.com/hcd233/aris-mass.git aris-maas
+git clone https://github.com/hcd233/aris-maas.git
 cd aris-maas
 cp env/api.env.template env/api.env
 cp env/postgresql.env.template env/postgresql.env
@@ -86,7 +86,7 @@ Read the reply in `choices[0].message.content`. Open the call audit to check the
 
 ### Install the Aris CLI
 
-Download the macOS or Linux archive for your architecture (amd64 or arm64) from [Releases](https://github.com/hcd233/aris-mass/releases). Verify the matching `.sha256` file, extract `aris` and put it on your `PATH`. If you build from source with `make build-client` at the repository root, use `./aris` in the examples or add the binary to your `PATH`.
+Download the macOS or Linux archive for your architecture (amd64 or arm64) from [Releases](https://github.com/hcd233/aris-maas/releases). Verify the matching `.sha256` file, extract `aris` and put it on your `PATH`. If you build from source with `make build-client` at the repository root, use `./aris` in the examples or add the binary to your `PATH`.
 
 ```sh
 aris init --interactive

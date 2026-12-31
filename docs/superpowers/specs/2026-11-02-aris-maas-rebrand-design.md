@@ -116,7 +116,7 @@
 
 GitHub 仓库改名后，CI 的 `IMAGE_NAME` 自动变为 `ghcr.io/hcd233/aris-maas`，这是一个新包。旧包 `aris-proxy-api` 目前可匿名拉取（已验证 200），新包默认可能是私有。处理：
 
-- 构建命令增加 `--label org.opencontainers.image.source=https://github.com/hcd233/aris-mass`，使包与公开仓库关联、继承可见性。
+- 构建命令增加 `--label org.opencontainers.image.source=https://github.com/hcd233/aris-maas`，使包与公开仓库关联、继承可见性。
 - 若仍为私有：migration Job 会 ImagePullBackOff 而中止，旧服务不受影响；此时用 `gh auth refresh -s write:packages` 后通过 API 改 public，或由仓库 owner 在包设置页修改，然后重跑 workflow。
 
 ### 4.5 回滚
