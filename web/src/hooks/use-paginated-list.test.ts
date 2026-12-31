@@ -1,7 +1,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
-import { renderHook } from "../../test/render-hook";
-import { usePaginatedList } from "./use-paginated-list";
+import { renderHook, stubLocalStorage } from "../../test/render-hook";
+import { useFilterListLoad, usePaginatedList } from "./use-paginated-list";
 import { useOptimisticUpdate } from "./use-optimistic-update";
 
 it.each([
@@ -83,4 +83,108 @@ it("reload silent 不切 loading，刷新在途时保留旧列表", async () => 
   await reloaded;
   expect(list.current.items).toEqual([1]);
   expect(list.current.loading).toBe(false);
+});
+
+it.each([
+  { firstPage: "one" as const, expectedInitialPage: 1, expectedNextPage: 1 },
+  { firstPage: "stored" as const, expectedInitialPage: 4, expectedNextPage: 3 },
+])(
+  "useFilterListLoad $firstPage 档首屏页码与切 query 沿用 pageSize、显式传最新 query",
+  async ({ firstPage, expectedInitialPage, expectedNextPage }) => {
+    stubLocalStorage();
+    localStorage.setItem("filter-test.page", "4");
+    localStorage.setItem("filter-test.pageSize", "50");
+    const fetchPage = vi.fn(async (page: number, pageSize: number, query: string) => ({
+      items: [`${query}:${page}:${pageSize}`],
+      pageInfo: { page, pageSize, total: 500 },
+    }));
+    let query = "first";
+    const hook = await renderHook(() => {
+      const list = usePaginatedList<string, string>({
+        fetchPage,
+        persistKey: "filter-test",
+        defaultPageSize: 20,
+      });
+      useFilterListLoad(list, query, { firstPage });
+      return list;
+    });
+    await vi.waitFor(() => expect(hook.current.items).toEqual([`first:${expectedInitialPage}:50`]));
+    expect(fetchPage).toHaveBeenLastCalledWith(
+      expectedInitialPage,
+      50,
+      "first",
+      expect.any(AbortSignal),
+    );
+
+    await act(async () => {
+      await hook.current.load(3, 25, "intermediate");
+    });
+    query = "second";
+    await hook.rerender();
+    await vi.waitFor(() => expect(hook.current.items).toEqual([`second:${expectedNextPage}:25`]));
+    expect(fetchPage).toHaveBeenLastCalledWith(
+      expectedNextPage,
+      25,
+      "second",
+      expect.any(AbortSignal),
+    );
+  },
+);
+
+it("useFilterListLoad 只认最新响应，旧查询晚到不覆盖新列表", async () => {
+  const slow = Promise.withResolvers<{
+    items: string[];
+    pageInfo: { page: number; pageSize: number; total: number };
+  }>();
+  let query = "slow";
+  const fetchPage = vi.fn((page: number, pageSize: number, q: string) =>
+    q === "slow"
+      ? slow.promise
+      : Promise.resolve({ items: [q], pageInfo: { page, pageSize, total: 1 } }),
+  );
+  const hook = await renderHook(() => {
+    const list = usePaginatedList<string, string>({ fetchPage });
+    useFilterListLoad(list, query, { firstPage: "one" });
+    return list;
+  });
+  await vi.waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1));
+  query = "fast";
+  await hook.rerender();
+  await vi.waitFor(() => expect(hook.current.items).toEqual(["fast"]));
+
+  await act(async () => {
+    slow.resolve({ items: ["stale"], pageInfo: { page: 1, pageSize: 20, total: 1 } });
+    await slow.promise;
+  });
+  expect(hook.current.items).toEqual(["fast"]);
+  expect(hook.current.loading).toBe(false);
+});
+
+it("useFilterListLoad 的 reloadCurrent 沿用当前查询与页码，onPageChange 携带当前 query", async () => {
+  const calls: Array<[number, number, string]> = [];
+  const fetchPage = vi.fn(async (page: number, pageSize: number, q: string) => {
+    calls.push([page, pageSize, q]);
+    return { items: [`${q}-${page}`], pageInfo: { page, pageSize, total: 100 } };
+  });
+  let query = "alpha";
+  const hook = await renderHook(() => {
+    const list = usePaginatedList<string, string>({ fetchPage });
+    const filterLoad = useFilterListLoad(list, query, { firstPage: "one" });
+    return { ...list, ...filterLoad };
+  });
+  await vi.waitFor(() => expect(hook.current.items).toEqual(["alpha-1"]));
+
+  await act(async () => hook.current.onPageChange(3, 10));
+  await vi.waitFor(() => expect(hook.current.items).toEqual(["alpha-3"]));
+  expect(calls.at(-1)).toEqual([3, 10, "alpha"]);
+
+  query = "beta";
+  await hook.rerender();
+  await vi.waitFor(() => expect(hook.current.items).toEqual(["beta-1"]));
+
+  await act(async () => {
+    await hook.current.reloadCurrent();
+  });
+  expect(calls.at(-1)).toEqual([1, 10, "beta"]);
+  expect(hook.current.items).toEqual(["beta-1"]);
 });

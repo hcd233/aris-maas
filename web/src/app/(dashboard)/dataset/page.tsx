@@ -5,6 +5,7 @@ import { Database, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import { useApiResource } from "@/hooks/use-api-resource";
 import { api } from "@/lib/api-client";
 import { showErrorToast } from "@/lib/api-error-handler";
 import { buildModelFacets, randomOffset } from "@/lib/dataset";
@@ -75,57 +76,25 @@ export default function DatasetPage() {
     return { minScore, modelIds: models, startTime, endTime };
   }, [minScore, models, timeRange, customStart, customEnd]);
 
-  const [preview, setPreview] = useState<Keyed<DatasetRecipe, DatasetPreviewRsp> | null>(null);
   const [cursor, setCursor] = useState<Keyed<DatasetRecipe, number> | null>(null);
   const offset = cursor?.key === params ? cursor.data : 0;
-  const sampleKey = useMemo(() => ({ params, offset }), [params, offset]);
-  const [sample, setSample] = useState<Keyed<
-    typeof sampleKey,
-    DatasetFormatPreviewRsp | null
-  > | null>(null);
   const [exportState, setExportState] = useState<ExportState>({ status: "idle" });
   const abortRef = useRef<AbortController | null>(null);
 
-  const currentPreview = preview?.key === params ? preview.data : null;
+  const previewResource = useApiResource<DatasetPreviewRsp>(
+    JSON.stringify(params),
+    (signal) => api.previewDataset(params, signal),
+    { onError: (err) => showErrorToast(err, { title: t("dataset.preview_error") }) },
+  );
+  const currentPreview = previewResource.data ?? null;
   const total = currentPreview?.totalSessions ?? 0;
   const hasMatches = total > 0;
-  const currentSample = hasMatches && sample?.key === sampleKey ? sample : null;
 
-  useEffect(() => {
-    let active = true;
-    api
-      .previewDataset(params)
-      .then((rsp) => {
-        if (!active) return;
-        setPreview({ key: params, data: rsp });
-      })
-      .catch((err) => {
-        if (active) showErrorToast(err, { title: t("dataset.preview_error") });
-      });
-    return () => {
-      active = false;
-    };
-  }, [params, t]);
-
-  useEffect(() => {
-    if (!hasMatches) return;
-    let active = true;
-    const fail = (err: unknown) => {
-      if (!active) return;
-      setSample({ key: sampleKey, data: null });
-      showErrorToast(err, { title: t("dataset.sample_error") });
-    };
-    api
-      .previewDatasetFormat({ ...params, offset })
-      .then((rsp) => {
-        if (!active) return;
-        setSample({ key: sampleKey, data: rsp });
-      })
-      .catch(fail);
-    return () => {
-      active = false;
-    };
-  }, [params, offset, sampleKey, hasMatches, t]);
+  const sampleResource = useApiResource<DatasetFormatPreviewRsp>(
+    hasMatches ? JSON.stringify([params, offset]) : null,
+    (signal) => api.previewDatasetFormat({ ...params, offset }, signal),
+    { onError: (err) => showErrorToast(err, { title: t("dataset.sample_error") }) },
+  );
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -296,8 +265,8 @@ export default function DatasetPage() {
                 </div>
               ) : (
                 <SampleInspector
-                  sample={currentSample?.data ?? null}
-                  loading={currentSample === null}
+                  sample={sampleResource.data ?? null}
+                  loading={!hasMatches || (sampleResource.loading && !sampleResource.data)}
                   offset={offset}
                   total={total}
                   view={view}

@@ -166,7 +166,7 @@ func (dao *baseDAO[ModelT]) HardDeleteByIDs(db *gorm.DB, ids []uint) (int64, err
 }
 
 // Paginate 分页查询
-func (dao *baseDAO[ModelT]) Paginate(db *gorm.DB, where *ModelT, fields []string, param *CommonParam) (data []*ModelT, pageInfo *model.PageInfo, err error) {
+func (dao *baseDAO[ModelT]) Paginate(db *gorm.DB, where *ModelT, fields []string, param *model.CommonParam) (data []*ModelT, pageInfo *model.PageInfo, err error) {
 	if param.Page < 1 {
 		param.Page = 1
 	}

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"io"
-	"net/http"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -14,7 +13,6 @@ import (
 	"github.com/hcd233/aris-maas/internal/application/llmproxy/port"
 	proxyutil "github.com/hcd233/aris-maas/internal/application/llmproxy/util"
 	"github.com/hcd233/aris-maas/internal/common/activity"
-	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/model"
 	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
@@ -48,15 +46,11 @@ func (u *anthropicUseCase) forwardMessageViaResponse(ctx context.Context, req *d
 	stream, err := u.openAIProxy.OpenCreateResponseStream(ctx, upstream, body)
 	if err != nil {
 		totalMs := time.Since(startTime).Milliseconds()
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            ep.Name(),
-			upstreamProtocol:    enum.ProtocolOpenAIResponse,
-			apiProtocol:         enum.ProtocolAnthropicMessage,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindAnthropic, anthropicInternalErrorBody)
+		f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+			model: m, endpoint: ep.Name(),
+			upstreamProtocol: enum.ProtocolOpenAIResponse, apiProtocol: enum.ProtocolAnthropicMessage,
+		}, enum.ProtocolKindAnthropic, anthropicInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 
 	consumer := &anthropicViaResponseConsumer{
@@ -170,14 +164,8 @@ func (s *anthropicViaResponseConsumer) unary(ctx context.Context) (port.Result, 
 	bodyBytes := lo.Must1(sonic.Marshal(anthropicMsg))
 	s.record(anthropicMsg, nil, true)
 
-	headers := buildPassthroughHeaders(ctx)
-	headers[constant.HTTPHeaderContentType] = constant.HTTPContentTypeJSON
-	return &port.JSONResult{
-		StatusCode: http.StatusOK,
-		Headers:    headers,
-		Body:       bodyBytes,
-		Protocol:   enum.ProtocolKindAnthropic,
-	}, nil
+	f := forwardCall{kind: enum.ProtocolKindAnthropic}
+	return f.jsonOK(ctx, bodyBytes)
 }
 
 func (s *anthropicViaResponseConsumer) record(msg *dto.AnthropicMessage, err error, successStatus bool) {

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"io"
 	"os"
 	"time"
@@ -54,11 +53,7 @@ func startAgent(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	if jsonMode(cmd) {
-		return ui.JSONEncoder(out).Encode(newAgentReport(status))
-	}
-	_, err = fmt.Fprintln(out, view.Start(status))
-	return err
+	return writeView(cmd, newAgentReport(status), func() string { return view.Start(status) })
 }
 
 // 仅公开诊断所需的状态，不序列化守护进程保存的身份、授权标识和工作目录。
@@ -82,12 +77,9 @@ func showAgentStatus(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	out := cmd.OutOrStdout()
-	if jsonMode(cmd) {
-		return ui.JSONEncoder(out).Encode(newAgentReport(status))
-	}
-	_, err = fmt.Fprintln(out, agentRenderer(cmd, out).Status(status))
-	return err
+	return writeView(cmd, newAgentReport(status), func() string {
+		return agentRenderer(cmd, cmd.OutOrStdout()).Status(status)
+	})
 }
 
 func agentRenderer(cmd *cobra.Command, out io.Writer) agent.Renderer {
@@ -124,10 +116,7 @@ func stopAgent(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	out := cmd.OutOrStdout()
-	if jsonMode(cmd) {
-		return ui.JSONEncoder(out).Encode(stopReport{Stopped: stopped})
-	}
-	_, err = fmt.Fprintln(out, agentRenderer(cmd, out).Stop(stopped))
-	return err
+	return writeView(cmd, stopReport{Stopped: stopped}, func() string {
+		return agentRenderer(cmd, cmd.OutOrStdout()).Stop(stopped)
+	})
 }

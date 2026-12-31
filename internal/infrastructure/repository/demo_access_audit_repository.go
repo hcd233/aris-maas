@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/samber/lo"
 	"gorm.io/gorm"
 
 	demoauditport "github.com/hcd233/aris-maas/internal/application/demoaccessaudit/port"
@@ -42,59 +41,36 @@ func (r *demoAccessAuditRepository) Save(ctx context.Context, view *demoauditpor
 	return nil
 }
 
+var demoAuditPageSpec = auditPageSpec{
+	baseWhere:   constant.DBConditionDeletedAtZero,
+	timeGTECond: constant.WhereCreatedAtGTE,
+	timeLTECond: constant.WhereCreatedAtLTE,
+	filterFields: map[string]filter.FieldConfig{
+		constant.DemoAccessAuditFilterFieldAction: {SQLColumn: constant.FieldAction},
+		constant.DemoAccessAuditFilterFieldModule: {SQLColumn: constant.FieldModule},
+	},
+	filterErrMsg: demoAuditFilterErrMsg,
+	countErrMsg:  demoAuditCountErrMsg,
+	findErrMsg:   demoAuditFindErrMsg,
+}
+
 // List 分页列出 Demo 访问审计记录
 func (r *demoAccessAuditRepository) List(ctx context.Context, param model.CommonParam, startTime, endTime time.Time, filterExp string) ([]*demoauditport.DemoAccessAuditView, *model.PageInfo, error) {
-	if param.Page < 1 {
-		param.Page = 1
-	}
-	if param.PageSize < 1 {
-		param.PageSize = 20
-	}
-
-	sql := r.db.WithContext(ctx).Model(&dbmodel.DemoAccessAudit{}).
-		Where(constant.DBConditionDeletedAtZero)
-
-	if !startTime.IsZero() {
-		sql = sql.Where(constant.WhereCreatedAtGTE, startTime)
-	}
-	if !endTime.IsZero() {
-		sql = sql.Where(constant.WhereCreatedAtLTE, endTime)
-	}
-
-	sql, filterErr := r.applyFilter(sql, filterExp)
-	if filterErr != nil {
-		return nil, nil, ierr.Wrap(ierr.ErrDBQuery, filterErr, "build demo access audit filter SQL")
-	}
-	sql = applyAuditKeyword(sql, param.Query, param.QueryFields)
-
-	pageInfo := &model.PageInfo{Page: param.Page, PageSize: param.PageSize}
-	if err := sql.Count(&pageInfo.Total).Error; err != nil {
-		return nil, nil, ierr.Wrap(ierr.ErrDBQuery, err, "count demo access audits")
-	}
-
-	offset, ok := auditOffset(param.Page, param.PageSize)
-	if !ok || int64(offset) >= pageInfo.Total {
-		return []*demoauditport.DemoAccessAuditView{}, pageInfo, nil
-	}
-	sql = applyAuditSort(sql, param.Sort, param.SortField)
-	var records []*dbmodel.DemoAccessAudit
-	if err := sql.Limit(param.PageSize).Offset(offset).Find(&records).Error; err != nil {
-		return nil, nil, ierr.Wrap(ierr.ErrDBQuery, err, "paginate demo access audits")
-	}
-
-	views := lo.Map(records, func(rec *dbmodel.DemoAccessAudit, _ int) *demoauditport.DemoAccessAuditView {
-		return &demoauditport.DemoAccessAuditView{
-			ID:        rec.ID,
-			Action:    rec.Action,
-			Module:    rec.Module,
-			Path:      rec.Path,
-			IP:        rec.IP,
-			UserAgent: rec.UserAgent,
-			Reason:    rec.Reason,
-			CreatedAt: rec.CreatedAt,
-		}
-	})
-	return views, pageInfo, nil
+	return paginateAuditRows[dbmodel.DemoAccessAudit, demoauditport.DemoAccessAuditView](
+		ctx, r.db, param, startTime, endTime, filterExp, demoAuditPageSpec,
+		func(rec *dbmodel.DemoAccessAudit) *demoauditport.DemoAccessAuditView {
+			return &demoauditport.DemoAccessAuditView{
+				ID:        rec.ID,
+				Action:    rec.Action,
+				Module:    rec.Module,
+				Path:      rec.Path,
+				IP:        rec.IP,
+				UserAgent: rec.UserAgent,
+				Reason:    rec.Reason,
+				CreatedAt: rec.CreatedAt,
+			}
+		},
+	)
 }
 
 // ListDistinctActions 列出 distinct action
@@ -137,30 +113,4 @@ func (r *demoAccessAuditRepository) ListDistinctModules(ctx context.Context, key
 		return nil, ierr.Wrap(ierr.ErrDBQuery, err, "list distinct demo access audit modules")
 	}
 	return values, nil
-}
-
-// applyFilter 注入 filter 条件（action / module）
-func (r *demoAccessAuditRepository) applyFilter(db *gorm.DB, filterExp string) (*gorm.DB, error) {
-	if filterExp == "" {
-		return db, nil
-	}
-	filters, err := filter.Parse(filterExp)
-	if err != nil {
-		return nil, err
-	}
-	if len(filters) == 0 {
-		return db, nil
-	}
-	fieldConfigs := map[string]filter.FieldConfig{
-		constant.DemoAccessAuditFilterFieldAction: {SQLColumn: constant.FieldAction},
-		constant.DemoAccessAuditFilterFieldModule: {SQLColumn: constant.FieldModule},
-	}
-	filterSQL, filterArgs, err := filter.ToSQL(filters, fieldConfigs)
-	if err != nil {
-		return nil, err
-	}
-	if filterSQL != "" {
-		db = db.Where(filterSQL, filterArgs...)
-	}
-	return db, nil
 }

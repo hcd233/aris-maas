@@ -3,8 +3,6 @@ package usecase
 import (
 	"context"
 	"errors"
-	"fmt"
-	"net/http"
 	"time"
 
 	"github.com/hcd233/aris-maas/internal/application/llmproxy/converter"
@@ -93,23 +91,13 @@ func (u *openAIUseCase) CreateDecision(ctx context.Context, req *dto.OpenAICreat
 
 		if denyIDs := u.triggerChecker.DenyIDs(matched); len(denyIDs) > 0 {
 			words := u.triggerChecker.MatchedWords(denyIDs)
-			auditTask := &dto.ModelCallAuditTask{
-				Ctx:              util.CopyContextValues(ctx),
-				ModelID:          m.ModelID(),
-				Endpoint:         ep.Name(),
-				UpstreamProtocol: enum.ProtocolOpenAIDecision,
-				APIProtocol:      enum.ProtocolOpenAIDecision,
-				ErrorMessage:     fmt.Sprintf(constant.TriggerAuditRemarkTemplate, formatTriggerWords(words)),
-			}
-			_ = u.taskSubmitter.SubmitModelCallAuditTask(auditTask) //nolint:errcheck // best-effort audit
+			submitTriggerDenyAudit(ctx, u.taskSubmitter, m, ep.Name(), enum.ProtocolOpenAIDecision, enum.ProtocolOpenAIDecision, words)
 			return proxyutil.BuildDecisionRefusalBody(model, req.Body.Questions), nil
 		}
 
 		// capture 短路未实现：Decision 的 input 是待评估文本而非多轮对话，
 		// 不存在「最后一条用户提问」概念（见设计文档 §2.2）。
-		if len(u.triggerChecker.OmitIDs(matched)) > 0 {
-			ctx = context.WithValue(ctx, constant.CtxKeySkipStore, true)
-		}
+		ctx = applyOmitSkipStore(ctx, u.triggerChecker, matched)
 	}
 
 	rc := routeContext{
@@ -130,25 +118,18 @@ func (u *openAIUseCase) forwardDecision(ctx context.Context, req *dto.OpenAICrea
 	}
 	body := proxyutil.MarshalOpenAIDecisionBodyForModel(req.Body, upstream.Model)
 
+	f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+		model: m, endpoint: ep.Name(),
+		upstreamProtocol: enum.ProtocolOpenAIDecision, apiProtocol: enum.ProtocolOpenAIDecision,
+	}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
 	startTime := time.Now()
 	respBody, err := u.openAIProxy.ForwardCreateDecision(ctx, upstream, body)
 	totalMs := time.Since(startTime).Milliseconds()
 	if err != nil {
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            ep.Name(),
-			upstreamProtocol:    enum.ProtocolOpenAIDecision,
-			apiProtocol:         enum.ProtocolOpenAIDecision,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 
 	replaced := proxyutil.ReplaceModelInBody(respBody, model)
-	headers := buildPassthroughHeaders(ctx)
-	headers[constant.HTTPHeaderContentType] = constant.HTTPContentTypeJSON
-
 	out := callOutcome{
 		model:               m,
 		endpoint:            ep.Name(),
@@ -166,12 +147,7 @@ func (u *openAIUseCase) forwardDecision(ctx context.Context, req *dto.OpenAICrea
 	}
 	recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, out)
 
-	return &port.JSONResult{
-		StatusCode: http.StatusOK,
-		Headers:    headers,
-		Body:       replaced,
-		Protocol:   enum.ProtocolKindOpenAI,
-	}, nil
+	return f.jsonOK(ctx, replaced)
 }
 
 func (u *openAIUseCase) CreateChatCompletion(ctx context.Context, req *dto.OpenAIChatCompletionRequest) (port.Result, error) {
@@ -210,15 +186,7 @@ func (u *openAIUseCase) CreateChatCompletion(ctx context.Context, req *dto.OpenA
 		if denyIDs := u.triggerChecker.DenyIDs(matched); len(denyIDs) > 0 {
 			upstreamProtocol := openAIChatRouteUpstreamProtocol(compatRoute)
 			words := u.triggerChecker.MatchedWords(denyIDs)
-			auditTask := &dto.ModelCallAuditTask{
-				Ctx:              util.CopyContextValues(ctx),
-				ModelID:          m.ModelID(),
-				Endpoint:         ep.Name(),
-				UpstreamProtocol: upstreamProtocol,
-				APIProtocol:      enum.ProtocolOpenAIChatCompletion,
-				ErrorMessage:     fmt.Sprintf(constant.TriggerAuditRemarkTemplate, formatTriggerWords(words)),
-			}
-			_ = u.taskSubmitter.SubmitModelCallAuditTask(auditTask) //nolint:errcheck // best-effort audit
+			submitTriggerDenyAudit(ctx, u.taskSubmitter, m, ep.Name(), upstreamProtocol, enum.ProtocolOpenAIChatCompletion, words)
 			// 内容拦截：返回协议原生 content_filter 消息（200），替代 403
 			return proxyutil.BuildOpenAIChatContentFilter(req.Body.Model, lo.FromPtr(req.Body.Stream)), nil
 		}
@@ -234,9 +202,7 @@ func (u *openAIUseCase) CreateChatCompletion(ctx context.Context, req *dto.OpenA
 			u.storeOpenAIChatHistory(ctx, req, m, hit.lastIdx)
 		}
 
-		if len(u.triggerChecker.OmitIDs(matched)) > 0 {
-			ctx = context.WithValue(ctx, constant.CtxKeySkipStore, true)
-		}
+		ctx = applyOmitSkipStore(ctx, u.triggerChecker, matched)
 	}
 
 	rc := routeContext{
@@ -297,15 +263,7 @@ func (u *openAIUseCase) CreateResponse(ctx context.Context, req *dto.OpenAICreat
 		if denyIDs := u.triggerChecker.DenyIDs(matched); len(denyIDs) > 0 {
 			upstreamProtocol := openAIResponseRouteUpstreamProtocol(compatRoute)
 			words := u.triggerChecker.MatchedWords(denyIDs)
-			auditTask := &dto.ModelCallAuditTask{
-				Ctx:              util.CopyContextValues(ctx),
-				ModelID:          m.ModelID(),
-				Endpoint:         ep.Name(),
-				UpstreamProtocol: upstreamProtocol,
-				APIProtocol:      enum.ProtocolOpenAIResponse,
-				ErrorMessage:     fmt.Sprintf(constant.TriggerAuditRemarkTemplate, formatTriggerWords(words)),
-			}
-			_ = u.taskSubmitter.SubmitModelCallAuditTask(auditTask) //nolint:errcheck // best-effort audit
+			submitTriggerDenyAudit(ctx, u.taskSubmitter, m, ep.Name(), upstreamProtocol, enum.ProtocolOpenAIResponse, words)
 			// 内容拦截：返回协议原生 content_filter 消息（200），替代 403
 			return proxyutil.BuildOpenAIResponseContentFilter(model, lo.FromPtr(req.Body.Stream)), nil
 		}
@@ -322,9 +280,7 @@ func (u *openAIUseCase) CreateResponse(ctx context.Context, req *dto.OpenAICreat
 			submitCaptureStore(ctx, u.taskSubmitter, m.ModelID(), unified, tools, req.Body.Metadata)
 		}
 
-		if len(u.triggerChecker.OmitIDs(matched)) > 0 {
-			ctx = context.WithValue(ctx, constant.CtxKeySkipStore, true)
-		}
+		ctx = applyOmitSkipStore(ctx, u.triggerChecker, matched)
 	}
 
 	rc := routeContext{

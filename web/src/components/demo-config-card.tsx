@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useApiResource } from "@/hooks/use-api-resource";
 import { api } from "@/lib/api-client";
 import { showErrorToast } from "@/lib/api-error-handler";
 import { DEMO_MODULES, normalizeDemoModules } from "@/lib/demo-modules";
@@ -13,34 +14,50 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldLabel, FieldLegend, FieldSet, FieldTitle } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 
+export interface DemoConfigLocalState {
+  base: DemoConfig | null | undefined;
+  value: DemoConfig | null;
+}
+
+// 以函数式 prev 计算最新本地草稿再应用 next；值未变时返回 prev 原引用，保住保存回执的身份比较。
+export function applyDemoConfigDraft(
+  prev: DemoConfigLocalState,
+  fetched: DemoConfig | null | undefined,
+  next: (current: DemoConfig | null) => DemoConfig | null,
+): DemoConfigLocalState {
+  const current = prev.base === fetched ? prev.value : (fetched ?? null);
+  const value = next(current);
+  if (value === current && prev.base === fetched) return prev;
+  return { base: fetched, value };
+}
+
 /** Demo 演示配置卡片：admin 配置 demo 登录开关与开放模块 */
 export function DemoConfigCard() {
   const t = useT();
-  const [config, setConfig] = useState<DemoConfig | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-
-  const fetchConfig = useCallback(async () => {
-    setLoadFailed(false);
-    try {
+  const {
+    data: fetched,
+    error,
+    reload,
+  } = useApiResource<DemoConfig | null>(
+    "demo-config",
+    async () => {
       const rsp = await api.getDemoConfig();
-      setConfig(
-        rsp.config ? { ...rsp.config, modules: normalizeDemoModules(rsp.config.modules) } : null,
-      );
-    } catch (err) {
-      // 失败时保留可见的错误态与重试入口：整卡 return null 会让 admin 无从恢复
-      setLoadFailed(true);
-      showErrorToast(err, { title: t("demo.load_error") });
-    }
-  }, [t]);
-
-  /* eslint-disable react-hooks/set-state-in-effect -- Config loading requires setting state from async fetch on mount */
-  useEffect(() => {
-    fetchConfig();
-  }, [fetchConfig]);
-  /* eslint-enable react-hooks/set-state-in-effect */
+      return rsp.config
+        ? { ...rsp.config, modules: normalizeDemoModules(rsp.config.modules) }
+        : null;
+    },
+    { onError: (err) => showErrorToast(err, { title: t("demo.load_error") }) },
+  );
+  // 本地开关修改只在尚未被新一次拉取结果替换时生效；保存与勾选都基于同一 config 引用
+  const [local, setLocal] = useState<DemoConfigLocalState>({ base: undefined, value: null });
+  const config = local.base === fetched ? local.value : (fetched ?? null);
+  const loadFailed = error !== undefined;
+  const updateConfig = (next: (prev: DemoConfig | null) => DemoConfig | null) => {
+    setLocal((prev) => applyDemoConfigDraft(prev, fetched, next));
+  };
 
   const toggleModule = (module: DemoModule, open: boolean) => {
-    setConfig((prev) => {
+    updateConfig((prev) => {
       if (!prev) return prev;
       const modules = open
         ? [...new Set([...prev.modules, module])]
@@ -54,7 +71,7 @@ export function DemoConfigCard() {
     const rsp = await api.updateDemoConfig({ config: { loginEnabled, modules } });
     if (!rsp.config) return;
     const saved = { ...rsp.config, modules: normalizeDemoModules(rsp.config.modules) };
-    setConfig((current) => (current === draft ? saved : current));
+    updateConfig((current) => (current === draft ? saved : current));
     return saved;
   }
 
@@ -67,7 +84,7 @@ export function DemoConfigCard() {
         </CardHeader>
         <CardContent className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">{t("demo.load_error")}</p>
-          <Button variant="outline" size="sm" onClick={() => void fetchConfig()}>
+          <Button variant="outline" size="sm" onClick={reload}>
             {t("common.retry")}
           </Button>
         </CardContent>
@@ -88,7 +105,7 @@ export function DemoConfigCard() {
             id="demo-login-enabled"
             checked={config.loginEnabled}
             onCheckedChange={(checked) =>
-              setConfig((prev) => (prev ? { ...prev, loginEnabled: checked } : prev))
+              updateConfig((prev) => (prev ? { ...prev, loginEnabled: checked } : prev))
             }
           />
           <FieldLabel htmlFor="demo-login-enabled" className="min-w-20">

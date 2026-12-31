@@ -14,164 +14,109 @@ import (
 )
 
 func initSessionJWTRouter(sessionGroup huma.API, sessionHandler handler.SessionHandler, demoAccessor demoport.DemoModuleAccessor, auditSubmitter demoport.DemoSubmitter) {
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "listSessions",
-		Method:      http.MethodGet,
-		Path:        constant.RoutePathList,
-		Summary:     "ListSessions",
-		Description: "Paginate session list for current user (JWT auth)",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listSessions", enum.PermissionUser, enum.DemoModuleSessions, demoAccessor, auditSubmitter)},
-	}, sessionHandler.HandleListSessionsByUser)
+	demoDeps := demoMWDeps{demoAccessor: demoAccessor, auditSubmitter: auditSubmitter}
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "listSessions", method: http.MethodGet, path: constant.RoutePathList,
+		summary: "ListSessions", desc: "Paginate session list for current user (JWT auth)",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleSessions, withDemo: true,
+	}, demoDeps, sessionHandler.HandleListSessionsByUser)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "getSession",
-		Method:      http.MethodGet,
-		Path:        "",
-		Summary:     "GetSession",
-		Description: "Get session detail by session ID (JWT auth)",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("getSession", enum.PermissionUser, enum.DemoModuleSessions, demoAccessor, auditSubmitter)},
-	}, sessionHandler.HandleGetSessionByUser)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "getSession", method: http.MethodGet, path: "",
+		summary: "GetSession", desc: "Get session detail by session ID (JWT auth)",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleSessions, withDemo: true,
+	}, demoDeps, sessionHandler.HandleGetSessionByUser)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "getSessionMetadata",
-		Method:      http.MethodGet,
-		Path:        "/metadata",
-		Summary:     "GetSessionMetadata",
-		Description: "Get session metadata (without messages/tools content)",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("getSessionMetadata", enum.PermissionUser, enum.DemoModuleSessions, demoAccessor, auditSubmitter)},
-	}, sessionHandler.HandleGetSessionMetadata)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "getSessionMetadata", method: http.MethodGet, path: "/metadata",
+		summary: "GetSessionMetadata", desc: "Get session metadata (without messages/tools content)",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleSessions, withDemo: true,
+	}, demoDeps, sessionHandler.HandleGetSessionMetadata)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "listSessionMessages",
-		Method:      http.MethodGet,
-		Path:        "/message/list",
-		Summary:     "ListSessionMessages",
-		Description: "Paginate session messages by offset+limit",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listSessionMessages", enum.PermissionUser, enum.DemoModuleSessions, demoAccessor, auditSubmitter)},
-	}, sessionHandler.HandleListSessionMessages)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "listSessionMessages", method: http.MethodGet, path: "/message/list",
+		summary: "ListSessionMessages", desc: "Paginate session messages by offset+limit",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleSessions, withDemo: true,
+	}, demoDeps, sessionHandler.HandleListSessionMessages)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "listSessionQuestions",
-		Method:      http.MethodGet,
-		Path:        "/question/list",
-		Summary:     "ListSessionQuestions",
-		Description: "List user question previews and their positions in the session",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listSessionQuestions", enum.PermissionUser, enum.DemoModuleSessions, demoAccessor, auditSubmitter)},
-	}, sessionHandler.HandleListSessionQuestions)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "listSessionQuestions", method: http.MethodGet, path: "/question/list",
+		summary: "ListSessionQuestions", desc: "List user question previews and their positions in the session",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleSessions, withDemo: true,
+	}, demoDeps, sessionHandler.HandleListSessionQuestions)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "getSessionImage",
-		Method:      http.MethodGet,
-		Path:        "/image",
-		Summary:     "GetSessionImage",
-		Description: "Get a short-lived URL or data URL for an image referenced by the session",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("getSessionImage", enum.PermissionUser, enum.DemoModuleSessions, demoAccessor, auditSubmitter)},
-	}, sessionHandler.HandleGetSessionImage)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "getSessionImage", method: http.MethodGet, path: "/image",
+		summary: "GetSessionImage", desc: "Get a short-lived URL or data URL for an image referenced by the session",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleSessions, withDemo: true,
+	}, demoDeps, sessionHandler.HandleGetSessionImage)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "listSessionTools",
-		Method:      http.MethodGet,
-		Path:        "/tool/list",
-		Summary:     "ListSessionTools",
-		Description: "Paginate session tools by offset+limit",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listSessionTools", enum.PermissionUser, enum.DemoModuleSessions, demoAccessor, auditSubmitter)},
-	}, sessionHandler.HandleListSessionTools)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "listSessionTools", method: http.MethodGet, path: "/tool/list",
+		summary: "ListSessionTools", desc: "Paginate session tools by offset+limit",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleSessions, withDemo: true,
+	}, demoDeps, sessionHandler.HandleListSessionTools)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "deleteSession",
-		Method:      http.MethodDelete,
-		Path:        "",
-		Summary:     "DeleteSession",
-		Description: "Delete a session by ID (owner or admin)",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("deleteSession", enum.PermissionUser)},
-	}, sessionHandler.HandleDeleteSession)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "deleteSession", method: http.MethodDelete, path: "",
+		summary: "DeleteSession", desc: "Delete a session by ID (owner or admin)",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoDeps, sessionHandler.HandleDeleteSession)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "scoreSession",
-		Method:      http.MethodPost,
-		Path:        "/score",
-		Summary:     "ScoreSession",
-		Description: "Submit manual rating (1-5) for a session",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("scoreSession", enum.PermissionUser)},
-	}, sessionHandler.HandleScoreSession)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "scoreSession", method: http.MethodPost, path: "/score",
+		summary: "ScoreSession", desc: "Submit manual rating (1-5) for a session",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoDeps, sessionHandler.HandleScoreSession)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "deleteScoreSession",
-		Method:      http.MethodDelete,
-		Path:        "/score",
-		Summary:     "DeleteScoreSession",
-		Description: "Remove manual rating for a session",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("deleteScoreSession", enum.PermissionUser)},
-	}, sessionHandler.HandleDeleteScoreSession)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "deleteScoreSession", method: http.MethodDelete, path: "/score",
+		summary: "DeleteScoreSession", desc: "Remove manual rating for a session",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoDeps, sessionHandler.HandleDeleteScoreSession)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "listSessionOptions",
-		Method:      http.MethodGet,
-		Path:        "/option/list",
-		Summary:     "ListSessionOptions",
-		Description: "Get available options for session filter fields (score, model)",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listSessionOptions", enum.PermissionUser, enum.DemoModuleSessions, demoAccessor, auditSubmitter)},
-	}, sessionHandler.HandleListSessionOption)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "listSessionOptions", method: http.MethodGet, path: "/option/list",
+		summary: "ListSessionOptions", desc: "Get available options for session filter fields (score, model)",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleSessions, withDemo: true,
+	}, demoDeps, sessionHandler.HandleListSessionOption)
 
 	initSessionShareRouter(sessionGroup, sessionHandler)
 }
 
 func initSessionShareRouter(sessionGroup huma.API, sessionHandler handler.SessionHandler) {
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "createShare",
-		Method:      http.MethodPost,
-		Path:        "/share",
-		Summary:     "CreateShare",
-		Description: "Create a share link for a session",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		// shares 不在 demo 模块白名单，demo 一律拒绝
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("createShare", enum.PermissionUser)},
-	}, sessionHandler.HandleCreateShare)
+	// shares 不在 demo 模块白名单，demo 一律拒绝
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "createShare", method: http.MethodPost, path: "/share",
+		summary: "CreateShare", desc: "Create a share link for a session",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, sessionHandler.HandleCreateShare)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "listShares",
-		Method:      http.MethodGet,
-		Path:        "/share/list",
-		Summary:     "ListShares",
-		Description: "List all share links for current user",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("listShares", enum.PermissionUser)},
-	}, sessionHandler.HandleListShares)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "listShares", method: http.MethodGet, path: "/share/list",
+		summary: "ListShares", desc: "List all share links for current user",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, sessionHandler.HandleListShares)
 
-	huma.Register(sessionGroup, huma.Operation{
-		OperationID: "deleteShare",
-		Method:      http.MethodDelete,
-		Path:        "/share",
-		Summary:     "DeleteShare",
-		Description: "Delete a share link",
-		Tags:        []string{constant.TagSession},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("deleteShare", enum.PermissionUser)},
-	}, sessionHandler.HandleDeleteShare)
+	registerJWT(sessionGroup, jwtRouteSpec{
+		id: "deleteShare", method: http.MethodDelete, path: "/share",
+		summary: "DeleteShare", desc: "Delete a share link",
+		tags: []string{constant.TagSession}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, sessionHandler.HandleDeleteShare)
 }
 
 func initSessionPublicRouter(sessionGroup huma.API, sessionHandler handler.SessionHandler, cache *redis.Client) {

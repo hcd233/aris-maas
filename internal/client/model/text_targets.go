@@ -32,36 +32,29 @@ func (ClaudeCodeTarget) Write(path, host, apiKey string, models []api.ClientMode
 }
 
 func (b *batch) prepareClaudeCode() error {
-	path, host, apiKey, models := b.conn.Path, b.conn.host, b.apiKey, b.models
-	cfg, err := readJSONObject(path)
-	if err != nil {
-		return err
-	}
-	env := childMap(cfg, clientModelKeyEnv)
-	// Claude Code 会在 base URL 后追加 /v1/messages，故用不带 /v1 的 ClaudeCodeBaseURLPrefix
-	env[claudeEnvBaseURL] = host + constant.ClaudeCodeBaseURLPrefix
-	env[claudeEnvAuthToken] = apiKey
-	// tier 按 context 由大到小依次分配：opus 最大，sonnet 次之，haiku 最小；模型不足时缺的 tier 不写
-	byContext := slices.Clone(models)
-	slices.SortStableFunc(byContext, func(a, b api.ClientModel) int { return cmp.Compare(b.ContextLength, a.ContextLength) })
-	for tier, key := range constant.ClaudeTierEnvKeys {
-		index := slices.Index(constant.ClaudeTierOrder, tier)
-		if index < firstIndex || index >= len(byContext) {
-			continue
+	return b.editJSON(func(cfg map[string]any) error {
+		host, apiKey, models := b.conn.host, b.apiKey, b.models
+		env := childMap(cfg, clientModelKeyEnv)
+		// Claude Code 会在 base URL 后追加 /v1/messages，故用不带 /v1 的 ClaudeCodeBaseURLPrefix
+		env[claudeEnvBaseURL] = host + constant.ClaudeCodeBaseURLPrefix
+		env[claudeEnvAuthToken] = apiKey
+		// tier 按 context 由大到小依次分配：opus 最大，sonnet 次之，haiku 最小；模型不足时缺的 tier 不写
+		byContext := slices.Clone(models)
+		slices.SortStableFunc(byContext, func(a, b api.ClientModel) int { return cmp.Compare(b.ContextLength, a.ContextLength) })
+		for tier, key := range constant.ClaudeTierEnvKeys {
+			index := slices.Index(constant.ClaudeTierOrder, tier)
+			if index < firstIndex || index >= len(byContext) {
+				continue
+			}
+			m := byContext[index]
+			alias := m.Alias
+			if m.ContextLength >= clientModelOneMContext {
+				alias += clientModelClaudeOneMSuffix
+			}
+			env[key] = alias
 		}
-		m := byContext[index]
-		alias := m.Alias
-		if m.ContextLength >= clientModelOneMContext {
-			alias += clientModelClaudeOneMSuffix
-		}
-		env[key] = alias
-	}
-
-	data, err := sonicMarshal(cfg)
-	if err != nil {
-		return err
-	}
-	return b.add(data)
+		return nil
+	})
 }
 
 // ─── Codex ───

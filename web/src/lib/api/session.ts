@@ -59,8 +59,14 @@ export const sessionApi = {
     return request<SessionOptionListRsp>(`${API_PREFIX}/session/option/list?${sp}`, { signal });
   },
 
-  async getSessionMetadata(sessionId: number): Promise<GetSessionMetadataRsp> {
-    return request<GetSessionMetadataRsp>(`${API_PREFIX}/session/metadata?id=${sessionId}`);
+  async getSessionMetadata(
+    sessionId: number,
+    signal?: AbortSignal,
+  ): Promise<GetSessionMetadataRsp> {
+    const url = `${API_PREFIX}/session/metadata?id=${sessionId}`;
+    return signal !== undefined
+      ? request<GetSessionMetadataRsp>(url, { signal })
+      : request<GetSessionMetadataRsp>(url);
   },
 
   async listSessionMessages(

@@ -66,10 +66,10 @@ func (r *cronRepository) Sync(ctx context.Context, jobs []*port.CronJobView) err
 
 // List 分页列出 CronJob
 func (r *cronRepository) List(ctx context.Context, param model.CommonParam) ([]*port.CronJobView, *model.PageInfo, error) {
-	daoParam := dao.CommonParam{
-		PageParam:  dao.PageParam{Page: param.Page, PageSize: param.PageSize},
-		QueryParam: dao.QueryParam{Query: param.Query, QueryFields: param.QueryFields},
-		SortParam:  dao.SortParam{Sort: param.Sort, SortField: param.SortField},
+	daoParam := model.CommonParam{
+		PageParam:  model.PageParam{Page: param.Page, PageSize: param.PageSize},
+		QueryParam: model.QueryParam{Query: param.Query, QueryFields: param.QueryFields},
+		SortParam:  model.SortParam{Sort: param.Sort, SortField: param.SortField},
 	}
 	rows, pageInfo, err := r.dao.Paginate(r.db.WithContext(ctx), &dbmodel.CronJob{}, nil, &daoParam)
 	if err != nil {

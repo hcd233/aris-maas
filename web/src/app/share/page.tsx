@@ -23,6 +23,7 @@ import { SessionImageProvider } from "@/components/chat/session-image-context";
 import { ToolsRail, type FetchToolsPage } from "@/components/session-detail/tools-rail";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useInfiniteList } from "@/hooks/use-infinite-list";
+import { useApiResource } from "@/hooks/use-api-resource";
 import { formatRelativeTime } from "@/lib/utils";
 import { ReadingLayout } from "@/components/shared/reading-layout";
 import { PreferenceControls } from "@/components/preference-controls";
@@ -34,6 +35,25 @@ type ShareError = { traceId?: string } & (
   | { kind: "not-found" }
   | { kind: "unknown"; messageKey?: string }
 );
+
+function classifyShareFailure(err: unknown): ShareError {
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    "kind" in err &&
+    (err.kind === "not-found" || err.kind === "rate-limited" || err.kind === "unknown")
+  ) {
+    return err as ShareError;
+  }
+  const parsed = parseError(err);
+  if (parsed.code === BusinessErrorCode.NotFound) {
+    return { kind: "not-found", traceId: parsed.traceId };
+  }
+  if (parsed.code === BusinessErrorCode.RateLimitExceeded || parsed.httpStatus === 429) {
+    return { kind: "rate-limited", traceId: parsed.traceId };
+  }
+  return { kind: "unknown", traceId: parsed.traceId, messageKey: parsed.messageKey };
+}
 
 function ShareErrorView({ error }: { error: ShareError }) {
   const { t } = useI18n();
@@ -104,9 +124,18 @@ function ShareContent({ shareID }: { shareID: string }) {
   const isMobile = useIsMobile();
   const { t, locale } = useI18n();
 
-  const [metadata, setMetadata] = useState<ShareSessionMetadata | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<ShareError | null>(null);
+  const shareResource = useApiResource<ShareSessionMetadata, ShareError>(
+    shareID || null,
+    async () => {
+      const rsp = await api.getShareMetadata(shareID);
+      if (!rsp.session) throw { kind: "not-found" } satisfies ShareError;
+      return rsp.session;
+    },
+    { mapError: classifyShareFailure },
+  );
+  const metadata = shareResource.data ?? null;
+  const loading = shareResource.loading;
+  const error: ShareError | null = shareID ? (shareResource.error ?? null) : { kind: "missing-id" };
   const [toolsOpen, setToolsOpen] = useState(false);
   const [headerCompact, setHeaderCompact] = useState(false);
   const headerSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -117,48 +146,6 @@ function ShareContent({ shareID }: { shareID: string }) {
     async (sha256: string) => (await api.getShareImage(shareID, sha256)).image,
     [shareID],
   );
-
-  const fetchMetadata = useCallback(async () => {
-    if (!shareID) {
-      setError({ kind: "missing-id" });
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    // 切换 shareID 后必须清掉上一次的错误态，否则渲染顺序（error 优先于 loading/metadata）会停在旧错误页
-    setError(null);
-    try {
-      const rsp = await api.getShareMetadata(shareID);
-      if (!rsp.session) {
-        setError({ kind: "not-found" });
-        return;
-      }
-      setMetadata(rsp.session);
-    } catch (err) {
-      // 统一错误契约下业务错误以 200 + {error} 返回，ApiError.status 恒为 200，
-      // 必须按业务码分流，否则过期链接会被误报成系统错误。
-      const parsed = parseError(err);
-      if (parsed.code === BusinessErrorCode.NotFound) {
-        setError({ kind: "not-found", traceId: parsed.traceId });
-      } else if (parsed.code === BusinessErrorCode.RateLimitExceeded || parsed.httpStatus === 429) {
-        setError({ kind: "rate-limited", traceId: parsed.traceId });
-      } else {
-        setError({
-          kind: "unknown",
-          traceId: parsed.traceId,
-          messageKey: parsed.messageKey,
-        });
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [shareID]);
-
-  /* eslint-disable react-hooks/set-state-in-effect -- Data fetching requires setting state from async effects on mount */
-  useEffect(() => {
-    void fetchMetadata();
-  }, [fetchMetadata]);
-  /* eslint-enable react-hooks/set-state-in-effect */
 
   const listEnabled = !!shareID && metadata !== null;
   const toolsListEnabled = listEnabled && (metadata?.toolCount ?? 0) > 0 && toolsOpen;

@@ -4,9 +4,8 @@ import { useState } from "react";
 import { api } from "@/lib/api-client";
 import { Card } from "@/components/ui/card";
 import { RecordTabs } from "@/components/shared/record-tabs";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Item, ItemGroup } from "@/components/ui/item";
+import { ItemGroup } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -26,7 +25,7 @@ import { useI18n } from "@/lib/i18n";
 import { PageHeader } from "@/components/page-header";
 import { PermissionGuard } from "@/components/permission-guard";
 import { formatCost } from "@/lib/money";
-import { cn, formatDateTime, formatDurationMs, formatInteger, formatTokenCount } from "@/lib/utils";
+import { cn, formatDateTime, formatDurationMs } from "@/lib/utils";
 import {
   TooltipProvider,
   TooltipRoot,
@@ -37,7 +36,9 @@ import { CacheSavingsPanel } from "./cache-savings-panel";
 import { FilterBar } from "@/components/filter-bar/filter-bar";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { TruncatedText } from "@/components/truncated-text";
-import { AuditDetails, AuditDetailsButton } from "./audit-details";
+import { AuditDetailsButton } from "./audit-details";
+import { AuditMobileCard } from "./audit-mobile-card";
+import { formatCacheTokens, formatProtocol, formatTokenPair } from "./audit-format";
 
 /* Table-Fit 列宽预算（1280 视口容器实测 902px，1512 视口 1134px）：
  * 表头宽度按三语最宽值给（px-3 已含）：USER 日文 85.4、STATUS 日文 100.8、
@@ -47,26 +48,6 @@ import { AuditDetails, AuditDetailsButton } from "./audit-details";
  * `$0.000916` 静默裁成 `$0.00…`；腾出的空间从「客户端」列拿——它只显示 UA
  * 前 10 个字符（完整值在 Tooltip），68rem 起才显示，1440 视口下让给模型主列。 */
 const SHOW_UA_FROM = "hidden @min-[68rem]:table-cell";
-
-function formatTokenPair(input: number, output: number): string {
-  return `${formatTokenCount(input)} / ${formatTokenCount(output)}`;
-}
-
-function formatCacheTokens(write: number, read: number): string | null {
-  if (write === 0 && read === 0) return null;
-  return `ca: ${formatTokenCount(read)} / ${formatTokenCount(write)}`;
-}
-
-function formatProtocol(protocol: string): string {
-  if (!protocol) return "—";
-  const labels: Record<string, string> = {
-    "openai-chat-completion": "Chat Completions",
-    "openai-response": "Response",
-    "anthropic-message": "Messages",
-    "openai-decision": "Decision",
-  };
-  return labels[protocol] || protocol;
-}
 
 /**
  * 上游状态码的筛选项文案：选项列表里只有裸码（200/429）看不出含义，
@@ -156,235 +137,15 @@ export default function AuditPage() {
               </div>
             ) : isMobile ? (
               <ItemGroup className="gap-3">
-                {logs.map((log) => {
-                  const ok = log.upstreamStatusCode === 200;
-                  const hasError = log.isError;
-                  const isExpanded = expandedId === log.id;
-                  const cacheInfo = formatCacheTokens(
-                    log.cacheCreationInputTokens,
-                    log.cacheReadInputTokens,
-                  );
-
-                  return (
-                    <Item
-                      key={log.id}
-                      variant="outline"
-                      role="listitem"
-                      className={cn(
-                        "flex-col flex-nowrap items-stretch gap-0 p-0",
-                        !ok && "bg-destructive/5",
-                      )}
-                    >
-                      <div
-                        className="cursor-pointer p-4"
-                        onClick={() => setExpandedId(isExpanded ? null : log.id)}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1">
-                            <TooltipProvider>
-                              <TruncatedText
-                                render={<p />}
-                                className="text-sm font-medium"
-                                tooltip={log.modelId || "—"}
-                              >
-                                <span className="inline-flex items-center gap-1.5">
-                                  <ProviderIcon protocol={log.modelId} size={14} />
-                                  {log.modelId || "—"}
-                                </span>
-                              </TruncatedText>
-                            </TooltipProvider>
-                            <TooltipProvider>
-                              <TruncatedText
-                                render={<p />}
-                                className="mt-0.5 text-xs text-muted-foreground"
-                              >
-                                {log.userName || "—"} · {log.apiKeyName || "—"}
-                              </TruncatedText>
-                            </TooltipProvider>
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <Badge variant={ok ? "secondary" : "destructive"} className="text-xs">
-                              {log.upstreamStatusCode}
-                            </Badge>
-                            {log.errorMessage && (
-                              <TooltipProvider>
-                                <TruncatedText
-                                  render={<p />}
-                                  className={cn(
-                                    "mt-1 max-w-[200px] text-xs",
-                                    hasError ? "text-destructive" : "text-muted-foreground",
-                                  )}
-                                >
-                                  {log.errorMessage}
-                                </TruncatedText>
-                              </TooltipProvider>
-                            )}
-                          </div>
-                        </div>
-                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                          <span>{formatTokenPair(log.inputTokens, log.outputTokens)}</span>
-                          <span>I: {formatDurationMs(log.firstTokenLatencyMs)}</span>
-                          {log.streamDurationMs > 0 && (
-                            <span>O: {formatDurationMs(log.streamDurationMs)}</span>
-                          )}
-                          {cacheInfo && <span>{cacheInfo}</span>}
-                          <span>{formatCost(log.cost, log.pricingCurrency)}</span>
-                          <TooltipProvider>
-                            <TooltipRoot>
-                              <TooltipTrigger
-                                render={
-                                  <span
-                                    className="cursor-pointer font-mono underline-offset-2 hover:underline"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleCopyTrace(log.traceId);
-                                    }}
-                                  >
-                                    {log.traceId.slice(-6) || "—"}
-                                  </span>
-                                }
-                              />
-                              <TooltipContent side="top">
-                                {t("audit.copy_traceid_title")}
-                              </TooltipContent>
-                            </TooltipRoot>
-                          </TooltipProvider>
-                        </div>
-                        <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground/70">
-                          <span>{formatDateTime(log.createdAt)}</span>
-                          <span
-                            className="inline-block transition-transform duration-200 motion-reduce:transition-none"
-                            style={{ transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)" }}
-                          >
-                            ▾
-                          </span>
-                        </div>
-                      </div>
-
-                      <div
-                        className="grid overflow-hidden transition-all duration-[250ms] ease-out motion-reduce:transition-none"
-                        style={{ gridTemplateRows: isExpanded ? "1fr" : "0fr" }}
-                      >
-                        <div className="min-h-0">
-                          <div className="border-t border-border px-4 pb-4 pt-3">
-                            {hasError && (
-                              <Alert variant="destructive" className="mb-3">
-                                <AlertTitle>{t("audit.error_label")}</AlertTitle>
-                                <AlertDescription className="break-words">
-                                  {log.errorMessage}
-                                </AlertDescription>
-                              </Alert>
-                            )}
-                            {!hasError && log.errorMessage && (
-                              <p className="mb-3 break-words text-xs text-muted-foreground">
-                                {log.errorMessage}
-                              </p>
-                            )}
-
-                            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                              <div>
-                                <span className="text-muted-foreground">
-                                  {t("audit.input_tokens_label")}
-                                </span>
-                                <p>{formatInteger(log.inputTokens)}</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">
-                                  {t("audit.output_tokens_label")}
-                                </span>
-                                <p>{formatInteger(log.outputTokens)}</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">
-                                  {t("audit.cache_read_colon")}
-                                </span>
-                                <p>{formatInteger(log.cacheReadInputTokens)}</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">
-                                  {t("audit.cache_creation")}
-                                </span>
-                                <p>{formatInteger(log.cacheCreationInputTokens)}</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">
-                                  {t("audit.first_token_label")}
-                                </span>
-                                <p>{formatDurationMs(log.firstTokenLatencyMs)}</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">
-                                  {t("audit.stream_label")}
-                                </span>
-                                <p>
-                                  {log.streamDurationMs > 0
-                                    ? formatDurationMs(log.streamDurationMs)
-                                    : "—"}
-                                </p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">
-                                  {t("audit.cost.column")}
-                                </span>
-                                <p>{formatCost(log.cost, log.pricingCurrency)}</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">{t("audit.upstream")}</span>
-                                <p className="flex items-center gap-1.5">
-                                  <ProviderIcon protocol={log.upstreamProtocol} size={14} />
-                                  {formatProtocol(log.upstreamProtocol)}
-                                </p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">
-                                  {t("audit.endpoint_name")}
-                                </span>
-                                <p>{log.endpoint || "—"}</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">
-                                  {t("audit.user_name")}
-                                </span>
-                                <p>{log.userName || "—"}</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">
-                                  {t("audit.api_protocol")}
-                                </span>
-                                <p className="flex items-center gap-1.5">
-                                  <ProviderIcon protocol={log.apiProtocol} size={14} />
-                                  {formatProtocol(log.apiProtocol)}
-                                </p>
-                              </div>
-                            </div>
-
-                            {isExpanded && (
-                              <div className="mt-3 empty:hidden">
-                                <AuditDetails log={log} />
-                              </div>
-                            )}
-                            <div className="mt-3 border-t border-border pt-2 text-xs">
-                              <span className="text-muted-foreground">{t("audit.ua_label")}</span>
-                              <span className="break-all">{log.userAgent || "—"}</span>
-                            </div>
-
-                            <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-xs">
-                              <span className="text-muted-foreground">
-                                {formatDateTime(log.createdAt)}
-                              </span>
-                              <span
-                                className="cursor-pointer font-mono text-muted-foreground underline-offset-2 hover:underline"
-                                onClick={() => handleCopyTrace(log.traceId)}
-                              >
-                                {t("audit.copy_traceid")}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </Item>
-                  );
-                })}
+                {logs.map((log) => (
+                  <AuditMobileCard
+                    key={log.id}
+                    log={log}
+                    isExpanded={expandedId === log.id}
+                    onToggle={() => setExpandedId(expandedId === log.id ? null : log.id)}
+                    onCopyTrace={handleCopyTrace}
+                  />
+                ))}
               </ItemGroup>
             ) : (
               <Table fit>

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"net/http"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -61,15 +60,11 @@ func (u *openAIUseCase) forwardChatNativeStream(ctx context.Context, req *dto.Op
 	stream, err := u.openAIProxy.OpenChatCompletionStream(ctx, upstream, body)
 	if err != nil {
 		totalMs := time.Since(startTime).Milliseconds()
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            ep.Name(),
-			upstreamProtocol:    enum.ProtocolOpenAIChatCompletion,
-			apiProtocol:         enum.ProtocolOpenAIChatCompletion,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+			model: m, endpoint: ep.Name(),
+			upstreamProtocol: enum.ProtocolOpenAIChatCompletion, apiProtocol: enum.ProtocolOpenAIChatCompletion,
+		}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	return &port.StreamResult{
 		Protocol: enum.ProtocolKindOpenAI,
@@ -88,19 +83,15 @@ func (u *openAIUseCase) forwardChatNativeStream(ctx context.Context, req *dto.Op
 }
 
 func (u *openAIUseCase) forwardChatNativeUnary(ctx context.Context, req *dto.OpenAIChatCompletionRequest, m *aggregate.Model, ep *aggregate.Endpoint, upstream vo.UpstreamEndpoint, body []byte) (port.Result, error) {
+	f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+		model: m, endpoint: ep.Name(),
+		upstreamProtocol: enum.ProtocolOpenAIChatCompletion, apiProtocol: enum.ProtocolOpenAIChatCompletion,
+	}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
 	startTime := time.Now()
 	completion, err := u.openAIProxy.ForwardChatCompletion(ctx, upstream, body)
 	totalMs := time.Since(startTime).Milliseconds()
 	if err != nil {
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            ep.Name(),
-			upstreamProtocol:    enum.ProtocolOpenAIChatCompletion,
-			apiProtocol:         enum.ProtocolOpenAIChatCompletion,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	completion.Model = req.Body.Model
 	bodyBytes := lo.Must1(sonic.Marshal(completion))
@@ -116,14 +107,7 @@ func (u *openAIUseCase) forwardChatNativeUnary(ctx context.Context, req *dto.Ope
 		successStatus:       true,
 	})
 
-	headers := buildPassthroughHeaders(ctx)
-	headers[constant.HTTPHeaderContentType] = constant.HTTPContentTypeJSON
-	return &port.JSONResult{
-		StatusCode: http.StatusOK,
-		Headers:    headers,
-		Body:       bodyBytes,
-		Protocol:   enum.ProtocolKindOpenAI,
-	}, nil
+	return f.jsonOK(ctx, bodyBytes)
 }
 
 func (u *openAIUseCase) forwardChatViaAnthropicStream(ctx context.Context, req *dto.OpenAIChatCompletionRequest, m *aggregate.Model, upstream vo.UpstreamEndpoint, endpoint string, body []byte) (port.Result, error) {
@@ -131,15 +115,11 @@ func (u *openAIUseCase) forwardChatViaAnthropicStream(ctx context.Context, req *
 	stream, err := u.anthropicProxy.OpenCreateMessageStream(ctx, upstream, body)
 	if err != nil {
 		totalMs := time.Since(startTime).Milliseconds()
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            endpoint,
-			upstreamProtocol:    enum.ProtocolAnthropicMessage,
-			apiProtocol:         enum.ProtocolOpenAIChatCompletion,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+			model: m, endpoint: endpoint,
+			upstreamProtocol: enum.ProtocolAnthropicMessage, apiProtocol: enum.ProtocolOpenAIChatCompletion,
+		}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	return &port.StreamResult{
 		Protocol: enum.ProtocolKindOpenAI,
@@ -162,30 +142,20 @@ func (u *openAIUseCase) forwardChatViaAnthropicStream(ctx context.Context, req *
 
 func (u *openAIUseCase) forwardChatViaAnthropicUnary(ctx context.Context, req *dto.OpenAIChatCompletionRequest, m *aggregate.Model, upstream vo.UpstreamEndpoint, exposedModel, endpoint string, body []byte) (port.Result, error) {
 	conv := &converter.AnthropicProtocolConverter{}
+	f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+		model: m, endpoint: endpoint,
+		upstreamProtocol: enum.ProtocolAnthropicMessage, apiProtocol: enum.ProtocolOpenAIChatCompletion,
+	}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
 	startTime := time.Now()
 	anthropicMsg, err := u.anthropicProxy.ForwardCreateMessage(ctx, upstream, body)
 	totalMs := time.Since(startTime).Milliseconds()
 	if err != nil {
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            endpoint,
-			upstreamProtocol:    enum.ProtocolAnthropicMessage,
-			apiProtocol:         enum.ProtocolOpenAIChatCompletion,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	completion, convErr := conv.ToOpenAIResponse(anthropicMsg)
 	if convErr != nil {
 		logger.WithCtx(ctx).Error("[OpenAIUseCase] Failed to convert anthropic message to chat completion", logger.ErrorFields(convErr)...)
-		return nil, &port.ProxyError{
-			StatusCode: http.StatusInternalServerError,
-			Headers:    map[string]string{constant.HTTPHeaderContentType: constant.HTTPContentTypeJSON},
-			Body:       openAIInternalErrorBody,
-			Cause:      convErr,
-			Protocol:   enum.ProtocolKindOpenAI,
-		}
+		return f.convFail(convErr)
 	}
 	completion.Model = exposedModel
 	bodyBytes := lo.Must1(sonic.Marshal(completion))
@@ -201,14 +171,7 @@ func (u *openAIUseCase) forwardChatViaAnthropicUnary(ctx context.Context, req *d
 		successStatus:       true,
 	})
 
-	headers := buildPassthroughHeaders(ctx)
-	headers[constant.HTTPHeaderContentType] = constant.HTTPContentTypeJSON
-	return &port.JSONResult{
-		StatusCode: http.StatusOK,
-		Headers:    headers,
-		Body:       bodyBytes,
-		Protocol:   enum.ProtocolKindOpenAI,
-	}, nil
+	return f.jsonOK(ctx, bodyBytes)
 }
 
 // openAIChatNativeStream 实现 port.Stream，消费 OpenAI Chat Completion 上游流。

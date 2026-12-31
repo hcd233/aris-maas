@@ -12,6 +12,7 @@ import (
 )
 
 func initAuditRouter(auditGroup huma.API, auditHandler handler.AuditHandler, cronHandler handler.CronHandler, demoAccessor demoport.DemoModuleAccessor, auditSubmitter demoport.DemoSubmitter) {
+	demoDeps := demoMWDeps{demoAccessor: demoAccessor, auditSubmitter: auditSubmitter}
 	huma.Register(auditGroup, huma.Operation{
 		OperationID: "listAuditLogs",
 		Method:      http.MethodGet,
@@ -23,146 +24,94 @@ func initAuditRouter(auditGroup huma.API, auditHandler handler.AuditHandler, cro
 		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listAuditLogs", enum.PermissionUser, enum.DemoModuleAudit, demoAccessor, auditSubmitter)},
 	}, auditHandler.HandleListAuditLogs)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "listAuditOptions",
-		Method:      http.MethodGet,
-		Path:        "/model/option/list",
-		Summary:     "ListAuditOptions",
-		Description: "Get available options for audit filter fields (user, model)",
-		Tags:        []string{constant.TagAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listAuditOptions", enum.PermissionUser, enum.DemoModuleAudit, demoAccessor, auditSubmitter)},
-	}, auditHandler.HandleListAuditOption)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "listAuditOptions", method: http.MethodGet, path: "/model/option/list",
+		summary: "ListAuditOptions", desc: "Get available options for audit filter fields (user, model)",
+		tags: []string{constant.TagAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleAudit, withDemo: true,
+	}, demoDeps, auditHandler.HandleListAuditOption)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "queryDashboardOverview",
-		Method:      http.MethodGet,
-		Path:        "/stats/dashboard/overview",
-		Summary:     "QueryDashboardOverview",
-		Description: "Dashboard KPI summary and bucketed series for current and previous equal-length period. Admin/demo see all; user sees only their own keys.",
-		Tags:        []string{constant.TagAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("queryDashboardOverview", enum.PermissionUser, enum.DemoModuleAudit, demoAccessor, auditSubmitter)},
-	}, auditHandler.HandleDashboardOverview)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "queryDashboardOverview", method: http.MethodGet, path: "/stats/dashboard/overview",
+		summary: "QueryDashboardOverview", desc: "Dashboard KPI summary and bucketed series for current and previous equal-length period. Admin/demo see all; user sees only their own keys.",
+		tags: []string{constant.TagAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleAudit, withDemo: true,
+	}, demoDeps, auditHandler.HandleDashboardOverview)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "queryDashboardModelSeries",
-		Method:      http.MethodGet,
-		Path:        "/stats/dashboard/model/series",
-		Summary:     "QueryDashboardModelSeries",
-		Description: "Dashboard per-model usage (requests/tokens/cost) by time bucket.",
-		Tags:        []string{constant.TagAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("queryDashboardModelSeries", enum.PermissionUser, enum.DemoModuleAudit, demoAccessor, auditSubmitter)},
-	}, auditHandler.HandleDashboardModelSeries)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "queryDashboardModelSeries", method: http.MethodGet, path: "/stats/dashboard/model/series",
+		summary: "QueryDashboardModelSeries", desc: "Dashboard per-model usage (requests/tokens/cost) by time bucket.",
+		tags: []string{constant.TagAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleAudit, withDemo: true,
+	}, demoDeps, auditHandler.HandleDashboardModelSeries)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "listDashboardErrors",
-		Method:      http.MethodGet,
-		Path:        "/stats/dashboard/error/list",
-		Summary:     "ListDashboardErrors",
-		Description: "Dashboard top failed-call errors grouped by status code and message.",
-		Tags:        []string{constant.TagAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listDashboardErrors", enum.PermissionUser, enum.DemoModuleAudit, demoAccessor, auditSubmitter)},
-	}, auditHandler.HandleDashboardErrors)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "listDashboardErrors", method: http.MethodGet, path: "/stats/dashboard/error/list",
+		summary: "ListDashboardErrors", desc: "Dashboard top failed-call errors grouped by status code and message.",
+		tags: []string{constant.TagAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleAudit, withDemo: true,
+	}, demoDeps, auditHandler.HandleDashboardErrors)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "listDashboardEndpoints",
-		Method:      http.MethodGet,
-		Path:        "/stats/dashboard/endpoint/list",
-		Summary:     "ListDashboardEndpoints",
-		Description: "Dashboard endpoint health (requests, error rate, P95 latency, speed, cost). Endpoint names are masked for demo.",
-		Tags:        []string{constant.TagAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listDashboardEndpoints", enum.PermissionUser, enum.DemoModuleAudit, demoAccessor, auditSubmitter)},
-	}, auditHandler.HandleDashboardEndpoints)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "listDashboardEndpoints", method: http.MethodGet, path: "/stats/dashboard/endpoint/list",
+		summary: "ListDashboardEndpoints", desc: "Dashboard endpoint health (requests, error rate, P95 latency, speed, cost). Endpoint names are masked for demo.",
+		tags: []string{constant.TagAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleAudit, withDemo: true,
+	}, demoDeps, auditHandler.HandleDashboardEndpoints)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "listDashboardTop",
-		Method:      http.MethodGet,
-		Path:        "/stats/dashboard/top/list",
-		Summary:     "ListDashboardTop",
-		Description: "Dashboard top ranking by model/user/apikey/harness, ranked by cost or request count (sortBy, descending). The user dimension is admin/demo only; demo names are masked.",
-		Tags:        []string{constant.TagAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listDashboardTop", enum.PermissionUser, enum.DemoModuleAudit, demoAccessor, auditSubmitter)},
-	}, auditHandler.HandleDashboardTop)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "listDashboardTop", method: http.MethodGet, path: "/stats/dashboard/top/list",
+		summary: "ListDashboardTop", desc: "Dashboard top ranking by model/user/apikey/harness, ranked by cost or request count (sortBy, descending). The user dimension is admin/demo only; demo names are masked.",
+		tags: []string{constant.TagAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleAudit, withDemo: true,
+	}, demoDeps, auditHandler.HandleDashboardTop)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "queryDashboardHeatmap",
-		Method:      http.MethodGet,
-		Path:        "/stats/dashboard/heatmap",
-		Summary:     "QueryDashboardHeatmap",
-		Description: "Dashboard weekday x hour request heatmap in the given IANA timezone.",
-		Tags:        []string{constant.TagAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("queryDashboardHeatmap", enum.PermissionUser, enum.DemoModuleAudit, demoAccessor, auditSubmitter)},
-	}, auditHandler.HandleDashboardHeatmap)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "queryDashboardHeatmap", method: http.MethodGet, path: "/stats/dashboard/heatmap",
+		summary: "QueryDashboardHeatmap", desc: "Dashboard weekday x hour request heatmap in the given IANA timezone.",
+		tags: []string{constant.TagAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleAudit, withDemo: true,
+	}, demoDeps, auditHandler.HandleDashboardHeatmap)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "queryDashboardHarness",
-		Method:      http.MethodGet,
-		Path:        "/stats/dashboard/harness/list",
-		Summary:     "QueryDashboardHarness",
-		Description: "Session tool activity and trace integrity by source agent. Available to users and admins only.",
-		Tags:        []string{constant.TagAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("queryDashboardHarness", enum.PermissionUser)},
-	}, auditHandler.HandleDashboardHarness)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "queryDashboardHarness", method: http.MethodGet, path: "/stats/dashboard/harness/list",
+		summary: "QueryDashboardHarness", desc: "Session tool activity and trace integrity by source agent. Available to users and admins only.",
+		tags: []string{constant.TagAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoDeps, auditHandler.HandleDashboardHarness)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "queryDashboardCacheSavings",
-		Method:      http.MethodGet,
-		Path:        "/stats/dashboard/cache/list",
-		Summary:     "QueryDashboardCacheSavings",
-		Description: "Dashboard cache cost and net savings grouped by model or endpoint name snapshot and currency. Costs only aggregate comparable samples; demo endpoint names are masked.",
-		Tags:        []string{constant.TagAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("queryDashboardCacheSavings", enum.PermissionUser, enum.DemoModuleAudit, demoAccessor, auditSubmitter)},
-	}, auditHandler.HandleDashboardCacheSavings)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "queryDashboardCacheSavings", method: http.MethodGet, path: "/stats/dashboard/cache/list",
+		summary: "QueryDashboardCacheSavings", desc: "Dashboard cache cost and net savings grouped by model or endpoint name snapshot and currency. Costs only aggregate comparable samples; demo endpoint names are masked.",
+		tags: []string{constant.TagAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, demoModule: enum.DemoModuleAudit, withDemo: true,
+	}, demoDeps, auditHandler.HandleDashboardCacheSavings)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "listCronCallAudits",
-		Method:      http.MethodGet,
-		Path:        "/cron/log" + constant.RoutePathList,
-		Summary:     "ListCronCallAudits",
-		Description: "Paginate cron call audit records",
-		Tags:        []string{constant.TagCronAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listCronCallAudits", enum.PermissionAdmin, enum.DemoModuleCronAudit, demoAccessor, auditSubmitter)},
-	}, cronHandler.HandleListCronCallAudits)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "listCronCallAudits", method: http.MethodGet, path: "/cron/log" + constant.RoutePathList,
+		summary: "ListCronCallAudits", desc: "Paginate cron call audit records",
+		tags: []string{constant.TagCronAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionAdmin, demoModule: enum.DemoModuleCronAudit, withDemo: true,
+	}, demoDeps, cronHandler.HandleListCronCallAudits)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "listCronCallAuditOptions",
-		Method:      http.MethodGet,
-		Path:        "/cron/option/list",
-		Summary:     "ListCronCallAuditOptions",
-		Description: "Get available filter options for cron call audit (cron type)",
-		Tags:        []string{constant.TagCronAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionWithDemoMiddleware("listCronCallAuditOptions", enum.PermissionAdmin, enum.DemoModuleCronAudit, demoAccessor, auditSubmitter)},
-	}, cronHandler.HandleListCronCallAuditOptions)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "listCronCallAuditOptions", method: http.MethodGet, path: "/cron/option/list",
+		summary: "ListCronCallAuditOptions", desc: "Get available filter options for cron call audit (cron type)",
+		tags: []string{constant.TagCronAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionAdmin, demoModule: enum.DemoModuleCronAudit, withDemo: true,
+	}, demoDeps, cronHandler.HandleListCronCallAuditOptions)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "listDemoAccessAudits",
-		Method:      http.MethodGet,
-		Path:        "/demo/log" + constant.RoutePathList,
-		Summary:     "ListDemoAccessAudits",
-		Description: "Paginate demo access audit records (admin only; not exposed to the demo account)",
-		Tags:        []string{constant.TagAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("listDemoAccessAudits", enum.PermissionAdmin)},
-	}, cronHandler.HandleListDemoAccessAudits)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "listDemoAccessAudits", method: http.MethodGet, path: "/demo/log" + constant.RoutePathList,
+		summary: "ListDemoAccessAudits", desc: "Paginate demo access audit records (admin only; not exposed to the demo account)",
+		tags: []string{constant.TagAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionAdmin, withDemo: false,
+	}, demoDeps, cronHandler.HandleListDemoAccessAudits)
 
-	huma.Register(auditGroup, huma.Operation{
-		OperationID: "listDemoAccessAuditOptions",
-		Method:      http.MethodGet,
-		Path:        "/demo/option/list",
-		Summary:     "ListDemoAccessAuditOptions",
-		Description: "Get available filter options for demo access audit (action, module)",
-		Tags:        []string{constant.TagAudit},
-		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("listDemoAccessAuditOptions", enum.PermissionAdmin)},
-	}, cronHandler.HandleListDemoAccessAuditOptions)
+	registerJWT(auditGroup, jwtRouteSpec{
+		id: "listDemoAccessAuditOptions", method: http.MethodGet, path: "/demo/option/list",
+		summary: "ListDemoAccessAuditOptions", desc: "Get available filter options for demo access audit (action, module)",
+		tags: []string{constant.TagAudit}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionAdmin, withDemo: false,
+	}, demoDeps, cronHandler.HandleListDemoAccessAuditOptions)
 }

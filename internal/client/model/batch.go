@@ -38,6 +38,22 @@ func (b *batch) add(data []byte) error {
 	return nil
 }
 
+// editJSON 读取 JSON 对象、执行内存修改并交给 b.add 暂存；修改回调报错时不落盘，沿用统一错误。
+func (b *batch) editJSON(fn func(map[string]any) error) error {
+	cfg, err := readJSONObject(b.conn.Path)
+	if err != nil {
+		return err
+	}
+	if err := fn(cfg); err != nil {
+		return err
+	}
+	data, err := sonicMarshal(cfg)
+	if err != nil {
+		return err
+	}
+	return b.add(data)
+}
+
 func writeDefault(target Target, path, host, apiKey string, models []api.ClientModel) error {
 	choices, err := inspectPath(target.Key(), path, host)
 	if err != nil {

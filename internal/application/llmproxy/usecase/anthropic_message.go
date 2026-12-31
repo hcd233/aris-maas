@@ -3,7 +3,6 @@ package usecase
 import (
 	"context"
 	"io"
-	"net/http"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -13,7 +12,6 @@ import (
 	"github.com/hcd233/aris-maas/internal/application/llmproxy/port"
 	proxyutil "github.com/hcd233/aris-maas/internal/application/llmproxy/util"
 	"github.com/hcd233/aris-maas/internal/common/activity"
-	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
 	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
@@ -53,15 +51,11 @@ func (u *anthropicUseCase) forwardMessageNativeStream(ctx context.Context, req *
 	stream, err := u.anthropicProxy.OpenCreateMessageStream(ctx, upstream, body)
 	if err != nil {
 		totalMs := time.Since(startTime).Milliseconds()
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            endpoint,
-			upstreamProtocol:    enum.ProtocolAnthropicMessage,
-			apiProtocol:         enum.ProtocolAnthropicMessage,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindAnthropic, anthropicInternalErrorBody)
+		f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+			model: m, endpoint: endpoint,
+			upstreamProtocol: enum.ProtocolAnthropicMessage, apiProtocol: enum.ProtocolAnthropicMessage,
+		}, enum.ProtocolKindAnthropic, anthropicInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	return &port.StreamResult{
 		Protocol: enum.ProtocolKindAnthropic,
@@ -80,19 +74,15 @@ func (u *anthropicUseCase) forwardMessageNativeStream(ctx context.Context, req *
 }
 
 func (u *anthropicUseCase) forwardMessageNativeUnary(ctx context.Context, req *dto.AnthropicCreateMessageRequest, m *aggregate.Model, upstream vo.UpstreamEndpoint, exposedModel, endpoint string, body []byte) (port.Result, error) {
+	f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+		model: m, endpoint: endpoint,
+		upstreamProtocol: enum.ProtocolAnthropicMessage, apiProtocol: enum.ProtocolAnthropicMessage,
+	}, enum.ProtocolKindAnthropic, anthropicInternalErrorBody)
 	startTime := time.Now()
 	anthropicMsg, err := u.anthropicProxy.ForwardCreateMessage(ctx, upstream, body)
 	totalMs := time.Since(startTime).Milliseconds()
 	if err != nil {
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            endpoint,
-			upstreamProtocol:    enum.ProtocolAnthropicMessage,
-			apiProtocol:         enum.ProtocolAnthropicMessage,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindAnthropic, anthropicInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	anthropicMsg.Model = exposedModel
 	bodyBytes := lo.Must1(sonic.Marshal(anthropicMsg))
@@ -108,14 +98,7 @@ func (u *anthropicUseCase) forwardMessageNativeUnary(ctx context.Context, req *d
 		successStatus:       true,
 	})
 
-	headers := buildPassthroughHeaders(ctx)
-	headers[constant.HTTPHeaderContentType] = constant.HTTPContentTypeJSON
-	return &port.JSONResult{
-		StatusCode: http.StatusOK,
-		Headers:    headers,
-		Body:       bodyBytes,
-		Protocol:   enum.ProtocolKindAnthropic,
-	}, nil
+	return f.jsonOK(ctx, bodyBytes)
 }
 
 func (u *anthropicUseCase) forwardMessageViaChatStream(ctx context.Context, req *dto.AnthropicCreateMessageRequest, m *aggregate.Model, upstream vo.UpstreamEndpoint, endpoint string, body []byte) (port.Result, error) {
@@ -123,15 +106,11 @@ func (u *anthropicUseCase) forwardMessageViaChatStream(ctx context.Context, req 
 	stream, err := u.openAIProxy.OpenChatCompletionStream(ctx, upstream, body)
 	if err != nil {
 		totalMs := time.Since(startTime).Milliseconds()
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            endpoint,
-			upstreamProtocol:    enum.ProtocolOpenAIChatCompletion,
-			apiProtocol:         enum.ProtocolAnthropicMessage,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindAnthropic, anthropicInternalErrorBody)
+		f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+			model: m, endpoint: endpoint,
+			upstreamProtocol: enum.ProtocolOpenAIChatCompletion, apiProtocol: enum.ProtocolAnthropicMessage,
+		}, enum.ProtocolKindAnthropic, anthropicInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	return &port.StreamResult{
 		Protocol: enum.ProtocolKindAnthropic,
@@ -153,30 +132,20 @@ func (u *anthropicUseCase) forwardMessageViaChatStream(ctx context.Context, req 
 
 func (u *anthropicUseCase) forwardMessageViaChatUnary(ctx context.Context, req *dto.AnthropicCreateMessageRequest, m *aggregate.Model, upstream vo.UpstreamEndpoint, exposedModel, endpoint string, body []byte) (port.Result, error) {
 	conv := &converter.OpenAIProtocolConverter{}
+	f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+		model: m, endpoint: endpoint,
+		upstreamProtocol: enum.ProtocolOpenAIChatCompletion, apiProtocol: enum.ProtocolAnthropicMessage,
+	}, enum.ProtocolKindAnthropic, anthropicInternalErrorBody)
 	startTime := time.Now()
 	completion, err := u.openAIProxy.ForwardChatCompletion(ctx, upstream, body)
 	totalMs := time.Since(startTime).Milliseconds()
 	if err != nil {
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            endpoint,
-			upstreamProtocol:    enum.ProtocolOpenAIChatCompletion,
-			apiProtocol:         enum.ProtocolAnthropicMessage,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindAnthropic, anthropicInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	anthropicMsg, convErr := conv.ToAnthropicResponse(completion)
 	if convErr != nil {
 		logger.WithCtx(ctx).Error("[AnthropicUseCase] Failed to convert chat completion to anthropic message", logger.ErrorFields(convErr)...)
-		return nil, &port.ProxyError{
-			StatusCode: http.StatusInternalServerError,
-			Headers:    map[string]string{constant.HTTPHeaderContentType: constant.HTTPContentTypeJSON},
-			Body:       anthropicInternalErrorBody,
-			Cause:      convErr,
-			Protocol:   enum.ProtocolKindAnthropic,
-		}
+		return f.convFail(convErr)
 	}
 	anthropicMsg.Model = exposedModel
 	bodyBytes := lo.Must1(sonic.Marshal(anthropicMsg))
@@ -192,14 +161,7 @@ func (u *anthropicUseCase) forwardMessageViaChatUnary(ctx context.Context, req *
 		successStatus:       true,
 	})
 
-	headers := buildPassthroughHeaders(ctx)
-	headers[constant.HTTPHeaderContentType] = constant.HTTPContentTypeJSON
-	return &port.JSONResult{
-		StatusCode: http.StatusOK,
-		Headers:    headers,
-		Body:       bodyBytes,
-		Protocol:   enum.ProtocolKindAnthropic,
-	}, nil
+	return f.jsonOK(ctx, bodyBytes)
 }
 
 // anthropicMessageNativeStream 实现 port.Stream，消费 Anthropic Messages 上游流。

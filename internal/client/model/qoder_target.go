@@ -72,57 +72,32 @@ func (QoderTarget) Write(path, host, apiKey string, models []api.ClientModel) er
 }
 
 func (b *batch) prepareQoder() error {
-	path, apiKey, models := b.conn.Path, b.apiKey, b.models
-	if _, err := os.Stat(path); err != nil {
+	models := b.models
+	if _, err := os.Stat(b.conn.Path); err != nil {
 		if os.IsNotExist(err) {
 			return ierr.New(ierr.ErrValidation, i18n.T(msgQoderSettingsMissing))
 		}
 		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgStatQoderSettings))
 	}
-	cfg, err := readJSONObject(path)
-	if err != nil {
-		return err
-	}
-	providers := childMap(cfg, clientModelKeyProviders)
-	provider := childMap(providers, b.conn.ID)
-	provider[clientModelKeyBaseUrl] = b.conn.baseURL(b.protocol)
-	provider[clientModelKeyAPIKey] = apiKey
-	provider[clientModelKeyType] = clientModelQoderProviderType
-	provider[clientModelKeyProtocol] = b.conn.adapter(b.protocol)
-	provider[clientModelKeyAuthType] = clientModelQoderAuthType
-	if b.protocol == apiMessages {
-		provider[clientModelKeyAuthType] = qoderAPIKey
-	}
+	return b.editJSON(func(cfg map[string]any) error {
+		providers := childMap(cfg, clientModelKeyProviders)
+		provider := childMap(providers, b.conn.ID)
+		provider[clientModelKeyBaseUrl] = b.conn.baseURL(b.protocol)
+		provider[clientModelKeyAPIKey] = b.apiKey
+		provider[clientModelKeyType] = clientModelQoderProviderType
+		provider[clientModelKeyProtocol] = b.conn.adapter(b.protocol)
+		provider[clientModelKeyAuthType] = clientModelQoderAuthType
+		if b.protocol == apiMessages {
+			provider[clientModelKeyAuthType] = qoderAPIKey
+		}
 
-	rawModels, _ := provider[clientModelKeyModels].([]any)
-	index := make(map[string]int, len(rawModels))
-	for i, raw := range rawModels {
-		obj, ok := raw.(map[string]any)
-		if !ok {
-			continue
-		}
-		if name, ok := obj[clientModelKeyModel].(string); ok {
-			index[name] = i
-		}
-	}
-	// 服务端列表内的同名条目整体刷新，用户自加模型原样保留
-	for _, m := range models {
-		entry := newQoderModel(m)
-		if i, ok := index[m.Alias]; ok {
-			rawModels[i] = entry
-			continue
-		}
-		index[m.Alias] = len(rawModels)
-		rawModels = append(rawModels, entry)
-	}
-	provider[clientModelKeyModels] = rawModels
-	provider[clientModelKeyModel] = qoderDefaultModel(provider, index, models)
-
-	data, err := sonicMarshal(cfg)
-	if err != nil {
-		return err
-	}
-	return b.add(data)
+		rawModels, _ := provider[clientModelKeyModels].([]any)
+		// 服务端列表内的同名条目整体刷新，用户自加模型原样保留
+		rawModels, index := upsertModelEntries(rawModels, models, clientModelKeyModel, true, newQoderModel)
+		provider[clientModelKeyModels] = rawModels
+		provider[clientModelKeyModel] = qoderDefaultModel(provider, index, models)
+		return nil
+	})
 }
 
 // newQoderModel 服务端模型 → Qoder 模型条目：长度缺失回落默认值，思考能力只保留 Qoder 支持的档位。

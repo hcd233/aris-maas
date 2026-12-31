@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "@/lib/api-client";
 import { showErrorToast } from "@/lib/api-error-handler";
 import { useAuth } from "@/lib/auth-context";
@@ -44,9 +44,10 @@ import { PaginationBar } from "@/components/pagination-bar";
 import { FilterBar } from "@/components/filter-bar/filter-bar";
 import { useFilterBar } from "@/components/filter-bar/use-filter-bar";
 import { toast } from "sonner";
-import { usePaginatedList, type LoadOptions } from "@/hooks/use-paginated-list";
+import { useFilterListLoad, usePaginatedList, type LoadOptions } from "@/hooks/use-paginated-list";
 import { useOptimisticUpdate } from "@/hooks/use-optimistic-update";
 import { useDeleteConfirm } from "@/hooks/use-delete-confirm";
+import { useAsyncAction } from "@/hooks/use-async-action";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/i18n";
 import { cn, formatDate, formatInteger } from "@/lib/utils";
@@ -96,9 +97,7 @@ function ActionBadge({
 
 export default function TriggerPage() {
   const [inlineWord, setInlineWord] = useState("");
-  const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [batchDeleting, setBatchDeleting] = useState(false);
   const [batchDeleteConfirmOpen, setBatchDeleteConfirmOpen] = useState(false);
   const t = useT();
   const { isDemo } = useAuth();
@@ -111,7 +110,7 @@ export default function TriggerPage() {
   });
   const { queryParams } = filterBar;
 
-  const { items, setItems, pageInfo, loading, load } = usePaginatedList({
+  const { items, setItems, pageInfo, loading, load, reload } = usePaginatedList({
     persistKey: "dashboard.trigger",
     errorTitle: t("trigger.load_error"),
     fetchPage: async (page, pageSize, query: string | undefined, signal: AbortSignal) => {
@@ -127,27 +126,28 @@ export default function TriggerPage() {
     [load],
   );
 
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- 关键词 token 变化回到第 1 页查询；挂载时以持久化关键词发起首次查询 */
-  useEffect(() => {
-    fetchItems(1, pageInfo.pageSize, queryParams.freeText || undefined);
-  }, [queryParams]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
+  // load 传 fetchItems 以保留成功后清空选中项的原语义
+  useFilterListLoad({ pageInfo, load: fetchItems, reload }, queryParams.freeText || undefined, {
+    firstPage: "one",
+  });
 
-  const handleInlineAdd = useCallback(async () => {
+  const { run: runInlineAdd, busy: adding } = useAsyncAction(
+    (word: string) => api.createTrigger({ word, action: "deny" }),
+    {
+      errorTitle: t("trigger.create_error"),
+      onSuccess: () => {
+        toast.success(t("trigger.created_success"));
+        setInlineWord("");
+        fetchItems(pageInfo.page, pageInfo.pageSize, queryParams.freeText || undefined);
+      },
+    },
+  );
+
+  const handleInlineAdd = () => {
     const word = inlineWord.trim();
-    if (!word || adding) return;
-    setAdding(true);
-    try {
-      await api.createTrigger({ word, action: "deny" });
-      toast.success(t("trigger.created_success"));
-      setInlineWord("");
-      fetchItems(pageInfo.page, pageInfo.pageSize, queryParams.freeText || undefined);
-    } catch (err) {
-      showErrorToast(err, { title: t("trigger.create_error") });
-    } finally {
-      setAdding(false);
-    }
-  }, [inlineWord, adding, fetchItems, pageInfo.page, pageInfo.pageSize, queryParams.freeText, t]);
+    if (!word) return;
+    void runInlineAdd(word);
+  };
 
   // action 徽章切换：乐观更新 + 失败回滚，避免整表重拉导致闪烁
   const toggleAction = useOptimisticUpdate<TriggerItem>({
@@ -199,29 +199,33 @@ export default function TriggerPage() {
     }
   }, [selected.size, items]);
 
-  const handleBatchDelete = useCallback(async () => {
+  const { run: runBatchDelete, busy: batchDeleting } = useAsyncAction(
+    (ids: number[]) => api.batchDeleteTrigger(ids),
+    {
+      onSuccess: (rsp, [ids]) => {
+        toast.success(
+          t("trigger.batch_delete_success").replace(
+            "{count}",
+            String(rsp.deletedCount ?? ids.length),
+          ),
+        );
+        setSelected(new Set());
+        fetchItems(pageInfo.page, pageInfo.pageSize, queryParams.freeText || undefined, {
+          silent: true,
+        });
+        setBatchDeleteConfirmOpen(false);
+      },
+      onError: (err) => {
+        showErrorToast(err, { title: t("trigger.batch_delete_error") });
+        setBatchDeleteConfirmOpen(false);
+      },
+    },
+  );
+
+  const handleBatchDelete = () => {
     if (selected.size === 0) return;
-    setBatchDeleting(true);
-    try {
-      const ids = Array.from(selected);
-      const rsp = await api.batchDeleteTrigger(ids);
-      toast.success(
-        t("trigger.batch_delete_success").replace(
-          "{count}",
-          String(rsp.deletedCount ?? ids.length),
-        ),
-      );
-      setSelected(new Set());
-      fetchItems(pageInfo.page, pageInfo.pageSize, queryParams.freeText || undefined, {
-        silent: true,
-      });
-    } catch (err) {
-      showErrorToast(err, { title: t("trigger.batch_delete_error") });
-    } finally {
-      setBatchDeleting(false);
-      setBatchDeleteConfirmOpen(false);
-    }
-  }, [selected, fetchItems, pageInfo.page, pageInfo.pageSize, queryParams.freeText, t]);
+    void runBatchDelete(Array.from(selected));
+  };
 
   const handlePageChange = useCallback(
     (page: number, pageSize: number) => {

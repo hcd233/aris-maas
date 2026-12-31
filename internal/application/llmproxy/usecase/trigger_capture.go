@@ -35,14 +35,57 @@ type captureHit struct {
 	lastIdx int      // 触发消息在请求 messages 中的索引（历史切片上界）
 }
 
-// findLastIndex 倒序查找第一个满足条件的索引（lo 未提供 FindLastIndexOf）。
-func findLastIndex[T any](slice []T, match func(T) bool) int {
-	for i, item := range slices.Backward(slice) {
-		if match(item) {
+// lastPromptIndex 倒序查找第一个满足条件的索引（lo 未提供 FindLastIndexOf）。
+func lastPromptIndex[T any](xs []T, isQ func(T) bool) int {
+	for i, item := range slices.Backward(xs) {
+		if isQ(item) {
 			return i
 		}
 	}
 	return -1
+}
+
+func isAnthropicUserPrompt(msg *dto.AnthropicMessageParam) bool {
+	return msg != nil && msg.Role == enum.RoleUser && !isAnthropicToolResult(msg)
+}
+
+func isChatUserPrompt(msg *dto.OpenAIChatCompletionMessageParam) bool {
+	return msg != nil && msg.Role == enum.RoleUser && lo.FromPtr(msg.ToolCallID) == ""
+}
+
+func extractAnthropicPromptText(msg *dto.AnthropicMessageParam) (string, bool) {
+	if msg == nil || msg.Content == nil {
+		return "", false
+	}
+	return extractAnthropicContentText(msg.Content), true
+}
+
+func extractChatPromptText(msg *dto.OpenAIChatCompletionMessageParam) (string, bool) {
+	return extractOpenAIChatContentText(msg.Content), true
+}
+
+func checkLastPromptCapture[T any](checker TriggerChecker, matched []uint, xs []T, isQ func(T) bool, text func(T) (string, bool)) *captureHit {
+	captureIDs := checker.CaptureIDs(matched)
+	if len(captureIDs) == 0 {
+		return nil
+	}
+	idx := lastPromptIndex(xs, isQ)
+	if idx < 0 {
+		return nil
+	}
+	prompt, ok := text(xs[idx])
+	if !ok {
+		return nil
+	}
+	hits := lo.Intersect(checker.Check(prompt), captureIDs)
+	if len(hits) == 0 {
+		return nil
+	}
+	return &captureHit{
+		words:   checker.MatchedWords(hits),
+		hasHist: idx > 0,
+		lastIdx: idx,
+	}
 }
 
 // isAnthropicToolResult 判定 Anthropic tool 结果回传消息（role=user 但内容为
@@ -60,29 +103,7 @@ func isAnthropicToolResult(msg *dto.AnthropicMessageParam) bool {
 // captureHitOnLastQuestion 判定 capture 词是否出现在最后一条用户提问消息中。
 // 返回 nil 表示 capture 未生效（词只出现在历史/system 中），请求照常转发。
 func (u *anthropicUseCase) captureHitOnLastQuestion(matched []uint, req *dto.AnthropicCreateMessageRequest) *captureHit {
-	captureIDs := u.triggerChecker.CaptureIDs(matched)
-	if len(captureIDs) == 0 {
-		return nil
-	}
-	idx := findLastIndex(req.Body.Messages, func(msg *dto.AnthropicMessageParam) bool {
-		return msg != nil && msg.Role == enum.RoleUser && !isAnthropicToolResult(msg)
-	})
-	if idx < 0 {
-		return nil
-	}
-	lastQ := req.Body.Messages[idx]
-	if lastQ == nil || lastQ.Content == nil {
-		return nil
-	}
-	hits := lo.Intersect(u.triggerChecker.Check(extractAnthropicContentText(lastQ.Content)), captureIDs)
-	if len(hits) == 0 {
-		return nil
-	}
-	return &captureHit{
-		words:   u.triggerChecker.MatchedWords(hits),
-		hasHist: idx > 0,
-		lastIdx: idx,
-	}
+	return checkLastPromptCapture(u.triggerChecker, matched, req.Body.Messages, isAnthropicUserPrompt, extractAnthropicPromptText)
 }
 
 // extractAnthropicContentText 提取单条消息内容的可控文本（text + blocks 的 text/thinking）。
@@ -107,26 +128,7 @@ func extractAnthropicContentText(content *dto.AnthropicMessageContent) string {
 
 // captureHitOnLastChatQuestion OpenAI Chat 版触发位置判定。
 func (u *openAIUseCase) captureHitOnLastChatQuestion(matched []uint, req *dto.OpenAIChatCompletionRequest) *captureHit {
-	captureIDs := u.triggerChecker.CaptureIDs(matched)
-	if len(captureIDs) == 0 {
-		return nil
-	}
-	idx := findLastIndex(req.Body.Messages, func(msg *dto.OpenAIChatCompletionMessageParam) bool {
-		return msg != nil && msg.Role == enum.RoleUser && lo.FromPtr(msg.ToolCallID) == ""
-	})
-	if idx < 0 {
-		return nil
-	}
-	lastQ := req.Body.Messages[idx]
-	hits := lo.Intersect(u.triggerChecker.Check(extractOpenAIChatContentText(lastQ.Content)), captureIDs)
-	if len(hits) == 0 {
-		return nil
-	}
-	return &captureHit{
-		words:   u.triggerChecker.MatchedWords(hits),
-		hasHist: idx > 0,
-		lastIdx: idx,
-	}
+	return checkLastPromptCapture(u.triggerChecker, matched, req.Body.Messages, isChatUserPrompt, extractChatPromptText)
 }
 
 // captureHitOnLastResponseQuestion OpenAI Response 版触发位置判定。
@@ -155,7 +157,7 @@ func (u *openAIUseCase) captureHitOnLastResponseQuestion(matched []uint, req *dt
 	}
 
 	// items input：倒序找最后一条 role=user 的 message item
-	idx := findLastIndex(req.Body.Input.Items, func(item *dto.ResponseInputItem) bool {
+	idx := lastPromptIndex(req.Body.Input.Items, func(item *dto.ResponseInputItem) bool {
 		return item != nil && lo.FromPtr(item.Role) == enum.RoleUser && item.Content != nil
 	})
 	if idx < 0 {
@@ -181,6 +183,27 @@ func captureReplyText(hasHist bool) string {
 		return constant.TriggerCaptureSavedReply
 	}
 	return constant.TriggerCaptureEmptyReply
+}
+
+// submitTriggerDenyAudit 提交 deny 拦截审计（未触达上游，UpstreamStatusCode 保持零值）。
+func submitTriggerDenyAudit(ctx context.Context, submitter TaskSubmitter, m *aggregate.Model, endpoint string, upstreamProtocol, apiProtocol enum.ProtocolType, words []string) {
+	auditTask := &dto.ModelCallAuditTask{
+		Ctx:              util.CopyContextValues(ctx),
+		ModelID:          m.ModelID(),
+		Endpoint:         endpoint,
+		UpstreamProtocol: upstreamProtocol,
+		APIProtocol:      apiProtocol,
+		ErrorMessage:     fmt.Sprintf(constant.TriggerAuditRemarkTemplate, formatTriggerWords(words)),
+	}
+	_ = submitter.SubmitModelCallAuditTask(auditTask) //nolint:errcheck // best-effort audit
+}
+
+// applyOmitSkipStore 在命中 omit 词时写入 SkipStore 标记，调用方须以返回值替换原 ctx。
+func applyOmitSkipStore(ctx context.Context, checker TriggerChecker, matched []uint) context.Context {
+	if len(checker.OmitIDs(matched)) > 0 {
+		return context.WithValue(ctx, constant.CtxKeySkipStore, true)
+	}
+	return ctx
 }
 
 // submitCaptureAudit 提交 capture 短路的审计任务（tokens 全 0，无上游调用）。
@@ -294,9 +317,7 @@ func (u *anthropicUseCase) omitAndCaptureMessageHit(matched []uint, req *dto.Ant
 	if len(u.triggerChecker.OmitIDs(matched)) == 0 || len(u.triggerChecker.CaptureIDs(matched)) == 0 {
 		return nil
 	}
-	idx := findLastIndex(req.Body.Messages, func(msg *dto.AnthropicMessageParam) bool {
-		return msg != nil && msg.Role == enum.RoleUser && !isAnthropicToolResult(msg)
-	})
+	idx := lastPromptIndex(req.Body.Messages, isAnthropicUserPrompt)
 	if idx < 0 {
 		return nil
 	}
@@ -343,9 +364,7 @@ func (u *openAIUseCase) omitAndCaptureChatHit(matched []uint, req *dto.OpenAICha
 	if len(u.triggerChecker.OmitIDs(matched)) == 0 || len(u.triggerChecker.CaptureIDs(matched)) == 0 {
 		return nil
 	}
-	idx := findLastIndex(req.Body.Messages, func(msg *dto.OpenAIChatCompletionMessageParam) bool {
-		return msg != nil && msg.Role == enum.RoleUser && lo.FromPtr(msg.ToolCallID) == ""
-	})
+	idx := lastPromptIndex(req.Body.Messages, isChatUserPrompt)
 	if idx < 0 {
 		return nil
 	}
@@ -393,7 +412,7 @@ func (u *openAIUseCase) omitAndCaptureResponseHit(matched []uint, req *dto.OpenA
 		}
 	}
 
-	idx := findLastIndex(req.Body.Input.Items, func(item *dto.ResponseInputItem) bool {
+	idx := lastPromptIndex(req.Body.Input.Items, func(item *dto.ResponseInputItem) bool {
 		return item != nil && lo.FromPtr(item.Role) == enum.RoleUser && item.Content != nil
 	})
 	if idx < 0 {

@@ -77,10 +77,10 @@ func (r *triggerRepository) Paginate(ctx context.Context, param model.CommonPara
 		db,
 		&dbmodel.Trigger{},
 		constant.TriggerRepoFieldsFull,
-		&dao.CommonParam{
-			PageParam:  dao.PageParam{Page: param.Page, PageSize: param.PageSize},
-			QueryParam: dao.QueryParam{Query: param.Query, QueryFields: []string{constant.FieldWord}},
-			SortParam:  dao.SortParam{Sort: param.Sort, SortField: param.SortField},
+		&model.CommonParam{
+			PageParam:  model.PageParam{Page: param.Page, PageSize: param.PageSize},
+			QueryParam: model.QueryParam{Query: param.Query, QueryFields: []string{constant.FieldWord}},
+			SortParam:  model.SortParam{Sort: param.Sort, SortField: param.SortField},
 		},
 	)
 	if err != nil {

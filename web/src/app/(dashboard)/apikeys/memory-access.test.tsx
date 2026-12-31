@@ -13,8 +13,11 @@ vi.mock("@/components/filter-bar/use-filter-bar", () => ({
   useFilterBar: () => ({ tokens: [], queryParams: {} }),
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => state.mobile }));
-vi.mock("@/hooks/use-paginated-list", () => ({
+vi.mock("@/hooks/use-paginated-list", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/use-paginated-list")>()),
   usePaginatedList: () => ({
+    load: () => Promise.resolve(undefined),
+    reload: () => Promise.resolve(undefined),
     items: [
       {
         id: 1,
