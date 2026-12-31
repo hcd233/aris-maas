@@ -31,7 +31,7 @@ interface AuditListOptions<Log, Field extends string> {
   list: (
     params: AuditListParams,
     signal: AbortSignal,
-  ) => Promise<{ logs?: Log[]; pageInfo?: PageInfo }>;
+  ) => Promise<{ logs?: Log[] | null; pageInfo?: PageInfo }>;
 }
 
 export function useAuditList<Log, Field extends string>({

@@ -191,6 +191,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - *checkout
+      - *setup-go
+      - *restore-go
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
@@ -199,6 +201,8 @@ jobs:
       - name: Install dependencies
         working-directory: web
         run: npm ci --prefer-offline --no-fund
+      - name: Check generated Web API types against Huma routes
+        run: make api-check
       - name: Check CI gates and release routing
         run: node --test script/test-ci.mjs
       - name: ESLint, Prettier, TypeScript and Vitest

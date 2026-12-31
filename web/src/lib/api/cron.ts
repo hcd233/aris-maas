@@ -2,7 +2,7 @@ import type {
   CommonRsp,
   ListCronCallAuditsRsp,
   ListCronJobsRsp,
-  UpdateCronJobReqBody,
+  UpdateCronJobInput,
 } from "../types";
 import { auditListQuery, type AuditListParams } from "./audit-query";
 import { API_PREFIX, request } from "./core";
@@ -28,7 +28,7 @@ export const cronApi = {
     return request<ListCronJobsRsp>(`${API_PREFIX}/cron/list?${sp}`, { signal });
   },
 
-  async updateCronJob(body: UpdateCronJobReqBody): Promise<CommonRsp> {
+  async updateCronJob(body: UpdateCronJobInput): Promise<CommonRsp> {
     const payload: Record<string, unknown> = {};
     if (body.enabled !== undefined) payload.enabled = body.enabled;
     if (body.spec !== undefined) payload.spec = body.spec;

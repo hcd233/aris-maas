@@ -52,7 +52,7 @@ vi.mock("@/components/share/share-dialog", () => ({ ShareDialog: () => null }));
 let root: Root;
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(api.deleteSession).mockResolvedValue({ error: null, deletedCount: 1 });
+  vi.mocked(api.deleteSession).mockResolvedValue({ deletedCount: 1 });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("window", { HTMLIFrameElement: class {} });
   const container = Object.assign(new EventTarget(), {
@@ -251,7 +251,7 @@ describe("session list interactions", () => {
         "Session 9",
       ]);
       await act(async () => {
-        secondDeletion.resolve({ error: null, deletedCount: 1 });
+        secondDeletion.resolve({ deletedCount: 1 });
         await secondDeletion.promise;
       });
       expect(matches(TableSkeleton)).toHaveLength(0);
@@ -280,7 +280,7 @@ describe("session list interactions", () => {
       void matches(DeleteConfirmDialog)[0].props.onConfirm();
     });
     await switchRange();
-    await act(() => deletion.resolve({ error: null, deletedCount: 1 }));
+    await act(() => deletion.resolve({ deletedCount: 1 }));
     expect(matches(TruncatedText).map((el) => el.props.children)).toEqual(["Session 8"]);
   });
 

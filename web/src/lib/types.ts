@@ -1,147 +1,82 @@
-// Types matching backend DTOs in internal/dto/
+// HTTP DTO 从 Web OpenAPI 生成；此处仅保留原导出名和 UI 特有的类型约束。
+import type * as Wire from "./api/generated/types.gen";
 
 // ─── Common ────────────────────────────────────────────────────────────────────
 
-export interface ApiError {
-  code: number;
-  message: string;
-}
+export type ApiError = Wire.Error;
 
-export interface CommonRsp {
-  error: ApiError | null;
-}
+// 旧的业务视图和测试仍以 null 表示成功；Huma 在成功时省略 error。
+export type CommonRsp = { error?: Wire.CommonRsp["error"] | null };
 
-export interface PageInfo {
-  page: number;
-  pageSize: number;
-  total: number;
-}
+export type PageInfo = Wire.PageInfo;
 
 // ─── Permission ─────────────────────────────────────────────────────────────────
 
-export type Permission = "pending" | "demo" | "user" | "admin";
+export type Permission = NonNullable<Wire.ListUsersData["query"]["permission"]>;
 
 // ─── Demo Account ──────────────────────────────────────────────────────────────
 
 export type DemoModule =
   "dashboard" | "sessions" | "audit" | "upstream" | "trigger" | "monitor" | "cron" | "cron_audit";
 
-export interface DemoStatusRsp extends CommonRsp {
-  loginEnabled: boolean;
-  demoUserExists: boolean;
+export type DemoStatusRsp = Wire.DemoStatusRsp;
+
+export type DemoLoginRsp = Wire.DemoLoginRsp;
+
+export type DemoSession = Wire.DemoSession;
+
+export type ListDemoSessionsRsp = Wire.ListDemoSessionsRsp;
+
+// Huma 默认把切片标成可空，但添加 Demo 会话要求提供 ID 列表。
+export interface AddDemoSessionsReqBody extends Wire.AddDemoSessionsReqBody {
+  sessionIds: NonNullable<Wire.AddDemoSessionsReqBody["sessionIds"]>;
 }
 
-export interface DemoLoginRsp extends CommonRsp {
-  accessToken?: string;
-  refreshToken?: string;
-}
-
-export interface DemoSession {
-  id: number;
-  summary?: string;
-  score?: number;
-  messageCount: number;
-  toolCount: number;
-  createdAt?: string;
-  modelIds?: string[];
-}
-
-export interface ListDemoSessionsRsp extends CommonRsp {
-  sessions?: DemoSession[];
-  pageInfo?: PageInfo;
-}
-
-export interface AddDemoSessionsReqBody {
-  sessionIds: number[];
-}
-
-export interface DemoConfig {
-  loginEnabled: boolean;
+export interface DemoConfig extends Wire.DemoConfig {
   modules: DemoModule[];
-  updatedAt?: string;
 }
 
-export interface GetDemoConfigRsp extends CommonRsp {
+export interface GetDemoConfigRsp extends Wire.GetDemoConfigRsp {
   config?: DemoConfig;
 }
 
-export interface UpdateDemoConfigReqBody {
-  config: {
-    loginEnabled?: boolean;
-    modules?: DemoModule[];
-  };
+export interface UpdateDemoConfigReqBody extends Wire.UpdateDemoConfigReqBody {
+  config: Wire.DemoConfigBody & { modules?: DemoModule[] };
 }
 
 // ─── Auth / OAuth2 ─────────────────────────────────────────────────────────────
 
-export type OAuth2Provider = "github" | "google";
+export type OAuth2Provider = Wire.CallbackReqBody["platform"];
 
-export interface LoginRsp extends CommonRsp {
-  redirectURL?: string;
-}
+export type LoginRsp = Wire.LoginResp;
 
-export interface CallbackReqBody {
-  platform: OAuth2Provider;
-  code: string;
-  state: string;
-}
+export type CallbackReqBody = Wire.CallbackReqBody;
 
-export interface CallbackRsp extends CommonRsp {
-  accessToken?: string;
-  refreshToken?: string;
-}
+export type CallbackRsp = Wire.CallbackRsp;
 
-export interface RefreshTokenReqBody {
-  refreshToken: string;
-}
+export type RefreshTokenReqBody = Wire.RefreshTokenReqBody;
 
-export interface RefreshTokenRsp extends CommonRsp {
-  accessToken?: string;
-  refreshToken?: string;
-}
+export type RefreshTokenRsp = Wire.RefreshTokenRsp;
 
 // ─── User ──────────────────────────────────────────────────────────────────────
 
-export interface User {
-  name?: string;
-  email?: string;
-  avatar?: string;
-}
+export type User = Wire.User;
 
-export interface DetailedUser {
-  id: number;
-  createdAt?: string;
-  lastLogin?: string;
-  permission?: Permission;
-  name?: string;
-  email?: string;
-  avatar?: string;
-}
+export type DetailedUser = Wire.DetailedUser & { permission?: Permission };
 
-export interface GetCurUserRsp extends CommonRsp {
+export interface GetCurUserRsp extends Wire.GetCurUserRsp {
   user?: DetailedUser;
 }
 
 // ─── User Management ────────────────────────────────────────────────────────────
 
-export interface UserItem {
-  id: number;
-  name: string;
-  email: string;
-  avatar?: string;
-  permission: Permission;
-  createdAt?: string;
-  lastLogin?: string;
+export type UserItem = Wire.UserItem & { permission: Permission };
+
+export interface ListUsersRsp extends Wire.ListUsersRsp {
+  items?: UserItem[] | null;
 }
 
-export interface ListUsersRsp extends CommonRsp {
-  items?: UserItem[];
-  pageInfo?: PageInfo;
-}
-
-export interface UpdateUserReqBody {
-  user: User;
-}
+export type UpdateUserReqBody = Wire.UpdateUserReqBody;
 
 // ─── Session ───────────────────────────────────────────────────────────────────
 
@@ -160,55 +95,25 @@ export interface SessionSummary {
   shareID?: string;
 }
 
-export interface UnifiedToolCall {
-  id?: string;
-  name: string;
-  arguments: string; // JSON string
-}
+export type UnifiedToolCall = Wire.UnifiedToolCall;
 
-export interface UnifiedMessage {
-  role: string;
-  content?: string | Array<Record<string, unknown>>;
-  name?: string;
-  reasoning_content?: string;
-  refusal?: string;
-  tool_call_id?: string;
+export interface UnifiedMessage extends Wire.UnifiedMessage {
   tool_calls?: UnifiedToolCall[];
   raw_content?: string;
 }
 
-export interface MessageItem {
-  id: number;
-  modelId: string;
+export interface MessageItem extends Wire.MessageItem {
   message: UnifiedMessage;
-  /** 仅连接页按原生顺序阅读，不进入网关工具分组。 */
   agentParts?: AgentDisplayPart[];
-  createdAt: string;
-  /** 在完整会话中的零起始位置，私有详情分页才有。 */
-  messageIndex?: number;
 }
 
-export interface SessionQuestionItem {
-  messageId: number;
-  messageIndex: number;
-  preview: string;
-}
+export type SessionQuestionItem = Wire.SessionQuestionItem;
 
-export interface ListSessionQuestionsRsp extends CommonRsp {
-  questions: SessionQuestionItem[];
-}
+export type ListSessionQuestionsRsp = Wire.ListSessionQuestionsRsp;
 
-export interface UnifiedTool {
-  name: string;
-  description: string;
-  parameters: Record<string, unknown>; // JSON Schema
-}
+export type UnifiedTool = Wire.UnifiedTool;
 
-export interface ToolItem {
-  id: number;
-  tool: UnifiedTool;
-  createdAt: string;
-}
+export type ToolItem = Wire.ToolItem;
 
 export interface ListSessionsRsp extends CommonRsp {
   sessions?: SessionSummary[];
@@ -244,138 +149,62 @@ export interface ListSessionMessagesRsp extends CommonRsp {
 }
 
 /** 会话图片读取方式：已上传给 url（短期有效），未上传给 dataUrl */
-export interface SessionImage {
-  url?: string;
-  dataUrl?: string;
-  expiresAt?: string;
-  mime: string;
-  size: number;
-  width: number;
-  height: number;
-}
+export type SessionImage = Wire.SessionImage;
 
-export interface GetSessionImageRsp extends CommonRsp {
-  image?: SessionImage;
-}
+export type GetSessionImageRsp = Wire.GetSessionImageRsp;
 
-export interface ListSessionToolsRsp extends CommonRsp {
-  tools?: ToolItem[];
-  pageInfo?: PageInfo;
-}
+export type ListSessionToolsRsp = Wire.ListSessionToolsRsp;
 
 // ─── Session Score ───────────────────────────────────────────────────────────
 
-export interface ScoreSessionReqBody {
-  sessionId: number;
-  score: number;
-}
+export type ScoreSessionReqBody = Wire.ScoreSessionReqBody;
 
-export interface ScoreSessionRsp extends CommonRsp {
-  sessionId: number;
-  score: number;
-  scoredAt?: string;
-}
+export type ScoreSessionRsp = Wire.ScoreSessionRsp;
 
 // ─── Session Share ────────────────────────────────────────────────────────────
 
-export interface CreateShareReqBody {
-  sessionId: number;
-  expiresIn?: string;
-  expiresAt?: number;
-}
+export type CreateShareReqBody = Wire.CreateShareReqBody;
 
-export interface CreateShareRsp extends CommonRsp {
-  shareId?: string;
-  expiresAt?: string;
-}
+export type CreateShareRsp = Wire.CreateShareRsp;
 
 // ─── Session Delete ─────────────────────────────────────────────────────────
 
-export interface DeleteSessionFailed {
-  id: number;
-  error: string;
-}
+export type DeleteSessionFailed = Wire.DeleteFailed;
 
-export interface DeleteSessionRsp extends CommonRsp {
-  deletedCount?: number;
-  failures?: DeleteSessionFailed[];
-}
+export type DeleteSessionRsp = Wire.DeleteSessionRsp;
 
 // ─── Session Batch Delete ─────────────────────────────────────────────────────
 
 // ─── Share 分页接口（公开，与 session detail 优化模式对齐） ───────────────────
 
-export interface ShareSessionMetadata {
-  id: number;
-  createdAt: string;
-  updatedAt: string;
-  metadata?: Record<string, string>;
-  score?: number;
-  messageCount: number;
-  toolCount: number;
-}
+export type ShareSessionMetadata = Wire.ShareSessionMetadata;
 
-export interface GetShareMetadataRsp extends CommonRsp {
-  session?: ShareSessionMetadata;
-}
+export type GetShareMetadataRsp = Wire.GetShareMetadataRsp;
 
 export interface ListShareMessagesRsp extends CommonRsp {
   messages?: MessageItem[];
   pageInfo?: PageInfo;
 }
 
-export interface ListShareToolsRsp extends CommonRsp {
-  tools?: ToolItem[];
-  pageInfo?: PageInfo;
-}
+export type ListShareToolsRsp = Wire.ListShareToolsRsp;
 
-export interface ShareItem {
-  shareId: string;
-  sessionId: number;
-  createdAt: string;
-  expiresAt: string;
-}
+export type ShareItem = Wire.ShareItem;
 
-export interface ListSharesRsp extends CommonRsp {
-  shares?: ShareItem[];
-  pageInfo?: PageInfo;
-}
+export type ListSharesRsp = Wire.ListSharesRsp;
 
 // ─── API Key ───────────────────────────────────────────────────────────────────
 
-export interface APIKeyUser {
-  id: number;
-  name: string;
-  avatar: string;
-}
+export type APIKeyUser = Wire.ApiKeyUser;
 
-export interface APIKeyItem {
-  id: number;
-  name: string;
-  key: string; // masked
-  user?: APIKeyUser;
-  createdAt: string;
-}
+export type APIKeyItem = Wire.ApiKeyItem;
 
-export interface APIKeyDetail {
-  id: number;
-  name: string;
-  key: string; // full key, only on creation
-  createdAt: string;
-}
+export type APIKeyDetail = Wire.ApiKeyDetail;
 
-export interface CreateAPIKeyReqBody {
-  name: string;
-}
+export type CreateAPIKeyReqBody = Wire.CreateApiKeyReqBody;
 
-export interface CreateAPIKeyRsp extends CommonRsp {
-  key?: APIKeyDetail;
-}
+export type CreateAPIKeyRsp = Wire.CreateApiKeyRsp;
 
-export interface ListAPIKeysRsp extends CommonRsp {
-  keys?: APIKeyItem[];
-  pageInfo?: PageInfo;
-}
+export type ListAPIKeysRsp = Wire.ListApiKeysRsp;
 
 // ─── Endpoint ──────────────────────────────────────────────────────────────────
 
@@ -383,150 +212,47 @@ export interface ListAPIKeysRsp extends CommonRsp {
 export type EndpointAuthType = "api_key" | "oauth_anthropic" | "oauth_openai";
 
 /** 端点可见性：私有（默认，仅归属者与 admin）/ 公开（全体登录用户只读可见、可调用） */
-export type EndpointVisibility = "private" | "public";
+export type EndpointVisibility = NonNullable<Wire.CreateEndpointReqBody["visibility"]>;
 
 /** 订阅账号提供方（发起授权时选择） */
-export type OAuthProviderChoice = "anthropic" | "openai";
+export type OAuthProviderChoice = Wire.AuthorizeOAuthReqBody["provider"];
 
-export interface OAuthQuotaWindowDTO {
-  key: string;
-  usedPercent: number;
-  resetsAt: string;
-  windowMinutes: number;
-}
+export type OAuthQuotaWindowDTO = Wire.OAuthQuotaWindow;
 
-export interface OAuthQuotaSnapshotDTO {
-  windows: OAuthQuotaWindowDTO[];
-  planType?: string;
-  capturedAt: string;
-}
+export type OAuthQuotaSnapshotDTO = Wire.OAuthQuotaSnapshot;
 
 /** 订阅端点凭据投影（仅展示字段；token 永不下发） */
-export interface UpstreamOAuthView {
-  accountEmail?: string;
-  planType?: string;
-  /** active / reauth_required */
-  status: string;
-  lastError?: string;
-  quota?: OAuthQuotaSnapshotDTO;
-  quotaUpdatedAt?: string;
-}
+export type UpstreamOAuthView = Wire.UpstreamOAuthItem;
 
-export interface AuthorizeOAuthReqBody {
-  provider: OAuthProviderChoice;
-}
+export type AuthorizeOAuthReqBody = Wire.AuthorizeOAuthReqBody;
 
-export interface AuthorizeOAuthRspBody {
-  authorizeURL: string;
-  state: string;
-}
+export type AuthorizeOAuthRspBody = Wire.AuthorizeOAuthRspBody;
 
-export interface ExchangeOAuthReqBody {
-  ownerUserID?: number;
-  name: string;
-  provider: OAuthProviderChoice;
-  code: string;
-  state?: string;
-}
+export type ExchangeOAuthReqBody = Wire.ExchangeOAuthReqBody;
 
-export interface ExchangeOAuthRspBody {
-  endpointID: number;
-}
+export type ExchangeOAuthRspBody = Wire.ExchangeOAuthRspBody;
 
-export interface ReauthOAuthReqBody {
-  code: string;
-  state?: string;
-}
+export type ReauthOAuthReqBody = Wire.ReauthOAuthReqBody;
 
-export interface OAuthQuotaRspBody {
-  status: string;
-  planType?: string;
-  lastError?: string;
-  quota?: OAuthQuotaSnapshotDTO;
-  quotaUpdatedAt?: string;
-}
+export type OAuthQuotaRspBody = Wire.GetOAuthQuotaRspBody;
 
-export interface CreateEndpointReqBody {
-  ownerUserID?: number;
-  name: string;
-  visibility?: EndpointVisibility;
-  openaiBaseURL?: string;
-  anthropicBaseURL?: string;
-  googleBaseURL?: string;
-  apiKey: string;
-  supportOpenAIChatCompletion?: boolean;
-  supportOpenAIResponse?: boolean;
-  supportAnthropicMessage?: boolean;
-  supportGoogleInteraction?: boolean;
-  supportOpenAIDecision?: boolean;
-}
+export type CreateEndpointReqBody = Wire.CreateEndpointReqBody;
 
-export interface UpdateEndpointReqBody {
-  name?: string;
-  visibility?: EndpointVisibility;
-  openaiBaseURL?: string;
-  anthropicBaseURL?: string;
-  googleBaseURL?: string;
-  apiKey?: string;
-  supportOpenAIChatCompletion?: boolean;
-  supportOpenAIResponse?: boolean;
-  supportAnthropicMessage?: boolean;
-  supportGoogleInteraction?: boolean;
-  supportOpenAIDecision?: boolean;
-}
+export type UpdateEndpointReqBody = Wire.UpdateEndpointReqBody;
 
 // ─── Upstream (endpoint 分组视图) ─────────────────────────────────────────────
 
-export interface UpstreamUser {
-  id: number;
-  name: string;
-  avatar: string;
-}
+export type UpstreamUser = Wire.UpstreamUserItem;
 
-export interface UpstreamEndpointItem {
-  id: number;
-  user?: UpstreamUser;
-  name: string;
-  openaiBaseURL: string;
-  anthropicBaseURL: string;
-  googleBaseURL: string;
-  maskedAPIKey: string;
-  /** 认证类型（api_key / oauth_anthropic / oauth_openai） */
+export interface UpstreamEndpointItem extends Wire.UpstreamEndpointItem {
   authType: EndpointAuthType;
-  /** 可见性（private / public）；public 对普通用户只读 */
   visibility: EndpointVisibility;
-  /** 订阅端点凭据投影；仅 OAuth 端点非空 */
-  oauth?: UpstreamOAuthView;
-  supportOpenAIChatCompletion: boolean;
-  supportOpenAIResponse: boolean;
-  supportAnthropicMessage: boolean;
-  supportGoogleInteraction: boolean;
-  supportOpenAIDecision: boolean;
-  createdAt: string;
-  updatedAt: string;
 }
 
-export interface UpstreamModelItem {
-  id: number;
-  user?: UpstreamUser;
-  alias: string;
-  modelId: string;
-  upstreamModel: string;
-  enabled: boolean;
-  contextLength: number;
-  maxOutputTokens: number;
+export interface UpstreamModelItem extends Omit<Wire.UpstreamModelItem, "reasoningEfforts"> {
   capabilities: ModelCapability[];
-  /** 支持的推理强度档位（枚举序；空=未配置） */
   reasoningEfforts?: ReasoningEffort[];
-  pricing?: PricingDTO;
-  /** 配置缺失项：pricing(未计价)/spec(未填规格) */
   configMissing?: ConfigMissing[];
-  /** 调度优先级（数字小=优先级高） */
-  priority: number;
-  /** 同优先级加权随机权重 */
-  weight: number;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface UpstreamGroupItem {
@@ -556,39 +282,15 @@ export type ConfigMissing = "pricing" | "spec";
 
 // ─── Pricing（模型定价，wire 展示单位：货币单位/1M tokens） ──────────────────
 
-export type PricingCurrency = "" | "USD";
+export type PricingCurrency = NonNullable<Wire.PricingDto["currency"]>;
 
 /** 时段窗口：[start,end) 半开区间，end<start 表示跨午夜；days 空=每天（1=周一…7=周日） */
-export interface TimeWindowDTO {
-  days?: number[];
-  start: string;
-  end: string;
-  timezone?: string;
-}
+export type TimeWindowDTO = Wire.TimeWindowDto;
 
 /** 定价规则（数组顺序=匹配优先级；须恰好一条无条件默认规则） */
-export interface PricingRuleDTO {
-  time_windows?: TimeWindowDTO[];
-  /** prompt token 下界（含） */
-  context_min?: number;
-  /** 上界（不含），0/缺省=无上限 */
-  context_max?: number;
-  input_price: number;
-  output_price: number;
-  cache_creation_price: number;
-  /** 1h 缓存创建单价（可选；0/缺省=回落 5m 档 cache_creation_price） */
-  cache_creation_1h_price?: number;
-  /** Responses 30m 缓存写入单价（可选；缺省=回落 cache_creation_price，显式 0=免费） */
-  cache_creation_30m_price?: number;
-  /** Responses 12h 缓存写入单价（可选；缺省=回落 cache_creation_price，显式 0=免费） */
-  cache_creation_12h_price?: number;
-  cache_read_price: number;
-}
+export type PricingRuleDTO = Wire.PricingRuleDto;
 
-export interface PricingDTO {
-  currency?: PricingCurrency;
-  rules?: PricingRuleDTO[];
-}
+export type PricingDTO = Wire.PricingDto;
 
 /** 模型规格导入响应（found=false 表示未命中/上游不可达，其余字段零值）。
  * 仅用于填充表单，永不自动改价；pricing 为完整定价（含上下文区间规则），币种恒 USD。 */
@@ -611,58 +313,24 @@ export interface ModelSpecPrefillRsp extends CommonRsp {
   pricing?: PricingDTO;
 }
 
-export interface CreateModelReqBody {
-  alias: string;
-  modelId?: string;
-  upstreamModel: string;
-  endpointID: number;
-  contextLength?: number;
-  maxOutputTokens?: number;
+export interface CreateModelReqBody extends Wire.CreateModelReqBody {
   capabilities?: ModelCapability[];
   reasoningEfforts?: ReasoningEffort[];
-  /** 定价（缺省=未计价） */
-  pricing?: PricingDTO;
-  /** 调度优先级（数字小=优先级高，缺省 0） */
-  priority?: number;
-  /** 同优先级加权随机权重（缺省 1） */
-  weight?: number;
 }
 
-export interface UpdateModelReqBody {
-  alias?: string;
-  modelId?: string;
-  /** modelId 变化时同步更新历史记录（audit/session/message） */
-  syncHistory?: boolean;
-  upstreamModel?: string;
-  endpointID?: number;
-  enabled?: boolean;
-  contextLength?: number;
-  maxOutputTokens?: number;
+export interface UpdateModelReqBody extends Wire.UpdateModelReqBody {
   capabilities?: ModelCapability[];
-  /** 推理强度档位（缺省=不修改；空数组=清空为未配置） */
+  /** 缺省不修改，空数组清空。 */
   reasoningEfforts?: ReasoningEffort[];
-  /** 定价（缺省=不修改；currency 与 rules 均置空=清空为未计价） */
-  pricing?: PricingDTO;
-  /** 调度优先级（数字小=优先级高） */
-  priority?: number;
-  /** 同优先级加权随机权重 */
-  weight?: number;
 }
 
 /** 更新模型响应：历史同步的各表影响行数（未同步时全 0） */
-export interface ModelUpdateRsp {
-  auditCount: number;
-  sessionCount: number;
-  messageCount: number;
-}
+export type ModelUpdateRsp = Wire.ModelUpdateRsp;
 
 // ─── Model flat list（平铺视图，GET /api/web/v1/model/list） ───────────────────
 
 /** 平铺列表中的所属端点（仅展示所需最小字段，不含 baseURL / apiKey） */
-export interface ModelListEndpoint {
-  id: number;
-  name: string;
-  /** 可见性（private / public）；public 对普通用户只读 */
+export interface ModelListEndpoint extends Wire.ModelListEndpointItem {
   visibility: EndpointVisibility;
 }
 
@@ -753,66 +421,28 @@ export interface ListAuditLogsRsp extends CommonRsp {
 export type Granularity =
   "minute" | "5minute" | "10minute" | "30minute" | "hour" | "4hour" | "day" | "week";
 
-export interface HarnessRuleItem {
-  id: number;
-  pattern: string;
-  name: string;
-}
+export type HarnessRuleItem = Wire.HarnessRuleItem;
 
-export interface ListHarnessRulesRsp extends CommonRsp {
-  rules?: HarnessRuleItem[];
-}
+export type ListHarnessRulesRsp = Wire.ListHarnessRulesRsp;
 
-export interface HarnessRuleRsp extends CommonRsp {
-  rule?: HarnessRuleItem;
-}
-
-export interface HarnessRuleReqBody {
-  pattern: string;
-  name: string;
-}
-
-export interface PreviewHarnessRsp extends CommonRsp {
-  harness: string;
-  rule?: HarnessRuleItem;
-}
+export type PreviewHarnessRsp = Wire.PreviewHarnessRsp;
 
 // ─── Audit Option List ───────────────────────────────────────────────────────
 
-export interface AuditOptionListReq {
-  field: "user" | "model" | "status" | "ua";
-  keyword?: string;
-  startTime?: string;
-  endTime?: string;
-}
+export type AuditOptionListReq = Wire.ListAuditOptionsData["query"];
 
-export interface AuditOptionListRsp extends CommonRsp {
-  items: string[];
-}
+export type AuditOptionListRsp = Wire.AuditOptionListRsp;
 
 // ─── Session Option List ─────────────────────────────────────────────────────
 
-export interface SessionOptionListReq {
-  field: "score" | "model" | "messageCount" | "harness";
-  keyword?: string;
-  startTime?: string;
-  endTime?: string;
-}
+export type SessionOptionListReq = Wire.ListSessionOptionsData["query"];
 
-export interface SessionOptionListRsp extends CommonRsp {
-  items: string[];
-}
+export type SessionOptionListRsp = Wire.SessionOptionListRsp;
 
 // ─── Cron ──────────────────────────────────────────────────────────────────────
 
-export interface CronJobItem {
-  name: string;
+export interface CronJobItem extends Wire.CronJobItem {
   type: "functional" | "core";
-  spec: string;
-  description: string;
-  enabled: boolean;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface ListCronJobsRsp extends CommonRsp {
@@ -820,11 +450,8 @@ export interface ListCronJobsRsp extends CommonRsp {
   pageInfo?: PageInfo;
 }
 
-export interface UpdateCronJobReqBody {
-  name: string;
-  enabled?: boolean;
-  spec?: string;
-}
+// 表单同时收集查询参数 name 和 PATCH 正文，提交时由 cronApi 分开。
+export type UpdateCronJobInput = Wire.UpdateCronJobData["query"] & Wire.UpdateCronJobData["body"];
 
 // ─── Cron Call Audit ───────────────────────────────────────────────────────────
 
@@ -847,36 +474,22 @@ export interface ListCronCallAuditsRsp extends CommonRsp {
   pageInfo?: PageInfo;
 }
 
-export interface CronCallAuditOptionListReq {
-  field: "type" | "status";
-  keyword?: string;
-  startTime?: string;
-  endTime?: string;
-}
+export type CronCallAuditOptionListReq = Wire.ListCronCallAuditOptionsData["query"];
 
-export interface CronCallAuditOptionListRsp extends CommonRsp {
-  items: string[];
-}
+export type CronCallAuditOptionListRsp = Wire.CronCallAuditOptionListRsp;
 
 // ─── Trigger Words ──────────────────────────────────────────────────────────
 
-export type TriggerAction = "deny" | "omit" | "capture";
+export type TriggerAction = NonNullable<Wire.CreateTriggerReqBody["action"]>;
 
-export interface CreateTriggerReqBody {
-  word: string;
-  action?: TriggerAction;
-}
+export type CreateTriggerReqBody = Wire.CreateTriggerReqBody;
 
-export interface UpdateTriggerReqBody {
+export interface UpdateTriggerReqBody extends Wire.UpdateTriggerReqBody {
   action: TriggerAction;
 }
 
-export interface TriggerItem {
-  id: number;
-  word: string;
+export interface TriggerItem extends Wire.TriggerItem {
   action: TriggerAction;
-  hitCount: number;
-  createdAt: string;
 }
 
 export interface ListTriggerRsp extends CommonRsp {
@@ -884,16 +497,11 @@ export interface ListTriggerRsp extends CommonRsp {
   pageInfo?: PageInfo;
 }
 
-export interface DeleteTriggerRsp extends CommonRsp {
-  deletedCount?: number;
-}
+export type DeleteTriggerRsp = Wire.DeleteTriggerRsp;
 
 // ─── Metrics ───────────────────────────────────────────────────────────────────
 
-export interface RuntimePoint {
-  time: number; // unix 秒（桶起始）
-  value: number;
-}
+export type RuntimePoint = Wire.RuntimePoint;
 
 export interface RuntimeSeries {
   qps?: RuntimePoint[];
@@ -922,25 +530,9 @@ export interface RuntimeMetricsRsp extends CommonRsp {
 // ─── Dataset ───────────────────────────────────────────────────────────────────
 
 /** 汇总字段应用全部筛选；scoreHistogram 不应用 minScore、modelFacets 不应用 modelIds（分面语义） */
-export interface DatasetPreviewRsp extends CommonRsp {
-  totalSessions?: number;
-  totalMessages?: number;
-  toolSessions?: number;
-  /** 评分 → 会话数，键 "0" 表示未评分 */
-  scoreHistogram?: Record<string, number>;
-  /** 模型 → 会话数，每个会话对其用到的每个模型各计一次 */
-  modelFacets?: Record<string, number>;
-}
+export type DatasetPreviewRsp = Wire.DatasetPreviewRsp;
 
-export interface DatasetFormatPreviewRsp extends CommonRsp {
-  sessionId?: number;
-  createdAt?: string;
-  score?: number;
-  modelIds?: string[];
-  offset?: number;
-  totalCount?: number;
-  sharegptJson?: string;
-}
+export type DatasetFormatPreviewRsp = Wire.DatasetFormatPreviewRsp;
 
 /** 数据集 NDJSON 导出结果：原始字节块、实际收到的行数与服务端声明的会话总数 */
 export interface DatasetRecipe {
@@ -958,69 +550,28 @@ export interface DatasetExportResult {
 
 // ─── Demo Access Audit ────────────────────────────────────────────────────────
 
-export interface DemoAccessAuditItem {
-  id: number;
-  action: string;
-  module: string;
-  path: string;
-  ip: string;
-  userAgent: string;
-  reason: string;
-  createdAt: string;
-}
+export type DemoAccessAuditItem = Wire.DemoAccessAuditItem;
 
-export interface ListDemoAccessAuditsRsp extends CommonRsp {
-  logs?: DemoAccessAuditItem[];
-  pageInfo?: PageInfo;
-}
+export type ListDemoAccessAuditsRsp = Wire.ListDemoAccessAuditsRsp;
 
-export interface DemoAccessAuditOptionListReq {
-  field: "action" | "module";
-  keyword?: string;
-  startTime?: string;
-  endTime?: string;
-}
+export type DemoAccessAuditOptionListReq = Wire.ListDemoAccessAuditOptionsData["query"];
 
-export interface DemoAccessAuditOptionListRsp extends CommonRsp {
-  items: string[];
-}
+export type DemoAccessAuditOptionListRsp = Wire.DemoAccessAuditOptionListRsp;
 
 // ─── Dashboard（/audit/stats/dashboard/*，字段与 internal/dto/dashboard.go 逐字对齐） ───
 
 export type DashboardDimension = "model" | "user" | "apikey" | "harness";
 
 /** 某个上游状态码的失败请求数；列表按 count 降序，合计 = requests − success */
-export interface DashboardFailure {
-  /** -1 连接异常（建连失败/读流中断/响应解析失败），0 未知错误，其余为 HTTP 状态码 */
-  statusCode: number;
-  count: number;
-}
+export type DashboardFailure = Wire.DashboardFailureItem;
 
-export interface DashboardTokens {
-  input: number;
-  output: number;
-  cacheRead: number;
-  cacheWrite: number;
-}
+export type DashboardTokens = Wire.DashboardTokens;
 
 /** 首 token 延迟分位数（ms）；无成功样本时字段省略 */
-export interface DashboardLatency {
-  p50?: number;
-  p95?: number;
-  p99?: number;
-}
+export type DashboardLatency = Wire.DashboardLatency;
 
-export interface DashboardStats {
-  requests: number;
-  success: number;
-  /** 仅 summary 填充；series 恒为空数组 */
+export interface DashboardStats extends Wire.DashboardStatsItem {
   failures: DashboardFailure[];
-  tokens: DashboardTokens;
-  cost: number;
-  pricedSuccess: number;
-  latency: DashboardLatency;
-  outputTokensPerSecond?: number;
-  avgStreamDurationMs?: number;
 }
 
 export interface DashboardStatsPoint extends DashboardStats {
@@ -1028,21 +579,16 @@ export interface DashboardStatsPoint extends DashboardStats {
 }
 
 /** 可用性状态条的一段：后端按请求桶数定长切好的时间桶（无请求的桶为零值） */
-export interface DashboardUptimeBucket {
-  start: string;
-  end: string;
-  requests: number;
-  success: number;
+export interface DashboardUptimeBucket extends Wire.DashboardUptimeBucketItem {
   failures: DashboardFailure[];
 }
 
-export interface DashboardPeriod {
+export interface DashboardPeriod extends Wire.DashboardPeriodItem {
   summary: DashboardStats;
   series: DashboardStatsPoint[];
 }
 
-export interface DashboardOverview {
-  currency: string;
+export interface DashboardOverview extends Wire.DashboardOverview {
   current: DashboardPeriod;
   previous: DashboardPeriod;
   uptime: DashboardUptimeBucket[];
@@ -1052,59 +598,25 @@ export interface DashboardOverviewRsp extends CommonRsp {
   data?: DashboardOverview;
 }
 
-export interface DashboardModelPoint {
-  modelId: string;
-  time: string;
-  requests: number;
-  tokens: number;
-  cost: number;
-}
+export type DashboardModelPoint = Wire.DashboardModelPointItem;
 
-export interface DashboardModelSeriesRsp extends CommonRsp {
-  data?: DashboardModelPoint[];
-}
+export type DashboardModelSeriesRsp = Wire.DashboardModelSeriesRsp;
 
-export interface DashboardErrorItem {
-  statusCode: number;
-  message: string;
-  count: number;
-}
+export type DashboardErrorItem = Wire.DashboardErrorItem;
 
-export interface DashboardErrorListRsp extends CommonRsp {
-  data?: DashboardErrorItem[];
-}
+export type DashboardErrorListRsp = Wire.DashboardErrorListRsp;
 
-export interface DashboardEndpointItem {
-  endpoint: string;
-  requests: number;
-  errorRate: number;
-  p95LatencyMs?: number;
-  outputTokensPerSecond?: number;
-  cost: number;
-}
+export type DashboardEndpointItem = Wire.DashboardEndpointItem;
 
-export interface DashboardEndpointListRsp extends CommonRsp {
-  data?: DashboardEndpointItem[];
-}
+export type DashboardEndpointListRsp = Wire.DashboardEndpointListRsp;
 
 /** Top 排行的排序指标 / 占比口径 */
 export type DashboardTopSort = "cost" | "requests" | "tokens";
 
-export interface DashboardTopItem {
-  key: string;
-  name: string;
-  requests: number;
-  tokens: number;
-  cacheHitRate?: number;
-  outputTokensPerSecond?: number;
-  cost: number;
-  costShare: number;
-  requestShare: number;
-}
+export type DashboardTopItem = Wire.DashboardTopItem;
 
-export interface DashboardTop {
+export interface DashboardTop extends Wire.DashboardTop {
   items: DashboardTopItem[];
-  otherRequests: number;
 }
 
 export interface DashboardTopListRsp extends CommonRsp {
@@ -1112,60 +624,21 @@ export interface DashboardTopListRsp extends CommonRsp {
 }
 
 /** weekday: 0=周一 … 6=周日 */
-export interface DashboardHeatmapCell {
-  weekday: number;
-  hour: number;
-  count: number;
-}
+export type DashboardHeatmapCell = Wire.DashboardHeatmapCell;
 
-export interface DashboardHeatmapRsp extends CommonRsp {
-  data?: DashboardHeatmapCell[];
-}
+export type DashboardHeatmapRsp = Wire.DashboardHeatmapRsp;
 
-export interface DashboardHarnessItem {
-  name: string;
-  sessions: number;
-  segments: number;
-  toolSessions: number;
-  toolSegments: number;
-  toolCalls: number;
-  batches: number;
-  multiCallBatches: number;
-  p50: number;
-  p90: number;
-  consecutiveRepeats: number;
-  countMismatchBatches: number;
-  idMismatchBatches: number;
-}
+export type DashboardHarnessItem = Wire.DashboardHarnessItem;
 
-export interface DashboardHarnessRsp extends CommonRsp {
-  data?: { items: DashboardHarnessItem[] };
-}
+export type DashboardHarnessRsp = Wire.DashboardHarnessRsp;
 
 export type DashboardCacheGroup = "model" | "endpoint";
 
 /** 缓存费用项：费用与比率仅基于可比样本；旧数据可能缺少 netSavings 之外的可选比率 */
-export interface DashboardCacheSavingsItem {
-  key: string;
-  name: string;
-  success: number;
-  comparable: number;
-  inputCost: number;
-  cacheReadCost: number;
-  cacheWriteCost: number;
-  uncachedInputCost: number;
-  netSavings: number;
-  /** 0-1；无缓存基准时省略 */
-  savingsRate?: number;
-  /** 可比样本的缓存读取占总输入 Token 的比例；无输入时省略 */
-  cacheHitRate?: number;
-  /** 0-1；无成功请求时省略 */
-  coverage?: number;
-}
+export type DashboardCacheSavingsItem = Wire.DashboardCacheSavingsItem;
 
-export interface DashboardCacheSavingsCurrency {
+export interface DashboardCacheSavingsCurrency extends Wire.DashboardCacheSavingsCurrency {
   currency: PricingCurrency;
-  total: DashboardCacheSavingsItem;
   groups: DashboardCacheSavingsItem[];
 }
 
@@ -1391,10 +864,7 @@ interface MemoryWriteStamp {
   updatedAt: string;
 }
 
-export interface MemoryProject extends MemoryWriteStamp {
-  name: string;
-  description: string;
-}
+export type MemoryProject = Wire.Project;
 
 export interface MemoryText {
   title: string;
@@ -1434,11 +904,7 @@ export interface MemoryGetProjectReq {
 }
 export type MemoryGetProjectRsp = MemoryResult & MemoryProject;
 
-export interface MemoryCreateProjectReq {
-  requestId: string;
-  name: string;
-  description: string;
-}
+export type MemoryCreateProjectReq = Wire.MemoryCreateProjectReqBody;
 export interface MemoryCreateProjectRsp extends MemoryResult, MemoryWriteStamp {
   name: string;
 }
@@ -1510,10 +976,7 @@ export interface MemoryGetPreferenceRsp extends MemoryResult, MemoryWriteStamp {
   maxChars: number;
 }
 
-export interface MemoryPutPreferenceReq {
-  body: string;
-  expectedVersion: number;
-}
+export type MemoryPutPreferenceReq = Wire.MemoryPutPreferenceReqBody;
 export type MemoryPutPreferenceRsp = MemoryResult & MemoryWriteStamp;
 export interface MemoryClearPreferenceReq {
   expectedVersion: number;

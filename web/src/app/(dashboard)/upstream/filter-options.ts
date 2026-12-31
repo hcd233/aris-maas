@@ -9,7 +9,7 @@ function optionPage({
   items,
   pageInfo,
 }: {
-  items?: { id: number; name: string }[];
+  items?: { id: number; name: string }[] | null;
   pageInfo?: PageInfo;
 }) {
   return {

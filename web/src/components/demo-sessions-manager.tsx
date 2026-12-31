@@ -34,7 +34,7 @@ interface SessionRow {
   messageCount: number;
   toolCount: number;
   createdAt?: string;
-  modelIds?: string[];
+  modelIds?: string[] | null;
 }
 
 /** 勾选框（对齐 sessions/trigger 的 role="checkbox" 自绘模式） */
