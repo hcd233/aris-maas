@@ -28,8 +28,7 @@ func NewFiberApp() *fiber.App {
 			Proxies: config.TrustedProxies,
 		},
 		ProxyHeader: fiber.HeaderXForwardedFor,
-		// EnableIPValidation：采信 XFF 时取第一个合法 IP，避免把整串 header（可被伪造）
-		// 原样作为 IP 使用，污染 scanner:ban / tb 等以 IP 为维度的 key。
+		// 配置可信代理后，Fiber 从右向左跳过可信节点，取首个非可信 IP 作为封禁和限流维度。
 		EnableIPValidation: true,
 	})
 }

@@ -22,9 +22,10 @@ func isPrivateAPIPath(path string) bool {
 	return false
 }
 
-// 排空、限流等中间件可以在匹配路由前拒绝请求。同步检查原始路径和 fasthttp 解码、清理后的路径。
+// Fiber 3.6 起 c.Path() 已移除点段。路由匹配前的失败响应也要保护原始路径和解码后的路径。
 func protectPrivateRequest(c fiber.Ctx) bool {
-	if !isPrivateAPIPath(c.Path()) && !isPrivateAPIPath(string(c.Request().URI().Path())) {
+	uri := c.Request().URI()
+	if !isPrivateAPIPath(string(uri.PathOriginal())) && !isPrivateAPIPath(string(uri.Path())) {
 		return false
 	}
 	c.Set(constant.HTTPHeaderCacheControl, constant.HTTPCacheControlNoStore)
