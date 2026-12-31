@@ -4,7 +4,7 @@
 
 ## 核心规则
 - 永远使用中文回复 ALWAYS USING CHINESE
-- **项目任务先查 Aris Memory**：每个新项目任务在搜代码或修改文件前，分别执行以下两项查询。一项失败不得跳过另一项。
+- **每个项目任务只在开始时加载一次 Aris Memory**。在搜代码或修改文件前分别执行以下两项查询，一项失败不得跳过另一项。同一任务的后续对话（追问、补充要求、继续执行、提交或推送）直接复用已有结果，不逐轮重查。
   - 个人偏好（跨项目）：`rtk proxy aris preference get --json`，不带 `--project`。
   - 工程经验（本项目）：`rtk proxy aris memory list --project aris-mass --kind experience --json`。本仓库及其 worktree 已确认使用 `aris-mass`，用户另指定项目时替换 `--project` 的值。仅此查询返回 `project_not_found` 时走[首次建项流程](docs/agents/code-tools.md#首次建项)。
 - **图片规则**：仅 README（含多语言版本）可以引用图片。其他文档禁止嵌入或链接任何图片。禁止向 Git 提交图片文件，README 也不例外。详见 [仓库与 CI](docs/agents/repo-ci.md#图片规则)。
@@ -26,7 +26,7 @@
 ## 加载顺序
 
 1. **会话开始** → 读 `meta.md`（始终生效）
-2. **收到新任务** → 读 `workflow.md`，项目任务按 `code-tools.md` 先读个人偏好、查工程经验目录，按需读取经验正文。
+2. **收到新任务** → 读 `workflow.md`，项目任务按[任务前读取](docs/agents/code-tools.md#任务前读取)执行上述两项查询，按需读取经验正文。
 3. **按任务类型** → 读对应场景文件：
    - 写 Go 代码 → `go-backend.md` + `architecture.md` + `commands.md`
    - 修前端 → `web-frontend.md` + `commands.md`
