@@ -226,7 +226,7 @@ export function ActivityTimeline(props: TimelineProps) {
     return props.rows[Math.floor(((y - rect.top) * PAGE_ROWS) / rect.height)]?.id ?? "";
   };
   return (
-    <div className="@container relative flex min-w-0 flex-col overflow-hidden">
+    <div className="@container relative flex min-h-0 min-w-0 flex-col overflow-hidden">
       <div className="flex h-9 items-center justify-between px-4 text-[11px] text-muted-foreground">
         {[5, 4, 3, 2, 1].map((n) => (
           <span key={n} className={n === 5 ? "" : "hidden @min-[23rem]:inline"}>
@@ -235,7 +235,7 @@ export function ActivityTimeline(props: TimelineProps) {
         ))}
         <span className="font-semibold text-primary-ink">{t("activity.cursor")}</span>
       </div>
-      <div className="relative flex-1">
+      <div className="relative min-h-0 flex-1">
         <canvas
           ref={canvas}
           className="absolute inset-0 size-full cursor-crosshair"

@@ -11,6 +11,7 @@ export interface Step {
   state: string;
   reason?: string;
   op?: string;
+  route?: string;
   taskId?: string;
   parentTaskId?: string;
   attempt?: number;
@@ -20,6 +21,7 @@ export interface Lane {
   start?: number;
   end?: number;
   outcome?: string;
+  route?: string;
   steps: Step[];
   pulses: number[];
 }
@@ -145,14 +147,29 @@ function identifier(value: unknown): value is string {
   return typeof value === "string" && /^[a-z0-9_.-]{1,128}$/i.test(value);
 }
 
+const MAX_ROUTE_LEN = 160;
+const ROUTE_PATTERN = /^[A-Z]{3,8} \/[A-Za-z0-9\/_.:*{}~-]*$/;
+
+function validRoute(value: unknown): value is string {
+  return typeof value === "string" && value.length <= MAX_ROUTE_LEN && ROUTE_PATTERN.test(value);
+}
+
+function parseRoute(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (!validRoute(value)) throw new Error("Invalid runtime activity");
+  return value;
+}
+
 function startLane(item: Fields, at: number, start?: number): Lane {
   const { taskId, op, phase, parentTaskId, attempt } = item;
   check(identifier(taskId) && identifier(op) && identifier(phase));
   check(parentTaskId === undefined || identifier(parentTaskId));
   check(attempt === undefined || time(attempt));
+  const route = parseRoute(item.route);
   return {
     id: taskId,
     start,
+    ...(route === undefined ? {} : { route }),
     steps: [{ start: at, state: phase, taskId, op, parentTaskId, attempt }],
     pulses: [],
   };
@@ -201,6 +218,12 @@ function applyFrame(prev: ActivityTape | undefined, frame: unknown): ActivityTap
     if (type === "start") {
       check(!lane);
       lanes.set(taskId, startLane(event, at, at));
+      continue;
+    }
+    if (type === "route") {
+      const route = parseRoute(event.route);
+      check(lane && lane.end === undefined && route !== undefined);
+      lanes.set(taskId, { ...lane, route });
       continue;
     }
     check(lane && lane.end === undefined);

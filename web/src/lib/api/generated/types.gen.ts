@@ -3394,6 +3394,10 @@ export type RuntimeTraceSegment = {
    */
   reason?: string;
   /**
+   * 路由模板标签（含方法，不含参数值与查询串）
+   */
+  route?: string;
+  /**
    * 相对录制起点的开始时间（微秒）
    */
   startUs: number;

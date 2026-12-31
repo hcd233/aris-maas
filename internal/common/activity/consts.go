@@ -13,6 +13,8 @@ const (
 	eventPhase        = "phase"
 	eventPulse        = "pulse"
 	eventEnd          = "end"
+	eventRoute        = "route"
+	maxRouteLen       = 160
 	frameSnapshot     = "snapshot"
 	frameBatch        = "batch"
 	frameHeartbeat    = "heartbeat"

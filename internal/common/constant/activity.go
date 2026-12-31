@@ -4,6 +4,7 @@ package constant
 const (
 	RuntimeTraceActivity           = "aris.activity"
 	RuntimeTraceEnd                = "aris.end"
+	RuntimeTraceRoute              = "aris.route"
 	ActivityOpResponses            = "responses"
 	ActivityOpChatCompletions      = "chat_completions"
 	ActivityOpMessages             = "messages"

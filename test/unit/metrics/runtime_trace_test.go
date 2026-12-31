@@ -19,6 +19,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/application/metrics/query"
 	"github.com/hcd233/aris-maas/internal/common/activity"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	"github.com/hcd233/aris-maas/internal/dto"
 )
@@ -152,6 +153,7 @@ func testTraceReplay(t *testing.T) {
 		_, err := capture(ctx, 1000, "b")
 		started <- err
 		parent := activity.Start(ctx, "responses", "processing")
+		activity.Route(parent, "POST /api/openai/v1/responses")
 		tasks := []context.Context{
 			activity.Enqueue(parent, "message_store"),
 			activity.Enqueue(parent, "message_store"),
@@ -168,6 +170,8 @@ func testTraceReplay(t *testing.T) {
 		}()
 		<-done
 		activity.End(parent, "ok")
+		trace.Log(ctx, constant.RuntimeTraceRoute, "T2|GET /leak?token=private-data")
+		trace.Log(ctx, constant.RuntimeTraceRoute, "bad-id|POST /x")
 		trace.Log(ctx, "url", "private-data")
 		for _, msg := range []string{
 			"T4||private-data",
@@ -213,6 +217,7 @@ func checkTraceSegments(t *testing.T, rsp *dto.RuntimeTraceCaptureRsp) {
 		"T2": "T1|message_store",
 		"T3": "T1|message_store",
 	}
+	sawRoute := false
 	waits := map[string][]string{}
 	taskG := map[string]string{}
 	var prevID, prevEnd int64
@@ -228,10 +233,19 @@ func checkTraceSegments(t *testing.T, rsp *dto.RuntimeTraceCaptureRsp) {
 		if s.ParentTaskID+"|"+s.Op != want[s.TaskID] {
 			t.Fatalf("unexpected annotation: %+v", s)
 		}
+		if s.Route != "" && (s.TaskID != "T1" || s.Route != "POST /api/openai/v1/responses") {
+			t.Fatalf("unexpected route annotation: %+v", s)
+		}
+		if s.Route != "" {
+			sawRoute = true
+		}
 		if s.State == "waiting" && s.Reason == "channel" {
 			taskG[s.TaskID] = s.GoID
 			waits[s.GoID] = append(waits[s.GoID], s.TaskID)
 		}
+	}
+	if !sawRoute {
+		t.Fatal("missing route annotation on T1 segments")
 	}
 	if taskG["T1"] == "" || taskG["T2"] == "" || taskG["T1"] == taskG["T2"] || taskG["T2"] != taskG["T3"] {
 		t.Errorf("missing or mismatched waits: %v", taskG)

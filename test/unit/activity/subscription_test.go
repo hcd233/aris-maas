@@ -149,3 +149,76 @@ func checkOnlySafeLabels(t *testing.T) {
 		t.Fatalf("unsafe output: %s", b)
 	}
 }
+
+func TestValidRoute(t *testing.T) {
+	t.Parallel()
+	for _, route := range []string{
+		"GET /api/web/v1/session/list",
+		"POST /api/cli/v1/agent/poll",
+		"GET /api/web/v1/session/:id",
+		"POST /api/google/v1beta/models/:model:generateContent",
+		"GET /api/web/v1/files/*",
+	} {
+		if !activity.ValidRoute(route) {
+			t.Errorf("expected valid route: %q", route)
+		}
+	}
+	for _, route := range []string{
+		"",
+		"get /api/web/v1/session",
+		"GET /api/web/v1/session?token=secret",
+		"GET /api/web/v1/session#a",
+		"GET /api/web/v1/%2e%2e",
+		"GET /api/web/v1/has space",
+		"GET  /double-space",
+		"GET api/no-slash",
+		"GET /line\nbreak",
+		"POST " + strings.Repeat("x", 160),
+		"GE /x",
+	} {
+		if activity.ValidRoute(route) {
+			t.Errorf("expected invalid route: %q", route)
+		}
+	}
+}
+
+//nolint:paralleltest // 活动订阅汇集整个进程的事件，断言时需与其他用例隔离。
+func TestActivityRouteEventsAndSnapshot(t *testing.T) {
+	s := subscribe(t)
+	defer s.Close()
+	ctx := activity.Start(t.Context(), "web_api", "processing")
+	activity.Route(ctx, "GET /api/web/v1/session/list")
+	activity.Route(ctx, "GET /api/web/v1/session/list")
+	activity.Route(ctx, "GET /unsafe?token=secret")
+	activity.Phase(ctx, "waiting_headers")
+
+	other := subscribe(t)
+	defer other.Close()
+	snap := other.Snapshot()
+	if len(snap.Tasks) != 1 || snap.Tasks[0].Route != "GET /api/web/v1/session/list" || snap.Tasks[0].Phase != "waiting_headers" {
+		t.Fatalf("snapshot lost route: %+v", snap.Tasks)
+	}
+
+	batch := s.Next()
+	var routeEvents int
+	for _, ev := range batch.Events {
+		if ev.Type == "route" {
+			routeEvents++
+			if ev.Route != "GET /api/web/v1/session/list" || ev.Phase != "" {
+				t.Fatalf("bad route event: %+v", ev)
+			}
+		}
+	}
+	if routeEvents != 1 {
+		t.Fatalf("expected one deduplicated route event, got %d: %+v", routeEvents, batch.Events)
+	}
+
+	activity.End(ctx, "ok")
+	activity.Route(ctx, "GET /api/web/v1/after-end")
+	activity.Route(t.Context(), "GET /api/web/v1/no-span")
+	for _, ev := range s.Next().Events {
+		if ev.Type == "route" {
+			t.Fatalf("route emitted after end or on bare context: %+v", ev)
+		}
+	}
+}

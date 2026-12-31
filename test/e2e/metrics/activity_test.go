@@ -2,6 +2,8 @@ package metrics
 
 import (
 	"bufio"
+	"bytes"
+	"context"
 	"io"
 	"net"
 	"net/http"
@@ -33,6 +35,14 @@ import (
 	"github.com/hcd233/aris-maas/internal/middleware"
 	"github.com/hcd233/aris-maas/internal/router"
 )
+
+const e2eRouteProbeSuffix = "/e2e-activity-route"
+
+type e2eRouteProbeRsp struct {
+	Body struct {
+		OK bool `json:"ok"`
+	}
+}
 
 func requireOK(t *testing.T, err error) {
 	t.Helper()
@@ -77,6 +87,13 @@ func runtimeAPI(t *testing.T, tracker *inflight.Tracker) (url string, tokens []s
 		UpstreamHandler: struct{ handler.UpstreamHandler }{}, AuditHandler: struct{ handler.AuditHandler }{},
 		CronHandler: struct{ handler.CronHandler }{}, TriggerHandler: struct{ handler.TriggerHandler }{},
 		PlaygroundHandler: struct{ handler.PlaygroundHandler }{}, DatasetHandler: struct{ handler.DatasetHandler }{},
+	})
+	huma.Register(h, huma.Operation{
+		OperationID: "e2eRouteProbe",
+		Method:      http.MethodGet,
+		Path:        constant.WebAPIPrefix + e2eRouteProbeSuffix,
+	}, func(_ context.Context, _ *dto.EmptyReq) (*e2eRouteProbeRsp, error) {
+		return new(e2eRouteProbeRsp), nil
 	})
 	var lc net.ListenConfig
 	l, err := lc.Listen(t.Context(), "tcp4", "127.0.0.1:0")
@@ -188,6 +205,40 @@ func TestRuntimeActivityHTTP(t *testing.T) {
 	if rsp.Error == nil || rsp.Error.Code != 10004 {
 		t.Fatalf("duplicate accepted: %+v", rsp.Error)
 	}
+	const metricsSuffix = "/metrics/runtime"
+	probeURL := strings.TrimSuffix(base, metricsSuffix) + e2eRouteProbeSuffix + "?token=secret-e2e"
+	probeReq, err := http.NewRequestWithContext(t.Context(), http.MethodGet, probeURL, http.NoBody)
+	requireOK(t, err)
+	probeResp, err := client.Do(probeReq)
+	requireOK(t, err)
+	_, err = io.Copy(io.Discard, probeResp.Body)
+	requireOK(t, err)
+	_ = probeResp.Body.Close()
+
+	var collected []activity.Event
+	foundRoute := false
+	wantRoute := http.MethodGet + " " + constant.WebAPIPrefix + e2eRouteProbeSuffix
+	for range 20 {
+		frame := next()
+		collected = append(collected, frame.Events...)
+		for _, ev := range frame.Events {
+			if ev.Type == "route" && ev.Route == wantRoute {
+				foundRoute = true
+			}
+		}
+		if foundRoute {
+			break
+		}
+	}
+	if !foundRoute {
+		t.Fatalf("route label missing on live HTTP stream: %+v", collected)
+	}
+	collectedJSON, err := sonic.Marshal(collected)
+	requireOK(t, err)
+	if bytes.Contains(collectedJSON, []byte("secret-e2e")) {
+		t.Fatalf("query secret leaked to activity stream: %s", collectedJSON)
+	}
+
 	tracker.BeginDrain()
 	_, err = io.Copy(io.Discard, reader)
 	requireOK(t, err)
