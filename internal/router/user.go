@@ -33,106 +33,52 @@ func initUserRouter(userGroup huma.API, userHandler handler.UserHandler, cache *
 		},
 	}, userHandler.HandleGetCurUser)
 
-	huma.Register(userGroup, huma.Operation{
-		OperationID: "updateUser",
-		Method:      http.MethodPatch,
-		Path:        "",
-		Summary:     "UpdateUser",
-		Description: "Update the current user's information, including the username and other fields",
-		Tags:        []string{constant.TagUser},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("updateUser", enum.PermissionUser)},
-	}, userHandler.HandleUpdateUser)
+	registerJWT(userGroup, jwtRouteSpec{
+		id: "updateUser", method: http.MethodPatch, path: "",
+		summary: "UpdateUser", desc: "Update the current user's information, including the username and other fields",
+		tags: []string{constant.TagUser}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, userHandler.HandleUpdateUser)
 
-	huma.Register(userGroup, huma.Operation{
-		OperationID: "listUsers",
-		Method:      http.MethodGet,
-		Path:        constant.RoutePathList,
-		Summary:     "ListUsers",
-		Description: "List all users with pagination, keyword and permission filter (admin only)",
-		Tags:        []string{constant.TagUser},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("listUsers", enum.PermissionAdmin),
-		},
-	}, userHandler.HandleListUsers)
+	registerJWT(userGroup, jwtRouteSpec{
+		id: "listUsers", method: http.MethodGet, path: constant.RoutePathList,
+		summary: "ListUsers", desc: "List all users with pagination, keyword and permission filter (admin only)",
+		tags: []string{constant.TagUser}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionAdmin, withDemo: false,
+	}, demoMWDeps{}, userHandler.HandleListUsers)
 
-	huma.Register(userGroup, huma.Operation{
-		OperationID: "approveUser",
-		Method:      http.MethodPost,
-		Path:        "/approve",
-		Summary:     "ApproveUser",
-		Description: "Approve a pending user to regular user (admin only)",
-		Tags:        []string{constant.TagUser},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("approveUser", enum.PermissionAdmin),
-		},
-	}, userHandler.HandleApproveUser)
+	registerJWT(userGroup, jwtRouteSpec{
+		id: "approveUser", method: http.MethodPost, path: "/approve",
+		summary: "ApproveUser", desc: "Approve a pending user to regular user (admin only)",
+		tags: []string{constant.TagUser}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionAdmin, withDemo: false,
+	}, demoMWDeps{}, userHandler.HandleApproveUser)
 
-	huma.Register(userGroup, huma.Operation{
-		OperationID: "demoteUser",
-		Method:      http.MethodPost,
-		Path:        "/demote",
-		Summary:     "DemoteUser",
-		Description: "Demote a regular user back to pending (admin only)",
-		Tags:        []string{constant.TagUser},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("demoteUser", enum.PermissionAdmin),
-		},
-	}, userHandler.HandleDemoteUser)
+	registerJWT(userGroup, jwtRouteSpec{
+		id: "demoteUser", method: http.MethodPost, path: "/demote",
+		summary: "DemoteUser", desc: "Demote a regular user back to pending (admin only)",
+		tags: []string{constant.TagUser}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionAdmin, withDemo: false,
+	}, demoMWDeps{}, userHandler.HandleDemoteUser)
 
-	huma.Register(userGroup, huma.Operation{
-		OperationID: "deleteUser",
-		Method:      http.MethodDelete,
-		Path:        "/delete",
-		Summary:     "DeleteUser",
-		Description: "Soft-delete a user and cascade revoke their API keys (admin only)",
-		Tags:        []string{constant.TagUser},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("deleteUser", enum.PermissionAdmin),
-		},
-	}, userHandler.HandleDeleteUser)
+	registerJWT(userGroup, jwtRouteSpec{
+		id: "deleteUser", method: http.MethodDelete, path: "/delete",
+		summary: "DeleteUser", desc: "Soft-delete a user and cascade revoke their API keys (admin only)",
+		tags: []string{constant.TagUser}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionAdmin, withDemo: false,
+	}, demoMWDeps{}, userHandler.HandleDeleteUser)
 
-	huma.Register(userGroup, huma.Operation{
-		OperationID: "setDemoUser",
-		Method:      http.MethodPost,
-		Path:        "/demo",
-		Summary:     "SetDemoUser",
-		Description: "Set a pending/user account as the global demo account, replacing the existing one (admin only)",
-		Tags:        []string{constant.TagUser},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("setDemoUser", enum.PermissionAdmin),
-		},
-	}, userHandler.HandleSetDemoUser)
+	registerJWT(userGroup, jwtRouteSpec{
+		id: "setDemoUser", method: http.MethodPost, path: "/demo",
+		summary: "SetDemoUser", desc: "Set a pending/user account as the global demo account, replacing the existing one (admin only)",
+		tags: []string{constant.TagUser}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionAdmin, withDemo: false,
+	}, demoMWDeps{}, userHandler.HandleSetDemoUser)
 
-	huma.Register(userGroup, huma.Operation{
-		OperationID: "restoreDemoUser",
-		Method:      http.MethodPost,
-		Path:        "/demo/restore",
-		Summary:     "RestoreDemoUser",
-		Description: "Restore the demo account back to a regular user (admin only)",
-		Tags:        []string{constant.TagUser},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("restoreDemoUser", enum.PermissionAdmin),
-		},
-	}, userHandler.HandleRestoreDemoUser)
+	registerJWT(userGroup, jwtRouteSpec{
+		id: "restoreDemoUser", method: http.MethodPost, path: "/demo/restore",
+		summary: "RestoreDemoUser", desc: "Restore the demo account back to a regular user (admin only)",
+		tags: []string{constant.TagUser}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionAdmin, withDemo: false,
+	}, demoMWDeps{}, userHandler.HandleRestoreDemoUser)
 }

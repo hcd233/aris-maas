@@ -276,10 +276,10 @@ func (r *modelRepository) Paginate(ctx context.Context, param model.CommonParam,
 		db,
 		&dbmodel.Model{},
 		constant.ModelRepoFieldsFull,
-		&dao.CommonParam{
-			PageParam:  dao.PageParam{Page: param.Page, PageSize: param.PageSize},
-			QueryParam: dao.QueryParam{Query: param.Query, QueryFields: []string{constant.FieldAlias, constant.FieldModelUpstreamModel}},
-			SortParam:  dao.SortParam{Sort: param.Sort, SortField: param.SortField},
+		&model.CommonParam{
+			PageParam:  model.PageParam{Page: param.Page, PageSize: param.PageSize},
+			QueryParam: model.QueryParam{Query: param.Query, QueryFields: []string{constant.FieldAlias, constant.FieldModelUpstreamModel}},
+			SortParam:  model.SortParam{Sort: param.Sort, SortField: param.SortField},
 		},
 	)
 	if err != nil {
@@ -364,10 +364,10 @@ func (r *modelRepository) loadModelPage(ctx context.Context, param model.CommonP
 		db,
 		&dbmodel.Model{},
 		constant.ModelRepoFieldsFull,
-		&dao.CommonParam{
-			PageParam:  dao.PageParam{Page: param.Page, PageSize: param.PageSize},
-			QueryParam: dao.QueryParam{Query: param.Query, QueryFields: []string{constant.FieldAlias, constant.FieldModelID, constant.FieldModelUpstreamModel}},
-			SortParam:  dao.SortParam{Sort: param.Sort, SortField: param.SortField},
+		&model.CommonParam{
+			PageParam:  model.PageParam{Page: param.Page, PageSize: param.PageSize},
+			QueryParam: model.QueryParam{Query: param.Query, QueryFields: []string{constant.FieldAlias, constant.FieldModelID, constant.FieldModelUpstreamModel}},
+			SortParam:  model.SortParam{Sort: param.Sort, SortField: param.SortField},
 		},
 	)
 	if err != nil {

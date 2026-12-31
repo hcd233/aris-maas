@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/http"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -79,15 +78,11 @@ func (u *openAIUseCase) forwardResponseNativeStream(ctx context.Context, req *dt
 	stream, err := u.openAIProxy.OpenCreateResponseStream(ctx, upstream, body)
 	if err != nil {
 		totalMs := time.Since(startTime).Milliseconds()
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            ep.Name(),
-			upstreamProtocol:    enum.ProtocolOpenAIResponse,
-			apiProtocol:         enum.ProtocolOpenAIResponse,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+			model: m, endpoint: ep.Name(),
+			upstreamProtocol: enum.ProtocolOpenAIResponse, apiProtocol: enum.ProtocolOpenAIResponse,
+		}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	return &port.StreamResult{
 		Protocol: enum.ProtocolKindOpenAI,
@@ -108,25 +103,18 @@ func (u *openAIUseCase) forwardResponseNativeStream(ctx context.Context, req *dt
 
 func (u *openAIUseCase) forwardResponseNativeUnary(ctx context.Context, req *dto.OpenAICreateResponseRequest, m *aggregate.Model, ep *aggregate.Endpoint, upstream vo.UpstreamEndpoint, body []byte) (port.Result, error) {
 	log := logger.WithCtx(ctx)
+	f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+		model: m, endpoint: ep.Name(),
+		upstreamProtocol: enum.ProtocolOpenAIResponse, apiProtocol: enum.ProtocolOpenAIResponse,
+	}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
 	startTime := time.Now()
 	respBody, err := u.openAIProxy.ForwardCreateResponse(ctx, upstream, body)
 	totalMs := time.Since(startTime).Milliseconds()
 	if err != nil {
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            ep.Name(),
-			upstreamProtocol:    enum.ProtocolOpenAIResponse,
-			apiProtocol:         enum.ProtocolOpenAIResponse,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 
 	replaced := proxyutil.ReplaceModelInBody(respBody, lo.FromPtr(req.Body.Model))
-	headers := buildPassthroughHeaders(ctx)
-	headers[constant.HTTPHeaderContentType] = constant.HTTPContentTypeJSON
-
 	var rsp dto.OpenAICreateResponseRsp
 	out := callOutcome{
 		model:               m,
@@ -145,12 +133,7 @@ func (u *openAIUseCase) forwardResponseNativeUnary(ctx context.Context, req *dto
 	}
 	recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, out)
 
-	return &port.JSONResult{
-		StatusCode: http.StatusOK,
-		Headers:    headers,
-		Body:       replaced,
-		Protocol:   enum.ProtocolKindOpenAI,
-	}, nil
+	return f.jsonOK(ctx, replaced)
 }
 
 func (u *openAIUseCase) forwardResponseViaChatStream(ctx context.Context, req *dto.OpenAICreateResponseRequest, m *aggregate.Model, upstream vo.UpstreamEndpoint, endpoint string, body []byte) (port.Result, error) {
@@ -159,15 +142,11 @@ func (u *openAIUseCase) forwardResponseViaChatStream(ctx context.Context, req *d
 	stream, openErr := u.openAIProxy.OpenChatCompletionStream(ctx, upstream, body)
 	if openErr != nil {
 		totalMs := time.Since(startTime).Milliseconds()
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            endpoint,
-			upstreamProtocol:    enum.ProtocolOpenAIChatCompletion,
-			apiProtocol:         enum.ProtocolOpenAIResponse,
-			firstTokenLatencyMs: totalMs,
-			err:                 openErr,
-		})
-		return nil, ProxyErrorFromUpstream(openErr, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+			model: m, endpoint: endpoint,
+			upstreamProtocol: enum.ProtocolOpenAIChatCompletion, apiProtocol: enum.ProtocolOpenAIResponse,
+		}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, openErr)
 	}
 	return &port.StreamResult{
 		Protocol: enum.ProtocolKindOpenAI,
@@ -192,31 +171,21 @@ func (u *openAIUseCase) forwardResponseViaChatUnary(ctx context.Context, req *dt
 	conv := &converter.ResponseProtocolConverter{}
 	assertRespConvInit(conv, req)
 	exposedModel := lo.FromPtr(req.Body.Model)
+	f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+		model: m, endpoint: endpoint,
+		upstreamProtocol: enum.ProtocolOpenAIResponse, apiProtocol: enum.ProtocolOpenAIResponse,
+	}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
 	startTime := time.Now()
 	completion, err := u.openAIProxy.ForwardChatCompletion(ctx, upstream, body)
 	totalMs := time.Since(startTime).Milliseconds()
 	if err != nil {
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            endpoint,
-			upstreamProtocol:    enum.ProtocolOpenAIResponse,
-			apiProtocol:         enum.ProtocolOpenAIResponse,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	completion.Model = exposedModel
 	rsp, convErr := conv.ToResponseResponse(completion)
 	if convErr != nil {
 		logger.WithCtx(ctx).Error("[OpenAIUseCase] Failed to convert chat completion to response", logger.ErrorFields(convErr)...)
-		return nil, &port.ProxyError{
-			StatusCode: http.StatusInternalServerError,
-			Headers:    map[string]string{constant.HTTPHeaderContentType: constant.HTTPContentTypeJSON},
-			Body:       openAIInternalErrorBody,
-			Cause:      convErr,
-			Protocol:   enum.ProtocolKindOpenAI,
-		}
+		return f.convFail(convErr)
 	}
 	bodyBytes := lo.Must1(sonic.Marshal(rsp))
 
@@ -231,14 +200,7 @@ func (u *openAIUseCase) forwardResponseViaChatUnary(ctx context.Context, req *dt
 		successStatus:       true,
 	})
 
-	headers := buildPassthroughHeaders(ctx)
-	headers[constant.HTTPHeaderContentType] = constant.HTTPContentTypeJSON
-	return &port.JSONResult{
-		StatusCode: http.StatusOK,
-		Headers:    headers,
-		Body:       bodyBytes,
-		Protocol:   enum.ProtocolKindOpenAI,
-	}, nil
+	return f.jsonOK(ctx, bodyBytes)
 }
 
 func (u *openAIUseCase) forwardResponseViaAnthropicStream(ctx context.Context, req *dto.OpenAICreateResponseRequest, m *aggregate.Model, upstream vo.UpstreamEndpoint, endpoint string, body []byte) (port.Result, error) {
@@ -246,15 +208,11 @@ func (u *openAIUseCase) forwardResponseViaAnthropicStream(ctx context.Context, r
 	stream, err := u.anthropicProxy.OpenCreateMessageStream(ctx, upstream, body)
 	if err != nil {
 		totalMs := time.Since(startTime).Milliseconds()
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            endpoint,
-			upstreamProtocol:    enum.ProtocolAnthropicMessage,
-			apiProtocol:         enum.ProtocolOpenAIResponse,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+			model: m, endpoint: endpoint,
+			upstreamProtocol: enum.ProtocolAnthropicMessage, apiProtocol: enum.ProtocolOpenAIResponse,
+		}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	return &port.StreamResult{
 		Protocol: enum.ProtocolKindOpenAI,
@@ -269,42 +227,26 @@ func (u *openAIUseCase) forwardResponseViaAnthropicUnary(ctx context.Context, re
 	responseConv := &converter.ResponseProtocolConverter{}
 	assertRespConvInit(responseConv, req)
 	exposedModel := lo.FromPtr(req.Body.Model)
+	f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+		model: m, endpoint: endpoint,
+		upstreamProtocol: enum.ProtocolAnthropicMessage, apiProtocol: enum.ProtocolOpenAIResponse,
+	}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
 	startTime := time.Now()
 	anthropicMsg, err := u.anthropicProxy.ForwardCreateMessage(ctx, upstream, body)
 	totalMs := time.Since(startTime).Milliseconds()
 	if err != nil {
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            endpoint,
-			upstreamProtocol:    enum.ProtocolAnthropicMessage,
-			apiProtocol:         enum.ProtocolOpenAIResponse,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 	chatCompletion, convErr := anthropicConv.ToOpenAIResponse(anthropicMsg)
 	if convErr != nil {
 		logger.WithCtx(ctx).Error("[OpenAIUseCase] Failed to convert anthropic message to chat completion", logger.ErrorFields(convErr)...)
-		return nil, &port.ProxyError{
-			StatusCode: http.StatusInternalServerError,
-			Headers:    map[string]string{constant.HTTPHeaderContentType: constant.HTTPContentTypeJSON},
-			Body:       openAIInternalErrorBody,
-			Cause:      convErr,
-			Protocol:   enum.ProtocolKindOpenAI,
-		}
+		return f.convFail(convErr)
 	}
 	chatCompletion.Model = exposedModel
 	rsp, convErr := responseConv.ToResponseResponse(chatCompletion)
 	if convErr != nil {
 		logger.WithCtx(ctx).Error("[OpenAIUseCase] Failed to convert chat completion to response", logger.ErrorFields(convErr)...)
-		return nil, &port.ProxyError{
-			StatusCode: http.StatusInternalServerError,
-			Headers:    map[string]string{constant.HTTPHeaderContentType: constant.HTTPContentTypeJSON},
-			Body:       openAIInternalErrorBody,
-			Cause:      convErr,
-			Protocol:   enum.ProtocolKindOpenAI,
-		}
+		return f.convFail(convErr)
 	}
 	bodyBytes := lo.Must1(sonic.Marshal(rsp))
 
@@ -319,14 +261,7 @@ func (u *openAIUseCase) forwardResponseViaAnthropicUnary(ctx context.Context, re
 		successStatus:       true,
 	})
 
-	headers := buildPassthroughHeaders(ctx)
-	headers[constant.HTTPHeaderContentType] = constant.HTTPContentTypeJSON
-	return &port.JSONResult{
-		StatusCode: http.StatusOK,
-		Headers:    headers,
-		Body:       bodyBytes,
-		Protocol:   enum.ProtocolKindOpenAI,
-	}, nil
+	return f.jsonOK(ctx, bodyBytes)
 }
 
 // responseNativeStream 实现 port.Stream，消费 OpenAI Responses API 上游流。

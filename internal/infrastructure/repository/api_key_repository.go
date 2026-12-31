@@ -96,10 +96,10 @@ func (r *apiKeyRepository) PaginateByUser(ctx context.Context, userID uint, para
 		db,
 		&dbmodel.ProxyAPIKey{UserID: userID},
 		constant.ProxyAPIKeyRepoFieldsFull,
-		&dao.CommonParam{
-			PageParam:  dao.PageParam{Page: param.Page, PageSize: param.PageSize},
-			QueryParam: dao.QueryParam{Query: param.Query, QueryFields: []string{constant.FieldName}},
-			SortParam:  dao.SortParam{Sort: param.Sort, SortField: param.SortField},
+		&model.CommonParam{
+			PageParam:  model.PageParam{Page: param.Page, PageSize: param.PageSize},
+			QueryParam: model.QueryParam{Query: param.Query, QueryFields: []string{constant.FieldName}},
+			SortParam:  model.SortParam{Sort: param.Sort, SortField: param.SortField},
 		},
 	)
 	if err != nil {
@@ -119,10 +119,10 @@ func (r *apiKeyRepository) PaginateAll(ctx context.Context, param model.CommonPa
 		db,
 		&dbmodel.ProxyAPIKey{},
 		constant.ProxyAPIKeyRepoFieldsFull,
-		&dao.CommonParam{
-			PageParam:  dao.PageParam{Page: param.Page, PageSize: param.PageSize},
-			QueryParam: dao.QueryParam{Query: param.Query, QueryFields: []string{constant.FieldName}},
-			SortParam:  dao.SortParam{Sort: param.Sort, SortField: param.SortField},
+		&model.CommonParam{
+			PageParam:  model.PageParam{Page: param.Page, PageSize: param.PageSize},
+			QueryParam: model.QueryParam{Query: param.Query, QueryFields: []string{constant.FieldName}},
+			SortParam:  model.SortParam{Sort: param.Sort, SortField: param.SortField},
 		},
 	)
 	if err != nil {

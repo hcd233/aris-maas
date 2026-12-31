@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/bytedance/sonic"
 	"github.com/samber/lo"
@@ -100,15 +99,7 @@ func (u *anthropicUseCase) CreateMessage(ctx context.Context, req *dto.Anthropic
 		if denyIDs := u.triggerChecker.DenyIDs(matched); len(denyIDs) > 0 {
 			upstreamProtocol := anthropicRouteUpstreamProtocol(compatRoute)
 			words := u.triggerChecker.MatchedWords(denyIDs)
-			auditTask := &dto.ModelCallAuditTask{
-				Ctx:              util.CopyContextValues(ctx),
-				ModelID:          m.ModelID(),
-				Endpoint:         ep.Name(),
-				UpstreamProtocol: upstreamProtocol,
-				APIProtocol:      enum.ProtocolAnthropicMessage,
-				ErrorMessage:     fmt.Sprintf(constant.TriggerAuditRemarkTemplate, formatTriggerWords(words)),
-			}
-			_ = u.taskSubmitter.SubmitModelCallAuditTask(auditTask) //nolint:errcheck // best-effort audit
+			submitTriggerDenyAudit(ctx, u.taskSubmitter, m, ep.Name(), upstreamProtocol, enum.ProtocolAnthropicMessage, words)
 			// 内容拦截：返回协议原生 refusal 消息（200），替代 403
 			return proxyutil.BuildAnthropicContentFilter(req.Body.Model, req.Body.Stream != nil && *req.Body.Stream), nil
 		}
@@ -123,9 +114,7 @@ func (u *anthropicUseCase) CreateMessage(ctx context.Context, req *dto.Anthropic
 			u.storeAnthropicHistory(ctx, req, m, hit.lastIdx)
 		}
 
-		if len(u.triggerChecker.OmitIDs(matched)) > 0 {
-			ctx = context.WithValue(ctx, constant.CtxKeySkipStore, true)
-		}
+		ctx = applyOmitSkipStore(ctx, u.triggerChecker, matched)
 	}
 
 	rc := routeContext{

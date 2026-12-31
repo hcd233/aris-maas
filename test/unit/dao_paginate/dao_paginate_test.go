@@ -15,6 +15,7 @@ import (
 
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-mass/internal/common/model"
 	"github.com/hcd233/aris-mass/internal/infrastructure/database/dao"
 	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
 	"gorm.io/driver/sqlite"
@@ -59,10 +60,10 @@ func TestPaginateSearchDoesNotLeakSoftDeletedOrOtherPermission(t *testing.T) {
 		db,
 		&dbmodel.User{Permission: enum.PermissionPending},
 		constant.UserRepoFieldsFull,
-		&dao.CommonParam{
-			PageParam:  dao.PageParam{Page: 1, PageSize: 20},
-			QueryParam: dao.QueryParam{Query: "alice", QueryFields: []string{constant.FieldName, constant.FieldEmail}},
-			SortParam:  dao.SortParam{Sort: enum.SortAsc, SortField: constant.FieldID},
+		&model.CommonParam{
+			PageParam:  model.PageParam{Page: 1, PageSize: 20},
+			QueryParam: model.QueryParam{Query: "alice", QueryFields: []string{constant.FieldName, constant.FieldEmail}},
+			SortParam:  model.SortParam{Sort: enum.SortAsc, SortField: constant.FieldID},
 		},
 	)
 	if err != nil {
@@ -101,9 +102,9 @@ func TestPaginateNoQueryKeepsFilters(t *testing.T) {
 		db,
 		&dbmodel.User{Permission: enum.PermissionPending},
 		constant.UserRepoFieldsFull,
-		&dao.CommonParam{
-			PageParam: dao.PageParam{Page: 1, PageSize: 20},
-			SortParam: dao.SortParam{Sort: enum.SortAsc, SortField: constant.FieldID},
+		&model.CommonParam{
+			PageParam: model.PageParam{Page: 1, PageSize: 20},
+			SortParam: model.SortParam{Sort: enum.SortAsc, SortField: constant.FieldID},
 		},
 	)
 	if err != nil {

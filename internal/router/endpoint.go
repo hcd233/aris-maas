@@ -16,125 +16,61 @@ func initEndpointRouter(endpointGroup huma.API, endpointHandler handler.Endpoint
 		cache, "endpointManage", constant.CtxKeyUserID, constant.PeriodManageAPIKey, constant.LimitManageAPIKey,
 	))
 
-	huma.Register(endpointGroup, huma.Operation{
-		OperationID: "createEndpoint",
-		Method:      http.MethodPost,
-		Path:        "",
-		Summary:     "CreateEndpoint",
-		Description: "Create a new endpoint configuration",
-		Tags:        []string{constant.TagEndpoint},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("createEndpoint", enum.PermissionUser),
-		},
-	}, endpointHandler.HandleCreateEndpoint)
+	registerJWT(endpointGroup, jwtRouteSpec{
+		id: "createEndpoint", method: http.MethodPost, path: "",
+		summary: "CreateEndpoint", desc: "Create a new endpoint configuration",
+		tags: []string{constant.TagEndpoint}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, endpointHandler.HandleCreateEndpoint)
 
-	huma.Register(endpointGroup, huma.Operation{
-		OperationID: "updateEndpoint",
-		Method:      http.MethodPatch,
-		Path:        "",
-		Summary:     "UpdateEndpoint",
-		Description: "Update an endpoint configuration",
-		Tags:        []string{constant.TagEndpoint},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("updateEndpoint", enum.PermissionUser),
-		},
-	}, endpointHandler.HandleUpdateEndpoint)
+	registerJWT(endpointGroup, jwtRouteSpec{
+		id: "updateEndpoint", method: http.MethodPatch, path: "",
+		summary: "UpdateEndpoint", desc: "Update an endpoint configuration",
+		tags: []string{constant.TagEndpoint}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, endpointHandler.HandleUpdateEndpoint)
 
-	huma.Register(endpointGroup, huma.Operation{
-		OperationID: "authorizeOAuthEndpoint",
-		Method:      http.MethodPost,
-		Path:        "/oauth/authorize",
-		Summary:     "AuthorizeOAuthEndpoint",
-		Description: "Start subscription-account OAuth authorization and return the authorize URL",
-		Tags:        []string{constant.TagEndpoint},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("authorizeOAuthEndpoint", enum.PermissionUser),
-		},
-	}, endpointHandler.HandleAuthorizeOAuth)
+	registerJWT(endpointGroup, jwtRouteSpec{
+		id: "authorizeOAuthEndpoint", method: http.MethodPost, path: "/oauth/authorize",
+		summary: "AuthorizeOAuthEndpoint", desc: "Start subscription-account OAuth authorization and return the authorize URL",
+		tags: []string{constant.TagEndpoint}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, endpointHandler.HandleAuthorizeOAuth)
 
-	huma.Register(endpointGroup, huma.Operation{
-		OperationID: "exchangeOAuthEndpoint",
-		Method:      http.MethodPost,
-		Path:        "/oauth/exchange",
-		Summary:     "ExchangeOAuthEndpoint",
-		Description: "Bind a subscription account as an endpoint using the authorization code",
-		Tags:        []string{constant.TagEndpoint},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("exchangeOAuthEndpoint", enum.PermissionUser),
-		},
-	}, endpointHandler.HandleExchangeOAuth)
+	registerJWT(endpointGroup, jwtRouteSpec{
+		id: "exchangeOAuthEndpoint", method: http.MethodPost, path: "/oauth/exchange",
+		summary: "ExchangeOAuthEndpoint", desc: "Bind a subscription account as an endpoint using the authorization code",
+		tags: []string{constant.TagEndpoint}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, endpointHandler.HandleExchangeOAuth)
 
-	huma.Register(endpointGroup, huma.Operation{
-		OperationID: "reauthOAuthEndpoint",
-		Method:      http.MethodPost,
-		Path:        "/oauth/reauth",
-		Summary:     "ReauthOAuthEndpoint",
-		Description: "Reauthorize an existing subscription endpoint with a fresh authorization code",
-		Tags:        []string{constant.TagEndpoint},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("reauthOAuthEndpoint", enum.PermissionUser),
-		},
-	}, endpointHandler.HandleReauthOAuth)
+	registerJWT(endpointGroup, jwtRouteSpec{
+		id: "reauthOAuthEndpoint", method: http.MethodPost, path: "/oauth/reauth",
+		summary: "ReauthOAuthEndpoint", desc: "Reauthorize an existing subscription endpoint with a fresh authorization code",
+		tags: []string{constant.TagEndpoint}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, endpointHandler.HandleReauthOAuth)
 
-	huma.Register(endpointGroup, huma.Operation{
-		OperationID: "getOAuthQuota",
-		Method:      http.MethodGet,
-		Path:        "/oauth/quota",
-		Summary:     "GetOAuthQuota",
-		Description: "Get subscription endpoint credential status and quota snapshot",
-		Tags:        []string{constant.TagEndpoint},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			// 本组唯一漏挂权限中间件的路由：补上与同类读接口一致的权限校验，
-			// 不依赖 scope 隔离作为唯一防线。
-			middleware.LimitUserPermissionMiddleware("getOAuthQuota", enum.PermissionUser),
-		},
-	}, endpointHandler.HandleGetOAuthQuota)
+	// 本组唯一漏挂权限中间件的路由：补上与同类读接口一致的权限校验，
+	// 不依赖 scope 隔离作为唯一防线。
+	registerJWT(endpointGroup, jwtRouteSpec{
+		id: "getOAuthQuota", method: http.MethodGet, path: "/oauth/quota",
+		summary: "GetOAuthQuota", desc: "Get subscription endpoint credential status and quota snapshot",
+		tags: []string{constant.TagEndpoint}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, endpointHandler.HandleGetOAuthQuota)
 
-	huma.Register(endpointGroup, huma.Operation{
-		OperationID: "probeOAuthQuota",
-		Method:      http.MethodPost,
-		Path:        "/oauth/probe",
-		Summary:     "ProbeOAuthQuota",
-		Description: "Probe subscription endpoint quota synchronously and return the fresh snapshot",
-		Tags:        []string{constant.TagEndpoint},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("probeOAuthQuota", enum.PermissionUser),
-		},
-	}, endpointHandler.HandleProbeOAuthQuota)
+	registerJWT(endpointGroup, jwtRouteSpec{
+		id: "probeOAuthQuota", method: http.MethodPost, path: "/oauth/probe",
+		summary: "ProbeOAuthQuota", desc: "Probe subscription endpoint quota synchronously and return the fresh snapshot",
+		tags: []string{constant.TagEndpoint}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, endpointHandler.HandleProbeOAuthQuota)
 
-	huma.Register(endpointGroup, huma.Operation{
-		OperationID: "deleteEndpoint",
-		Method:      http.MethodDelete,
-		Path:        "",
-		Summary:     "DeleteEndpoint",
-		Description: "Delete an endpoint configuration",
-		Tags:        []string{constant.TagEndpoint},
-		Security: []map[string][]string{
-			{constant.SecuritySchemeJWT: {}},
-		},
-		Middlewares: huma.Middlewares{
-			middleware.LimitUserPermissionMiddleware("deleteEndpoint", enum.PermissionUser),
-		},
-	}, endpointHandler.HandleDeleteEndpoint)
+	registerJWT(endpointGroup, jwtRouteSpec{
+		id: "deleteEndpoint", method: http.MethodDelete, path: "",
+		summary: "DeleteEndpoint", desc: "Delete an endpoint configuration",
+		tags: []string{constant.TagEndpoint}, security: []map[string][]string{{constant.SecuritySchemeJWT: {}}},
+		perm: enum.PermissionUser, withDemo: false,
+	}, demoMWDeps{}, endpointHandler.HandleDeleteEndpoint)
 }

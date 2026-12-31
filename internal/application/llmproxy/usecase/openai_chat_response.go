@@ -69,15 +69,11 @@ func (u *openAIUseCase) forwardChatViaResponse(ctx context.Context, req *dto.Ope
 	stream, err := u.openAIProxy.OpenCreateResponseStream(ctx, upstream, body)
 	if err != nil {
 		totalMs := time.Since(startTime).Milliseconds()
-		recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-			model:               m,
-			endpoint:            ep.Name(),
-			upstreamProtocol:    enum.ProtocolOpenAIResponse,
-			apiProtocol:         enum.ProtocolOpenAIChatCompletion,
-			firstTokenLatencyMs: totalMs,
-			err:                 err,
-		})
-		return nil, ProxyErrorFromUpstream(err, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
+			model: m, endpoint: ep.Name(),
+			upstreamProtocol: enum.ProtocolOpenAIResponse, apiProtocol: enum.ProtocolOpenAIChatCompletion,
+		}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
+		return f.fail(ctx, totalMs, err)
 	}
 
 	consumer := &chatViaResponseConsumer{
@@ -187,14 +183,8 @@ func (s *chatViaResponseConsumer) unary(ctx context.Context) (port.Result, error
 	bodyBytes := lo.Must1(sonic.Marshal(completion))
 	s.record(nil, true)
 
-	headers := buildPassthroughHeaders(ctx)
-	headers[constant.HTTPHeaderContentType] = constant.HTTPContentTypeJSON
-	return &port.JSONResult{
-		StatusCode: http.StatusOK,
-		Headers:    headers,
-		Body:       bodyBytes,
-		Protocol:   enum.ProtocolKindOpenAI,
-	}, nil
+	f := forwardCall{kind: enum.ProtocolKindOpenAI}
+	return f.jsonOK(ctx, bodyBytes)
 }
 
 // chatViaResponseStream 实现 port.Stream，向客户端写出 Chat chunk 序列。
