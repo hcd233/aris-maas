@@ -68,6 +68,11 @@ test('任一 Go 或基础设施作业失败、取消或跳过均阻断 required 
   for (const result of ['failure', 'cancelled', 'skipped']) assert.notEqual(run(['success', result]), 0);
 });
 
+test('golangci-lint 按工作区绝对路径隔离缓存，避免仓库改名后沿用旧路径', () => {
+  const step = lint.jobs['go-static'].steps.find(s => s.uses?.startsWith('golangci/golangci-lint-action@'));
+  assert.equal(step.with['working-directory'], '${{ github.workspace }}');
+});
+
 test('Memory 门禁必须实跑跨设备交接，不能出现跳过或测试进程失败', () => {
   const step = lint.jobs['go-integration'].steps.find(s => s.run?.includes('ARIS_MEMORY_TEST_DSN'));
   const pass = '--- PASS: TestMemoryCrossDeviceHandoff (0.01s)';
