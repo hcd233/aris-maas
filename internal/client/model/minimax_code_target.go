@@ -12,11 +12,11 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // MiniMaxCodeTarget 将所选模型合并到 MiniMax Code 的 BYOK 供应商，不切换默认模型。
@@ -82,7 +82,7 @@ func (b *batch) prepareMiniMaxCode() error {
 	id := b.conn.ID
 	previous := cfg.Providers[id]
 	provider := miniMaxProvider{
-		Name:    cmp.Or(previous.Name, clientModelLabelArisMass),
+		Name:    cmp.Or(previous.Name, clientModelLabelArisMaaS),
 		Kind:    clientModelMiniMaxCustomKind,
 		Enabled: true,
 		API:     b.protocol,

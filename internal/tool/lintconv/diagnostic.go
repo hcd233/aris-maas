@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/logger"
 	"github.com/samber/lo"
 	"go.uber.org/zap"
 )

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/middleware"
+	"github.com/hcd233/aris-maas/internal/middleware"
 )
 
 func TestBanCleanCacheUnknownIP(t *testing.T) {

@@ -6,10 +6,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	clientapi "github.com/hcd233/aris-mass/internal/client/api"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	clientapi "github.com/hcd233/aris-maas/internal/client/api"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 const agentTestTraceID = "11111111-1111-4111-8111-111111111111"

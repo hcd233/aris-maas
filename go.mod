@@ -1,4 +1,4 @@
-module github.com/hcd233/aris-mass
+module github.com/hcd233/aris-maas
 
 go 1.26.12
 

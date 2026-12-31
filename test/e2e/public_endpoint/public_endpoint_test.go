@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/util/urlguard"
+	"github.com/hcd233/aris-maas/internal/util/urlguard"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/bytedance/sonic"
@@ -34,18 +34,18 @@ import (
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 
-	endpointcommand "github.com/hcd233/aris-mass/internal/application/endpoint/command"
-	modelcommand "github.com/hcd233/aris-mass/internal/application/model/command"
-	modelquery "github.com/hcd233/aris-mass/internal/application/model/query"
-	upstreamquery "github.com/hcd233/aris-mass/internal/application/upstream/query"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/config"
-	"github.com/hcd233/aris-mass/internal/handler"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/jwt"
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
-	"github.com/hcd233/aris-mass/internal/router"
+	endpointcommand "github.com/hcd233/aris-maas/internal/application/endpoint/command"
+	modelcommand "github.com/hcd233/aris-maas/internal/application/model/command"
+	modelquery "github.com/hcd233/aris-maas/internal/application/model/query"
+	upstreamquery "github.com/hcd233/aris-maas/internal/application/upstream/query"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/config"
+	"github.com/hcd233/aris-maas/internal/handler"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/jwt"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
+	"github.com/hcd233/aris-maas/internal/router"
 )
 
 // 端点创建会做 baseURL 的 SSRF 校验（含 DNS 解析）：注入固定公网解析结果，

@@ -5,7 +5,7 @@ description: 通过原生 browser-use（连接的真实 Chrome/Edge 浏览器）
 
 # visit-prod-web
 
-用原生 browser-use 操控用户的真实浏览器查看 aris-mass 生产 Web 控制台，定位是**只读浏览**：访问页面、切换页面、查看内容。
+用原生 browser-use 操控用户的真实浏览器查看 aris-maas 生产 Web 控制台，定位是**只读浏览**：访问页面、切换页面、查看内容。
 
 ## 浏览器工具选择（按优先级）
 

@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 const initRetryDriver = `

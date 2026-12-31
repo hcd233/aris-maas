@@ -6,13 +6,13 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/application/session/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/apikey"
-	"github.com/hcd233/aris-mass/internal/domain/session"
-	sessionvo "github.com/hcd233/aris-mass/internal/domain/session/vo"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/application/session/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/apikey"
+	"github.com/hcd233/aris-maas/internal/domain/session"
+	sessionvo "github.com/hcd233/aris-maas/internal/domain/session/vo"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 // scoreSessionWriter 将评分和撤销评分限制在相同的归属边界内。

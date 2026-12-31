@@ -12,8 +12,8 @@ import (
 	hyerrors "github.com/apernet/hysteria/core/v2/errors"
 	"github.com/apernet/hysteria/extras/v2/obfs"
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 type hysteria2Node struct {

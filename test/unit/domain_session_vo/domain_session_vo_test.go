@@ -9,8 +9,8 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/session/vo"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/session/vo"
 )
 
 // sessionVOCase 会话值对象测试用例结构

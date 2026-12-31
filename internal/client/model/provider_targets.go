@@ -10,11 +10,11 @@ import (
 
 	"github.com/samber/lo"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // ─── OpenCode ───
@@ -89,20 +89,57 @@ type limitSpec struct {
 
 func defaultCapabilities() []string { return []string{enum.InputModalityText} }
 
-// migrateLegacyProvider 把品牌升级前的 provider 配置迁移到新键：
-// 新键不存在时整体搬移；两侧都存在时把旧键里用户自加的模型并入新键，然后删除旧键。
-func migrateLegacyProvider(providers map[string]any) {
-	legacy, ok := providers[clientModelLegacyProviderID].(map[string]any)
-	if !ok {
-		return
+// 从最近的旧键开始合并，优先保留新配置。预览和写入执行相同的协议、模型校验。
+func (c Connection) migrateLegacyProviders(providers map[string]any) error {
+	for _, id := range []string{constant.LegacyProjectName, clientModelLegacyProviderID} {
+		old, found := providers[id]
+		if !found {
+			continue
+		}
+		legacy, ok := old.(map[string]any)
+		if !ok {
+			return ierr.New(ierr.ErrValidation, i18n.T(msgInvalidLegacyProvider))
+		}
+		if err := c.collectModels(legacy[clientModelKeyModels]); err != nil {
+			return err
+		}
+		if value, exists := providers[c.ID]; exists {
+			current, ok := value.(map[string]any)
+			if !ok {
+				return ierr.New(ierr.ErrValidation, i18n.T(msgInvalidProvider))
+			}
+			before, err := c.providerProtocol(legacy)
+			after, currentErr := c.providerProtocol(current)
+			if err != nil || currentErr != nil || before != after {
+				return ierr.New(ierr.ErrValidation, i18n.T(msgConflictingLegacyProtocols))
+			}
+			mergeProviderSettings(current, legacy)
+			mergeProviderModels(current, legacy)
+		} else {
+			providers[c.ID] = legacy
+		}
+		delete(providers, id)
 	}
-	current, exists := providers[clientModelProviderID].(map[string]any)
-	if !exists {
-		providers[clientModelProviderID] = legacy
-	} else {
-		mergeProviderModels(current, legacy)
+	return nil
+}
+
+// 同名设置以新键为准，旧配置只补缺失项。模型有独立的按 ID 合并规则。
+func mergeProviderSettings(current, legacy map[string]any) {
+	for key, value := range legacy {
+		if key == clientModelKeyModels {
+			continue
+		}
+		existing, found := current[key]
+		if !found {
+			current[key] = value
+			continue
+		}
+		dst, dstOK := existing.(map[string]any)
+		src, srcOK := value.(map[string]any)
+		if dstOK && srcOK {
+			mergeProviderSettings(dst, src)
+		}
 	}
-	delete(providers, clientModelLegacyProviderID)
 }
 
 // mergeProviderModels 把旧 provider 的 models 并入新 provider：
@@ -113,7 +150,7 @@ func mergeProviderModels(current, legacy map[string]any) {
 		mergeModelMap(currentModels, legacy)
 	case []any:
 		current[clientModelKeyModels] = mergeModelSlice(currentModels, legacy)
-	default:
+	case nil:
 		if legacyModels, ok := legacy[clientModelKeyModels]; ok {
 			current[clientModelKeyModels] = legacyModels
 		}
@@ -177,13 +214,22 @@ func (OpenCodeTarget) Write(path, host, apiKey string, models []api.ClientModel)
 
 func (b *batch) prepareOpenCode() error {
 	models := b.models
-	return b.editJSON(func(cfg map[string]any) {
+	return b.editJSON(func(cfg map[string]any) error {
 		section := clientModelKeyProvider
 		if b.conn.isModern {
 			section = clientModelKeyProviders
 		}
 		providers := childMap(cfg, section)
-		migrateLegacyProvider(providers)
+		if err := b.conn.migrateLegacyProviders(providers); err != nil {
+			return err
+		}
+		for _, key := range []string{clientModelKeyModel, clientModelKeySmallModel} {
+			value, _ := cfg[key].(string)
+			id, alias, found := strings.Cut(value, urlPathSeparator)
+			if found && (id == constant.LegacyProjectName || id == clientModelLegacyProviderID) {
+				cfg[key] = clientModelProviderID + urlPathSeparator + alias
+			}
+		}
 		provider := childMap(providers, clientModelProviderID)
 		b.configureOpenCode(provider)
 		entries := childMap(provider, clientModelKeyModels)
@@ -214,6 +260,7 @@ func (b *batch) prepareOpenCode() error {
 				entries[m.Alias] = entry
 			}
 		}
+		return nil
 	})
 }
 
@@ -255,9 +302,11 @@ func (PiTarget) Write(path, host, apiKey string, models []api.ClientModel) error
 
 func (b *batch) preparePi() error {
 	apiKey, models := b.apiKey, b.models
-	return b.editJSON(func(cfg map[string]any) {
+	return b.editJSON(func(cfg map[string]any) error {
 		providers := childMap(cfg, clientModelKeyProviders)
-		migrateLegacyProvider(providers)
+		if err := b.conn.migrateLegacyProviders(providers); err != nil {
+			return err
+		}
 		provider := childMap(providers, clientModelProviderID)
 		// name/baseUrl/apiKey 由本工具管理，每次导出覆盖：保留旧值会让存量配置永远停在错误地址。
 		// models 保持 merge 语义：服务端列表内的同名条目整体刷新（否则调价后仍是旧价），
@@ -270,6 +319,7 @@ func (b *batch) preparePi() error {
 		// 服务端列表内的同名条目原地刷新（否则调价后重导出仍是旧价），其余条目（用户自加）不动。
 		rawModels, _ = upsertModelEntries(rawModels, models, clientModelKeyID, false, newPiModel)
 		provider[clientModelKeyModels] = rawModels
+		return nil
 	})
 }
 

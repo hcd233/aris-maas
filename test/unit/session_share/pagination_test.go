@@ -9,8 +9,8 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/infrastructure/cache"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/infrastructure/cache"
 )
 
 func TestRedisShareCacheListUserShares_PaginatesAtRedisLevel(t *testing.T) {

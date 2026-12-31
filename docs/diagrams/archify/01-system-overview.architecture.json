@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "aris-mass System Overview · DDD Layers",
+    "title": "aris-maas System Overview · DDD Layers",
     "locale": "en",
     "quality_profile": "showcase",
     "animation": "trace",
@@ -35,7 +35,7 @@
   ],
   "boundaries": [
     { "kind": "region", "label": "Clients & Agent Harnesses", "wraps": ["web-admin", "trace-cli", "agentic-clients"], "pad": 10 },
-    { "kind": "region", "label": "aris-mass · DDD Layers", "wraps": ["interface", "application", "domain", "infra", "cron", "bootstrap"] },
+    { "kind": "region", "label": "aris-maas · DDD Layers", "wraps": ["interface", "application", "domain", "infra", "cron", "bootstrap"] },
     { "kind": "region", "label": "External Dependencies", "wraps": ["postgres", "redis", "maas", "oauth2"] }
   ],
   "connections": [

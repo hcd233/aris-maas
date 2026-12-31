@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 // TestCreateOAuthCredentialRejectsMissingFields 必填字段缺失必须拒绝。

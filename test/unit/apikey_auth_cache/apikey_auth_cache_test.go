@@ -18,18 +18,18 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/hcd233/aris-mass/internal/bootstrap/modules"
+	"github.com/hcd233/aris-maas/internal/bootstrap/modules"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 
-	apikeyport "github.com/hcd233/aris-mass/internal/application/apikey/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/domain/apikey"
-	"github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
-	"github.com/hcd233/aris-mass/internal/middleware"
+	apikeyport "github.com/hcd233/aris-maas/internal/application/apikey/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/domain/apikey"
+	"github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
+	"github.com/hcd233/aris-maas/internal/middleware"
 )
 
 // 各用例必须使用彼此不同的密钥：鉴权回源的 singleflight 组是包级的（生产只有一套

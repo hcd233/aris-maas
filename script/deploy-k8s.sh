@@ -3,11 +3,10 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 K8S_DIR="${REPO_DIR}/k8s"
-NAMESPACE="aris-mass"
-APP_NAME="aris-mass"
+NAMESPACE="aris-maas"
+APP_NAME="aris-maas"
 # 品牌升级前的工作负载命名：仅用于一次性迁移，观察期结束后删除。
-LEGACY_NAMESPACE="aris-proxy-api"
-LEGACY_APP_NAME="aris-proxy-api"
+LEGACY_APPS=(aris-mass aris-proxy-api)
 ENV_FILE="${REPO_DIR}/env/api.env"
 SERVICE_PORT="18080"
 
@@ -36,19 +35,20 @@ require_cmd() {
 # retire_legacy_workload 让旧命名空间释放 18080：旧 Deployment 缩到 0（保留对象便于回滚），
 # 删除旧 Service 并等待 k3s svclb DaemonSet 消失，避免新 Service 抢占同一 hostPort。
 retire_legacy_workload() {
-  if [[ "${LEGACY_NAMESPACE}" == "${NAMESPACE}" ]]; then
+  local legacy="$1"
+  if [[ "${legacy}" == "${NAMESPACE}" ]]; then
     return 0
   fi
 
-  if ! kubectl get namespace "${LEGACY_NAMESPACE}" >/dev/null 2>&1; then
+  if ! kubectl get namespace "${legacy}" >/dev/null 2>&1; then
     return 0
   fi
 
   local has_workload="false"
-  if kubectl get deployment "${LEGACY_APP_NAME}" -n "${LEGACY_NAMESPACE}" >/dev/null 2>&1; then
+  if kubectl get deployment "${legacy}" -n "${legacy}" >/dev/null 2>&1; then
     has_workload="true"
   fi
-  if kubectl get service "${LEGACY_APP_NAME}" -n "${LEGACY_NAMESPACE}" >/dev/null 2>&1; then
+  if kubectl get service "${legacy}" -n "${legacy}" >/dev/null 2>&1; then
     has_workload="true"
   fi
 
@@ -56,17 +56,17 @@ retire_legacy_workload() {
     return 0
   fi
 
-  log "Retiring legacy workload in ${LEGACY_NAMESPACE} to free port ${SERVICE_PORT}"
+  log "Retiring legacy workload in ${legacy} to free port ${SERVICE_PORT}"
   # kubectl scale 不支持 --ignore-not-found（与 delete 不同），必须先确认 Deployment 存在
-  if kubectl get deployment "${LEGACY_APP_NAME}" -n "${LEGACY_NAMESPACE}" >/dev/null 2>&1; then
-    kubectl -n "${LEGACY_NAMESPACE}" scale deployment "${LEGACY_APP_NAME}" --replicas=0
+  if kubectl get deployment "${legacy}" -n "${legacy}" >/dev/null 2>&1; then
+    kubectl -n "${legacy}" scale deployment "${legacy}" --replicas=0
   fi
-  kubectl -n "${LEGACY_NAMESPACE}" delete service "${LEGACY_APP_NAME}" --ignore-not-found --wait=true
+  kubectl -n "${legacy}" delete service "${legacy}" --ignore-not-found --wait=true
 
   local i
   for i in $(seq 1 30); do
     if ! kubectl -n kube-system get daemonset \
-      -l "svccontroller.k3s.cattle.io/svcname=${LEGACY_APP_NAME}" -o name 2>/dev/null | grep -q .; then
+      -l "svccontroller.k3s.cattle.io/svcname=${legacy}" -o name 2>/dev/null | grep -q .; then
       return 0
     fi
     sleep 1
@@ -213,7 +213,7 @@ spec:
       - name: db-migrate
         image: ${IMAGE}
         imagePullPolicy: ${PULL_POLICY}
-        command: ["/app/aris-mass", "database", "migrate"]
+        command: ["/app/aris-maas", "database", "migrate"]
         envFrom:
         - configMapRef:
             name: ${APP_NAME}-config
@@ -261,7 +261,7 @@ fi
 COMMIT_SHA=$(git -C "${REPO_DIR}" rev-parse --short=7 HEAD)
 # DEPLOY_IMAGE（CI 传入）为 digest 引用，精确且可配 IfNotPresent 跳过重复拉取校验；
 # 手动部署回退到 master tag + Always
-IMAGE="${DEPLOY_IMAGE:-ghcr.io/hcd233/aris-mass:${DEPLOY_IMAGE_TAG:-master}}"
+IMAGE="${DEPLOY_IMAGE:-ghcr.io/hcd233/aris-maas:${DEPLOY_IMAGE_TAG:-master}}"
 PULL_POLICY="Always"
 if [[ "${IMAGE}" == *"@"* ]]; then
   PULL_POLICY="IfNotPresent"
@@ -291,7 +291,7 @@ log "Running database migration job ${MIGRATION_JOB}"
 run_migration
 
 log "Applying deployment"
-sed -e "s|ghcr.io/hcd233/aris-mass:PLACEHOLDER|${IMAGE}|g" \
+sed -e "s|ghcr.io/hcd233/aris-maas:PLACEHOLDER|${IMAGE}|g" \
     -e "s|imagePullPolicy: Always|imagePullPolicy: ${PULL_POLICY}|g" \
     "${K8S_DIR}/deployment.yaml" | kubectl apply -f -
 
@@ -307,7 +307,9 @@ kubectl rollout status "deployment/${APP_NAME}" -n "${NAMESPACE}" --timeout=600s
 # 新 Pod 已就绪后才摘除旧服务：先退役旧工作负载释放端口，再绑定新 Service，
 # 这样健康检查只会命中新服务，不会出现旧服务假成功。
 log "Retiring legacy workload (if any)"
-retire_legacy_workload
+for app in "${LEGACY_APPS[@]}"; do
+  retire_legacy_workload "${app}"
+done
 
 log "Applying service"
 kubectl apply -f "${K8S_DIR}/service.yaml"
@@ -316,12 +318,17 @@ log "Verifying k3s service health"
 wait_for_service_health
 
 log "Removing legacy canary resources after formal deployment is healthy"
-kubectl delete deployment,service,configmap,secret -n "${NAMESPACE}" -l app=aris-mass-k3s-canary --ignore-not-found=true >/dev/null 2>&1 || true
+kubectl delete deployment,service,configmap,secret -n "${NAMESPACE}" -l app=aris-maas-k3s-canary --ignore-not-found=true >/dev/null 2>&1 || true
 
-if command -v docker >/dev/null 2>&1 && docker ps -a --format '{{.Names}}' | grep -qx "${APP_NAME}"; then
-  log "Stopping legacy Docker app container to avoid duplicate cron jobs"
-  docker update --restart=no "${APP_NAME}" >/dev/null 2>&1 || true
-  docker stop "${APP_NAME}" >/dev/null 2>&1 || true
+if command -v docker >/dev/null 2>&1; then
+  containers=$(docker ps -a --format '{{.Names}}' 2>/dev/null || true)
+  for app in "${APP_NAME}" "${LEGACY_APPS[@]}"; do
+    if grep -Fxq "${app}" <<< "${containers}"; then
+      log "Stopping legacy Docker app ${app} to avoid duplicate cron jobs"
+      docker update --restart=no "${app}" >/dev/null 2>&1 || true
+      docker stop "${app}" >/dev/null 2>&1 || true
+    fi
+  done
 fi
 
 log "Current k3s resources"

@@ -11,14 +11,14 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/config"
-	"github.com/hcd233/aris-mass/internal/domain/blob"
-	"github.com/hcd233/aris-mass/internal/infrastructure/database/dao"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/config"
+	"github.com/hcd233/aris-maas/internal/domain/blob"
+	"github.com/hcd233/aris-maas/internal/infrastructure/database/dao"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 // CollectImageRefs 收集指定 message 中引用的图片 sha256（去重）

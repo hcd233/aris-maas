@@ -7,19 +7,19 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/converter"
 
 	"github.com/samber/lo"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
-	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	convvo "github.com/hcd233/aris-mass/internal/common/vo"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/logger"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/port"
+	proxyutil "github.com/hcd233/aris-maas/internal/application/llmproxy/util"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	convvo "github.com/hcd233/aris-maas/internal/common/vo"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/logger"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 // ==================== Capture 触发词短路 ====================

@@ -2,7 +2,7 @@
 import { DASHBOARD_HOME_PATH } from "./nav";
 import { LOGIN_PATH } from "./routes";
 
-export const GITHUB_REPO_URL = "https://github.com/hcd233/aris-mass";
+export const GITHUB_REPO_URL = "https://github.com/hcd233/aris-maas";
 
 export type PortalCtaLabelKey = "portal.cta.login" | "portal.cta.console";
 

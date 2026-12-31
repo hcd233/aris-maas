@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/port"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/usecase"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 func buildResponseOnlyEndpoint() *aggregate.Endpoint {

@@ -1,6 +1,6 @@
 package memoryview
 
-import "github.com/hcd233/aris-mass/internal/common/enum"
+import "github.com/hcd233/aris-maas/internal/common/enum"
 
 type Actor struct {
 	UserID, KeyID uint

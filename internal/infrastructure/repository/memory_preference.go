@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
-	rules "github.com/hcd233/aris-mass/internal/domain/memory"
-	dbm "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
+	rules "github.com/hcd233/aris-maas/internal/domain/memory"
+	dbm "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )

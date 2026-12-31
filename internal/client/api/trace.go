@@ -6,8 +6,8 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // ValidTraceID 只接受服务端生成的小写规范 UUID v4，拒绝其他可解析形式。

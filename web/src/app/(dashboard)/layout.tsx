@@ -464,7 +464,7 @@ function MobileTopBar({ onSearch }: { onSearch: () => void }) {
           A
         </span>
         <span className="font-display text-lg font-semibold tracking-tight">
-          {t("layout.aris_mass")}
+          {t("layout.aris_maas")}
         </span>
       </span>
       <Button
@@ -541,7 +541,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
                 A
               </span>
               <span className="font-display text-lg font-semibold tracking-tight text-sidebar-foreground">
-                {t("layout.aris_mass")}
+                {t("layout.aris_maas")}
               </span>
             </span>
           )}

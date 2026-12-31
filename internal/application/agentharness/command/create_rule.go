@@ -3,9 +3,9 @@ package command
 import (
 	"context"
 
-	"github.com/hcd233/aris-mass/internal/application/agentharness/port"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/agentharness"
+	"github.com/hcd233/aris-maas/internal/application/agentharness/port"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/agentharness"
 )
 
 type createHarnessRuleHandler struct {

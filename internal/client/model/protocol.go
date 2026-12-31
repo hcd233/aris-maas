@@ -13,10 +13,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/samber/lo"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // Connection 只携带预览所需信息和文件指纹，不把凭据带进终端模型。
@@ -198,10 +198,9 @@ func (c Connection) identify(cfg map[string]any) ([]Connection, error) {
 		return c.qoderConnections(providers)
 	}
 	if c.key != clientModelTargetDSH {
-		if err := checkLegacy(providers, c); err != nil {
+		if err := c.migrateLegacyProviders(providers); err != nil {
 			return nil, err
 		}
-		migrateLegacyProvider(providers)
 	}
 	value, found := providers[c.ID]
 	if !found {
@@ -220,25 +219,6 @@ func (c Connection) identify(cfg map[string]any) ([]Connection, error) {
 		return nil, err
 	}
 	return []Connection{c}, nil
-}
-
-func checkLegacy(providers map[string]any, c Connection) error {
-	old, exists := providers[clientModelLegacyProviderID]
-	if !exists {
-		return nil
-	}
-	legacy, ok := old.(map[string]any)
-	if !ok {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgInvalidLegacyProvider))
-	}
-	if current, ok := providers[c.ID].(map[string]any); ok {
-		before, err := c.providerProtocol(legacy)
-		after, currentErr := c.providerProtocol(current)
-		if err != nil || currentErr != nil || before != after {
-			return ierr.New(ierr.ErrValidation, i18n.T(msgConflictingLegacyProtocols))
-		}
-	}
-	return c.collectModels(legacy[clientModelKeyModels])
 }
 
 func (c Connection) providerProtocol(p map[string]any) (string, error) {
@@ -372,7 +352,9 @@ func (c Connection) miniMaxConnections(providers map[string]miniMaxProvider) ([]
 			return nil, ierr.New(ierr.ErrValidation, i18n.T(msgInvalidMiniMaxProtocol))
 		}
 		match := c
-		match.requiresChoice = id != clientModelProviderID && p.API != clientModelAPIOpenAI
+		// 旧 ID 可能被默认模型引用；同址的存量连接原位更新，不改用户的模型选择。
+		managed := id == clientModelProviderID || id == constant.LegacyProjectName
+		match.requiresChoice = !managed && p.API != clientModelAPIOpenAI
 		match.ID = id
 		match.Current = p.API
 		for name, m := range p.Models {

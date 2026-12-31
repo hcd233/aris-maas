@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/application/model/port"
+	"github.com/hcd233/aris-maas/internal/application/model/port"
 )
 
 func TestCatalogStandardScope(t *testing.T) {

@@ -1,8 +1,8 @@
 package main
 
 import (
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/client/status"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/client/status"
 	"github.com/spf13/cobra"
 )
 

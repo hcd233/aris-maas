@@ -7,9 +7,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/samber/lo"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/client/ui"
 )
 
 // Wizard 只产生获准提交的计划；取消、退回、移动光标都不会触碰配置。

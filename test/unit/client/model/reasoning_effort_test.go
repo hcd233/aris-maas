@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/api"
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/client/model"
 )
 
 // reasoningModels 一个配了档位（含 none）、一个配了档位（不含 none）、一个未配置
@@ -40,7 +40,7 @@ func TestOpenCodeWrite_ReasoningVariants(t *testing.T) {
 	if err := (model.OpenCodeTarget{}).Write(path, "https://aris.example.com", "sk-test", reasoningModels); err != nil {
 		t.Fatal(err)
 	}
-	entries := readJSONMap(t, path)["provider"].(map[string]any)["aris-mass"].(map[string]any)["models"].(map[string]any)
+	entries := readJSONMap(t, path)["provider"].(map[string]any)["aris-maas"].(map[string]any)["models"].(map[string]any)
 
 	ds := entries["ds"].(map[string]any)
 	if ds["reasoning"] != true {
@@ -80,7 +80,7 @@ func TestPiWrite_ThinkingLevelMap(t *testing.T) {
 	if err := (model.PiTarget{}).Write(path, "https://aris.example.com", "sk-test", reasoningModels); err != nil {
 		t.Fatal(err)
 	}
-	entries := readJSONMap(t, path)["providers"].(map[string]any)["aris-mass"].(map[string]any)["models"].([]any)
+	entries := readJSONMap(t, path)["providers"].(map[string]any)["aris-maas"].(map[string]any)["models"].([]any)
 
 	gpt := entries[0].(map[string]any)["thinkingLevelMap"].(map[string]any)
 	if gpt["off"] != "none" || gpt["xhigh"] != "xhigh" || gpt["minimal"] != nil || gpt["max"] != nil {

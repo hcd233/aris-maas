@@ -5,11 +5,11 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/application/model/port"
-	"github.com/hcd233/aris-mass/internal/application/model/query"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/handler"
+	"github.com/hcd233/aris-maas/internal/application/model/port"
+	"github.com/hcd233/aris-maas/internal/application/model/query"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/handler"
 )
 
 type prefillSource struct{ spec port.ModelSpec }

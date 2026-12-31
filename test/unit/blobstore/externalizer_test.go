@@ -11,13 +11,13 @@ import (
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/vo"
-	"github.com/hcd233/aris-mass/internal/infrastructure/blobstore"
-	"github.com/hcd233/aris-mass/internal/infrastructure/database/dao"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/test/unit/sqlitetest"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/vo"
+	"github.com/hcd233/aris-maas/internal/infrastructure/blobstore"
+	"github.com/hcd233/aris-maas/internal/infrastructure/database/dao"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/test/unit/sqlitetest"
 )
 
 func smallPNG(t *testing.T, seed uint8) []byte {

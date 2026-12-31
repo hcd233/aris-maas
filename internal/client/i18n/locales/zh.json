@@ -339,7 +339,7 @@
   "model.invalidQoderProtocol": "Qoder 协议未知或与地址不匹配",
   "model.labelKeepEach": "沿用各连接的协议",
   "model.miniMaxAnchored": "无法替换 MiniMax Code 配置中带锚点的 YAML 值",
-  "model.miniMaxIDTaken": "MiniMax Code 服务商标识 aris-mass 已被占用",
+  "model.miniMaxIDTaken": "MiniMax Code 服务商标识 aris-maas 已被占用",
   "model.miniMaxInherited": "无法更新 MiniMax Code 配置中继承的 YAML 字段",
   "model.miniMaxMapping": "MiniMax Code 配置应为键值映射",
   "model.miniMaxScalarKeys": "MiniMax Code 配置的键必须是标量",

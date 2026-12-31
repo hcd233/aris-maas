@@ -7,9 +7,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	clientui "github.com/hcd233/aris-mass/internal/client/ui"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	clientui "github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 func init() {

@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/memory"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/memory"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 func TestMemoryResultFormats(t *testing.T) {

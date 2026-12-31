@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // ModelHealthEntry 一条模型不可用证据：端点与上游真实模型名。

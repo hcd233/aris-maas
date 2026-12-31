@@ -7,8 +7,8 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/internal/dto"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/dto"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
 )
 
 // 同名 Key 与无归属的历史 Key 均由真实仓储处理，列表和分页总数必须来自同一范围。

@@ -24,8 +24,8 @@ import (
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 
-	"github.com/hcd233/aris-mass/internal/domain/session"
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
+	"github.com/hcd233/aris-maas/internal/domain/session"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
 )
 
 type capturedQuery struct {

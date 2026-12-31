@@ -5,13 +5,13 @@ import (
 	"testing"
 	"time"
 
-	cronquery "github.com/hcd233/aris-mass/internal/application/cronaudit/query"
-	demoquery "github.com/hcd233/aris-mass/internal/application/demoaccessaudit/query"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
-	"github.com/hcd233/aris-mass/test/unit/sqlitetest"
+	cronquery "github.com/hcd233/aris-maas/internal/application/cronaudit/query"
+	demoquery "github.com/hcd233/aris-maas/internal/application/demoaccessaudit/query"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
+	"github.com/hcd233/aris-maas/test/unit/sqlitetest"
 )
 
 func TestModelAuditKeywordRespectsAPIKeyScope(t *testing.T) {

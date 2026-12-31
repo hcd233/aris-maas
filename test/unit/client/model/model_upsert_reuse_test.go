@@ -7,9 +7,10 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/model"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 func piProviderModels(t *testing.T, path string) (provider map[string]any, models []any) {
@@ -26,9 +27,9 @@ func piProviderModels(t *testing.T, path string) (provider map[string]any, model
 	if !ok {
 		t.Fatalf("missing providers: %v", root)
 	}
-	provider, ok = providers["aris-mass"].(map[string]any)
+	provider, ok = providers[constant.ProjectName].(map[string]any)
 	if !ok {
-		t.Fatalf("missing aris-mass provider: %v", providers)
+		t.Fatalf("missing %s provider: %v", constant.ProjectName, providers)
 	}
 	models, ok = provider["models"].([]any)
 	if !ok {
@@ -43,7 +44,7 @@ func TestPiUpsertDuplicateSemantics(t *testing.T) {
 	t.Run("existing duplicate ids replace last occurrence only", func(t *testing.T) {
 		t.Parallel()
 		path := filepath.Join(t.TempDir(), "models.json")
-		putConfig(t, path, `{"providers":{"aris-mass":{"baseUrl":"https://old.example.com","models":[
+		putConfig(t, path, `{"providers":{"aris-maas":{"baseUrl":"https://old.example.com","models":[
 			{"id":"mine","name":"UserMine","custom":"keep"},
 			{"id":"dup","name":"first-stale"},
 			{"id":"other","name":"other-stale"},
@@ -79,7 +80,7 @@ func TestPiUpsertDuplicateSemantics(t *testing.T) {
 	t.Run("absent selected duplicate aliases append twice", func(t *testing.T) {
 		t.Parallel()
 		path := filepath.Join(t.TempDir(), "models.json")
-		putConfig(t, path, `{"providers":{"aris-mass":{"models":[{"id":"mine","name":"UserMine"}]}}}`)
+		putConfig(t, path, `{"providers":{"aris-maas":{"models":[{"id":"mine","name":"UserMine"}]}}}`)
 		models := []api.ClientModel{
 			{Alias: "new", ContextLength: 100000},
 			{Alias: "new", ContextLength: 200000},
@@ -229,4 +230,75 @@ func mustReadFile(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+func TestLegacyBrandMigrationWithRefactoredUpsert(t *testing.T) {
+	t.Parallel()
+
+	t.Run("pi legacy provider migrates then upserts without losing user models", func(t *testing.T) {
+		t.Parallel()
+		path := filepath.Join(t.TempDir(), "models.json")
+		putConfig(t, path, `{"providers":{"aris-mass":{"models":[
+			{"id":"keep","name":"KeepMe","custom":"yes"},
+			{"id":"dup","name":"old"}
+		]}}}`)
+		models := []api.ClientModel{
+			{Alias: "dup", ContextLength: 123456, MaxOutputTokens: 4096, Capabilities: []string{"text"}},
+		}
+		if err := (model.PiTarget{}).Write(path, gateway, "sk-test", models); err != nil {
+			t.Fatal(err)
+		}
+		data := mustReadFile(t, path)
+		var root map[string]any
+		if err := sonic.Unmarshal(data, &root); err != nil {
+			t.Fatal(err)
+		}
+		providers := root["providers"].(map[string]any)
+		if _, exists := providers[constant.LegacyProjectName]; exists {
+			t.Fatalf("legacy provider key must be migrated away: %v", providers)
+		}
+		provider := providers[constant.ProjectName].(map[string]any)
+		entries := provider["models"].([]any)
+		if len(entries) != 2 {
+			t.Fatalf("expected keep + refreshed dup (2 entries), got %d: %v", len(entries), entries)
+		}
+		keep := entries[0].(map[string]any)
+		dup := entries[1].(map[string]any)
+		if keep["id"] != "keep" || keep["custom"] != "yes" {
+			t.Fatalf("migrated user model must keep custom fields: %v", keep)
+		}
+		if dup["id"] != "dup" || dup["contextWindow"] != float64(123456) {
+			t.Fatalf("dup model must be refreshed in place after migration: %v", dup)
+		}
+	})
+
+	t.Run("opencode legacy provider and top-level model prefixes migrate before upsert", func(t *testing.T) {
+		t.Parallel()
+		path := filepath.Join(t.TempDir(), "opencode.json")
+		putConfig(t, path, `{"model":"aris-mass/keep","small_model":"aris-mass/keep","providers":{"aris-mass":{"models":{
+			"keep":{"name":"Keep"}
+		}}}}`)
+		models := []api.ClientModel{
+			{Alias: "keep", ContextLength: 50000, MaxOutputTokens: 2048, Capabilities: []string{"text"}},
+		}
+		if err := (model.OpenCodeTarget{}).Write(path, gateway, "sk-test", models); err != nil {
+			t.Fatal(err)
+		}
+		var cfg map[string]any
+		if err := sonic.Unmarshal(mustReadFile(t, path), &cfg); err != nil {
+			t.Fatal(err)
+		}
+		wantModel := constant.ProjectName + "/keep"
+		if cfg["model"] != wantModel || cfg["small_model"] != wantModel {
+			t.Fatalf("top-level model refs must rewrite legacy prefix: %v %v", cfg["model"], cfg["small_model"])
+		}
+		providers := cfg["providers"].(map[string]any)
+		if _, exists := providers[constant.LegacyProjectName]; exists {
+			t.Fatalf("legacy opencode provider key must be removed: %v", providers)
+		}
+		provider := providers[constant.ProjectName].(map[string]any)
+		if _, ok := provider["models"].(map[string]any)["keep"]; !ok {
+			t.Fatalf("migrated opencode model keep must exist: %v", provider["models"])
+		}
+	})
 }

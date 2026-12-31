@@ -20,12 +20,12 @@ import (
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/domain/modelcall"
-	"github.com/hcd233/aris-mass/internal/infrastructure/cache"
-	"github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/domain/modelcall"
+	"github.com/hcd233/aris-maas/internal/infrastructure/cache"
+	"github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
 )
 
 // newDashboardRepo 建 sqlite + miniredis 的 dashboard 仓储，seed 一条窗口内失败调用。

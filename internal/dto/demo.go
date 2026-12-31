@@ -4,7 +4,7 @@ package dto
 import (
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/common/model"
 )
 
 // DemoLoginRsp Demo 登录响应（JWT token pair）

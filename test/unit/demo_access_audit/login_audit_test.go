@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/application/demo/command"
-	"github.com/hcd233/aris-mass/internal/application/demo/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/domain/identity"
-	identityaggregate "github.com/hcd233/aris-mass/internal/domain/identity/aggregate"
-	identityservice "github.com/hcd233/aris-mass/internal/domain/identity/service"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/application/demo/command"
+	"github.com/hcd233/aris-maas/internal/application/demo/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/domain/identity"
+	identityaggregate "github.com/hcd233/aris-maas/internal/domain/identity/aggregate"
+	identityservice "github.com/hcd233/aris-maas/internal/domain/identity/service"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // ── fakes ──

@@ -339,7 +339,7 @@
   "model.invalidQoderProtocol": "unknown or inconsistent Qoder protocol",
   "model.labelKeepEach": "Keep each connection",
   "model.miniMaxAnchored": "cannot replace anchored YAML values in MiniMax Code config",
-  "model.miniMaxIDTaken": "MiniMax Code provider aris-mass is already in use",
+  "model.miniMaxIDTaken": "MiniMax Code provider aris-maas is already in use",
   "model.miniMaxInherited": "cannot update inherited YAML fields in MiniMax Code config",
   "model.miniMaxMapping": "expected a mapping in MiniMax Code config",
   "model.miniMaxScalarKeys": "expected scalar keys in MiniMax Code config",

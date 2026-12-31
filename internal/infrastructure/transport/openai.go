@@ -13,17 +13,17 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/samber/lo"
 
-	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/inflight"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/logger"
+	proxyutil "github.com/hcd233/aris-maas/internal/application/llmproxy/util"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/inflight"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/logger"
 
-	usecase "github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
+	usecase "github.com/hcd233/aris-maas/internal/application/llmproxy/usecase"
 )
 
 type openAIProxy struct {

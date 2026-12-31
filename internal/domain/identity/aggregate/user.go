@@ -4,10 +4,10 @@ package aggregate
 import (
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/common/aggregate"
-	"github.com/hcd233/aris-mass/internal/domain/identity/vo"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/common/aggregate"
+	"github.com/hcd233/aris-maas/internal/domain/identity/vo"
 )
 
 // User 用户聚合根

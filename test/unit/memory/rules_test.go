@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
-	rules "github.com/hcd233/aris-mass/internal/domain/memory"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
+	rules "github.com/hcd233/aris-maas/internal/domain/memory"
 )
 
 func TestTextRules(t *testing.T) {

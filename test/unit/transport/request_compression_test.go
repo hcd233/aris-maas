@@ -13,8 +13,8 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/infrastructure/transport"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/infrastructure/transport"
 )
 
 // compressibleBody 生成指定长度的可压缩请求体（重复对话文本，非合法 JSON 尾部不影响编码器测试）。

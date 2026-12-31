@@ -9,13 +9,13 @@ import (
 	"github.com/bytedance/sonic"
 	"gorm.io/gorm"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/vo"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/infrastructure/blobstore"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/pool"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/vo"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/infrastructure/blobstore"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/pool"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 // openStorePoolDB 建好 blobs/session/message/tool 表，并返回 session 写入完成的通知通道

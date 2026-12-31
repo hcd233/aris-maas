@@ -3,9 +3,9 @@ package query
 import (
 	"context"
 
-	harnessport "github.com/hcd233/aris-mass/internal/application/agentharness/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/domain/agentharness"
+	harnessport "github.com/hcd233/aris-maas/internal/application/agentharness/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/domain/agentharness"
 )
 
 type previewHarnessHandler struct {

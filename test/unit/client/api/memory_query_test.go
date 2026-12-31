@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	clientapi "github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/dto"
+	clientapi "github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 const memoryTestStamp = "2026-12-31T12:00:00Z"

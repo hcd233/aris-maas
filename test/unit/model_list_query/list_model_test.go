@@ -9,16 +9,16 @@ import (
 
 	"github.com/samber/lo"
 
-	"github.com/hcd233/aris-mass/internal/application/model/port"
-	"github.com/hcd233/aris-mass/internal/application/model/query"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/domain/identity"
-	useragg "github.com/hcd233/aris-mass/internal/domain/identity/aggregate"
-	uservo "github.com/hcd233/aris-mass/internal/domain/identity/vo"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy"
-	llmagg "github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
-	llmvo "github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/application/model/port"
+	"github.com/hcd233/aris-maas/internal/application/model/query"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/domain/identity"
+	useragg "github.com/hcd233/aris-maas/internal/domain/identity/aggregate"
+	uservo "github.com/hcd233/aris-maas/internal/domain/identity/vo"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy"
+	llmagg "github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
+	llmvo "github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 // testTime 固定时间戳，避免断言受当前时钟影响

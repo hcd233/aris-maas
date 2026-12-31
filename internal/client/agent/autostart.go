@@ -10,9 +10,9 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/hcd233/aris-mass/internal/client/atomicfile"
-	"github.com/hcd233/aris-mass/internal/client/config"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/client/atomicfile"
+	"github.com/hcd233/aris-maas/internal/client/config"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 )
 
 // 授权和撤销使用独立短锁，不能等待持有设备目录锁的注册进程退出。

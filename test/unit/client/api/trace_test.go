@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	clientapi "github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/ui"
+	clientapi "github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/ui"
 )
 
 func TestRequestTraceID(t *testing.T) {

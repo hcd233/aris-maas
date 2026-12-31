@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 var (

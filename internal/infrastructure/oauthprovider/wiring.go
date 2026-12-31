@@ -7,13 +7,13 @@ import (
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/config"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/service"
-	"github.com/hcd233/aris-mass/internal/infrastructure/cache"
-	"github.com/hcd233/aris-mass/internal/lock"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/config"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/service"
+	"github.com/hcd233/aris-maas/internal/infrastructure/cache"
+	"github.com/hcd233/aris-maas/internal/lock"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 // credentialKeyWarnOnce 保证启动期密钥告警只打一次（fx 与 cron 两条装配路径都会调用）。

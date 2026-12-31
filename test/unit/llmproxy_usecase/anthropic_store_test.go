@@ -7,13 +7,13 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	dataset "github.com/hcd233/aris-mass/internal/application/dataset/converter"
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/vo"
-	"github.com/hcd233/aris-mass/internal/domain/session"
-	"github.com/hcd233/aris-mass/internal/dto"
+	dataset "github.com/hcd233/aris-maas/internal/application/dataset/converter"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/converter"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/usecase"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/vo"
+	"github.com/hcd233/aris-maas/internal/domain/session"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 func TestAnthropicStoreNilBlocks(t *testing.T) {

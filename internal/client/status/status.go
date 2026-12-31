@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"os"
 
-	clientconfig "github.com/hcd233/aris-mass/internal/client/config"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/client/ui"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	clientconfig "github.com/hcd233/aris-maas/internal/client/config"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // StatusOptions aris status 运行参数

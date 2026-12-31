@@ -6,8 +6,8 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
-	"github.com/hcd233/aris-mass/internal/dto"
+	proxyutil "github.com/hcd233/aris-maas/internal/application/llmproxy/util"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // TestResponseInputItem_ContentUnionPreservesShape 回归线上 400 invalid_type：

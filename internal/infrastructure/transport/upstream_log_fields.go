@@ -8,14 +8,14 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/common/activity"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
-	"github.com/hcd233/aris-mass/internal/infrastructure/httpclient"
-	"github.com/hcd233/aris-mass/internal/logger"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/common/activity"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/infrastructure/httpclient"
+	"github.com/hcd233/aris-maas/internal/logger"
+	"github.com/hcd233/aris-maas/internal/util"
 	"go.uber.org/zap"
 )
 

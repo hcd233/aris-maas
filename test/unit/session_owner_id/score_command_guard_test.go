@@ -6,14 +6,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/application/session/command"
-	"github.com/hcd233/aris-mass/internal/application/session/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/apikey"
-	"github.com/hcd233/aris-mass/internal/domain/session"
-	"github.com/hcd233/aris-mass/internal/domain/session/aggregate"
-	"github.com/hcd233/aris-mass/internal/domain/session/vo"
+	"github.com/hcd233/aris-maas/internal/application/session/command"
+	"github.com/hcd233/aris-maas/internal/application/session/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/apikey"
+	"github.com/hcd233/aris-maas/internal/domain/session"
+	"github.com/hcd233/aris-maas/internal/domain/session/aggregate"
+	"github.com/hcd233/aris-maas/internal/domain/session/vo"
 )
 
 // fakeScoreSessionRepo 嵌入接口，只覆写评分路径用到的方法

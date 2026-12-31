@@ -6,13 +6,13 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/api/response"
-	"github.com/hcd233/aris-mass/internal/application/oauth2/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/internal/logger"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/api/response"
+	"github.com/hcd233/aris-maas/internal/application/oauth2/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/internal/logger"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 // Oauth2Handler OAuth2处理器接口

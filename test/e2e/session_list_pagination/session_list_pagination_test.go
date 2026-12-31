@@ -18,7 +18,7 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/test/e2e/e2eguard"
+	"github.com/hcd233/aris-maas/test/e2e/e2eguard"
 )
 
 const pageSize = 20

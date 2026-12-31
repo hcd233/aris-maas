@@ -10,7 +10,7 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/hcd233/aris-mass/internal/infrastructure/modelsdev"
+	"github.com/hcd233/aris-maas/internal/infrastructure/modelsdev"
 )
 
 type blockedCatalog struct {

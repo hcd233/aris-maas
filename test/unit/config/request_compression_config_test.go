@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/config"
+	"github.com/hcd233/aris-maas/internal/config"
 )
 
 // runConfigSubprocess 在干净子进程里重新加载配置，避免污染父进程全局与并行测试。

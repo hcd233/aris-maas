@@ -7,10 +7,10 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
-	"github.com/hcd233/aris-mass/internal/logger"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/logger"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 // WindowMerger 额度窗口的合并写入能力（llmproxy.OAuthCredentialRepository 满足）。

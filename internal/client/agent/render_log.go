@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/client/ui"
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )

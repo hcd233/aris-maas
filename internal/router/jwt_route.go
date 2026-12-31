@@ -5,9 +5,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	demoport "github.com/hcd233/aris-mass/internal/application/demo/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/middleware"
+	demoport "github.com/hcd233/aris-maas/internal/application/demo/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/middleware"
 )
 
 type jwtRouteSpec struct {

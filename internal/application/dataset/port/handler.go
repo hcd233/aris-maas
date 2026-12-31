@@ -6,7 +6,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 // ExportParams 训练数据导出参数

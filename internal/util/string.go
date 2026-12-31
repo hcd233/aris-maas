@@ -9,9 +9,9 @@ import (
 
 	"github.com/samber/lo"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/vo"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/vo"
 )
 
 // TruncateFieldValue 截断过长的字符串值，保留前 maxLen 字节并附加截断信息

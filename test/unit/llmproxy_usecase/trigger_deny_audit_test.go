@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/usecase"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 func assertDenyAuditTask(t *testing.T, submitter *decisionTaskSubmitter, wantUpstream, wantAPI enum.ProtocolType) {

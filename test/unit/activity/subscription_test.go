@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/common/activity"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/common/activity"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 func subscribe(t *testing.T) *activity.Subscription {

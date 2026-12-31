@@ -8,7 +8,7 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
 )
 
 func TestResolve(t *testing.T) {

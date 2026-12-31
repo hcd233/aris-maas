@@ -1,9 +1,9 @@
 package memory
 
 import (
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	view "github.com/hcd233/aris-mass/internal/common/memoryview"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	view "github.com/hcd233/aris-maas/internal/common/memoryview"
 )
 
 func Limits() []view.Limit {

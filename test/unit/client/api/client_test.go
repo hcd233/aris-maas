@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	clientapi "github.com/hcd233/aris-mass/internal/client/api"
+	clientapi "github.com/hcd233/aris-maas/internal/client/api"
 )
 
 func TestCheckHealthReturnsLatency(t *testing.T) {

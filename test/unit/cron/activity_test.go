@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/activity"
-	"github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/cron"
+	"github.com/hcd233/aris-maas/internal/common/activity"
+	"github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/cron"
 )
 
 type observedLocker struct {

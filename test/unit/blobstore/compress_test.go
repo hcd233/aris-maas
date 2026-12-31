@@ -16,7 +16,7 @@ import (
 
 	_ "golang.org/x/image/webp" // 注册 webp 解码器，供 DecodeConfig 校验
 
-	"github.com/hcd233/aris-mass/internal/infrastructure/blobstore"
+	"github.com/hcd233/aris-maas/internal/infrastructure/blobstore"
 )
 
 const maxStored = 2 << 20

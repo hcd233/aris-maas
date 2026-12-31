@@ -55,7 +55,7 @@
     "files": [
       {
         "path": "internal/application/demo/masked.go",
-        "content": "package demo\n\nimport \"go.uber.org/zap\"\nimport \"github.com/hcd233/aris-mass/internal/common/util\"\n\nfunc field(token string) zap.Field { return zap.String(\"token\", util.MaskSecret(token)) }\n"
+        "content": "package demo\n\nimport \"go.uber.org/zap\"\nimport \"github.com/hcd233/aris-maas/internal/common/util\"\n\nfunc field(token string) zap.Field { return zap.String(\"token\", util.MaskSecret(token)) }\n"
       }
     ],
     "notWant": [
@@ -238,7 +238,7 @@
     "files": [
       {
         "path": "internal/domain/demo/domain.go",
-        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-mass/internal/infrastructure/database\"\n"
+        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-maas/internal/infrastructure/database\"\n"
       }
     ],
     "want": [
@@ -250,7 +250,7 @@
     "files": [
       {
         "path": "internal/application/demo/app.go",
-        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-mass/internal/service\"\n"
+        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-maas/internal/service\"\n"
       }
     ],
     "want": [
@@ -327,7 +327,7 @@
       },
       {
         "path": "internal/bootstrap/modules/wire.go",
-        "content": "package modules\n\nimport \"github.com/hcd233/aris-mass/internal/application/demo\"\n\nfunc NewSvc(n int) *demo.Svc {\n\treturn demo.NewSvc(n)\n}\n"
+        "content": "package modules\n\nimport \"github.com/hcd233/aris-maas/internal/application/demo\"\n\nfunc NewSvc(n int) *demo.Svc {\n\treturn demo.NewSvc(n)\n}\n"
       }
     ],
     "want": [
@@ -343,7 +343,7 @@
       },
       {
         "path": "internal/bootstrap/modules/wire.go",
-        "content": "package modules\n\nimport \"github.com/hcd233/aris-mass/internal/application/demo\"\n\nfunc NewRunner(n int) demo.Runner {\n\treturn demo.NewSvc(n)\n}\n"
+        "content": "package modules\n\nimport \"github.com/hcd233/aris-maas/internal/application/demo\"\n\nfunc NewRunner(n int) demo.Runner {\n\treturn demo.NewSvc(n)\n}\n"
       }
     ],
     "notWant": [
@@ -451,7 +451,7 @@
     "files": [
       {
         "path": "internal/domain/demo/dto.go",
-        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-mass/internal/dto\"\n"
+        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-maas/internal/dto\"\n"
       }
     ],
     "want": [
@@ -463,7 +463,7 @@
     "files": [
       {
         "path": "internal/domain/demo/dto.go",
-        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-mass/internal/dto/openai/chat\"\n"
+        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-maas/internal/dto/openai/chat\"\n"
       }
     ],
     "want": [
@@ -475,7 +475,7 @@
     "files": [
       {
         "path": "internal/domain/demo/dto.go",
-        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-mass/internal/dtoextra/chat\"\nimport _ \"example.org/internal/dto/openai\"\n"
+        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-maas/internal/dtoextra/chat\"\nimport _ \"example.org/internal/dto/openai\"\n"
       }
     ],
     "notWant": [
@@ -487,7 +487,7 @@
     "files": [
       {
         "path": "internal/domain/demo/util.go",
-        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-mass/internal/util\"\n"
+        "content": "package demo\n\nimport _ \"github.com/hcd233/aris-maas/internal/util\"\n"
       }
     ],
     "want": [
@@ -742,7 +742,7 @@
     "files": [
       {
         "path": "internal/application/session/query/cache.go",
-        "content": "package query\n\nimport _ \"github.com/hcd233/aris-mass/internal/infrastructure/cache\"\n"
+        "content": "package query\n\nimport _ \"github.com/hcd233/aris-maas/internal/infrastructure/cache\"\n"
       }
     ],
     "want": [
@@ -754,7 +754,7 @@
     "files": [
       {
         "path": "internal/dto/demo.go",
-        "content": "package dto\n\nimport _ \"github.com/hcd233/aris-mass/internal/domain/foo\"\n"
+        "content": "package dto\n\nimport _ \"github.com/hcd233/aris-maas/internal/domain/foo\"\n"
       }
     ],
     "want": [
@@ -766,7 +766,7 @@
     "files": [
       {
         "path": "internal/handler/demo.go",
-        "content": "package handler\n\nimport _ \"github.com/hcd233/aris-mass/internal/application/foo/command\"\n"
+        "content": "package handler\n\nimport _ \"github.com/hcd233/aris-maas/internal/application/foo/command\"\n"
       }
     ],
     "want": [
@@ -778,7 +778,7 @@
     "files": [
       {
         "path": "internal/handler/demo.go",
-        "content": "package handler\n\nimport _ \"github.com/hcd233/aris-mass/internal/domain/foo\"\n"
+        "content": "package handler\n\nimport _ \"github.com/hcd233/aris-maas/internal/domain/foo\"\n"
       }
     ],
     "want": [
@@ -814,7 +814,7 @@
     "files": [
       {
         "path": "internal/application/demo/demo.go",
-        "content": "package demo\n\nimport \"github.com/hcd233/aris-mass/internal/common/model\"\n\nfunc New() *model.Error {\n\treturn model.NewError(10001, \"Unauthorized\")\n}\n"
+        "content": "package demo\n\nimport \"github.com/hcd233/aris-maas/internal/common/model\"\n\nfunc New() *model.Error {\n\treturn model.NewError(10001, \"Unauthorized\")\n}\n"
       }
     ],
     "want": [
@@ -874,7 +874,7 @@
     "files": [
       {
         "path": "internal/cron/think_extract.go",
-        "content": "package cron\n\nimport _ \"github.com/hcd233/aris-mass/internal/infrastructure/database/model\"\n"
+        "content": "package cron\n\nimport _ \"github.com/hcd233/aris-maas/internal/infrastructure/database/model\"\n"
       }
     ],
     "want": [
@@ -886,7 +886,7 @@
     "files": [
       {
         "path": "internal/cron/session_dedup.go",
-        "content": "package cron\n\nimport _ \"github.com/hcd233/aris-mass/internal/infrastructure/database/model\"\n"
+        "content": "package cron\n\nimport _ \"github.com/hcd233/aris-maas/internal/infrastructure/database/model\"\n"
       }
     ],
     "want": [
@@ -898,11 +898,11 @@
     "files": [
       {
         "path": "internal/middleware/apikey.go",
-        "content": "package middleware\n\nimport _ \"github.com/hcd233/aris-mass/internal/infrastructure/database/model\"\n"
+        "content": "package middleware\n\nimport _ \"github.com/hcd233/aris-maas/internal/infrastructure/database/model\"\n"
       },
       {
         "path": "internal/middleware/jwt.go",
-        "content": "package middleware\n\nimport _ \"github.com/hcd233/aris-mass/internal/infrastructure/database/model\"\n"
+        "content": "package middleware\n\nimport _ \"github.com/hcd233/aris-maas/internal/infrastructure/database/model\"\n"
       }
     ],
     "notWant": [
@@ -914,7 +914,7 @@
     "files": [
       {
         "path": "internal/infrastructure/repository/message_repository.go",
-        "content": "package repository\n\nimport _ \"github.com/hcd233/aris-mass/internal/infrastructure/database/model\"\n"
+        "content": "package repository\n\nimport _ \"github.com/hcd233/aris-maas/internal/infrastructure/database/model\"\n"
       }
     ],
     "notWant": [

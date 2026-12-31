@@ -20,11 +20,11 @@
   "components": [
     { "id": "git", "type": "external", "label": "Git Push", "sublabel": "master · tag v*", "pos": [40, 60], "size": [220, 104] },
     { "id": "ci", "type": "backend", "label": "build-and-publish.yml", "sublabel": "Frontend cache · Go build · buildx amd64", "tag": "CI", "pos": [300, 60], "size": [300, 104], "sources": [{ "path": ".github/workflows/build-and-publish.yml" }] },
-    { "id": "ghcr", "type": "cloud", "label": "GHCR", "sublabel": "ghcr.io/hcd233/aris-mass · digest", "tag": "Image", "pos": [680, 60], "size": [300, 80] },
+    { "id": "ghcr", "type": "cloud", "label": "GHCR", "sublabel": "ghcr.io/hcd233/aris-maas · digest", "tag": "Image", "pos": [680, 60], "size": [300, 80] },
     { "id": "release", "type": "backend", "label": "release-client.yml", "sublabel": "4 CLI builds · skills · SHA-256", "tag": "Tag trigger", "pos": [40, 210], "size": [220, 96], "sources": [{ "path": ".github/workflows/release-client.yml" }] },
     { "id": "cli", "type": "frontend", "label": "aris CLI Host", "sublabel": "Bundled or tagged skills", "pos": [40, 360], "size": [220, 96], "sources": [{ "path": "internal/client/api/client.go" }, { "path": "internal/client/skills/catalog.go" }] },
     { "id": "deploy", "type": "backend", "label": "publish · deploy-k8s", "sublabel": "SSH · digest rollout · /health + /web/", "tag": "Auto deploy", "pos": [300, 220], "size": [300, 88] },
-    { "id": "k8s", "type": "backend", "label": "Deployment · 2 Replicas", "sublabel": "maxUnavailable 0 · 512Mi/1000m · grace 480s", "tag": "k3s ns/aris-mass", "pos": [680, 200], "size": [340, 124], "sources": [{ "path": "k8s/deployment.yaml" }] },
+    { "id": "k8s", "type": "backend", "label": "Deployment · 2 Replicas", "sublabel": "maxUnavailable 0 · 512Mi/1000m · grace 480s", "tag": "k3s ns/aris-maas", "pos": [680, 200], "size": [340, 124], "sources": [{ "path": "k8s/deployment.yaml" }] },
     { "id": "svc", "type": "backend", "label": "Service LB", "sublabel": "18080→8080", "pos": [1060, 200], "size": [200, 88] },
     { "id": "cfg", "type": "security", "label": "ConfigMap+Secret", "sublabel": "envFrom injection", "pos": [680, 380], "size": [150, 88] },
     { "id": "store", "type": "database", "label": "PG + Redis", "sublabel": "Docker on host", "pos": [870, 380], "size": [150, 88] },

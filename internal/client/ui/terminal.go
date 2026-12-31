@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/huh"
 	"golang.org/x/term"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // TerminalIO 解析交互终端：stdin 和 stdout 都是 TTY 时直接用；否则打开 /dev/tty（curl|sh 场景）。

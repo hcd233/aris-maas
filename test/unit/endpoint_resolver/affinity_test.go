@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/service"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/service"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 // fakeAffinity 内存亲和映射（key 为 alias|亲和键）。

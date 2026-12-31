@@ -7,10 +7,10 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/gofiber/fiber/v3"
-	"github.com/hcd233/aris-mass/internal/api"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/handler"
-	"github.com/hcd233/aris-mass/internal/router"
+	"github.com/hcd233/aris-maas/internal/api"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/handler"
+	"github.com/hcd233/aris-maas/internal/router"
 )
 
 // 注册仅需方法签名。非 nil 的接口可防止可选路由被跳过；这里从不分发请求。

@@ -7,7 +7,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
 )
 
 func TestMemoryDirectory(t *testing.T) {

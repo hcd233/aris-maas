@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 // TestReadingForScopedWindow 带模型后缀的窗口只对模型名包含该后缀的上游模型计入。

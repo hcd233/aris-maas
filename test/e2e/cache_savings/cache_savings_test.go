@@ -8,13 +8,13 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/hcd233/aris-mass/internal/application/audit/port"
-	"github.com/hcd233/aris-mass/internal/application/audit/query"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/infrastructure/cache"
-	dbmodel "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
-	"github.com/hcd233/aris-mass/internal/infrastructure/repository"
-	"github.com/hcd233/aris-mass/test/unit/sqlitetest"
+	"github.com/hcd233/aris-maas/internal/application/audit/port"
+	"github.com/hcd233/aris-maas/internal/application/audit/query"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/infrastructure/cache"
+	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
+	"github.com/hcd233/aris-maas/test/unit/sqlitetest"
 )
 
 func TestCacheSavingsAggregation(t *testing.T) {

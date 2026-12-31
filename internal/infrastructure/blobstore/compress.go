@@ -14,7 +14,7 @@ import (
 	"github.com/disintegration/imaging"
 	_ "golang.org/x/image/webp" // 注册 webp 解码器
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // CompressResult 压缩结果

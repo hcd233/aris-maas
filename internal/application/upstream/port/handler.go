@@ -5,8 +5,8 @@ import (
 	"context"
 	"time"
 
-	modelport "github.com/hcd233/aris-mass/internal/application/model/port"
-	"github.com/hcd233/aris-mass/internal/common/model"
+	modelport "github.com/hcd233/aris-maas/internal/application/model/port"
+	"github.com/hcd233/aris-maas/internal/common/model"
 )
 
 // UpstreamEndpointView Endpoint 只读投影（分组头）

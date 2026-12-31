@@ -3,8 +3,8 @@ package model
 import (
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/model"
 )
 
 // CronJob 定时任务元数据

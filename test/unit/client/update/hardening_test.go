@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/client/update"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/client/update"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // roundTripFunc 用函数实现 http.RoundTripper：测试里观察请求 ctx 并伪造响应

@@ -3,7 +3,7 @@ package model
 import (
 	"time"
 
-	commonmodel "github.com/hcd233/aris-mass/internal/common/model"
+	commonmodel "github.com/hcd233/aris-maas/internal/common/model"
 )
 
 // ModelCallAudit 模型调用审计数据库模型

@@ -13,8 +13,8 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/internal/dto"
-	"github.com/hcd233/aris-mass/test/e2e/proxyfixture"
+	"github.com/hcd233/aris-maas/internal/dto"
+	"github.com/hcd233/aris-maas/test/e2e/proxyfixture"
 )
 
 // t.Fatal 会中止当前测试，子进程同时验证契约失败与清理完成。

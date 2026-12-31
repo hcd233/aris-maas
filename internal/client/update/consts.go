@@ -6,7 +6,7 @@ import (
 
 const (
 	// arisClientReleaseBaseURL release 资产源；与 install_aris_client.sh.tmpl 的 gh_base 同源
-	arisClientReleaseBaseURL = "https://github.com/hcd233/aris-mass/releases/latest/download"
+	arisClientReleaseBaseURL = "https://github.com/hcd233/aris-maas/releases/latest/download"
 	// arisClientReleaseDownloadSegment 重定向地址中携带 tag 的路径段：releases/download/<tag>/<asset>
 	arisClientReleaseDownloadSegment = "download"
 	// arisClientEnvValueTrueList 环境变量视为真值的取值（大小写不敏感）

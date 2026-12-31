@@ -8,8 +8,8 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 	"github.com/gofiber/fiber/v3"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/util"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/util"
 )
 
 // OAuthLoginStateCookieMiddleware 在登录发起响应前把生成的 state 写入浏览器绑定 Cookie（HttpOnly/SameSite=Lax）。

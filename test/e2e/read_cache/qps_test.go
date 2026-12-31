@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // QPS 对比压测：同一条端到端链路（RegisterAPIRouter + APIKey/JWT 中间件 + 真实仓储/用例）

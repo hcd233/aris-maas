@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/client/model"
 )
 
 func TestProtocolRoundTrip(t *testing.T) {
@@ -66,7 +66,7 @@ func TestProtocolRoundTripModernOpenCode(t *testing.T) {
 	home := t.TempDir()
 	target := model.OpenCodeTarget{}
 	path := target.ConfigPaths(home)[0]
-	putConfig(t, path, `{"providers":{"aris-mass":{"package":"@opencode/ai/providers/openai-compatible/responses","settings":{"timeout":5000},"models":{"mine":{}}}}}`)
+	putConfig(t, path, `{"providers":{"aris-maas":{"package":"@opencode/ai/providers/openai-compatible/responses","settings":{"timeout":5000},"models":{"mine":{}}}}}`)
 	if err := target.Write(path, gateway, "test", fixtureModels); err != nil {
 		t.Fatal(err)
 	}

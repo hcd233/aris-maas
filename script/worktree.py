@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create and maintain lightweight Git worktrees for aris-proxy-api."""
+"""Create and maintain lightweight Git worktrees for aris-maas."""
 
 from __future__ import annotations
 
@@ -459,7 +459,7 @@ GENERATED_DIRECTORIES = (
     ".golangci-cache",
 )
 GENERATED_FILES = ("web/tsconfig.tsbuildinfo",)
-BINARY_CANDIDATES = ("aris-mass", "server", "client", "aris", "test_embed", "migrate_think_extract")
+BINARY_CANDIDATES = ("aris-maas", "server", "client", "aris", "test_embed", "migrate_think_extract")
 MACH_O_MAGICS = {
     b"\xfe\xed\xfa\xce",
     b"\xfe\xed\xfa\xcf",

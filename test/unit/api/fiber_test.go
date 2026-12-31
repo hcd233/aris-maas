@@ -7,8 +7,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/valyala/fasthttp"
 
-	"github.com/hcd233/aris-mass/internal/api"
-	"github.com/hcd233/aris-mass/internal/config"
+	"github.com/hcd233/aris-maas/internal/api"
+	"github.com/hcd233/aris-maas/internal/config"
 )
 
 //nolint:paralleltest // NewFiberApp 从全局配置读取可信代理列表。

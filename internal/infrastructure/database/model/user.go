@@ -4,7 +4,7 @@ package model
 import (
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 // User 用户数据库模型

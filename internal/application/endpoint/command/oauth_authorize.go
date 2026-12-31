@@ -4,12 +4,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/application/endpoint/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	commonutil "github.com/hcd233/aris-mass/internal/common/util"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/service"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/application/endpoint/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	commonutil "github.com/hcd233/aris-maas/internal/common/util"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/service"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 type oauthAuthorizeHandler struct {

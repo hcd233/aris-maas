@@ -5,9 +5,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/application/model/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/infrastructure/modelsdev"
+	"github.com/hcd233/aris-maas/internal/application/model/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/infrastructure/modelsdev"
 )
 
 func fixture(t *testing.T, name string) []byte {

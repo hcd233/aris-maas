@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/application/demoaccessaudit/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/application/demoaccessaudit/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 type listDemoAccessAuditOptionsHandler struct {

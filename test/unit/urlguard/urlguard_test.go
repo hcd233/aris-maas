@@ -5,7 +5,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/util/urlguard"
+	"github.com/hcd233/aris-maas/internal/util/urlguard"
 )
 
 // fakeLookupIP 按主机名返回预设解析结果，避免真实 DNS（CI 无网 / 解析抖动）。

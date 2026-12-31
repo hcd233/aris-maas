@@ -37,9 +37,9 @@ const (
 	LogErrMaxBackups  = 3
 	LogErrMaxAgeDays  = 30
 
-	LogInfoFileName  = "aris-mass.log"
-	LogErrFileName   = "aris-mass-error.log"
-	LogPanicFileName = "aris-mass-panic.log"
+	LogInfoFileName  = "aris-maas.log"
+	LogErrFileName   = "aris-maas-error.log"
+	LogPanicFileName = "aris-maas-panic.log"
 
 	CLSFieldMessage   = "message"
 	CLSFieldLevel     = "level"

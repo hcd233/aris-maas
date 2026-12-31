@@ -15,7 +15,7 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/client/config"
+	"github.com/hcd233/aris-maas/internal/client/config"
 )
 
 func TestInitNonInteractive(t *testing.T) {

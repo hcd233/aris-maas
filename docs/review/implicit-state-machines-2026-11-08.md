@@ -1,4 +1,4 @@
-# aris-mass 三端隐式状态机扫描报告
+# aris-maas 三端隐式状态机扫描报告
 
 > 扫描基线：`master` @ `f2e8a0de`（2026-11-08）
 > 扫描范围：API 端 `internal/`（930 个 Go 文件）、Web 端 `web/src/` 全部 TS/TSX、CLI 端 `cmd/client/` + `internal/client/`（25 个 Go 文件）

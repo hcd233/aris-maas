@@ -44,7 +44,7 @@ describe("portalPrimaryCta", () => {
 
 describe("portal demo data", () => {
   it("points at the public repository", () => {
-    expect(GITHUB_REPO_URL).toBe("https://github.com/hcd233/aris-mass");
+    expect(GITHUB_REPO_URL).toBe("https://github.com/hcd233/aris-maas");
   });
 
   it("lists all CLI export targets as clients with matching brand icons", () => {

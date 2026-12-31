@@ -3,9 +3,9 @@ package unified_response
 import (
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/converter"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 // TestFromResponseAPI_OutputMergesConsecutiveAssistant 验证 Response API output 中

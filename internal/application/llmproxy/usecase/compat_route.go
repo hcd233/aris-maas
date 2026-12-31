@@ -1,8 +1,8 @@
 package usecase
 
 import (
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/aggregate"
 )
 
 func SelectCompatRoute(requestAPI enum.ProxyAPI, ep *aggregate.Endpoint) enum.CompatRoute {

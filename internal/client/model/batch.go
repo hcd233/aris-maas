@@ -4,10 +4,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // ExportPlan 在确认完成后才接收密钥；空协议表示每条连接各自沿用。
@@ -38,13 +38,15 @@ func (b *batch) add(data []byte) error {
 	return nil
 }
 
-// editJSON 读取 JSON 对象、执行内存修改并交给 b.add 暂存，沿用统一的解析/编码错误。
-func (b *batch) editJSON(fn func(map[string]any)) error {
+// editJSON 读取 JSON 对象、执行内存修改并交给 b.add 暂存；修改回调报错时不落盘，沿用统一错误。
+func (b *batch) editJSON(fn func(map[string]any) error) error {
 	cfg, err := readJSONObject(b.conn.Path)
 	if err != nil {
 		return err
 	}
-	fn(cfg)
+	if err := fn(cfg); err != nil {
+		return err
+	}
 	data, err := sonicMarshal(cfg)
 	if err != nil {
 		return err

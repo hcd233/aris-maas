@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/oauthquota"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/oauthquota"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 var now = time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)

@@ -7,9 +7,9 @@ import (
 
 	"github.com/samber/lo"
 
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/common/aggregate"
-	"github.com/hcd233/aris-mass/internal/domain/session/vo"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/common/aggregate"
+	"github.com/hcd233/aris-maas/internal/domain/session/vo"
 )
 
 // Session 会话聚合根

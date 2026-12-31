@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // ModelOption 只包含可展示的目录字段，原生调用标识由本机解析。

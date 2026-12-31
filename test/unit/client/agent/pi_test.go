@@ -16,10 +16,10 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
-	"github.com/hcd233/aris-mass/internal/client/agent"
-	"github.com/hcd233/aris-mass/internal/client/agent/native"
-	"github.com/hcd233/aris-mass/internal/client/agent/pi"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/client/agent"
+	"github.com/hcd233/aris-maas/internal/client/agent/native"
+	"github.com/hcd233/aris-maas/internal/client/agent/pi"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 	"golang.org/x/sys/unix"
 )
 

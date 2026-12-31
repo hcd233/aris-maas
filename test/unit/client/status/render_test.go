@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
-	"github.com/hcd233/aris-mass/internal/client/status"
+	"github.com/hcd233/aris-maas/internal/client/status"
 )
 
 func init() {

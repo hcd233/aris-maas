@@ -7,7 +7,7 @@
     "quality_profile": "showcase",
     "animation": "trace",
     "repository": {
-      "url": "https://github.com/hcd233/aris-mass",
+      "url": "https://github.com/hcd233/aris-maas",
       "revision": "e5fb3cc437465f373c2a87d0945be63f7716ded2"
     },
     "viewBox": [1360, 640],

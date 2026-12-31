@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
 )
 
 // headerWindow 一个额度窗口在响应头里的字段名与在快照中的 key/时长。

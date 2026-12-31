@@ -3,10 +3,10 @@ package query
 import (
 	"context"
 
-	"github.com/hcd233/aris-mass/internal/application/endpoint/port"
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/llmproxy"
+	"github.com/hcd233/aris-maas/internal/application/endpoint/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/llmproxy"
 )
 
 type getOAuthQuotaHandler struct {

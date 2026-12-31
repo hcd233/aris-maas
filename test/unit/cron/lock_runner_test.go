@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	commonmodel "github.com/hcd233/aris-mass/internal/common/model"
-	"github.com/hcd233/aris-mass/internal/cron"
-	"github.com/hcd233/aris-mass/internal/lock"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	commonmodel "github.com/hcd233/aris-maas/internal/common/model"
+	"github.com/hcd233/aris-maas/internal/cron"
+	"github.com/hcd233/aris-maas/internal/lock"
 	"github.com/redis/go-redis/v9"
 )
 

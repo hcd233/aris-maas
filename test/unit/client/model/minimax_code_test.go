@@ -10,8 +10,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/hcd233/aris-mass/internal/client/api"
-	"github.com/hcd233/aris-mass/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/client/model"
 )
 
 func miniMaxCodeTarget(t *testing.T) model.Target {
@@ -67,7 +67,7 @@ func TestMiniMaxCodeTarget_CreatesBYOKModels(t *testing.T) {
 	if len(cfg) != 1 || cfg["custom_provider"] == nil {
 		t.Fatal("export should only create custom_provider, not set a default")
 	}
-	provider := cfg["custom_provider"].(map[string]any)["aris-mass"].(map[string]any)
+	provider := cfg["custom_provider"].(map[string]any)["aris-maas"].(map[string]any)
 	if provider["kind"] != "custom" || provider["api"] != "openai-completions" || provider["enabled"] != true {
 		t.Fatal("not an enabled OpenAI Completions provider")
 	}
@@ -263,7 +263,7 @@ func TestMiniMaxCodeTarget_RefreshesChatWithOccupiedID(t *testing.T) {
 	target := miniMaxCodeTarget(t)
 	path := target.ConfigPaths(home)[0]
 	putConfig(t, path, `custom_provider:
-  aris-mass: {api: openai-responses, options: {baseURL: https://other.example/api/openai/v1, apiKey: other}}
+  aris-maas: {api: openai-responses, options: {baseURL: https://other.example/api/openai/v1, apiKey: other}}
   local: {api: openai-completions, options: {baseURL: https://aris.example/api/openai/v1, apiKey: old}}`)
 	choices, err := model.InspectTarget(target, home, gateway)
 	if err != nil || len(choices) != 1 || choices[0].ID != "local" {
@@ -279,7 +279,7 @@ func TestMiniMaxCodeTarget_RefreshesChatWithOccupiedID(t *testing.T) {
 		t.Fatal(err)
 	}
 	providers := cfg["custom_provider"].(map[string]any)
-	foreign := providers["aris-mass"].(map[string]any)
+	foreign := providers["aris-maas"].(map[string]any)
 	opts := foreign["options"].(map[string]any)
 	if opts["apiKey"] != "other" || opts["baseURL"] != "https://other.example/api/openai/v1" || foreign["models"] != nil {
 		t.Fatal("overwrote another gateway")
@@ -313,21 +313,21 @@ custom_provider:
     options: &shared {baseURL: https://aris.example/api/openai/v1, apiKey: old-key}
   other: {api: openai-responses, options: *shared}`,
 		"alias as provider key": `custom_provider:
-  aris-mass:
-    name: &aris-mass other
+  aris-maas:
+    name: &aris-maas other
     api: openai-responses
     options: {baseURL: https://aris.example/api/openai/v1}
-  *aris-mass : {api: openai-responses, options: {baseURL: https://other.example/api/openai/v1}}`,
+  *aris-maas : {api: openai-responses, options: {baseURL: https://other.example/api/openai/v1}}`,
 		"empty provider id": "custom_provider: {\"\": " + gateway + "}",
 		"responses on another gateway": `custom_provider:
-  aris-mass: {api: openai-responses, options: {baseURL: https://other.example/api/openai/v1}}`,
+  aris-maas: {api: openai-responses, options: {baseURL: https://other.example/api/openai/v1}}`,
 		"ambiguous aris protocols": `custom_provider:
-  aris-mass: {api: openai-responses, options: {baseURL: https://aris.example/api/openai/v1}}
+  aris-maas: {api: openai-responses, options: {baseURL: https://aris.example/api/openai/v1}}
   chat: ` + gateway,
-		"unrelated provider id": "custom_provider: {aris-mass: {api: openai-responses}}",
+		"unrelated provider id": "custom_provider: {aris-maas: {api: openai-responses}}",
 		"invalid yaml":          "custom_provider: [",
 		"wrong shape":           "custom_provider: []",
-		"wrong model list":      "custom_provider: {aris-mass: {models: []}}",
+		"wrong model list":      "custom_provider: {aris-maas: {models: []}}",
 		"multiple documents":    "defaultModel: first\n---\ndefaultModel: second",
 		"ambiguous providers":   "custom_provider:\n  one: " + gateway + "\n  two: " + gateway,
 	} {

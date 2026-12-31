@@ -9,8 +9,8 @@ import (
 
 	"github.com/bytedance/sonic"
 
-	"github.com/hcd233/aris-mass/internal/config"
-	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-maas/internal/config"
+	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 // Chat 客户端翻译到 Anthropic 上游时，开关开启且前缀足够长应注入顶层缓存断点。

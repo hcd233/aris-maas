@@ -9,15 +9,15 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/hcd233/aris-mass/internal/application/apikey/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	"github.com/hcd233/aris-mass/internal/domain/apikey"
-	"github.com/hcd233/aris-mass/internal/domain/apikey/aggregate"
-	"github.com/hcd233/aris-mass/internal/domain/apikey/service"
-	"github.com/hcd233/aris-mass/internal/domain/apikey/vo"
-	"github.com/hcd233/aris-mass/internal/lock"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/application/apikey/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/domain/apikey"
+	"github.com/hcd233/aris-maas/internal/domain/apikey/aggregate"
+	"github.com/hcd233/aris-maas/internal/domain/apikey/service"
+	"github.com/hcd233/aris-maas/internal/domain/apikey/vo"
+	"github.com/hcd233/aris-maas/internal/lock"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 // UserExistenceChecker 用户存在性校验器（跨域适配接口，避免 apikey 域强依赖 identity 域）

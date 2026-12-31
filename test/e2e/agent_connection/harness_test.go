@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/client/agent"
-	"github.com/hcd233/aris-mass/internal/client/config"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/client/agent"
+	"github.com/hcd233/aris-maas/internal/client/config"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 	"github.com/redis/go-redis/v9"
 	"github.com/samber/lo"
 )

@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/application/llmproxy/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 // forwardCall 收敛单次上游转发的失败审计、上游错误映射与成功/转换失败响应构造。

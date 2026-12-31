@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/enum"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
-	m "github.com/hcd233/aris-mass/internal/common/memoryview"
-	rules "github.com/hcd233/aris-mass/internal/domain/memory"
-	dbm "github.com/hcd233/aris-mass/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/common/enum"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
+	m "github.com/hcd233/aris-maas/internal/common/memoryview"
+	rules "github.com/hcd233/aris-maas/internal/domain/memory"
+	dbm "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
 	"gorm.io/gorm"
 )
 

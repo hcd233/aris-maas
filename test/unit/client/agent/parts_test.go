@@ -9,10 +9,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/bytedance/sonic"
-	"github.com/hcd233/aris-mass/internal/application/agentconnection/command"
-	"github.com/hcd233/aris-mass/internal/application/agentconnection/port"
-	"github.com/hcd233/aris-mass/internal/client/agent/native"
-	wire "github.com/hcd233/aris-mass/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/application/agentconnection/command"
+	"github.com/hcd233/aris-maas/internal/application/agentconnection/port"
+	"github.com/hcd233/aris-maas/internal/client/agent/native"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 )
 
 func TestAgentSafeDetail(t *testing.T) {

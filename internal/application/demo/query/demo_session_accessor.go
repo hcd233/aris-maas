@@ -4,8 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"github.com/hcd233/aris-mass/internal/application/demo/port"
-	"github.com/hcd233/aris-mass/internal/logger"
+	"github.com/hcd233/aris-maas/internal/application/demo/port"
+	"github.com/hcd233/aris-maas/internal/logger"
 )
 
 type demoSessionAccessor struct {

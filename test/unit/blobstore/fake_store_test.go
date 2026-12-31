@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // fakeStore 内存对象存储，可注入失败与阻塞

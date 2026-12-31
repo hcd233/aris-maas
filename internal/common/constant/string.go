@@ -6,7 +6,9 @@ import "time"
 var GoProjectPackages = []string{"./cmd/...", "./internal/...", "./test/..."}
 
 const (
-	ProjectName = "aris-mass"
+	ProjectName = "aris-maas"
+	// LegacyProjectName 仅用于识别改名前签发的令牌和已导出的客户端配置。
+	LegacyProjectName = "aris-mass"
 
 	// ── 字符串模板（含 Printf/格式化占位符）──
 	FormatDefault        = "%v"

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/client/atomicfile"
+	"github.com/hcd233/aris-maas/internal/client/atomicfile"
 )
 
 func TestWriteReplacesContentWithPermAndLeavesNoTemp(t *testing.T) {

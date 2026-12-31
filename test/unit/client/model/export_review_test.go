@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/hcd233/aris-mass/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/client/model"
 )
 
 func TestRejectInconsistentProfiles(t *testing.T) {
@@ -20,19 +20,19 @@ func TestRejectInconsistentProfiles(t *testing.T) {
 	}{
 		{"unknown anthropic adapter", model.MiniMaxCodeTarget{}, `custom_provider:
   manual: {api: future, options: {baseURL: https://aris.example/api/anthropic}}`},
-		{"mixed modern", model.OpenCodeTarget{}, `{"providers":{"aris-mass":{"npm":"unknown"}}}`},
-		{"mixed legacy", model.OpenCodeTarget{}, `{"provider":{"aris-mass":{"package":"unknown"}}}`},
-		{"modern with options", model.OpenCodeTarget{}, `{"providers":{"aris-mass":{` +
+		{"mixed modern", model.OpenCodeTarget{}, `{"providers":{"aris-maas":{"npm":"unknown"}}}`},
+		{"mixed legacy", model.OpenCodeTarget{}, `{"provider":{"aris-maas":{"package":"unknown"}}}`},
+		{"modern with options", model.OpenCodeTarget{}, `{"providers":{"aris-maas":{` +
 			`"package":"@opencode/ai/providers/openai-compatible","options":{"baseURL":"https://old.example","apiKey":"old"}}}}`},
-		{"legacy with settings", model.OpenCodeTarget{}, `{"provider":{"aris-mass":{` +
+		{"legacy with settings", model.OpenCodeTarget{}, `{"provider":{"aris-maas":{` +
 			`"npm":"@ai-sdk/openai-compatible","settings":{"baseURL":"https://old.example","apiKey":"old"}}}}`},
 		{"model overrides", model.MiniMaxCodeTarget{}, `custom_provider:
-  aris-mass:
+  aris-maas:
     api: openai-responses
     options: {baseURL: https://aris.example/api/openai/v1}
     models: {manual: {api: anthropic-messages}}`},
 		{"address override", model.MiniMaxCodeTarget{}, `custom_provider:
-  aris-mass:
+  aris-maas:
     api: openai-responses
     options: {baseURL: https://aris.example/api/openai/v1}
     models: {manual: {baseURL: https://other.example}}`},

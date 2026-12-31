@@ -2,11 +2,12 @@
 package jwt
 
 import (
+	"errors"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/hcd233/aris-mass/internal/common/constant"
-	"github.com/hcd233/aris-mass/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // Claims 鉴权结构体
@@ -62,13 +63,21 @@ func DecodeAccessToken(signer TokenSigner, tokenString string) (userID uint, exp
 	return
 }
 
-func (s *tokenSigner) DecodeAccessToken(tokenString string) (userID uint, expiresAt time.Time, err error) {
-	token, err := jwt.ParseWithClaims(tokenString, &Claims{}, func(token *jwt.Token) (any, error) {
+func (s *tokenSigner) parseToken(tokenString, project string) (*jwt.Token, error) {
+	return jwt.ParseWithClaims(tokenString, &Claims{}, func(token *jwt.Token) (any, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, ierr.New(ierr.ErrJWTDecode, "unexpected signing method")
 		}
 		return []byte(s.JwtTokenSecret), nil
-	}, jwt.WithIssuer(constant.ProjectName), jwt.WithAudience(constant.ProjectName))
+	}, jwt.WithIssuer(project), jwt.WithAudience(project), jwt.WithExpirationRequired())
+}
+
+func (s *tokenSigner) DecodeAccessToken(tokenString string) (userID uint, expiresAt time.Time, err error) {
+	token, err := s.parseToken(tokenString, constant.ProjectName)
+	// 旧会话自然过期前仍可刷新，签发者与受众必须成对匹配，不能混用。
+	if errors.Is(err, jwt.ErrTokenInvalidIssuer) {
+		token, err = s.parseToken(tokenString, constant.LegacyProjectName)
+	}
 	if err != nil {
 		return
 	}
@@ -80,9 +89,7 @@ func (s *tokenSigner) DecodeAccessToken(tokenString string) (userID uint, expire
 		return
 	}
 
-	if claims.ExpiresAt != nil {
-		expiresAt = claims.ExpiresAt.Time
-	}
+	expiresAt = claims.ExpiresAt.Time
 	userID = claims.UserID
 	return
 }
