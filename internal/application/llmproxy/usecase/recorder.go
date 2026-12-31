@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
@@ -35,10 +36,11 @@ func newStreamTimer() *streamTimer {
 }
 
 // markFirstToken 在首个有效增量到达时记录首 token 延迟；重复调用幂等。
-func (t *streamTimer) markFirstToken() {
+func (t *streamTimer) markFirstToken(ctx context.Context) {
 	if t.firstToken.IsZero() {
 		t.firstToken = time.Now()
 		t.firstLatencyMs = t.firstToken.Sub(t.start).Milliseconds()
+		activity.Phase(ctx, constant.ActivityPhaseStreaming)
 	}
 }
 

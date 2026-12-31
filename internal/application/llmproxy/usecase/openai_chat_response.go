@@ -14,6 +14,7 @@ import (
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
@@ -118,7 +119,7 @@ type chatViaResponseConsumer struct {
 func (s *chatViaResponseConsumer) consume(ctx context.Context, onChunk func(*dto.OpenAIChatCompletionChunk) error) error {
 	err := s.u.openAIProxy.ReadCreateResponseStream(ctx, s.stream, func(event string, data []byte) error {
 		if proxyutil.IsResponseAPIDeltaEvent(event) {
-			s.timer.markFirstToken()
+			s.timer.markFirstToken(s.ctx)
 		}
 		chunks, convErr := s.conv.HandleEvent(event, data)
 		if convErr != nil {
@@ -208,6 +209,7 @@ type chatChunkWithUsage struct {
 }
 
 func (s *chatViaResponseStream) Read(ctx context.Context, sink port.EventSink) error {
+	s.ctx = activity.Bind(s.ctx, ctx)
 	options := s.req.Body.StreamOptions
 	includeUsage := options != nil && lo.FromPtr(options.IncludeUsage)
 	err := s.consume(ctx, func(chunk *dto.OpenAIChatCompletionChunk) error {

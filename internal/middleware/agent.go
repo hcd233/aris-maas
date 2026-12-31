@@ -10,6 +10,8 @@ import (
 
 func isPrivateAPIPath(path string) bool {
 	for _, root := range []string{
+		constant.WebAPIPrefix + constant.RoutePathMetrics + "/runtime/activity",
+		constant.WebAPIPrefix + constant.RoutePathMetrics + "/runtime/trace",
 		constant.WebAPIPrefix + constant.AgentGroupPath,
 		constant.WebAPIPrefix + constant.MemoryGetRoutePath,
 		constant.CLIAPIPrefix + constant.AgentGroupPath,
@@ -32,7 +34,7 @@ func protectPrivateRequest(c fiber.Ctx) bool {
 	return true
 }
 
-// AgentResponseHeaders 在鉴权和限流前保护 Agent 与 Web 记忆的失败响应。
+// AgentResponseHeaders 在鉴权和限流前保护私有接口的失败响应。
 func AgentResponseHeaders(ctx huma.Context, next func(huma.Context)) {
 	if isPrivateAPIPath(ctx.Operation().Path) {
 		ctx.SetHeader(constant.HTTPHeaderCacheControl, constant.HTTPCacheControlNoStore)

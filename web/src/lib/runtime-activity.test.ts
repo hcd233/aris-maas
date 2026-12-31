@@ -1,0 +1,262 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  activityGroup,
+  activityPage,
+  activityCounts,
+  decodeActivity,
+  durationsAt,
+  visibleLanes,
+  traceRecording,
+  type ActivityTape,
+} from "./runtime-activity";
+
+const snapshot = {
+  type: "snapshot",
+  seq: 0,
+  atMs: 100,
+  dropped: 3,
+  sampleRate: 0.5,
+  pod: "实例-1",
+  bootId: "b1",
+  tasks: [{ taskId: "T1", op: "responses", phase: "waiting_headers", phaseMs: 75, startedMs: 10 }],
+};
+const batch = {
+  type: "batch",
+  seq: 1,
+  atMs: 200,
+  dropped: 3,
+  events: [
+    {
+      type: "start",
+      taskId: "T2",
+      parentTaskId: "T1",
+      op: "sse",
+      phase: "waiting_first_chunk",
+      atMs: 104,
+    },
+    { type: "end", taskId: "T1", outcome: "handed_off", atMs: 104 },
+    { type: "phase", taskId: "T2", phase: "streaming", atMs: 120 },
+    { type: "pulse", taskId: "T2", atMs: 165 },
+  ],
+};
+const heartbeat = { type: "heartbeat", seq: 2, atMs: 10200, dropped: 3 };
+
+function stream(...frames: unknown[]) {
+  const bytes = new TextEncoder().encode(frames.map((f) => JSON.stringify(f) + "\n").join(""));
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      const split = bytes.indexOf(0xe5) + 1;
+      controller.enqueue(bytes.subarray(0, split));
+      controller.enqueue(bytes.subarray(split));
+      controller.close();
+    },
+  });
+}
+async function collect(...frames: unknown[]) {
+  const tapes: ActivityTape[] = [];
+  for await (const tape of decodeActivity(stream(...frames), new AbortController().signal))
+    tapes.push(tape);
+  return tapes;
+}
+
+describe("任务实况", () => {
+  it("跨块解码、同毫秒交接，后续事件不会篡改暂停时的快照", async () => {
+    const [before, after, late] = await collect(snapshot, batch, heartbeat);
+    expect(before.pod).toBe("实例-1");
+    expect(before.lanes.size).toBe(1);
+    expect(before.lanes.get("T1")?.outcome).toBeUndefined();
+    expect(after.lanes.get("T1")).toMatchObject({ outcome: "handed_off", end: 104 });
+    expect(after.lanes.get("T2")).toMatchObject({
+      pulses: [165],
+      steps: [
+        { start: 104, end: 120, state: "waiting_first_chunk", parentTaskId: "T1" },
+        { start: 120, state: "streaming" },
+      ],
+    });
+    expect([...late.lanes.keys()]).toEqual(["T2"]);
+    expect(late.lanes.get("T2")?.pulses).toEqual([]);
+  });
+  it("游标之前只给出当时可证实的阶段", async () => {
+    const [, tape] = await collect(snapshot, batch);
+    expect(visibleLanes(tape, 101, 1000)).toMatchObject([{ id: "T1", state: "waiting_headers" }]);
+    expect(visibleLanes(tape, 104, 1000)).toMatchObject([
+      { id: "T1", state: "handed_off" },
+      { id: "T2", state: "waiting_first_chunk" },
+    ]);
+    expect(visibleLanes(tape, 500, 50)).toMatchObject([{ id: "T2", state: "streaming" }]);
+  });
+  it.each([
+    { ...batch, seq: 2 },
+    { ...batch, dropped: 4 },
+    { ...batch, atMs: 90 },
+    { ...batch, events: [{}] },
+    { ...batch, events: [{ ...batch.events[0], atMs: 201 }] },
+    { ...batch, type: "other" },
+  ])("缺帧、丢弃、损坏或越过播放边界时停止应用帧 %#", async (frame) => {
+    await expect(collect(snapshot, frame)).rejects.toThrow();
+  });
+  it("拒绝缺快照、坏 JSON 和未闭合的最后一行", async () => {
+    await expect(collect(batch)).rejects.toThrow();
+    for (const body of ["{\n", JSON.stringify(snapshot)]) {
+      await expect(
+        decodeActivity(new Response(body).body!, new AbortController().signal).next(),
+      ).rejects.toThrow();
+    }
+  });
+  it("取消时释放阻塞读取", async () => {
+    const cancel = vi.fn();
+    const ctrl = new AbortController();
+    const next = decodeActivity(new ReadableStream({ cancel }), ctrl.signal).next();
+    ctrl.abort();
+    await expect(next).rejects.toMatchObject({ name: "AbortError" });
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+});
+
+it("回放按真实 goId 分组，复用同一 G 不会沿用前一任务的业务名", () => {
+  const tape = traceRecording({
+    pod: "api-1",
+    bootId: "A",
+    captureId: "C1",
+    truncated: true,
+    durationUs: 3000000,
+    segments: [
+      {
+        goId: "9007199254740993",
+        startUs: 40,
+        endUs: 99,
+        state: "running",
+        taskId: "T1",
+        op: "responses",
+      },
+      { goId: "9007199254740993", startUs: 99, endUs: 120, state: "waiting", reason: "network" },
+      {
+        goId: "9007199254740993",
+        startUs: 120,
+        endUs: 900,
+        state: "running",
+        taskId: "T2",
+        op: "audit",
+      },
+    ],
+  });
+  expect(tape.lanes.size).toBe(1);
+  expect(tape.atMs).toBe(3000);
+  expect(tape.focusMs).toBe(0.899);
+  expect(tape.truncated).toBe(true);
+  const current = visibleLanes(tape, 0.099, 3000);
+  expect(current).toMatchObject([
+    { id: "g9007199254740993", state: "waiting", step: { reason: "network" } },
+  ]);
+  expect(current[0].step.op).toBeUndefined();
+  expect(visibleLanes(tape, 0.12, 3000)[0].step.taskId).toBe("T2");
+  expect(visibleLanes(tape, 0.9, 3000)[0].state).toBe("unknown");
+});
+
+it("关联跨已交接父任务，耗时不含尚未发生的阶段", async () => {
+  const [, tape] = await collect(snapshot, batch);
+  const visible = visibleLanes(tape, 150, 1000);
+  expect([...activityGroup(visible, "T2")].sort()).toEqual(["T1", "T2"]);
+  expect([...durationsAt(visible[1], 150)]).toEqual([
+    ["waiting_first_chunk", 16],
+    ["streaming", 30],
+  ]);
+  expect([...durationsAt(visible[1], 110)]).toEqual([["waiting_first_chunk", 6]]);
+});
+
+it("回放定位到最近的已标注片段内，计数区分就绪、等待和系统调用", () => {
+  const states = ["running", "runnable", "waiting", "syscall", "unknown"];
+  const tape = traceRecording({
+    pod: "api-1",
+    bootId: "b",
+    captureId: "C",
+    truncated: false,
+    durationUs: 200,
+    segments: [
+      ...states.map((state, i) => ({ goId: String(i + 1), state, startUs: 0, endUs: 200 })),
+      { goId: "6", state: "running", op: "sse", taskId: "T6", startUs: 0, endUs: 40 },
+      { goId: "6", state: "waiting", startUs: 40, endUs: 200 },
+    ],
+  });
+  expect(tape.focusMs).toBe(0.039);
+  const rows = visibleLanes(tape, tape.focusMs!, 200);
+  expect(rows.at(-1)?.step.taskId).toBe("T6");
+  expect(activityCounts(rows, true)).toEqual({ activeCount: 2, waitingCount: 1 });
+});
+it("有界实况历史只淘汰已结束的轨道，超限明确提示", async () => {
+  const tasks = Array.from({ length: 1024 }, (_, i) => ({
+    taskId: "T" + i,
+    op: "api",
+    phase: "processing",
+    phaseMs: 0,
+    startedMs: 0,
+  }));
+  const events = Array.from({ length: 1024 }, (_, i) => [
+    { type: "start", taskId: "T" + (i + 1024), op: "api", phase: "processing", atMs: 199 },
+    { type: "end", taskId: "T" + (i + 1024), outcome: "ok", atMs: 200 },
+  ]).flat();
+  const [, first, latest] = await collect(
+    { ...snapshot, tasks },
+    { ...batch, events },
+    {
+      ...batch,
+      seq: 2,
+      events: [
+        { type: "start", taskId: "T2048", op: "api", phase: "processing", atMs: 200 },
+        { type: "end", taskId: "T2048", outcome: "ok", atMs: 200 },
+      ],
+    },
+  );
+  expect(first.lanes.size).toBe(2048);
+  expect(latest.truncated).toBe(true);
+  expect(latest.lanes.size).toBe(2048);
+  expect(latest.lanes.has("T0")).toBe(true);
+  expect(latest.lanes.has("T1024")).toBe(false);
+});
+
+it("实况优先显示正在等待的任务和已交接祖先，翻页不漏行", async () => {
+  const extra = Array.from({ length: 12 }, (_, i) => ({
+    type: "start",
+    taskId: "T" + (i + 10),
+    op: "cron",
+    phase: "processing",
+    atMs: 119,
+  }));
+  const [, tape] = await collect(snapshot, {
+    ...batch,
+    events: [...batch.events.slice(0, 2), ...extra],
+  });
+  const lanes = visibleLanes(tape, 200, 1000);
+  const first = activityPage(lanes, "", 0, 12, false);
+  expect(first.selected.id).toBe("T2");
+  expect(first.rows.slice(0, 2).map((row) => row.id)).toEqual(["T1", "T2"]);
+  const second = activityPage(lanes, "", 1, 12, false);
+  expect(new Set([...first.rows, ...second.rows].map((row) => row.id)).size).toBe(14);
+});
+
+it("回放优先显示业务 G，只有未标注区间才能看到最近一项工作的独立标识", () => {
+  const tape = traceRecording({
+    pod: "api-1",
+    bootId: "b",
+    captureId: "C",
+    truncated: false,
+    durationUs: 200,
+    segments: [
+      ...Array.from({ length: 20 }, (_, i) => ({
+        goId: String(i + 1),
+        state: "waiting",
+        startUs: 0,
+        endUs: 200,
+      })),
+      { goId: "123", state: "running", op: "sse", taskId: "T6", startUs: 50, endUs: 135 },
+      { goId: "123", state: "waiting", startUs: 135, endUs: 200 },
+    ],
+  });
+  expect(visibleLanes(tape, 0.025, 200).some((row) => row.id === "g123")).toBe(false);
+  const rows = visibleLanes(tape, tape.focusMs!, 200);
+  const first = activityPage(rows, "", 0, 12, true);
+  expect(first.rows[0].id).toBe("g123");
+  const latest = visibleLanes(tape, 0.185, 200).at(-1);
+  expect(latest?.step.taskId).toBeUndefined();
+  expect(latest?.lastTask?.taskId).toBe("T6");
+});

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	demoauditport "github.com/hcd233/aris-mass/internal/application/demoaccessaudit/port"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/vo"
@@ -23,17 +24,36 @@ import (
 	"gorm.io/gorm"
 )
 
+// submitStoreTask 在提交前建立关联。Pond 可能在 Go 返回前执行完，不在返回时回写排队状态。
+func (pm *PoolManager) submitStoreTask(ctx context.Context, op string, run func(context.Context) error) error {
+	ctx = activity.Enqueue(ctx, op)
+	err := pm.storePool.Go(func() {
+		activity.Begin(ctx)
+		outcome := constant.ActivityOutcomeError
+		defer func() { activity.End(ctx, outcome) }()
+		if run(ctx) == nil {
+			outcome = constant.ActivityOutcomeOK
+		} else if ctx.Err() != nil {
+			outcome = constant.ActivityOutcomeCanceled
+		}
+	})
+	if err != nil {
+		activity.End(ctx, constant.ActivityOutcomeRejected)
+	}
+	return err
+}
+
 // SubmitMessageStoreTask 提交消息存储任务到协程池
 func (pm *PoolManager) SubmitMessageStoreTask(task *dto.MessageStoreTask) error {
-	return pm.storePool.Go(func() {
-		pm.runMessageStoreTask(task)
+	return pm.submitStoreTask(task.Ctx, constant.ActivityOpMessageStore, func(ctx context.Context) error {
+		return pm.runMessageStoreTask(ctx, task)
 	})
 }
 
-func (pm *PoolManager) runMessageStoreTask(task *dto.MessageStoreTask) {
+func (pm *PoolManager) runMessageStoreTask(ctx context.Context, task *dto.MessageStoreTask) error {
 	started := time.Now()
-	log := logger.WithCtx(task.Ctx)
-	db := pm.db.WithContext(task.Ctx)
+	log := logger.WithCtx(ctx)
+	db := pm.db.WithContext(ctx)
 
 	unified, forged := vo.NeutralizeImageRefs(task.Messages)
 	if forged > 0 {
@@ -42,7 +62,7 @@ func (pm *PoolManager) runMessageStoreTask(task *dto.MessageStoreTask) {
 	original := unified
 	if pm.externalizer != nil {
 		var stats blobstore.ExternalizeStats
-		unified, stats = pm.externalizer.Externalize(task.Ctx, unified)
+		unified, stats = pm.externalizer.Externalize(ctx, unified)
 		if stats != (blobstore.ExternalizeStats{}) {
 			log.Info("[StorePool] Images externalized",
 				zap.Int("queued", stats.Queued), zap.Int("pending", stats.Pending),
@@ -116,10 +136,11 @@ func (pm *PoolManager) runMessageStoreTask(task *dto.MessageStoreTask) {
 	if err != nil {
 		fields = append(fields, zap.String("outcome", "failed"))
 		log.Error("[StorePool] Session write failed", append(fields, logger.ErrorFields(err)...)...)
-		return
+		return err
 	}
 	log.Info("[StorePool] Session persisted", append(fields, zap.String("outcome", "success"), zap.Uint("sessionID", session.ID))...)
-	pm.mergeSessionSnapshot(task.Ctx, session, messages)
+	pm.mergeSessionSnapshot(ctx, session, messages)
+	return nil
 }
 
 // mergeSessionSnapshot 主事务提交后把本轮快照合并回同组既有会话（best-effort）
@@ -204,7 +225,7 @@ func auditNow(task *dto.ModelCallAuditTask) time.Time {
 func (pm *PoolManager) SubmitModelCallAuditTask(task *dto.ModelCallAuditTask) error {
 	l := logger.WithCtx(task.Ctx)
 
-	return pm.storePool.Go(func() {
+	return pm.submitStoreTask(task.Ctx, constant.ActivityOpAudit, func(ctx context.Context) error {
 		tokens := mcvo.NewTokenBreakdown(
 			task.InputTokens,
 			task.OutputTokens,
@@ -235,7 +256,7 @@ func (pm *PoolManager) SubmitModelCallAuditTask(task *dto.ModelCallAuditTask) er
 			Routing:                 task.Routing,
 		}, auditNow(task))
 		started := time.Now()
-		err := pm.auditRepo.Save(task.Ctx, audit)
+		err := pm.auditRepo.Save(ctx, audit)
 		fields := []zap.Field{
 			zap.String("event", "llm.audit.persisted"),
 			zap.String("modelID", task.ModelID),
@@ -245,9 +266,10 @@ func (pm *PoolManager) SubmitModelCallAuditTask(task *dto.ModelCallAuditTask) er
 		if err != nil {
 			fields = append(fields, zap.String("outcome", "failed"))
 			l.Error("[StorePool] Audit write failed", append(fields, logger.ErrorFields(err)...)...)
-			return
+			return err
 		}
 		l.Info("[StorePool] Audit persisted", append(fields, zap.String("outcome", "success"))...)
+		return nil
 	})
 }
 
@@ -255,8 +277,8 @@ func (pm *PoolManager) SubmitModelCallAuditTask(task *dto.ModelCallAuditTask) er
 //
 // best-effort：落库失败仅打日志，不影响业务请求。
 func (pm *PoolManager) SubmitDemoAccessAuditTask(task *dto.DemoAccessAuditTask) error {
-	return pm.storePool.Go(func() {
-		l := logger.WithCtx(task.Ctx)
+	return pm.submitStoreTask(task.Ctx, constant.ActivityOpDemoAudit, func(ctx context.Context) error {
+		l := logger.WithCtx(ctx)
 		view := &demoauditport.DemoAccessAuditView{
 			Action:    task.Action,
 			Module:    task.Module,
@@ -265,9 +287,11 @@ func (pm *PoolManager) SubmitDemoAccessAuditTask(task *dto.DemoAccessAuditTask) 
 			UserAgent: task.UserAgent,
 			Reason:    task.Reason,
 		}
-		if err := pm.demoAccessAuditRepo.Save(task.Ctx, view); err != nil {
+		err := pm.demoAccessAuditRepo.Save(ctx, view)
+		if err != nil {
 			l.Error("[StorePool] Failed to store demo access audit", logger.ErrorFields(err)...)
 		}
+		return err
 	})
 }
 

@@ -9,6 +9,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/logger"
 	"github.com/samber/lo"
@@ -109,6 +110,10 @@ func LogMiddleware(cfg LogMiddlewareConfig) fiber.Handler {
 			}
 		}
 		bizCode := responseBusinessCode(c)
+		// 复用压缩前解析的业务错误。TraceMiddleware 后续看到的 HTTP 状态可能仍为 200。
+		if bizCode != 0 && activity.Enabled() {
+			activity.End(c.Context(), constant.ActivityOutcomeError)
+		}
 		if err == nil && status < fiber.StatusBadRequest && bizCode == 0 {
 			if interval, ok := samplingIndex[path]; ok && !sampler.shouldLog(path, interval) {
 				return nil

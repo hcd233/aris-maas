@@ -5,6 +5,7 @@ import (
 	"context"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 	"github.com/hcd233/aris-mass/internal/common/inflight"
@@ -44,6 +45,7 @@ func (p *googleProxy) send(ctx context.Context, ep vo.UpstreamEndpoint, path str
 	}
 	ctx, cancel := p.tracker.CancelOnDrain(ctx)
 	finish := func() { cancel(); p.tracker.Untrack() }
+	activity.Attempt(ctx, 1)
 	lease, err := p.guard.Allow(ctx, ep)
 	if err != nil {
 		finish()
@@ -61,12 +63,14 @@ func (p *googleProxy) send(ctx context.Context, ep vo.UpstreamEndpoint, path str
 	// Never send endpoint credentials to a redirect target, or replay creation after a response.
 	shared := httpclient.GetHTTPClient()
 	client := http.Client{Transport: shared.Transport, Timeout: shared.Timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	activity.Phase(ctx, constant.ActivityPhaseWaitingHeaders)
 	resp, err := client.Do(req) //nolint:bodyclose // 调用方取得 GoogleRelay.Body 所有权，在流收尾时关闭响应并释放租约。
 	if err != nil {
 		lease.Done(ctx.Err() != nil)
 		finish()
 		return nil, ierr.New(ierr.ErrProxyRequest, "Google upstream connection failed")
 	}
+	activity.Phase(ctx, constant.ActivityPhaseHeadersReceived)
 	b := p.guard.BindLease(resp.Body, lease, resp.StatusCode < http.StatusInternalServerError)
 	return &port.GoogleRelay{Status: resp.StatusCode, ContentType: resp.Header.Get(constant.HTTPHeaderContentType), Body: newDrainCancelBody(b, finish)}, nil
 }

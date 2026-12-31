@@ -10,4 +10,5 @@ import (
 // RuntimeMetricsService 运行时指标聚合查询服务
 type RuntimeMetricsService interface {
 	RuntimeMetrics(ctx context.Context, rangeKey string, since int64) (dto.RuntimeSeries, int64, error)
+	CaptureRuntimeTrace(ctx context.Context, durationMs int, requestID string) (*dto.RuntimeTraceCaptureRsp, error)
 }

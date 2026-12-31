@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 	"github.com/hcd233/aris-mass/internal/common/model"
@@ -77,6 +78,7 @@ func sendUpstreamHTTP(ctx context.Context, module, operation string, ep vo.Upstr
 	start := time.Now()
 	// 共享客户端已禁止跟随重定向（见 httpclient.InitHTTPClient）。
 	client := httpclient.GetEndpointHTTPClient(ep.AuthType)
+	activity.Phase(ctx, constant.ActivityPhaseWaitingHeaders)
 	resp, err := client.Do(req)
 	observedAt := time.Now()
 	resultFields := []zap.Field{
@@ -88,6 +90,7 @@ func sendUpstreamHTTP(ctx context.Context, module, operation string, ep vo.Upstr
 		return nil, &model.UpstreamConnectionError{Cause: err}
 	}
 
+	activity.Phase(ctx, constant.ActivityPhaseHeadersReceived)
 	if ep.AuthType.IsOAuth() {
 		if observer, ok := ctx.Value(constant.CtxKeyAttemptTicket).(interface {
 			ObserveQuotaHeaders(context.Context, http.Header, time.Time)

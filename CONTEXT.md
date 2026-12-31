@@ -393,6 +393,14 @@ _Avoid_: trigger type, execution source, run source
 支持 `darwin/amd64`、`darwin/arm64`、`linux/amd64`、`linux/arm64` 四个平台，产物发布到 GitHub Releases；`GET /install.sh` 返回的自包含脚本负责下载、校验、原子安装，并按 `$SHELL` 将安装目录 `$HOME/.aris/bin` 幂等写入 shell rc（zsh→`~/.zshrc`；bash→`~/.bashrc`，macOS 无 `.bashrc` 时用 `~/.bash_profile`；其他→`~/.profile`，写入失败仅告警不阻塞），末尾运行 `aris init --host <origin> --interactive` 进入配置向导。检测到不支持该选项的旧版 CLI 时沿用 `aris init --host <origin>`。API Key 校验接口为 `GET /api/cli/v1/aris/client/check`。
 _Avoid_: aris-cli, client tool
 
+## Runtime Monitoring（运行时监控）
+
+**任务实况（Task Activity）**
+单实例已观测的业务工作。T 编号跟随任务，交接表示请求将流式响应、持久化或审计交给另一个任务。区间反映经过的时间，不能用来估算 CPU 占用。
+
+**Goroutine 回放（Goroutine Replay）**
+管理员主动录制的单进程 Go 调度区间。g 编号表示这次录制中的协程。池内同一条 G 可以先后处理多个任务。只有明确标注的片段才展示业务归属。
+
 ## Infrastructure（基础设施）
 
 **Dig Container（DI 容器）**:

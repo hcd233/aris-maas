@@ -147,7 +147,7 @@ func (h AgentHandler) HandleStream(ctx context.Context, req *dto.AgentStreamReq)
 	return &huma.StreamResponse{Body: func(c huma.Context) {
 		f := humafiber.Unwrap(c)
 		tracker := fiber.Locals[*inflight.Tracker](f, constant.CtxKeyInflightTracker)
-		stream, cancel := agentStreamContext(base, expiresAt, tracker)
+		stream, cancel := subscriptionContext(base, expiresAt, tracker)
 		f.Request().Header.Del(constant.HTTPHeaderAcceptEncoding)
 		f.Set(constant.HTTPHeaderContentType, constant.HTTPContentTypeNDJSON)
 		f.Set(constant.HTTPHeaderXAccelBuffering, constant.HTTPHeaderDisabled)
@@ -172,7 +172,7 @@ func (h AgentHandler) HandleStream(ctx context.Context, req *dto.AgentStreamReq)
 	}}, nil
 }
 
-func agentStreamContext(
+func subscriptionContext(
 	ctx context.Context,
 	expiresAt time.Time,
 	tracker *inflight.Tracker,

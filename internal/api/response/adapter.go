@@ -12,7 +12,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 	"github.com/hcd233/aris-mass/internal/logger"
 	"github.com/hcd233/aris-mass/internal/util"
@@ -25,8 +27,10 @@ import (
 // event 为空时输出 "data: <data>\n\n"（OpenAI Chat data-only 格式）。
 // 每次写入后 Flush，使下游 fasthttp 立即发送。
 type sseWriter struct {
-	w        *bufio.Writer
-	writeErr error
+	ctx        context.Context
+	w          *bufio.Writer
+	writeErr   error
+	hasFailure bool
 }
 
 // NewSSEWriter 创建一个写 bufio.Writer 的 port.EventSink。
@@ -45,10 +49,28 @@ func (s *sseWriter) WriteEvent(event string, data []byte) error {
 	if err == nil {
 		err = s.w.Flush()
 	}
+	if err == nil && s.ctx != nil && activity.Enabled() {
+		// 上游可能通过终态帧报告错误，底层读取仍然正常结束。
+		switch event {
+		case enum.ResponseStreamEventFailed, enum.ResponseStreamEventError, enum.ResponseStreamEventIncomplete:
+			s.hasFailure = true
+		}
+		activity.Pulse(s.ctx)
+	}
 	if s.writeErr == nil {
 		s.writeErr = err
 	}
 	return err
+}
+
+func (s *sseWriter) outcome(err error) string {
+	if s.writeErr != nil || errors.Is(err, context.Canceled) {
+		return constant.ActivityOutcomeCanceled
+	}
+	if err != nil || s.hasFailure {
+		return constant.ActivityOutcomeError
+	}
+	return constant.ActivityOutcomeOK
 }
 
 // AdaptProxyResult 把 application 层的 transport-neutral 结果转换为 *huma.StreamResponse。
@@ -133,7 +155,11 @@ func wrapStreamResult(ctx context.Context, r *port.StreamResult, fallbackBody []
 			// 以独立 goroutine 执行（NewStreamReader），若在 body callback 里 defer Close，
 			// 会在 Read 开始前就关闭上游 body，把正在进行的流转断。
 			logCtx := util.CopyContextValues(ctx)
+			streamCtx := activity.Enqueue(ctx, constant.ActivityOpSSE)
 			if sendErr := SendStreamWriter(fiberCtx, func(w *bufio.Writer) {
+				activity.Begin(streamCtx)
+				outcome := constant.ActivityOutcomeError
+				defer func() { activity.End(streamCtx, outcome) }()
 				started := time.Now()
 				defer func() { _ = stream.Close() }() //nolint:errcheck // stream close errors are best-effort during shutdown
 				if lc.onStart != nil {
@@ -142,8 +168,8 @@ func wrapStreamResult(ctx context.Context, r *port.StreamResult, fallbackBody []
 				if lc.onEnd != nil {
 					defer lc.onEnd()
 				}
-				sink := &sseWriter{w: w}
-				err := stream.Read(ctx, sink)
+				sink := &sseWriter{ctx: streamCtx, w: w}
+				err := stream.Read(streamCtx, sink)
 				if err == nil {
 					err = sink.writeErr
 				}
@@ -153,6 +179,7 @@ func wrapStreamResult(ctx context.Context, r *port.StreamResult, fallbackBody []
 					zap.String("apiProtocol", string(r.Protocol)),
 					zap.Int64("durationMs", time.Since(started).Milliseconds()),
 				}
+				outcome = sink.outcome(err)
 				if err != nil {
 					fields = append(fields, zap.String("outcome", constant.LogOutcomeFailed))
 					log.Warn("[ProxyStream] Stream ended with an error", append(fields, logger.ErrorFields(err)...)...)
@@ -160,6 +187,8 @@ func wrapStreamResult(ctx context.Context, r *port.StreamResult, fallbackBody []
 				}
 				log.Info("[ProxyStream] Stream finished", append(fields, zap.String("outcome", constant.LogOutcomeSuccess))...)
 			}); sendErr != nil {
+				activity.End(streamCtx, constant.ActivityOutcomeRejected)
+				activity.End(ctx, constant.ActivityOutcomeError)
 				_ = stream.Close() //nolint:errcheck // best-effort close when the stream writer cannot be registered
 				logger.WithCtx(logCtx).Error("[ProxyStream] Register stream writer failed",
 					append(logger.ErrorFields(sendErr), zap.String("event", "llm.stream.registration_failed"))...)

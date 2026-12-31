@@ -11,6 +11,7 @@ import (
 	"github.com/hcd233/aris-mass/internal/api/response"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/usecase"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 	"github.com/hcd233/aris-mass/internal/middleware"
@@ -111,12 +112,19 @@ func googleStream(c huma.Context, r *port.GoogleRelay) {
 	fc.Response().ImmediateHeaderFlush = true
 	if err := response.SendStreamWriter(fc, func(w *bufio.Writer) {
 		defer finishGoogleRelay(r)
-		copyGoogleStream(w, r.Body)
+		if r.StreamCtx != nil {
+			activity.Begin(r.StreamCtx)
+		}
+		copyGoogleStream(r.StreamCtx, w, r.Body)
 	}); err != nil {
+		if r.StreamCtx != nil {
+			activity.End(r.StreamCtx, constant.ActivityOutcomeRejected)
+		}
+		activity.End(c.Context(), constant.ActivityOutcomeError)
 		finishGoogleRelay(r)
 	}
 }
-func copyGoogleStream(w *bufio.Writer, r io.Reader) {
+func copyGoogleStream(ctx context.Context, w *bufio.Writer, r io.Reader) {
 	buf := make([]byte, 8192)
 	for {
 		n, err := r.Read(buf)
@@ -126,6 +134,9 @@ func copyGoogleStream(w *bufio.Writer, r io.Reader) {
 			}
 			if e := w.Flush(); e != nil {
 				return
+			}
+			if ctx != nil {
+				activity.Pulse(ctx)
 			}
 		}
 		if err != nil {

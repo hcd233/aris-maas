@@ -4,6 +4,8 @@ package constant
 import "github.com/hcd233/aris-mass/internal/common/enum"
 
 const (
+	// CtxKeyActivity 仅传递本进程的任务标识及生命周期，不持有原始请求。
+	CtxKeyActivity enum.CtxKey = "runtimeActivity"
 
 	// CtxKeyInflightTracker 标记已由 HTTP 中间件准入的请求。
 	CtxKeyInflightTracker enum.CtxKey = "inflightTracker"

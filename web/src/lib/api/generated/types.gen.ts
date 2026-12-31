@@ -3326,6 +3326,87 @@ export type RuntimeSeries = {
   tokenOutput: Array<RuntimePoint> | null;
 };
 
+export type RuntimeTraceCaptureReqBody = {
+  /**
+   * 录制时长（毫秒）
+   */
+  durationMs?: number;
+  /**
+   * 实况快照中的进程启动标识
+   */
+  expectedBootId: string;
+  /**
+   * 本次点击的唯一标识
+   */
+  requestId: string;
+};
+
+export type RuntimeTraceCaptureRsp = {
+  /**
+   * 进程启动标识
+   */
+  bootId: string;
+  /**
+   * 本次录制标识
+   */
+  captureId: string;
+  /**
+   * 实际录制时长（微秒）
+   */
+  durationUs: number;
+  /**
+   * Error body
+   */
+  error?: Error;
+  /**
+   * 实例名
+   */
+  pod: string;
+  /**
+   * 调度片段
+   */
+  segments: Array<RuntimeTraceSegment> | null;
+  /**
+   * 是否达到采集或响应上限
+   */
+  truncated: boolean;
+};
+
+export type RuntimeTraceSegment = {
+  /**
+   * 相对录制起点的结束时间（微秒）
+   */
+  endUs: number;
+  /**
+   * 协程编号
+   */
+  goId: string;
+  /**
+   * 业务操作
+   */
+  op?: string;
+  /**
+   * 父任务编号
+   */
+  parentTaskId?: string;
+  /**
+   * 等待类别
+   */
+  reason?: string;
+  /**
+   * 相对录制起点的开始时间（微秒）
+   */
+  startUs: number;
+  /**
+   * 调度状态
+   */
+  state: string;
+  /**
+   * 任务编号
+   */
+  taskId?: string;
+};
+
 export type ScoreSessionReqBody = {
   /**
    * 评分(1-5)
@@ -6406,6 +6487,56 @@ export type GetRuntimeMetricsResponses = {
 
 export type GetRuntimeMetricsResponse =
   GetRuntimeMetricsResponses[keyof GetRuntimeMetricsResponses];
+
+export type StreamRuntimeActivityData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/web/v1/metrics/runtime/activity/stream";
+};
+
+export type StreamRuntimeActivityErrors = {
+  /**
+   * Error
+   */
+  default: BizHttpError;
+};
+
+export type StreamRuntimeActivityError =
+  StreamRuntimeActivityErrors[keyof StreamRuntimeActivityErrors];
+
+export type StreamRuntimeActivityResponses = {
+  /**
+   * OK
+   */
+  200: unknown;
+};
+
+export type CaptureRuntimeTraceData = {
+  body?: RuntimeTraceCaptureReqBody;
+  path?: never;
+  query?: never;
+  url: "/api/web/v1/metrics/runtime/trace/capture";
+};
+
+export type CaptureRuntimeTraceErrors = {
+  /**
+   * Error
+   */
+  default: BizHttpError;
+};
+
+export type CaptureRuntimeTraceError = CaptureRuntimeTraceErrors[keyof CaptureRuntimeTraceErrors];
+
+export type CaptureRuntimeTraceResponses = {
+  /**
+   * OK
+   */
+  200: RuntimeTraceCaptureRsp;
+};
+
+export type CaptureRuntimeTraceResponse =
+  CaptureRuntimeTraceResponses[keyof CaptureRuntimeTraceResponses];
 
 export type DeleteModelData = {
   body?: never;

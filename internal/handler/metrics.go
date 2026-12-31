@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 
+	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/zap"
 
 	"github.com/hcd233/aris-mass/internal/api/response"
@@ -14,6 +15,8 @@ import (
 
 // MetricsHandler 运行时指标处理器
 type MetricsHandler interface {
+	HandleStreamRuntimeActivity(ctx context.Context, req *dto.RuntimeActivityStreamReq) (*huma.StreamResponse, error)
+	HandleCaptureRuntimeTrace(ctx context.Context, req *dto.RuntimeTraceCaptureReq) (*dto.HTTPResponse[*dto.RuntimeTraceCaptureRsp], error)
 	HandleGetRuntimeMetrics(ctx context.Context, req *dto.RuntimeMetricsReq) (*dto.HTTPResponse[*dto.RuntimeMetricsRsp], error)
 }
 
