@@ -68,6 +68,19 @@ test('任一 Go 或基础设施作业失败、取消或跳过均阻断 required 
   for (const result of ['failure', 'cancelled', 'skipped']) assert.notEqual(run(['success', result]), 0);
 });
 
+test('Memory 门禁必须实跑跨设备交接，不能出现跳过或测试进程失败', () => {
+  const step = lint.jobs['go-integration'].steps.find(s => s.run?.includes('ARIS_MEMORY_TEST_DSN'));
+  const pass = '--- PASS: TestMemoryCrossDeviceHandoff (0.01s)';
+  const run = (output, status = 0) => spawnSync('bash', ['-eo', 'pipefail', '-c',
+    `go() { test -n "$ARIS_MEMORY_TEST_DSN"; echo "$OUTPUT"; return "$STATUS"; }\n${step.run}`], {
+    env: { ...process.env, ARIS_TEST_POSTGRES_PORT: '5432', OUTPUT: output, STATUS: String(status) },
+  }).status;
+  assert.equal(run(pass), 0);
+  assert.notEqual(run('PASS'), 0);
+  assert.notEqual(run(pass + '\n    --- SKIP: TestOther/subtest'), 0);
+  assert.notEqual(run(pass, 1), 0);
+});
+
 test('任一 Web 检查失败都不能被最后一个成功的进程掩盖', () => {
   const script = lint.jobs['web-lint'].steps.at(-1).run;
   for (const failed of ['', 'lint', 'format:check', 'typecheck', 'test']) {

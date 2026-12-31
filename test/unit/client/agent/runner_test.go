@@ -46,26 +46,35 @@ func TestAgentRunner(t *testing.T) {
 		"同次领取丢包与满载心跳":      runnerPoll,
 		"回执丢失时只重传原批次":      runnerReplay,
 		"事件确认不延长租约":        runnerDeadline,
-		"租约迟到或缺失不启动":       runnerInvalidLease,
-		"主配置消失不得回退旧文件":     runnerConfig,
-		"只改记忆密钥继续领取任务":     runnerMemoryKey,
-		"历史实际编码与游标作用域":     runnerHistory,
-		"连续退避时不改变领取参数":     runnerBackoff,
-		"配置变化只按原身份收尾":      runnerConfigDrain,
-		"停止打断轮询和在途事件":      runnerStop,
-		"冲突只核对未确认前缀":       runnerConflict,
-		"认证失败不得继续执行":       runnerAuth,
-		"断网背压中止并记录上限":      runnerPressure,
-		"按实际编码限制大小和条数":     runnerBatches,
-		"工具快照独立且脱敏":        runnerToolSnapshot,
-		"任务总量预留失败终态":       runnerOutputBudget,
-		"选模撤回不得启动推理":       runnerModelRejected,
-		"读历史不能回送改派":        runnerNoHistoryRoute,
-		"本轮改派回送末次展示名":      runnerRoutedModel,
-		"已绑定的新建会话也互斥":      runnerBound,
-		"服务端提前终结输出":        runnerServerLimit,
-		"终态响应丢失与租约撤销并发":    runnerTerminal,
-		"短增量跨批次等待慢回执":      runnerDelayedAck,
+		"排空仅中断持续无进展的任务":    runnerDrainIdle,
+		"排空断网时有限重试在途回执": func(t *testing.T) {
+			t.Helper()
+			runnerDrainRetry(t, true)
+		},
+		"排空断网时停止空闲心跳重试": func(t *testing.T) {
+			t.Helper()
+			runnerDrainRetry(t, false)
+		},
+		"租约迟到或缺失不启动":    runnerInvalidLease,
+		"主配置消失不得回退旧文件":  runnerConfig,
+		"只改记忆密钥继续领取任务":  runnerMemoryKey,
+		"历史实际编码与游标作用域":  runnerHistory,
+		"连续退避时不改变领取参数":  runnerBackoff,
+		"配置变化只按原身份收尾":   runnerConfigDrain,
+		"停止打断轮询和在途事件":   runnerStop,
+		"冲突只核对未确认前缀":    runnerConflict,
+		"认证失败不得继续执行":    runnerAuth,
+		"断网背压中止并记录上限":   runnerPressure,
+		"按实际编码限制大小和条数":  runnerBatches,
+		"工具快照独立且脱敏":     runnerToolSnapshot,
+		"任务总量预留失败终态":    runnerOutputBudget,
+		"选模撤回不得启动推理":    runnerModelRejected,
+		"读历史不能回送改派":     runnerNoHistoryRoute,
+		"本轮改派回送末次展示名":   runnerRoutedModel,
+		"已绑定的新建会话也互斥":   runnerBound,
+		"服务端提前终结输出":     runnerServerLimit,
+		"终态响应丢失与租约撤销并发": runnerTerminal,
+		"短增量跨批次等待慢回执":   runnerDelayedAck,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -539,6 +548,126 @@ func runnerReplay(t *testing.T) {
 	f.respond(&task, task.TaskID)
 	if len(f.starts) != 1 {
 		t.Fatal("终态确认后重复生成")
+	}
+}
+
+func runnerDrainRetry(t *testing.T, receipt bool) {
+	t.Helper()
+	f := newRunnerCase(t)
+	f.start(t)
+	request := <-f.polls
+	if receipt {
+		// 排空前的重试仍可能派单，不能从最早一次发送起算回执保留期。
+		for start := time.Now(); time.Since(start) < 2*time.Minute; {
+			f.replies <- pollReply{err: ierr.ErrProxySend}
+			request = <-f.polls
+		}
+		f.runner.BeginDrain()
+		request.ReceiptOnly = true
+	} else {
+		f.runner.BeginDrain()
+		task := f.task("codex")
+		f.respond(&task, task.TaskID)
+		<-f.starts
+		request = <-f.polls
+		if request.Capacity != 0 {
+			t.Fatal("只应续租")
+		}
+	}
+	start := time.Now()
+	for {
+		f.replies <- pollReply{err: ierr.ErrProxySend}
+		select {
+		case p := <-f.polls:
+			if !reflect.DeepEqual(p, request) || time.Since(start) > 3*time.Minute {
+				t.Fatal("重试改变了轮询或超过回执保留期仍无法退出")
+			}
+		case <-f.done:
+			elapsed := time.Since(start)
+			if receipt && elapsed < 2*time.Minute || !receipt && elapsed > 90*time.Second {
+				t.Fatalf("排空后提前放弃领取回执或仍在重试空闲心跳 %v", elapsed)
+			}
+			return
+		}
+	}
+}
+
+func runnerDrainIdle(t *testing.T) {
+	t.Helper()
+	f := newRunnerCase(t)
+	progress := make(chan struct{})
+	event := replayEvents(t)[0]
+	f.run = func(ctx context.Context, in wire.TaskInput, emit func(wire.Event) error) error {
+		if in.Harness == "codex" {
+			select {
+			case <-progress:
+				if err := emit(event); err != nil {
+					return err
+				}
+			case <-ctx.Done():
+			}
+		}
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	f.send = func(_ context.Context, in wire.EventInput) (wire.EventResult, error) {
+		last := in.Events[len(in.Events)-1]
+		state := "running"
+		if last.Type == "error" {
+			state = "interrupted"
+		}
+		return wire.EventResult{AckSeq: last.Seq, State: state}, nil
+	}
+	f.start(t)
+	active, stalled := f.task("codex"), f.task("pi")
+	<-f.polls
+	f.respond(&active, active.TaskID)
+	<-f.starts
+	// 正常运行期间，长时间没有输出也不能中断租约有效的任务。
+	for start := time.Now(); time.Since(start) < 6*time.Minute; {
+		p := <-f.polls
+		f.respond(nil, p.ActiveTaskIDs...)
+	}
+	if len(f.stopped) != 0 {
+		t.Fatal("排空前误伤长任务")
+	}
+	<-f.polls
+	f.runner.BeginDrain()
+	f.respond(&stalled, active.TaskID, stalled.TaskID)
+	<-f.starts
+	f.waitDrain(t, active.TaskID, progress)
+}
+
+func (f *runnerCase) waitDrain(t *testing.T, active string, progress chan struct{}) {
+	t.Helper()
+	start := time.Now()
+	next := time.After(4 * time.Minute)
+	timeout := time.After(10 * time.Minute)
+	for {
+		select {
+		case <-next:
+			close(progress)
+		case p := <-f.polls:
+			if p.Capacity != 0 {
+				t.Fatal("排空期间仍领取新任务")
+			}
+			f.respond(nil, p.ActiveTaskIDs...)
+		case id := <-f.stopped:
+			want := 5 * time.Minute
+			if id == active {
+				want += 4 * time.Minute
+			}
+			if time.Since(start) != want {
+				t.Fatalf("任务 %s 取消时间错误 %v", id, time.Since(start))
+			}
+		case <-f.done:
+			if time.Since(start) != 9*time.Minute || f.runner.Active() != 0 || f.runner.LastIssue() != "interrupted" {
+				t.Fatal("排空后未按时释放任务")
+			}
+			return
+		case <-timeout:
+			t.Fatal("排空期间的心跳续租导致任务永久阻塞")
+		}
 	}
 }
 

@@ -166,7 +166,7 @@ async function paused(page, text) {
 async function running(id) {
   const { task } = await get("task?id=" + id);
   assert.deepEqual([task.state, task.lastSeq], ["running", 3]);
-  assert.match(await signal("status"), /^Aris Agent · (?:运行中|Running)(?: · |\r?\n)/);
+  assert.equal(JSON.parse(await signal("status")).state, "running");
 }
 
 async function finish(id) {

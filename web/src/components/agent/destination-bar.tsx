@@ -21,7 +21,13 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/compone
 import { useT } from "@/lib/i18n";
 import type { AgentMachine, AgentSelection } from "@/lib/types";
 import { cn, formatInteger } from "@/lib/utils";
-import { groupSessions, machineChoices, scopeSelection, selectedMachine } from "./catalog";
+import {
+  groupSessions,
+  machineChoices,
+  scopeSelection,
+  selectedMachine,
+  sessionLabel,
+} from "./catalog";
 import { harnessNames } from "./actions";
 import { ConnectHelp } from "./connect-help";
 import { SessionRow } from "./session-row";
@@ -233,7 +239,7 @@ function SessionList({
   const t = useT();
   const { selection, catalog, catalogStatus } = view;
   const { harness } = selectedMachine(view.machines, selection);
-  const groups = groupSessions(view, query);
+  const groups = groupSessions(view, query, t("agent.untitled"));
   const stale = catalogStatus === "error" || harness?.status !== "ready";
   return (
     <>
@@ -320,7 +326,11 @@ export function useSessionTitle(view: AgentSessionView) {
     (s) => s.workspaceId === selection.workspaceId && s.sessionId === selection.sessionId,
   );
   return selection.sessionId
-    ? session?.title || view.transcript?.title || t("agent.untitled")
+    ? sessionLabel(
+        selection.sessionId,
+        session?.title || view.transcript?.title,
+        t("agent.untitled"),
+      )
     : selection.taskId
       ? t(view.transcript?.terminal ? "agent.creation_failed" : "agent.creating")
       : selection.workspaceId

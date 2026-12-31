@@ -139,7 +139,15 @@ func checkAnthropicToolResults(t *testing.T, trigger string, wantOutputs int) {
 		if i >= 2 && i <= 6 && msg.Role != enum.RoleUser {
 			t.Errorf("stored role at %d = %q, want user", i, msg.Role)
 		}
+		if msg.ToolResultContext != (i == 3) {
+			t.Errorf("tool result context at %d = %v", i, msg.ToolResultContext)
+		}
 		rows[i] = &session.MessageDetailProjection{Message: msg}
+	}
+	plain := *messages[3]
+	plain.ToolResultContext = false
+	if vo.ComputeStoredMessageChecksum(messages[3], "", 0) == vo.ComputeStoredMessageChecksum(&plain, "", 0) {
+		t.Fatal("mixed tool result content deduplicated with a standalone question")
 	}
 	export := dataset.ConvertSessionWithImages(rows, nil, func(part *vo.UnifiedContentPart) (string, bool) {
 		return part.ImageURL, true

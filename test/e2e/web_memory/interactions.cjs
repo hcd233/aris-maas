@@ -1034,17 +1034,22 @@ test("配额不可读时目录正文仍能查看，不能确认整项目删除",
   assert.deepEqual(db.writes, []);
 });
 
-test("HTTP 200 版本冲突保留草稿，显式重读、编辑、预览后只提交改过的字段", async (t) => {
-  const db = memory(["甲"], [entry(1)]);
+test("第二页条目 HTTP 200 版本冲突保留草稿，按 ID 重读、编辑、预览后只提交改过的字段", async (t) => {
+  const db = memory(
+    ["甲"],
+    Array.from({ length: 21 }, (_, i) => entry(i + 1, "experience")),
+  );
   const { panel, dialog, page } = await openProject(t, db);
-  await row(panel, "条目-1").click();
+  await choose(panel, "工程经验");
+  await button(panel, "加载更多").click();
+  await row(panel, "条目-21").click();
   await button(panel, "编辑").click();
-  const submit = await preview(dialog, db, { title: "条目-1 ", body: "我的改动" });
+  const submit = await preview(dialog, db, { title: "条目-21 ", body: "我的改动" });
   db.intercept = ({ op }, next) => {
     if (op !== "PATCH") return next();
     delete db.intercept;
     db.projects[0].version++;
-    Object.assign(db.entries[0], { title: "并发改名", version: 31, body: "其他窗口改动" });
+    Object.assign(db.entries.at(-1), { title: "并发改名", version: 32, body: "其他窗口改动" });
     return failure("version_conflict");
   };
   await submit.click();
@@ -1052,8 +1057,14 @@ test("HTTP 200 版本冲突保留草稿，显式重读、编辑、预览后只�
   await visible(dialog, "我的改动");
   assert.doesNotMatch(await page.locator("body").innerText(), /不可展示的原始错误/);
   assert.equal(await submit.count(), 0);
+  const pages = readCalls(db, "GET /list");
   await button(dialog, "核对现状").click();
   await visible(dialog, "其他窗口改动");
+  assert.deepEqual(readCalls(db, "GET /list"), pages);
+  assert.deepEqual(readCalls(db, "GET"), [
+    { project: "甲", id: "opaque+21/=", expectedVersion: "31" },
+    { project: "甲", id: "opaque+21/=", expectedVersion: "0" },
+  ]);
   await button(dialog, "按当前版本重新编辑").click();
   assert.equal(await dialog.locator("#memory-title").inputValue(), "并发改名");
   assert.equal(await dialog.locator("#memory-body").inputValue(), "我的改动");
@@ -1061,13 +1072,14 @@ test("HTTP 200 版本冲突保留草稿，显式重读、编辑、预览后只�
   await preview(dialog, db, {});
   assert.equal(db.writes.length, 1);
   await submit.click();
+  await button(panel, "加载更多").click();
   await row(panel, "并发改名").click();
   await visible(panel, "我的改动");
   assert.deepEqual(
     db.writes.map((w) => w.body),
     [
-      { body: "我的改动", expectedVersion: 11 },
       { body: "我的改动", expectedVersion: 31 },
+      { body: "我的改动", expectedVersion: 32 },
     ],
   );
 });

@@ -77,6 +77,8 @@ function memory(names = ["星河"], items = []) {
       }
       case "GET":
         if (!item) return failure("memory_not_found");
+        // 与 HandleMemoryGet 一致，未指定版本或传 0 时按 ID 读取最新版。
+        if (q.expectedVersion == null || q.expectedVersion === "0") return item;
         return String(item.version) === q.expectedVersion ? item : failure("version_conflict");
       case "GET /preference":
         return { ...db.preference, usedChars: [...db.preference.body].length, maxChars: 10000 };

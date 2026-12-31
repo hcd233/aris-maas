@@ -63,13 +63,14 @@ type UnifiedContentPart struct {
 
 // UnifiedMessage 统一消息格式，用于跨 Provider 的消息存储
 type UnifiedMessage struct {
-	Role             enum.Role          `json:"role" doc:"消息角色"`
-	Content          *UnifiedContent    `json:"content,omitempty" doc:"消息内容"`
-	ReasoningContent string             `json:"reasoning_content,omitempty" doc:"推理/思考内容"`
-	Name             string             `json:"name,omitempty" doc:"参与者名称"`
-	ToolCalls        []*UnifiedToolCall `json:"tool_calls,omitempty" doc:"工具调用列表"`
-	ToolCallID       string             `json:"tool_call_id,omitempty" doc:"工具调用ID(工具结果消息)"`
-	Refusal          string             `json:"refusal,omitempty" doc:"拒绝消息"`
+	Role              enum.Role          `json:"role" doc:"消息角色"`
+	Content           *UnifiedContent    `json:"content,omitempty" doc:"消息内容"`
+	ReasoningContent  string             `json:"reasoning_content,omitempty" doc:"推理/思考内容"`
+	Name              string             `json:"name,omitempty" doc:"参与者名称"`
+	ToolCalls         []*UnifiedToolCall `json:"tool_calls,omitempty" doc:"工具调用列表"`
+	ToolCallID        string             `json:"tool_call_id,omitempty" doc:"工具调用ID(工具结果消息)"`
+	Refusal           string             `json:"refusal,omitempty" doc:"拒绝消息"`
+	ToolResultContext bool               `json:"tool_result_context,omitempty" doc:"原始用户消息中后续还有工具回执的图文"`
 }
 
 // UnifiedToolCall 统一工具调用

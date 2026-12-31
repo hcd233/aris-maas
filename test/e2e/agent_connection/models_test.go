@@ -198,8 +198,10 @@ func checkToolReplay(t *testing.T, s *agentStack, in wire.TaskInput) {
 		}
 	}
 	full := readResume(t, s.a.web(t, path, nil), false)
-	assertPublic(t, agentJSON(t, all))
-	if !bytes.Equal(agentJSON(t, all), agentJSON(t, full)) {
+	live, replay := agentJSON(t, all), agentJSON(t, full)
+	assertPublic(t, live)
+	assertPublic(t, replay)
+	if !bytes.Equal(live, replay) {
 		t.Fatal("跨实例断点与从零回放不一致")
 	}
 	last := all[len(all)-1]
@@ -214,7 +216,11 @@ func checkToolReplay(t *testing.T, s *agentStack, in wire.TaskInput) {
 
 func checkToolParts(t *testing.T, harness string, first, tail []wire.StreamEvent) {
 	t.Helper()
-	if len(tail) != 4 || tail[2].Part == nil || tail[2].Part.Text != "读取完毕" {
+	want := 4
+	if harness == "pi" {
+		want += 2 // 整轮落盘后按调用顺序补发两个工具的可见详情。
+	}
+	if len(tail) != want || tail[2].Part == nil || tail[2].Part.Text != "读取完毕" {
 		t.Fatal("倒序工具完成后缺少正文或多发事件", len(tail))
 	}
 	if first[2].Part == nil || first[2].Part.Text != "读取文件" {
@@ -227,16 +233,31 @@ func checkToolParts(t *testing.T, harness string, first, tail []wire.StreamEvent
 	}
 	for i := range 2 {
 		begin, end := first[4+i], tail[1-i]
-		if begin.Part == nil || end.Part == nil || begin.Part.Phase != "started" || end.Op != "put" {
-			t.Fatal("未成对收到开始、结束", i)
+		if begin.Part == nil || begin.Part.Phase != "started" {
+			t.Fatal("未收到工具开始", i)
 		}
-		if begin.MessageID != end.MessageID || begin.Part.ID != end.Part.ID || begin.Part.CallID != end.Part.CallID {
-			t.Fatal("倒序完成错配", i)
+		checkToolCompletion(t, begin, end, i)
+		if harness == "pi" {
+			if begin.Part.Input != nil || begin.Part.Output != nil || end.Part.Input != nil || end.Part.Output != nil {
+				t.Fatal("Pi 落盘核验前的原始事件包含工具参数或结果", i)
+			}
+			end = tail[3+i]
+			checkToolCompletion(t, begin, end, i)
 		}
 		checkTool(t, *end.Part, i)
 	}
 	if first[4].Part.CallID == first[5].Part.CallID || first[4].Part.ID == first[5].Part.ID {
 		t.Fatal("同名调用共享了身份")
+	}
+}
+
+func checkToolCompletion(t *testing.T, begin, end wire.StreamEvent, i int) {
+	t.Helper()
+	if end.Part == nil || end.Op != "put" || end.Part.Type != "tool" || end.Part.Phase != "finished" {
+		t.Fatal("工具完成事件缺失或状态错误", i)
+	}
+	if begin.MessageID != end.MessageID || begin.Part.ID != end.Part.ID || begin.Part.CallID != end.Part.CallID {
+		t.Fatal("工具完成事件与原调用错配", i)
 	}
 }
 

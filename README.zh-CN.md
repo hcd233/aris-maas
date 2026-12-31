@@ -246,7 +246,7 @@ aris agent status
 
 脚本可用 `aris agent status --json` 读取本机状态。`state` 区分 `stopped`、`registering` 和 `running`，`connected` 表示连接状态。运行 `aris agent logs --level warn -n 20` 查看最近的警告和错误。`aris agent logs --json` 返回数组。`aris agent logs --follow --json` 持续输出 JSONL，每行一个事件。
 
-**升级与重启**　运行 `aris update` 后，运行中的 Agent 会自动切换到新版本，已停止的 Agent 不会被唤醒。也可以用 `aris agent restart` 手动重启，它使用已安装的版本，不重新下载。未运行时等同于 `aris agent start`。两种切换都会等当前任务结束。看到「已安排重启」后可关闭终端，用 `aris agent status` 查看进度和版本。其间执行 `aris agent stop` 会取消重启。
+**升级与重启**　运行 `aris update` 后，运行中的 Agent 会自动切换到新版本，已停止的 Agent 不会被唤醒。也可以用 `aris agent restart` 手动重启，它使用已安装的版本，不重新下载。未运行时等同于 `aris agent start`。两种切换都会等待当前任务结束。等待重启期间，Agent 会中断连续 5 分钟没有产生新事件的任务。正常运行时没有这项限制。看到「已安排重启」后可关闭终端，用 `aris agent status` 查看进度和版本。其间执行 `aris agent stop` 会取消重启。
 
 **旧版授权迁移**　如果旧版的 `~/.aris/agent/autostart` 是空文件，需要重新授权。请暂停派发新任务，等当前任务完成，再依次执行 `aris agent stop`、`aris update` 和 `aris agent start`。已升级并停机的设备直接执行 `aris agent start` 即可。更换服务地址、API Key 或实际读取的配置文件后，也需要重新启动授权。
 

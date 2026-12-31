@@ -20,7 +20,7 @@ import { useI18n } from "@/lib/i18n";
 import { AGENT_TASK_REASONS } from "@/lib/types";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { buildTask, harnessNames, isSubmitKey, validTitle } from "./actions";
-import { canSubmit, machineChoices, rowIssue, type CatalogRow } from "./catalog";
+import { canSubmit, machineChoices, rowIssue, sessionName, type CatalogRow } from "./catalog";
 import { isGeneration } from "./recovery";
 import type { AgentSessionView } from "./use-agent-session";
 
@@ -73,11 +73,8 @@ export function SessionRow({
     return () => cancelAnimationFrame(frame);
   }, [isEditing]);
 
-  const label =
-    title ||
-    (selection.sessionId
-      ? t("agent.untitled")
-      : t("agent.creating") + " · " + selection.taskId?.slice(0, 8));
+  const label = title || t("agent.creating") + " · " + selection.taskId?.slice(0, 8);
+  const original = session ? sessionName(session.sessionId, session.title) : "";
   const suffix = task
     ? t(
         task.state === "queued"
@@ -100,7 +97,7 @@ export function SessionRow({
 
   async function submit(action: "rename" | "archive") {
     if (pending || !canSubmit(view, { ...selection, action })) return;
-    if (action === "rename" && (editing === null || !validTitle(editing, title))) return;
+    if (action === "rename" && (editing === null || !validTitle(editing, original))) return;
     setPending(true);
     try {
       const intent = action === "rename" ? { action, title: editing! } : { action };
@@ -118,10 +115,10 @@ export function SessionRow({
   }
 
   if (isEditing) {
-    const valid = validTitle(editing);
+    const valid = (!original && !editing) || validTitle(editing);
     const canSave =
       valid &&
-      editing.trim() !== title?.trim() &&
+      editing.trim() !== original.trim() &&
       !pending &&
       canSubmit(view, { ...selection, action: "rename" });
     return (
@@ -147,6 +144,7 @@ export function SessionRow({
             ref={field}
             aria-label={t("agent.session_name")}
             value={editing}
+            placeholder={original ? undefined : label}
             autoComplete="off"
             readOnly={pending}
             aria-invalid={!valid}
@@ -247,7 +245,7 @@ export function SessionRow({
               <DropdownMenuItem
                 disabled={menuOpen && !canSubmit(view, { ...selection, action: "rename" })}
                 className="h-9 cursor-pointer gap-2 rounded-lg px-2.5 text-[13px] pointer-coarse:h-11"
-                onClick={() => setEditing(session.title)}
+                onClick={() => setEditing(original)}
               >
                 <Pencil aria-hidden />
                 {t("agent.rename")}

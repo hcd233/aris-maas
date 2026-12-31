@@ -636,7 +636,7 @@ func (d *daemon) run(ctx context.Context, runner *Runner) error {
 				return <-done
 			}
 			if !last.RestartPending && d.startup.restartRequested(d.lock) {
-				runner.beginDrain()
+				runner.BeginDrain()
 				d.mu.Lock()
 				d.status.RestartPending = true
 				d.mu.Unlock()

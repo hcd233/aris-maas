@@ -1,6 +1,7 @@
 package memory_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -8,12 +9,37 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
+	"github.com/hcd233/aris-mass/internal/application/memory/port"
 	"github.com/hcd233/aris-mass/internal/common/constant"
+	m "github.com/hcd233/aris-mass/internal/common/memoryview"
+	"github.com/hcd233/aris-mass/internal/dto"
+	"github.com/hcd233/aris-mass/internal/handler"
 	"github.com/hcd233/aris-mass/internal/logger"
 	"github.com/hcd233/aris-mass/internal/middleware"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
+
+type cliIdentity struct{}
+
+func (cliIdentity) Identity(context.Context, m.Actor) (m.Identity, error) {
+	return m.Identity{UserID: 42}, nil
+}
+
+func TestMemoryWebExcludesCLIIdentity(t *testing.T) {
+	t.Parallel()
+	cli := handler.NewMemoryHandler(port.Service{CLI: cliIdentity{}})
+	web := cli.ForWeb()
+	req := &dto.MemoryIdentityReq{}
+	denied, err := web.HandleMemoryIdentity(t.Context(), req)
+	if err != nil || denied.Body.Diagnostic == nil || denied.Body.Diagnostic.Reason != "permission_denied" {
+		t.Fatalf("web identity = %+v, err = %v", denied, err)
+	}
+	got, err := cli.HandleMemoryIdentity(t.Context(), req)
+	if err != nil || got.Body.UserID != 42 {
+		t.Fatalf("cli identity = %+v, err = %v", got, err)
+	}
+}
 
 //nolint:paralleltest // 临时替换全局日志以隔离并捕获每个请求的字段。
 func TestMemoryWebPrivacy(t *testing.T) {

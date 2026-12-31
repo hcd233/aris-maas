@@ -479,6 +479,12 @@ func (s *responseViaChatStream) Read(ctx context.Context, sink port.EventSink) e
 		rsp = converter.FinalizeResponseFromChatCompletion(sink, completion, s.exposedModel, s.responseID, s.conv)
 	}
 	s.u.storeResponseFromRsp(s.ctx, s.req, rsp, err, s.m.ModelID())
+
+	var usage tokenUsage = responseTokenUsage{rsp}
+	if err != nil && completion != nil {
+		// 断流不生成已完成的 Response，仍需记录上游已返回的用量。
+		usage = openAITokenUsage{completion.Usage}
+	}
 	recordModelCall(s.ctx, s.u.taskSubmitter, s.u.tokenMetrics, callOutcome{
 		model:               s.m,
 		endpoint:            s.endpoint,
@@ -486,7 +492,7 @@ func (s *responseViaChatStream) Read(ctx context.Context, sink port.EventSink) e
 		apiProtocol:         enum.ProtocolOpenAIResponse,
 		firstTokenLatencyMs: s.timer.firstLatencyMs,
 		streamDurationMs:    s.timer.durationMs,
-		usage:               responseTokenUsage{rsp},
+		usage:               usage,
 		err:                 err,
 	})
 	return err

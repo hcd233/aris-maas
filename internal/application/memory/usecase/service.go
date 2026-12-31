@@ -1,4 +1,4 @@
-// Package usecase exposes the authorized memory store to the API.
+// Package usecase 将带事务鉴权的记忆操作按调用场景提供给 API。
 package usecase
 
 import (
@@ -6,4 +6,8 @@ import (
 	"github.com/hcd233/aris-mass/internal/domain/memory"
 )
 
-func NewService(store memory.Store) port.Service { return store }
+func NewService(store memory.Store) port.Service {
+	return port.Service{
+		Reader: store, Writer: store, Projects: store, Preferences: store, CLI: store,
+	}
+}

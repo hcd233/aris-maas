@@ -3755,6 +3755,10 @@ export type UnifiedMessage = {
    * 工具调用列表
    */
   tool_calls?: Array<UnifiedToolCall> | null;
+  /**
+   * 原始用户消息中后续还有工具回执的图文
+   */
+  tool_result_context?: boolean;
 };
 
 export type UnifiedTool = {

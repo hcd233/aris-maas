@@ -1,4 +1,4 @@
-"""Run the real CLI with a controlling terminal, keeping JSON output separate."""
+"""Run the real CLI with a controlling terminal, keeping command output separate."""
 import os
 import pty
 import re
@@ -27,12 +27,12 @@ while True:
     if not chunk:
         break
     preview += chunk
-    if "--interactive" in sys.argv and (b"Title: " in preview or "名称：".encode() in preview):
+    if sys.argv[2:4] == ["memory", "publish"] and b"Title: " in preview:
         os.write(tty, b"test\nprivate\nlocal draft\n.\nyes\nmore\n")
         preview = b""
     match = re.search(rb"\[([0-9a-f]{6})\]", preview)
-    if "--interactive" not in sys.argv and match:
-        prefix = (sys.argv[4] + " ").encode() if sys.argv[2:4] == ["project", "delete"] else b""
+    if sys.argv[2:4] == ["project", "delete"] and match:
+        prefix = (sys.argv[4] + " ").encode()
         os.write(tty, prefix + match.group(1) + b"\n")
         preview = b""
 os.close(tty)

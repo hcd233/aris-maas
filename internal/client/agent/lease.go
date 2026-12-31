@@ -10,12 +10,13 @@ import (
 
 // lease 与活动表由 Runner 同一把锁保护。计时器独立于轮询和上行确认。
 type lease struct {
-	session  string
-	deadline time.Time
-	stop     context.CancelCauseFunc
-	timer    *time.Timer
-	released chan struct{}
-	prior    <-chan struct{}
+	session      string
+	deadline     time.Time
+	idleDeadline time.Time
+	stop         context.CancelCauseFunc
+	timer        *time.Timer
+	released     chan struct{}
+	prior        <-chan struct{}
 }
 
 func leaseDeadline(sent time.Time, leases []wire.Lease, id string) time.Time {
@@ -35,25 +36,46 @@ func leaseDeadline(sent time.Time, leases []wire.Lease, id string) time.Time {
 
 func (r *Runner) newLease(stop context.CancelCauseFunc, deadline time.Time) *lease {
 	l := &lease{stop: stop, deadline: deadline, released: make(chan struct{})}
-	l.timer = time.AfterFunc(time.Until(deadline), func() {
+	if r.draining {
+		l.idleDeadline = time.Now().Add(drainIdleTimeout)
+	}
+	l.timer = time.AfterFunc(time.Until(l.expiresAt()), func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		// Reset 可能与上一轮已经排队的回调重叠。
-		if time.Until(l.deadline) <= expiredLease {
+		if time.Until(l.expiresAt()) <= expiredLease {
 			l.expire()
 		}
 	})
 	return l
 }
 
+// 排空时服务端续租和本机任务进展分别计时，任一截止都必须停止任务。
+func (l *lease) expiresAt() time.Time {
+	if !l.idleDeadline.IsZero() && l.idleDeadline.Before(l.deadline) {
+		return l.idleDeadline
+	}
+	return l.deadline
+}
+
+func (l *lease) progress() {
+	now := time.Now()
+	if !now.Before(l.expiresAt()) {
+		l.expire()
+		return
+	}
+	l.idleDeadline = now.Add(drainIdleTimeout)
+	l.timer.Reset(time.Until(l.expiresAt()))
+}
+
 func (l *lease) renew(deadline time.Time) {
 	now := time.Now()
-	if !now.Before(l.deadline) || !now.Before(deadline) {
+	if !now.Before(l.expiresAt()) || !now.Before(deadline) {
 		l.expire()
 		return
 	}
 	l.deadline = deadline
-	l.timer.Reset(time.Until(deadline))
+	l.timer.Reset(time.Until(l.expiresAt()))
 }
 
 func (l *lease) expire() {
