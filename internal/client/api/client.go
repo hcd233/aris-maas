@@ -39,7 +39,7 @@ func New(baseURL, apiKey string, hc *http.Client) *Client {
 // CheckHealth 请求 GET {base}/health，返回 RTT；非 2xx 视为失败
 func (c *Client) CheckHealth(ctx context.Context) (time.Duration, error) {
 	start := time.Now()
-	resp, err := c.get(ctx, constant.RoutePathHealth, requestAction{en: actionHealthCheck, zh: healthCheckZH}, false)
+	resp, err := c.get(ctx, constant.RoutePathHealth, msgHealthCheck, false)
 	if err != nil {
 		return unavailableLatency, err
 	}
@@ -77,7 +77,7 @@ type ClientModelCost struct {
 
 // ListModels 拉取服务端启用模型列表（GET /api/cli/v1/model/list，API Key 鉴权）
 func (c *Client) ListModels(ctx context.Context) ([]ClientModel, error) {
-	resp, err := c.get(ctx, constant.ClientModelsListPath, requestAction{en: actionListModels, zh: listModelsZH}, true)
+	resp, err := c.get(ctx, constant.ClientModelsListPath, msgListModels, true)
 	if err != nil {
 		return nil, err
 	}
@@ -85,16 +85,16 @@ func (c *Client) ListModels(ctx context.Context) ([]ClientModel, error) {
 	traceID := responseTraceID(resp.Header)
 	data, err := io.ReadAll(io.LimitReader(resp.Body, clientModelsListMaxBodyBytes))
 	if err != nil {
-		return nil, &RequestError{diagnostic: ierr.ErrProxySend, message: i18n.Text(readModelsEN, readModelsZH), traceID: traceID}
+		return nil, &RequestError{diagnostic: ierr.ErrProxySend, message: i18n.T(msgReadModels), traceID: traceID}
 	}
 	var rsp clientModelsList
 	if err := sonic.Unmarshal(data, &rsp); err != nil {
-		return nil, &RequestError{diagnostic: ierr.ErrBadRequest, message: i18n.Text(decodeModelsEN, decodeModelsZH), traceID: traceID}
+		return nil, &RequestError{diagnostic: ierr.ErrBadRequest, message: i18n.T(msgDecodeModels), traceID: traceID}
 	}
 	if rsp.Error != nil {
 		return nil, &RequestError{
 			diagnostic: agentBusinessError(rsp.Error.Code),
-			message:    i18n.Text(listRejectedEN, listRejectedZH),
+			message:    i18n.T(msgListRejected),
 			traceID:    traceID,
 		}
 	}
@@ -103,7 +103,7 @@ func (c *Client) ListModels(ctx context.Context) ([]ClientModel, error) {
 
 // CheckAPIKey 请求 GET {base}/api/cli/v1/aris/client/check 校验 API Key；2xx 视为有效
 func (c *Client) CheckAPIKey(ctx context.Context) error {
-	resp, err := c.get(ctx, constant.ArisClientCheckPath, requestAction{en: actionCheckAPIKey, zh: checkKeyZH}, true)
+	resp, err := c.get(ctx, constant.ArisClientCheckPath, msgCheckKey, true)
 	if err != nil {
 		return err
 	}
@@ -113,37 +113,35 @@ func (c *Client) CheckAPIKey(ctx context.Context) error {
 
 // get 发起 GET {base}{path}；withKey 时携带 Bearer API Key。
 // 非 2xx 关闭响应体并返回「<action> rejected」错误，成功时由调用方关闭响应体。
-func (c *Client) get(ctx context.Context, path string, action requestAction, withKey bool) (*http.Response, error) {
+func (c *Client) get(ctx context.Context, path, action string, withKey bool) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, http.NoBody)
 	if err != nil {
-		return nil, action.failure(ierr.ErrBadRequest, createRequestEN, createRequestZH)
+		return nil, requestFailure(ierr.ErrBadRequest, action, msgCreateRequest)
 	}
 	if withKey {
 		req.Header.Set(constant.HTTPHeaderAuthorization, constant.HTTPAuthBearerPrefix+c.apiKey)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, action.failure(ierr.ErrProxySend, sendRequestEN, sendRequestZH)
+		return nil, requestFailure(ierr.ErrProxySend, action, msgSendRequest)
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		traceID := responseTraceID(resp.Header)
 		_ = resp.Body.Close() //nolint:errcheck // best-effort close
 		return nil, &RequestError{
 			traceID:    traceID,
-			diagnostic: ierr.Newf(ierr.ErrBadRequest, rejectedEN, action.en, resp.StatusCode),
-			message:    fmt.Sprintf(i18n.Text(rejectedEN, rejectedZH), i18n.Text(action.en, action.zh), resp.StatusCode),
+			diagnostic: ierr.Newf(ierr.ErrBadRequest, i18n.English(msgRejected), i18n.English(action), resp.StatusCode),
+			message:    fmt.Sprintf(i18n.T(msgRejected), i18n.T(action), resp.StatusCode),
 		}
 	}
 	return resp, nil
 }
 
-type requestAction struct{ en, zh string }
-
 // 请求失败只保留本地动作和 HTTP 状态；底层 url.Error 可能携带凭据、参数或服务端内容。
-func (a requestAction) failure(kind *ierr.InternalError, en, zh string) error {
+func requestFailure(kind *ierr.InternalError, action, key string) error {
 	return &RequestError{
-		diagnostic: ierr.Newf(kind, en, a.en),
-		message:    fmt.Sprintf(i18n.Text(en, zh), i18n.Text(a.en, a.zh)),
+		diagnostic: ierr.Newf(kind, i18n.English(key), i18n.English(action)),
+		message:    fmt.Sprintf(i18n.T(key), i18n.T(action)),
 	}
 }
 

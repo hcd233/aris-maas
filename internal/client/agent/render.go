@@ -20,8 +20,9 @@ import (
 
 // Renderer 的零值适合管道：不着色，也不折断路径或日志行。
 type Renderer struct {
-	Width int
-	Color bool
+	Markdown bool
+	Width    int
+	Color    bool
 }
 
 func NewRenderer(out io.Writer) Renderer {
@@ -44,6 +45,9 @@ func (r Renderer) tone(value string, style func(string) string) string {
 }
 
 func (r Renderer) lines(lines ...string) string {
+	if r.Markdown && len(lines) > emptyList {
+		lines[firstIndex] = markdownHeading + lines[firstIndex]
+	}
 	if r.Width > noWidth {
 		for i, line := range lines {
 			if lipgloss.Width(line) > r.Width {
@@ -67,25 +71,25 @@ func plain(value string) string {
 // Notice 在后台启动前显示已经过校验的连接地址和本机授权范围。
 func (r Renderer) Notice(origin string) string {
 	return r.lines(
-		r.tone(panelName, ui.Prompt)+separator+i18n.Text(startingEN, startingZH),
+		r.tone(panelName, ui.Prompt)+separator+i18n.T(msgStarting),
 		emptyField,
-		r.tone(i18n.Text(configStageEN, configStageZH), ui.Prompt),
+		r.tone(i18n.T(msgConfigStage), ui.Prompt),
 		r.columns(noNumericColumns, [][]string{
-			{i18n.Text(noticeTargetEN, noticeTargetZH), plain(origin)},
-			{i18n.Text(modeEN, modeZH), i18n.Text(backgroundEN, backgroundZH)},
-			{i18n.Text(stopActionEN, stopActionZH), stopHint},
+			{i18n.T(msgNoticeTarget), plain(origin)},
+			{i18n.T(msgMode), i18n.T(msgBackground)},
+			{i18n.T(msgStopAction), stopHint},
 		}),
 		emptyField,
-		r.tone(i18n.Text(accessEN, accessZH), ui.Prompt),
+		r.tone(i18n.T(msgAccess), ui.Prompt),
 		r.columns(noNumericColumns, [][]string{
-			{i18n.Text(accountEN, accountZH), i18n.Text(noticeAccessEN, noticeAccessZH)},
-			{i18n.Text(operationsEN, operationsZH), i18n.Text(noticeActionsEN, noticeActionsZH)},
-			{i18n.Text(onlineEN, onlineZH), i18n.Text(noticeContentEN, noticeContentZH)},
-			{i18n.Text(retentionEN, retentionZH), i18n.Text(noticeReplayEN, noticeReplayZH)},
-			{i18n.Text(permissionsEN, permissionsZH), r.tone(i18n.Text(noticePermissionsEN, noticePermissionsZH), ui.Warning)},
+			{i18n.T(msgAccount), i18n.T(msgNoticeAccess)},
+			{i18n.T(msgOperations), i18n.T(msgNoticeActions)},
+			{i18n.T(msgOnline), i18n.T(msgNoticeContent)},
+			{i18n.T(msgRetention), i18n.T(msgNoticeReplay)},
+			{i18n.T(msgPermissions), r.tone(i18n.T(msgNoticePermissions), ui.Warning)},
 		}),
 		emptyField,
-		r.tone(i18n.Text(connectStageEN, connectStageZH), ui.Prompt),
+		r.tone(i18n.T(msgConnectStage), ui.Prompt),
 		emptyField,
 	)
 }
@@ -97,29 +101,29 @@ func (r Renderer) StartFailure(message string) string {
 		return message
 	}
 	return r.lines(
-		r.tone(panelName, ui.Prompt)+separator+r.tone(i18n.Text(startFailedEN, startFailedZH), ui.Warning),
+		r.tone(panelName, ui.Prompt)+separator+r.tone(i18n.T(msgStartFailed), ui.Warning),
 		gap+plain(message),
 		emptyField,
-		r.action(i18n.Text(statusActionEN, statusActionZH), statusHint),
+		r.action(i18n.T(msgStatusAction), statusHint),
 		r.logsHint(true),
 	)
 }
 
 func (r Renderer) Start(s Status) string {
 	if s.StartPending {
-		return r.lines(i18n.Text(servicePendingEN, servicePendingZH))
+		return r.lines(i18n.T(msgServicePending))
 	}
 	if s.RestartPending {
-		return r.lines(i18n.Text(restartPendingEN, restartPendingZH), r.action(i18n.Text(statusActionEN, statusActionZH), statusHint))
+		return r.lines(i18n.T(msgRestartPending), r.action(i18n.T(msgStatusAction), statusHint))
 	}
 	if s.BootID == emptyField || s.PID == pendingPID {
 		return r.Status(s)
 	}
 	if s.Restarted {
-		return r.lines(r.tone(i18n.Text(restartedEN, restartedZH), ui.Success), r.Status(s))
+		return r.lines(r.tone(i18n.T(msgRestarted), ui.Success), r.Status(s))
 	}
 	if s.Host == emptyField {
-		return r.lines(i18n.Text(existingEN, existingZH), r.Status(s))
+		return r.lines(i18n.T(msgExisting), r.Status(s))
 	}
 	if !s.Connected {
 		return r.Status(s)
@@ -131,32 +135,32 @@ func (r Renderer) Start(s Status) string {
 	if s.Pi.Status != enum.AgentStatusMissing {
 		tools = append(tools, piName)
 	}
-	summary := i18n.Text(noToolsEN, noToolsZH)
+	summary := i18n.T(msgNoTools)
 	if len(tools) != emptyList {
-		names := strings.Join(tools, i18n.Text(listSeparatorEN, listSeparatorZH))
-		summary = fmt.Sprintf(i18n.Text(syncingToolsEN, syncingToolsZH), names)
+		names := strings.Join(tools, i18n.T(msgListSeparator))
+		summary = fmt.Sprintf(i18n.T(msgSyncingTools), names)
 	}
-	connected := r.tone(i18n.Text(connectedEN, connectedZH), ui.Success)
+	connected := r.tone(i18n.T(msgConnected), ui.Success)
 	lines := []string{
 		r.tone(panelName, ui.Prompt) + separator + connected,
 		r.columns(noNumericColumns, [][]string{
-			{i18n.Text(deviceEN, deviceZH), plain(s.Name)},
+			{i18n.T(msgDevice), plain(s.Name)},
 			{pidLabel, fmt.Sprintf(pidFormat, s.PID, plain(s.Version))},
-			{i18n.Text(toolsEN, toolsZH), summary},
+			{i18n.T(msgTools), summary},
 		}),
 	}
 	if s.LogFailed {
-		lines = append(lines, r.tone(i18n.Text(logNoticeEN, logNoticeZH), ui.Warning))
+		lines = append(lines, r.tone(i18n.T(msgLogNotice), ui.Warning))
 	}
-	return r.lines(append(lines, emptyField, r.action(i18n.Text(statusActionEN, statusActionZH), statusHint))...)
+	return r.lines(append(lines, emptyField, r.action(i18n.T(msgStatusAction), statusHint))...)
 }
 
 func (r Renderer) Stop(stopped bool) string {
-	result := i18n.Text(notRunningEN, notRunningZH)
+	result := i18n.T(msgNotRunning)
 	if stopped {
-		result = panelName + separator + r.tone(i18n.Text(stoppedEN, stoppedZH), ui.Success)
+		result = panelName + separator + r.tone(i18n.T(msgStopped), ui.Success)
 	}
-	return r.lines(result, r.action(i18n.Text(startActionEN, startActionZH), startHint))
+	return r.lines(result, r.action(i18n.T(msgStartAction), startHint))
 }
 
 func (r Renderer) Status(s Status) string {
@@ -164,18 +168,18 @@ func (r Renderer) Status(s Status) string {
 	switch {
 	case s.BootID == emptyField:
 		return r.lines(
-			title+separator+i18n.Text(stoppedEN, stoppedZH),
-			r.action(i18n.Text(startActionEN, startActionZH), startHint),
+			title+separator+i18n.T(msgStopped),
+			r.action(i18n.T(msgStartAction), startHint),
 			r.logsHint(false),
 		)
 	case s.PID == pendingPID:
-		return r.lines(title+separator+i18n.Text(registeringEN, registeringZH), r.logsHint(false))
+		return r.lines(title+separator+i18n.T(msgRegistering), r.logsHint(false))
 	}
-	link := r.tone(i18n.Text(reconnectingEN, reconnectingZH), ui.Warning)
+	link := r.tone(i18n.T(msgReconnecting), ui.Warning)
 	if s.Connected {
-		link = r.tone(i18n.Text(connectedEN, connectedZH), ui.Success)
+		link = r.tone(i18n.T(msgConnected), ui.Success)
 	}
-	header := title + separator + i18n.Text(runningEN, runningZH)
+	header := title + separator + i18n.T(msgRunning)
 	if r.narrow() {
 		header += lineBreak + link
 	} else {
@@ -183,11 +187,11 @@ func (r Renderer) Status(s Status) string {
 	}
 	lines := []string{
 		header, emptyField,
-		r.tone(i18n.Text(connectionEN, connectionZH), ui.Prompt), r.connection(s),
-		emptyField, r.tone(i18n.Text(toolsEN, toolsZH), ui.Prompt), r.tools(s),
+		r.tone(i18n.T(msgConnection), ui.Prompt), r.connection(s),
+		emptyField, r.tone(i18n.T(msgTools), ui.Prompt), r.tools(s),
 	}
 	if s.RestartPending {
-		lines = append(lines, emptyField, r.tone(i18n.Text(restartPendingEN, restartPendingZH), ui.Hint))
+		lines = append(lines, emptyField, r.tone(i18n.T(msgRestartPending), ui.Hint))
 	}
 	warnings := statusWarnings(s)
 	if len(warnings) > emptyList {
@@ -207,10 +211,13 @@ func (r Renderer) logsHint(issue bool) string {
 	if issue && (r.Width == noWidth || r.Width >= lipgloss.Width(warningsHint)) {
 		cmd = warningsHint
 	}
-	return r.action(i18n.Text(viewLogsEN, viewLogsZH), cmd)
+	return r.action(i18n.T(msgViewLogs), cmd)
 }
 
 func (r Renderer) action(label, cmd string) string {
+	if r.Markdown {
+		return markdownItem + label + gap + ui.Code(cmd)
+	}
 	join := gap
 	if r.Width > noWidth && lipgloss.Width(label+gap+cmd) > r.Width {
 		join = lineBreak
@@ -220,15 +227,15 @@ func (r Renderer) action(label, cmd string) string {
 
 func reportTime(value time.Time) string {
 	if value.IsZero() {
-		return i18n.Text(notReportedEN, notReportedZH)
+		return i18n.T(msgNotReported)
 	}
 	return value.Local().Format(time.TimeOnly)
 }
 
 func (r Renderer) connection(s Status) string {
 	pid := fmt.Sprintf(pidFormat, s.PID, plain(s.Version))
-	active, heartbeat := i18n.Text(activeEN, activeZH), i18n.Text(heartbeatEN, heartbeatZH)
-	synced, cwd := i18n.Text(syncEN, syncZH), i18n.Text(directoryEN, directoryZH)
+	active, heartbeat := i18n.T(msgActive), i18n.T(msgHeartbeat)
+	synced, cwd := i18n.T(msgSync), i18n.T(msgDirectory)
 	if r.narrow() {
 		return r.columns(noNumericColumns, [][]string{
 			{pidLabel, pid}, {heartbeat, reportTime(s.LastHeartbeat)}, {active, strconv.Itoa(s.Active)},
@@ -245,21 +252,21 @@ func (r Renderer) connection(s Status) string {
 func (r Renderer) toolState(tool ToolStatus) string {
 	switch tool.Status {
 	case enum.AgentStatusReady:
-		return r.tone(i18n.Text(readyEN, readyZH), ui.Success)
+		return r.tone(i18n.T(msgReady), ui.Success)
 	case enum.AgentStatusMissing:
-		return r.tone(i18n.Text(missingEN, missingZH), ui.Warning)
+		return r.tone(i18n.T(msgMissing), ui.Warning)
 	case enum.AgentStatusDegraded:
-		return r.tone(i18n.Text(degradedEN, degradedZH), ui.Warning)
+		return r.tone(i18n.T(msgDegraded), ui.Warning)
 	default:
-		return i18n.Text(syncingEN, syncingZH)
+		return i18n.T(msgSyncing)
 	}
 }
 
 func (r Renderer) tools(s Status) string {
-	status := i18n.Text(stateEN, stateZH)
-	dirs := i18n.Text(workspacesEN, workspacesZH)
-	sessions := i18n.Text(sessionsEN, sessionsZH)
-	skipped := i18n.Text(skippedEN, skippedZH)
+	status := i18n.T(msgState)
+	dirs := i18n.T(msgWorkspaces)
+	sessions := i18n.T(msgSessions)
+	skipped := i18n.T(msgSkipped)
 	if r.narrow() {
 		block := func(name string, tool ToolStatus) string {
 			return r.tone(name, ui.Prompt) + lineBreak + r.columns(noNumericColumns, [][]string{
@@ -276,13 +283,16 @@ func (r Renderer) tools(s Status) string {
 		}
 	}
 	return r.columns(firstToolCount, [][]string{
-		{i18n.Text(nameEN, nameZH), status, dirs, sessions, skipped},
+		{i18n.T(msgName), status, dirs, sessions, skipped},
 		row(codexName, s.Codex), row(piName, s.Pi),
 	})
 }
 
 // 文本左对齐，计数右对齐；启动目录这样的行末自由文本不撑开前面的列。
 func (r Renderer) columns(numericFrom int, rows [][]string) string {
+	if r.Markdown {
+		return markdownColumns(numericFrom, rows)
+	}
 	widths := make([]int, len(rows[firstIndex]))
 	for _, row := range rows {
 		for col, value := range row {
@@ -313,6 +323,26 @@ func (r Renderer) columns(numericFrom int, rows [][]string) string {
 	return strings.Join(lines, lineBreak)
 }
 
+func markdownColumns(numericFrom int, rows [][]string) string {
+	lines := []string{emptyField}
+	if numericFrom == noNumericColumns {
+		for _, row := range rows {
+			for index := firstIndex; index < len(row); index += pairColumns {
+				label, value := row[index], row[index+lastColumnOffset]
+				lines = append(lines, markdownItem+markdownBold+label+markdownBold+gap+ui.Code(value))
+			}
+		}
+	} else {
+		for i, row := range rows {
+			lines = append(lines, strings.Join(row, markdownCell))
+			if i == firstIndex {
+				lines = append(lines, strings.Repeat(markdownDivider+markdownCell, len(row)-lastColumnOffset)+markdownDivider)
+			}
+		}
+	}
+	return strings.Join(lines, lineBreak)
+}
+
 func toolWarning(tool ToolStatus) bool {
 	return tool.Status == enum.AgentStatusMissing || tool.Status == enum.AgentStatusDegraded
 }
@@ -320,19 +350,19 @@ func toolWarning(tool ToolStatus) bool {
 func statusWarnings(s Status) []string {
 	warnings := []string{}
 	if s.Codex.Skipped > noSkipped {
-		warnings = append(warnings, fmt.Sprintf(i18n.Text(skippedNoticeEN, skippedNoticeZH), codexName, s.Codex.Skipped))
+		warnings = append(warnings, fmt.Sprintf(i18n.T(msgSkippedNotice), codexName, s.Codex.Skipped))
 	}
 	if s.Pi.Skipped > noSkipped {
-		warnings = append(warnings, fmt.Sprintf(i18n.Text(skippedNoticeEN, skippedNoticeZH), piName, s.Pi.Skipped))
+		warnings = append(warnings, fmt.Sprintf(i18n.T(msgSkippedNotice), piName, s.Pi.Skipped))
 	}
 	if s.SyncFailed {
-		warnings = append(warnings, i18n.Text(syncNoticeEN, syncNoticeZH))
+		warnings = append(warnings, i18n.T(msgSyncNotice))
 	}
 	if s.LogFailed {
-		warnings = append(warnings, i18n.Text(logNoticeEN, logNoticeZH))
+		warnings = append(warnings, i18n.T(msgLogNotice))
 	}
 	if s.LastIssue != emptyField {
-		warnings = append(warnings, fmt.Sprintf(i18n.Text(taskNoticeEN, taskNoticeZH), reasonText(s.LastIssue)))
+		warnings = append(warnings, fmt.Sprintf(i18n.T(msgTaskNotice), reasonText(s.LastIssue)))
 	}
 	return warnings
 }
@@ -340,32 +370,32 @@ func statusWarnings(s Status) []string {
 func reasonText(reason string) string {
 	switch reason {
 	case enum.AgentLogReasonAuth:
-		return i18n.Text(reasonAuthEN, reasonAuthZH)
+		return i18n.T(msgReasonAuth)
 	case enum.AgentLogReasonNetwork:
-		return i18n.Text(reasonNetworkEN, reasonNetworkZH)
+		return i18n.T(msgReasonNetwork)
 	case enum.AgentLogReasonRejected:
-		return i18n.Text(reasonRejectedEN, reasonRejectedZH)
+		return i18n.T(msgReasonRejected)
 	case enum.AgentLogReasonLocal:
-		return i18n.Text(reasonLocalEN, reasonLocalZH)
+		return i18n.T(msgReasonLocal)
 	case enum.AgentReasonQueueTimeout:
-		return i18n.Text(reasonQueueEN, reasonQueueZH)
+		return i18n.T(msgReasonQueue)
 	case enum.AgentReasonInterrupted:
-		return i18n.Text(reasonInterruptedEN, reasonInterruptedZH)
+		return i18n.T(msgReasonInterrupted)
 	case enum.AgentReasonTargetChanged:
-		return i18n.Text(reasonTargetEN, reasonTargetZH)
+		return i18n.T(msgReasonTarget)
 	case enum.AgentReasonBusy:
-		return i18n.Text(reasonBusyEN, reasonBusyZH)
+		return i18n.T(msgReasonBusy)
 	case enum.AgentReasonUnsupported:
-		return i18n.Text(reasonUnsupportedEN, reasonUnsupportedZH)
+		return i18n.T(msgReasonUnsupported)
 	case enum.AgentReasonApprovalRequired:
-		return i18n.Text(reasonApprovalEN, reasonApprovalZH)
+		return i18n.T(msgReasonApproval)
 	case enum.AgentReasonNativeError:
-		return i18n.Text(reasonNativeEN, reasonNativeZH)
+		return i18n.T(msgReasonNative)
 	case enum.AgentReasonOutputLimit:
-		return i18n.Text(reasonLimitEN, reasonLimitZH)
+		return i18n.T(msgReasonLimit)
 	case enum.AgentReasonHistoryChanged:
-		return i18n.Text(reasonHistoryEN, reasonHistoryZH)
+		return i18n.T(msgReasonHistory)
 	default:
-		return i18n.Text(unknownReasonEN, unknownReasonZH)
+		return i18n.T(msgUnknownReason)
 	}
 }

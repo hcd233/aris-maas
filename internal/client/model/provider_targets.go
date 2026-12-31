@@ -381,12 +381,12 @@ func upperFirst(s string) string {
 func secureDefaultDir(path string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(resolveHomeEN, resolveHomeZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgResolveHome))
 	}
 	dir := filepath.Dir(path)
 	if withinHome(dir, home) && dir != home {
 		if chmodErr := os.Chmod(dir, privateDirMode); chmodErr != nil {
-			return ierr.Wrap(ierr.ErrInternal, chmodErr, i18n.Text(secureConfigDirEN, secureConfigDirZH))
+			return ierr.Wrap(ierr.ErrInternal, chmodErr, i18n.T(msgSecureConfigDir))
 		}
 	}
 	return nil

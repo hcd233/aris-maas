@@ -37,8 +37,3 @@ var ClaudeTierEnvKeys = map[string]string{
 	"sonnet": ClaudeTierSonnetKey,
 	"haiku":  ClaudeTierHaikuKey,
 }
-
-// ClientModelExportMessages aris model export 交互文案
-const (
-	ClientModelExportNonInteractiveMessage = "aris model export requires an interactive terminal"
-)

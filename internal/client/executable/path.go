@@ -15,11 +15,11 @@ import (
 func Path() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return unresolvedPath, ierr.Wrap(ierr.ErrInternal, err, i18n.Text(resolvePathEN, resolvePathZH))
+		return unresolvedPath, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgResolvePath))
 	}
 	resolved, err := filepath.EvalSymlinks(exe)
 	if err != nil {
-		return unresolvedPath, ierr.Wrap(ierr.ErrInternal, err, i18n.Text(resolveLinksEN, resolveLinksZH))
+		return unresolvedPath, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgResolveLinks))
 	}
 	return resolved, nil
 }

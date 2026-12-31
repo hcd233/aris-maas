@@ -18,6 +18,46 @@ import (
 	"github.com/hcd233/aris-mass/internal/client/config"
 )
 
+func TestInitTerminalModes(t *testing.T) {
+	t.Parallel()
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("Python 3 required for PTY test")
+	}
+	binary := buildClient(t, projectRoot(t), "")
+	// 保持 PTY 打开但不发送输入。新会话没有控制终端，不能从测试运行器借用 /dev/tty。
+	const driver = `
+import pty, subprocess, sys
+master, slave = pty.openpty()
+output = None if '--interactive' in sys.argv else slave
+proc = subprocess.run(sys.argv[1:], stdin=slave, stdout=output, start_new_session=True, timeout=5)
+sys.exit(proc.returncode)
+`
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"default on terminal", []string{"init"}, "aris init --interactive"},
+		{"interactive with redirected output", []string{"init", "--interactive"}, "対話型端末が必要"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, python, append([]string{"-c", driver, binary}, tc.args...)...)
+			cmd.Env = []string{"HOME=" + t.TempDir(), "ARIS_LANG=ja", "ARIS_NO_UPDATE_CHECK=1", "TERM=xterm-256color"}
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			out, err := cmd.Output()
+			if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 1 || len(out) > 0 ||
+				!strings.Contains(stderr.String(), tc.want) || strings.Contains(stderr.String(), "\x1b") {
+				t.Fatalf("expected immediate usage error: %v stdout=%q stderr=%q", err, out, stderr.String())
+			}
+		})
+	}
+}
+
 func TestInteractiveErrors(t *testing.T) {
 	t.Parallel()
 	python, err := exec.LookPath("python3")
@@ -96,9 +136,9 @@ finally:
 				if err := store.Save(t.Context(), config.Config{Host: host, APIKey: "private-key"}); err != nil {
 					t.Fatal(err)
 				}
-				args = append(args, "model", "export")
+				args = append(args, "model", "export", "--interactive")
 			} else {
-				args = append(args, "init", "--host", host)
+				args = append(args, "init", "--interactive", "--host", host)
 				if tc.mode != "empty" {
 					env = append(env, "ARIS_API_KEY=private-key")
 				}
@@ -205,7 +245,7 @@ func TestCLILocale(t *testing.T) {
 			{"zh", "status --json private", true, []string{"参数", "--help"}},
 			{"en", "status --private", true, []string{"flag", "--help"}},
 			{"zh", "init --host", true, []string{"选项"}},
-			{"zh", "init", true, []string{"aris init", "交互式终端"}},
+			{"zh", "init", true, []string{"aris init", "--interactive", "ARIS_API_KEY"}},
 			{"zh", "update", true, []string{"不安全", "更新源"}},
 			{"en", "update", true, []string{"Refusing insecure update source"}},
 		} {
@@ -278,7 +318,8 @@ func TestCLILocale(t *testing.T) {
 			if err := cmd.Run(); err == nil || cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 1 {
 				t.Fatalf("%s: expected exit 1 on read-only stdout, got %v", lang, err)
 			}
-			if got := stderr.String(); got != "write /dev/stdout: bad file descriptor\n" {
+			var diag struct{ Error string }
+			if got := stderr.String(); sonic.UnmarshalString(got, &diag) != nil || diag.Error != "write /dev/stdout: bad file descriptor" {
 				t.Errorf("%s: changed machine write diagnostic: %q", lang, got)
 			}
 		}
@@ -308,7 +349,8 @@ func TestCLILocale(t *testing.T) {
 			if diagnostic != "" && diagnostic != stderr.String() {
 				t.Errorf("machine error depends on locale: %q vs %q", diagnostic, stderr.String())
 			}
-			if stderr.String() != "internal_error: cannot resolve configuration directory: HOME is not set\n" {
+			var diag struct{ Error string }
+			if sonic.Unmarshal(stderr.Bytes(), &diag) != nil || diag.Error != "internal_error: cannot resolve configuration directory: HOME is not set" {
 				t.Fatalf("changed machine diagnostic: %q", stderr.String())
 			}
 			diagnostic = stderr.String()
@@ -316,7 +358,7 @@ func TestCLILocale(t *testing.T) {
 	})
 	for _, lang := range []string{"zh", "en"} {
 		for _, arg := range []string{"version", "--version", "-v"} {
-			if out := run(t, lang, false, arg); out != "v1.2.3\n" {
+			if out := run(t, lang, false, arg); out != "# aris v1.2.3\n" {
 				t.Fatalf("%s %s: %q", lang, arg, out)
 			}
 		}

@@ -5,11 +5,12 @@ package agent
 import (
 	"context"
 
+	"github.com/hcd233/aris-mass/internal/client/i18n"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 )
 
 func installPlatformService(_, _ string, _ []string) error {
-	return ierr.New(ierr.ErrValidation, serviceInstallWarningZH)
+	return ierr.New(ierr.ErrValidation, i18n.T(msgServiceInstallWarning))
 }
 
 func activatePlatformService(_ context.Context, _ string) (bool, error) {

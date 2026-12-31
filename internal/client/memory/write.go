@@ -24,9 +24,8 @@ type WriteOptions struct {
 	TextInput                                             io.Reader
 }
 
-func (o WriteOptions) needsTerminal() bool {
-	destructive := o.Action == actionDelete || o.Action == actionClear
-	return o.Interactive || (destructive && !o.Yes && !o.DryRun)
+func (o WriteOptions) isDestructive() bool {
+	return o.Action == actionDelete || o.Action == actionClear
 }
 
 func Write(ctx context.Context, o WriteOptions, out io.Writer) error {
@@ -53,7 +52,13 @@ func (o *WriteOptions) prepare() error {
 			return Failure(invalidKind)
 		}
 	}
+	if o.isDestructive() && !o.Yes && !o.DryRun && !o.Interactive {
+		return Failure(confirmationRequired)
+	}
 	if o.Interactive {
+		if o.Yes || o.DryRun || o.JSON {
+			return Failure(conflictingInput)
+		}
 		return nil
 	}
 	if o.TextInput != nil {
@@ -102,7 +107,7 @@ func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io
 	if err := o.prepare(); err != nil {
 		return err
 	}
-	if o.needsTerminal() && tty == nil {
+	if o.Interactive && tty == nil {
 		file, e := os.OpenFile(constant.ArisClientDevTTYPath, os.O_RDWR, existingFileMode)
 		if e != nil {
 			return Failure(terminalRequired)
@@ -132,10 +137,10 @@ func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io
 func (o WriteOptions) confirmWrite(ctx context.Context, s Session, pending Pending, create bool, tty io.ReadWriter, out io.Writer) error {
 	var e error
 	var in *bufio.Reader
-	if o.needsTerminal() {
+	if o.Interactive {
 		in = bufio.NewReader(tty)
 	}
-	if o.Interactive {
+	if o.Interactive && !o.isDestructive() {
 		if e := o.input(in, tty); e != nil {
 			return e
 		}
@@ -155,7 +160,7 @@ func (o WriteOptions) confirmWrite(ctx context.Context, s Session, pending Pendi
 		return e
 	}
 	if o.DryRun {
-		return writeDeletionPreview(out, p)
+		return writeDeletionPreview(out, p, o.JSON)
 	}
 	if pending.ProjectVersion != unsetVersion && pending.ProjectVersion != p.Version {
 		if e := pending.clear(s); e != nil {

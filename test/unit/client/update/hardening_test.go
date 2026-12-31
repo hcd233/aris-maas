@@ -67,7 +67,7 @@ func TestRunRejectsPlaintextBaseURL(t *testing.T) {
 		t.Fatal("Run() error = nil, want insecure source rejection")
 	}
 	// 断言拒绝理由本身，避免"DNS 失败也算过"的假阳性
-	want := fmt.Sprintf(constant.ArisClientUpdateInsecureSourceFormat, "http://mirror.example.invalid")
+	want := "Refusing insecure update source: http://mirror.example.invalid"
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("Run() error = %v, want insecure source rejection", err)
 	}
@@ -96,7 +96,7 @@ func TestRunRejectsInsecureAssetRedirect(t *testing.T) {
 	if err == nil {
 		t.Fatal("Run() error = nil, want redirect rejection")
 	}
-	want := fmt.Sprintf(constant.ArisClientUpdateInsecureSourceFormat, "http://mirror.example.invalid")
+	want := "Refusing insecure update source: http://mirror.example.invalid"
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("Run() error = %v, want insecure redirect rejection", err)
 	}

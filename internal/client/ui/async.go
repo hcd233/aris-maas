@@ -72,10 +72,10 @@ func RunWithProgress(
 	cancel()
 	actionErr := <-done
 	if err != nil {
-		return ierr.New(ierr.ErrInternal, i18n.Text(renderFailureEN, renderFailureZH))
+		return ierr.New(ierr.ErrInternal, i18n.T(msgRenderFailure))
 	}
 	if !finalModel.(*spinModel).isDone {
-		return ierr.New(ierr.ErrValidation, i18n.Text(abortedEN, abortedZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgAborted))
 	}
 	return actionErr
 }
@@ -95,7 +95,7 @@ func RunCommit(ctx context.Context, commit func() error) error {
 func runAction(ctx context.Context, action func(context.Context) error) (err error) {
 	defer func() {
 		if recover() != nil {
-			err = ierr.New(ierr.ErrInternal, i18n.Text(actionFailureEN, actionFailureZH))
+			err = ierr.New(ierr.ErrInternal, i18n.T(msgActionFailure))
 		}
 	}()
 	return action(ctx)

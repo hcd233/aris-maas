@@ -22,7 +22,7 @@ def run(action):
 
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 32, 100, 0, 0))
-    p = subprocess.Popen([sys.argv[1], "skill", "install"], cwd=project,
+    p = subprocess.Popen([sys.argv[1], "skill", "install", "--interactive"], cwd=project,
                          stdin=slave, stdout=slave, stderr=slave)
     os.close(slave)
 

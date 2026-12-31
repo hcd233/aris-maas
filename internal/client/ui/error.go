@@ -19,7 +19,7 @@ func ErrorMessage(err error) string {
 }
 
 func safeErrorMessage(err error) string {
-	fallback := i18n.Text(commandFailedEN, commandFailedZH)
+	fallback := i18n.T(msgCommandFailed)
 	switch e := err.(type) {
 	case *api.RequestError:
 		return cmp.Or(e.Error(), fallback)

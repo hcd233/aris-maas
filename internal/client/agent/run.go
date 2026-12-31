@@ -50,7 +50,7 @@ func Run(ctx context.Context, version string) error {
 	needsStart := os.Getenv(restartWorkerEnv) != emptyField
 	defer func() {
 		if needsStart {
-			_, _ = fmt.Fprintln(os.Stderr, i18n.Text(manualStartEN, manualStartZH))
+			_, _ = fmt.Fprintln(os.Stderr, i18n.T(msgManualStart))
 		}
 	}()
 	paths, err := config.DefaultPaths()
@@ -107,7 +107,7 @@ func Run(ctx context.Context, version string) error {
 		if outcome.err != nil {
 			return outcome.err
 		}
-		return ierr.New(ierr.ErrInternal, startErrorZH)
+		return startError()
 	}
 	return nil
 }

@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 )
 
@@ -113,8 +114,17 @@ func TestUpdateCommand_InstallsLatestRelease(t *testing.T) {
 	if err != nil {
 		t.Fatalf("aris version: %v\n%s", err, versionOutput)
 	}
-	if got := strings.TrimSpace(versionOutput); got != "v9.9.9" {
+	if got := strings.TrimSpace(versionOutput); got != "# aris v9.9.9" {
 		t.Fatalf("aris version = %q, want v9.9.9", got)
+	}
+
+	data, err := runClient(t, binary, server.URL, "update", "--json")
+	var result struct {
+		Version string
+		Updated bool
+	}
+	if err != nil || sonic.UnmarshalString(data, &result) != nil || result.Version != "v9.9.9" || result.Updated || !strings.Contains(data, "\n  \"") {
+		t.Fatalf("expected indented up-to-date JSON, got %q: %v", data, err)
 	}
 
 	// 安装后的权限位是实现契约（同目录临时文件 0700 + rename），必须固定住
@@ -133,7 +143,7 @@ func TestUpdateCommand_DownloadInTerminal(t *testing.T) {
 	if err != nil {
 		t.Skip("script is required to run aris in a pseudo-terminal")
 	}
-	const command = `stty cols 80 rows 24; printf '%s\n' "$$" > "$ARIS_TEST_PID"; exec "$ARIS_TEST_BINARY" update`
+	const command = `stty cols 80 rows 24; printf '%s\n' "$$" > "$ARIS_TEST_PID"; exec "$ARIS_TEST_BINARY" update --interactive`
 	args := []string{"-q", os.DevNull, "/bin/sh", "-c", command}
 	if runtime.GOOS == "linux" {
 		args = []string{"-q", "-c", command, os.DevNull}
@@ -204,7 +214,7 @@ func TestUpdateCommand_DownloadInTerminal(t *testing.T) {
 			}
 			if tc.terminate {
 				version, versionErr := runClient(t, binary, server.URL, constant.ArisClientCommandVersion)
-				if versionErr != nil || strings.TrimSpace(version) != "v0.1.0" {
+				if versionErr != nil || strings.TrimSpace(version) != "# aris v0.1.0" {
 					t.Fatalf("original executable lost after SIGTERM: version=%q error=%v output=%q", version, versionErr, output)
 				}
 				if strings.Contains(output, "Updated aris") {
@@ -304,7 +314,7 @@ func TestUpdateCommand_KeepsBinaryOnChecksumMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("aris version: %v\n%s", err, versionOutput)
 	}
-	if got := strings.TrimSpace(versionOutput); got != "v0.1.0" {
+	if got := strings.TrimSpace(versionOutput); got != "# aris v0.1.0" {
 		t.Fatalf("aris version = %q, want unchanged v0.1.0", got)
 	}
 }

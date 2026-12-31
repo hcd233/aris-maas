@@ -16,10 +16,6 @@ const (
 	ClientModelsListPath = ClientModelsAPIPrefix + ClientModelsRoutePath
 
 	ArisClientDevTTYPath = "/dev/tty"
-
-	ArisClientInitNonInteractiveMessage = "aris init requires an interactive terminal"
-
-	ArisClientReachableFormat = "reachable (%s)"
 )
 
 const (

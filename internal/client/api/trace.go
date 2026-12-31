@@ -46,5 +46,5 @@ func withAgentTrace(err error, id string) error {
 	if errors.Is(err, context.Canceled) {
 		return err
 	}
-	return &RequestError{diagnostic: err, message: i18n.Text(agentFailureEN, agentFailureZH), traceID: id}
+	return &RequestError{diagnostic: err, message: i18n.T(msgAgentFailure), traceID: id}
 }

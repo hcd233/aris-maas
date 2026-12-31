@@ -6,11 +6,11 @@ import (
 )
 
 func newPreferenceCommand() *cobra.Command {
-	c := &cobra.Command{Use: preferenceGroup, Short: i18n.Text(preferenceShortEN, preferenceShortZH), Example: preferenceGetExample}
+	c := &cobra.Command{Use: preferenceGroup, Short: i18n.T(msgPreferenceShort), Example: preferenceGetExample}
 	c.AddCommand(
-		memoryWrite(preferenceGroup, setAction, preferenceSetExample),
-		memoryWrite(preferenceGroup, clearAction, preferenceClearExample),
-		memoryRead(preferenceGroup, getAction, false, preferenceGetExample),
+		memoryWrite(preferenceGroup, setAction, msgPreferenceSet, preferenceSetExample),
+		memoryWrite(preferenceGroup, clearAction, msgPreferenceClear, preferenceClearExample),
+		memoryRead(preferenceGroup, getAction, msgPreferenceGet, preferenceGetExample),
 	)
 	return c
 }

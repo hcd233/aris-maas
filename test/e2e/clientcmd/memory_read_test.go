@@ -25,6 +25,69 @@ func memoryHome(t *testing.T, host string) string {
 	return home
 }
 
+func TestMemoryMarkdownAndDryRun(t *testing.T) {
+	t.Parallel()
+	binary := buildClient(t, projectRoot(t), "")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("unexpected write %s", r.Method)
+		}
+		var result string
+		switch r.URL.Path {
+		case "/api/cli/v1/memory/identity":
+			result = `{"userId":99}`
+		case "/api/cli/v1/preference":
+			result = `{"body":"private note","version":3,"usedChars":12,"maxChars":10000}`
+		case "/api/cli/v1/memory/list":
+			result = `{"project":"demo","items":[{"id":"m1","kind":"task","status":"active","title":"a|b","version":3}],"nextCursor":"page2"}`
+		case "/api/cli/v1/project/list":
+			result = `{"items":[{"name":"demo","description":"the project","version":2}]}`
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+		if _, err := io.WriteString(w, result); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer srv.Close()
+	home := memoryHome(t, srv.URL)
+	for _, tc := range []struct {
+		args string
+		want []string
+	}{
+		{"memory --help", []string{"メモリの概要", "タスクの状態", "メモリを削除"}},
+		{"project delete --help", []string{"すべてのメモリ", "--dry-run", "--yes", "--interactive"}},
+		{"preference get", []string{"個人設定", "private note", "10000"}},
+		{"project list", []string{"プロジェクト一覧", "demo", "the project"}},
+		{"memory list --project demo --kind task", []string{"メモリ一覧", "demo", "m1", "active", "page2"}},
+		{"preference clear --if-version 3 --dry-run", []string{"preference clear", "3"}},
+		{"--json preference clear --if-version 3 --dry-run", []string{"{\n  \"dryRun\": true", "\"version\": 3"}},
+	} {
+		cmd := exec.CommandContext(t.Context(), binary, strings.Fields(tc.args)...)
+		cmd.Env = append(os.Environ(), "HOME="+home, "ARIS_LANG=ja")
+		data, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %s %v", tc.args, data, err)
+		}
+		out := string(data)
+		if strings.HasPrefix(tc.args, "--json") {
+			if !sonic.Valid(data) {
+				t.Errorf("invalid JSON: %s", out)
+			}
+		} else if !strings.HasPrefix(out, "#") {
+			t.Errorf("missing Markdown title: %s", out)
+		}
+		for _, token := range tc.want {
+			if !strings.Contains(out, token) {
+				t.Errorf("%s missing %q in %s", tc.args, token, out)
+			}
+		}
+		if strings.Contains(tc.args, "clear") && (strings.Contains(out, "private note") || strings.Contains(out, "99")) {
+			t.Errorf("dry-run includes private data: %s", out)
+		}
+	}
+}
+
 func TestMemoryReadCommands(t *testing.T) {
 	t.Parallel()
 	binary := buildClient(t, projectRoot(t), "")
@@ -68,7 +131,7 @@ func TestMemoryReadCommands(t *testing.T) {
 	}{
 		{[]string{"memory", "list", "--kind", "task", "--status", "active", "--project", "中文 项目"}, "描述", false},
 		{[]string{"memory", "quota"}, "project_required", true},
-		{[]string{"project", "list"}, `{"reason":"request_failed"}`, true},
+		{[]string{"project", "list"}, `"reason": "request_failed"`, true},
 		{[]string{"memory", "get", "m1", "--project", "demo", "--if-version", "1"}, "version_conflict", true},
 	} {
 		cmd := exec.CommandContext(t.Context(), binary, append(tc.args, "--json")...)
@@ -83,7 +146,7 @@ func TestMemoryReadCommands(t *testing.T) {
 		if tc.failed {
 			stdout, stderr = stderr, stdout
 		}
-		if !sonic.Valid(stdout.Bytes()) || !strings.Contains(stdout.String(), tc.want) || strings.Contains(stdout.String(), "DO_NOT_SHOW") || stderr.Len() != 0 {
+		if !sonic.Valid(stdout.Bytes()) || !strings.HasPrefix(stdout.String(), "{\n  ") || !strings.Contains(stdout.String(), tc.want) || strings.Contains(stdout.String(), "DO_NOT_SHOW") || stderr.Len() != 0 {
 			t.Fatal(stdout.String(), stderr.String())
 		}
 	}

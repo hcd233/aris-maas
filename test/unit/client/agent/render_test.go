@@ -1,19 +1,18 @@
 package agent_test
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/hcd233/aris-mass/internal/client/agent"
-	"github.com/hcd233/aris-mass/internal/client/i18n"
 )
 
 func TestAgentRender(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	t.Setenv("CLICOLOR_FORCE", "1")
-	text := i18n.Text
 	check := func(out string, values ...string) {
 		t.Helper()
 		if strings.ContainsAny(out, "\x1b\r\t\u2028\u202e\u0085") || strings.Contains(out, "private-") || strings.Contains(out, "%!") {
@@ -27,65 +26,65 @@ func TestAgentRender(t *testing.T) {
 	}
 	r := agent.Renderer{Width: 90, Color: true}
 	state := agent.Status{BootID: "private-boot"}
-	check(r.Status(agent.Status{}), text("Stopped", "已停止"), "aris agent logs", "aris agent start")
-	check(r.Status(state), text("Registering", "正在注册"), "aris agent logs")
-	check(r.Stop(true), text("Stopped", "已停止"), "aris agent start")
-	check(r.Stop(false), text("not running", "未运行"), "aris agent start")
+	check(r.Status(agent.Status{}), "Stopped", "aris agent logs", "aris agent start")
+	check(r.Status(state), "Registering", "aris agent logs")
+	check(r.Stop(true), "Stopped", "aris agent start")
+	check(r.Stop(false), "not running", "aris agent start")
 	notice := r.Notice("https://example.invalid")
 	before, after, ok := strings.Cut(notice, "[2/2]")
-	if !ok || !strings.Contains(before, "[1/2]") || !strings.Contains(after, text("connect", "连接")) {
+	if !ok || !strings.Contains(before, "[1/2]") || !strings.Contains(after, "connect") {
 		t.Fatalf("missing startup stages: %s", notice)
 	}
 	check(before, "Aris Agent", "https://example.invalid", "Codex", "Pi", "aris agent stop",
-		text("permissions", "权限"), text("terminal", "终端"), text("titles", "标题"), text("archive", "归档"),
-		text("models", "模型"), text("visible reasoning", "公开思考"), text("tool inputs and outputs", "工具输入输出"),
-		text("online", "在线"), text("replay", "回放"))
+		"permissions", "terminal", "titles", "archive",
+		"models", "visible reasoning", "tool inputs and outputs",
+		"online", "replay")
 
 	state.PID, state.Active = 5821, 1
 	state.Version, state.CWD = "v1.2.0\u202e", "/code/测试\x1b[31m\t\r\u0085\u2028"
 	state.Codex = agent.ToolStatus{Status: "ready", Workspaces: 3, Sessions: 12}
 	state.Pi = agent.ToolStatus{Status: "degraded", Workspaces: 1, Sessions: 4, Skipped: 2}
 	out := r.Status(state)
-	check(out, text("Running", "运行中"), text("Reconnecting", "正在重连"), "PID", "5821", "v1.2.0", "/code/测试",
-		text("Active tasks", "活动任务"), text("Scan error", "扫描异常"), "aris agent logs --level warn --tail 20")
-	if strings.Contains(out, text("Stopped", "已停止")) || strings.Count(out, text("Not reported", "尚未上报")) != 2 {
+	check(out, "Running", "Reconnecting", "PID", "5821", "v1.2.0", "/code/测试",
+		"Active tasks", "Scan error", "aris agent logs --level warn --tail 20")
+	if strings.Contains(out, "Stopped") || strings.Count(out, "Not reported") != 2 {
 		t.Fatalf("lost live process or unknown times: %s", out)
 	}
-	check(out, "\n\n"+text("Connection", "连接")+"\n  PID", "\n\n"+text("Tools", "工具")+"\n  "+text("Name", "名称"))
-	checkToolColumns(t, out, text("Ready", "可用"), text("Scan error", "扫描异常"))
+	check(out, "\n\n"+"Connection"+"\n  PID", "\n\n"+"Tools"+"\n  "+"Name")
+	checkToolColumns(t, out, "Ready", "Scan error")
 	if strings.Contains(out, "[31m") {
 		t.Error("partial escape sequence in directory")
 	}
-	check(r.Start(state), text("existing", "已有实例"), text("Reconnecting", "正在重连"))
+	check(r.Start(state), "existing", "Reconnecting")
 	state.Host, state.Name = "https://example.invalid", "test-host\x1b[2J\r"
 	state.Connected = true
 	state.LastHeartbeat = time.Date(2026, 12, 25, 14, 32, 6, 0, time.Local)
 	state.LastSync = state.LastHeartbeat.Add(-time.Minute)
 	state.Pi.Status, state.Pi.Skipped = "ready", 0
-	check(r.Start(state), "Aris Agent", text("Connected", "已连接"), "test-host", "PID", "5821", "Codex", "Pi")
+	check(r.Start(state), "Aris Agent", "Connected", "test-host", "PID", "5821", "Codex", "Pi")
 	out = r.Status(state)
-	check(out, text("Connected", "已连接"), "14:32:06", "14:31:06")
-	if strings.Contains(out, text("Reconnecting", "正在重连")) || strings.Contains(out, text("error", "异常")) {
+	check(out, "Connected", "14:32:06", "14:31:06")
+	if strings.Contains(out, "Reconnecting") || strings.Contains(out, "error") {
 		t.Fatalf("healthy status: %s", out)
 	}
 	state.Pi = agent.ToolStatus{Status: "missing"}
 	state.LastIssue, state.SyncFailed, state.LogFailed = "approval_required", true, true
-	check(r.Status(state), text("Not found", "未发现"), text("approval", "审批"), text("Sync error", "同步异常"),
-		text("Log write failed", "日志写入失败"), "14:31:06", "aris agent logs")
+	check(r.Status(state), "Not found", "approval", "Sync error",
+		"Log write failed", "14:31:06", "aris agent logs")
 	state.LastIssue = "private-unknown\x1b[2J"
 	state.CWD = strings.Repeat("/目录", 22)
 	for _, width := range []int{24, 40, 56} {
 		r.Width = width
 		out = r.Status(state)
-		check(out, text("Running", "运行中"), "Codex", "Pi", "aris agent logs", text("Skipped", "跳过"),
-			"5821 (v1.2.0)", text("Not found", "未发现"))
-		if strings.Contains(out, text("Start directory", "启动目录")+"\n\n") {
+		check(out, "Running", "Codex", "Pi", "aris agent logs", "Skipped",
+			"5821 (v1.2.0)", "Not found")
+		if strings.Contains(out, "Start directory"+"\n\n") {
 			t.Errorf("blank line between field and path at width %d", width)
 		}
 		check(r.Notice(state.Host), "aris agent stop")
 		for line := range strings.SplitSeq(r.Notice(state.Host), "\n") {
 			if line != "" && !strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "Aris Agent") &&
-				!strings.HasPrefix(line, "[") && line != text("Access and permissions", "访问与权限") {
+				!strings.HasPrefix(line, "[") && line != "Access and permissions" {
 				t.Errorf("notice continuation lost indentation at %d: %q", width, line)
 			}
 		}
@@ -156,4 +155,12 @@ func checkToolColumns(t *testing.T, out, ready, degraded string) {
 	if rows != 2 {
 		t.Fatalf("expected both tool rows: %s", out)
 	}
+}
+
+// 固定精确输出断言使用的语言，真实进程的三语行为由 TestCLILocale 覆盖。
+func TestMain(m *testing.M) {
+	if err := os.Setenv("ARIS_LANG", "en"); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
 }

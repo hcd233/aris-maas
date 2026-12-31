@@ -18,7 +18,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/bytedance/sonic"
 	"gopkg.in/yaml.v3"
 
 	"github.com/hcd233/aris-mass/internal/client/i18n"
@@ -67,7 +66,7 @@ func load(ctx context.Context, requested, build string) (catalog, error) {
 }
 
 func invalidPackage() error {
-	return ierr.New(ierr.ErrValidation, i18n.Text(badPackageEN, badPackageZH))
+	return ierr.New(ierr.ErrValidation, i18n.T(msgBadPackage))
 }
 
 func (c *catalog) loadBundled() error {
@@ -146,17 +145,27 @@ func List(ctx context.Context, out io.Writer, requested, build string, json bool
 		return err
 	}
 	if json {
-		data, err := sonic.MarshalString(c)
-		if err != nil {
-			return ierr.ErrDTOMarshal
-		}
-		_, err = fmt.Fprintln(out, data)
-		return err
+		return ui.JSONEncoder(out).Encode(c)
 	}
-	ui.PrintLines(out, ui.SectionTitle(packageLabel+c.Version))
+	var doc strings.Builder
+	fmt.Fprintln(&doc, heading+packageLabel+c.Version+lineBreak)
 	for _, s := range c.Skills {
-		ui.PrintLines(out, s.Name+gap+s.Description)
+		fmt.Fprintln(&doc, itemPrefix+ui.Code(s.Name)+gap+s.description(requested))
 	}
-	ui.PrintLines(out, ui.SectionTitle(i18n.Text(agentsEN, agentsZH)), strings.Join(c.Agents, commaSpace))
-	return nil
+	fmt.Fprintln(&doc, lineBreak+section+i18n.T(msgAgents)+lineBreak)
+	_, err = fmt.Fprintln(out, doc.String()+strings.Join(c.Agents, commaSpace))
+	return err
+}
+
+// 随包发布的技能可本地化，远端归档中的说明按原文展示。
+func (s skill) description(requested string) string {
+	if requested == bundledVersion {
+		switch s.Name {
+		case cliSkill:
+			return i18n.T(msgCLI)
+		case memorySkill:
+			return i18n.T(msgMemory)
+		}
+	}
+	return s.Description
 }

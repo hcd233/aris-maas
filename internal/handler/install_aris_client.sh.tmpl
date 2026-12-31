@@ -81,4 +81,8 @@ fi
 echo "Restart your shell or run: source $aris_rc"
 
 # --- run interactive setup wizard (handles the terminal itself when stdin is the curl pipe) ---
+# Older releases started the wizard by default.
+if "$aris_bin" init --help | grep -q -- '--interactive'; then
+  exec "$aris_bin" init --host "$host" --interactive
+fi
 exec "$aris_bin" init --host "$host"

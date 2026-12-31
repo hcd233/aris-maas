@@ -25,7 +25,7 @@ type Paths struct {
 func DefaultPaths() (Paths, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return Paths{}, ierr.Wrap(ierr.ErrInternal, err, i18n.Text(resolveHomeEN, resolveHomeZH))
+		return Paths{}, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgResolveHome))
 	}
 	return Paths{Root: filepath.Join(home, constant.ArisClientRootDirName)}, nil
 }
@@ -88,7 +88,7 @@ func LoadWithSource(ctx context.Context, paths Paths) (Config, string, error) {
 		return Config{}, noConfigSource, err
 	}
 	if primaryErr != nil && !errors.Is(primaryErr, os.ErrNotExist) {
-		return Config{}, noConfigSource, ierr.Wrap(ierr.ErrInternal, primaryErr, i18n.Text(readConfigEN, readConfigZH))
+		return Config{}, noConfigSource, ierr.Wrap(ierr.ErrInternal, primaryErr, i18n.T(msgReadConfig))
 	}
 
 	// 新文件缺失或为空：回退 legacy
@@ -109,7 +109,7 @@ func (p Paths) loadLegacy() (*Config, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.Text(readLegacyEN, readLegacyZH))
+		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgReadLegacy))
 	}
 	config, err := decodeConfig(data)
 	if err != nil {
@@ -122,7 +122,7 @@ func (p Paths) loadLegacy() (*Config, error) {
 func decodeConfig(data []byte) (Config, error) {
 	var config Config
 	if err := sonic.Unmarshal(data, &config); err != nil {
-		return Config{}, ierr.New(ierr.ErrDTOUnmarshal, i18n.Text(decodeClientConfigEN, decodeClientConfigZH))
+		return Config{}, ierr.New(ierr.ErrDTOUnmarshal, i18n.T(msgDecodeClientConfig))
 	}
 	return config, nil
 }
@@ -134,7 +134,7 @@ func (s *store) Save(ctx context.Context, config Config) error {
 	}
 	data, err := sonic.Marshal(config)
 	if err != nil {
-		return ierr.New(ierr.ErrDTOMarshal, i18n.Text(encodeConfigEN, encodeConfigZH))
+		return ierr.New(ierr.ErrDTOMarshal, i18n.T(msgEncodeConfig))
 	}
 	return writePrivateFile(s.paths.ConfigFile(), data)
 }
@@ -142,10 +142,10 @@ func (s *store) Save(ctx context.Context, config Config) error {
 func writePrivateFile(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, privateDirectoryMode); err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(createDirectoryEN, createDirectoryZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgCreateDirectory))
 	}
 	if err := os.Chmod(dir, privateDirectoryMode); err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(secureDirectoryEN, secureDirectoryZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgSecureDirectory))
 	}
 	return atomicfile.Write(path, data, privateFileMode)
 }

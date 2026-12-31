@@ -190,7 +190,9 @@ Web 端内置调试入口（`POST /api/web/v1/playground/chat`，JWT、权限 �
 _Avoid_: model tester, debug console
 
 **ClientConfigExport（客户端配置导出）**:
-由 `aris` CLI 的 `aris model export` 实现（早期 Web 管理后台的纯前端导出能力已移除）：行内向导先选模型，再选 harness（OpenCode / Claude Code / Codex / Pi / DSH / Qoder / MiniMax Code）。`/` 按别名和真实上游名过滤，真实名与模态只在焦点详情中显示。协议是客户端调用网关的格式，不指定上游。Codex 固定 Responses，Claude Code 固定 Messages；其余目标首次默认 Chat Completions，可选 OpenAI Responses 或 Anthropic Messages。按本地连接分别沿用现有协议，不按别名猜测；切换协议或 DSH 清单删除未选模型时须显式 y/Y 授权，直接回车返回。预检失败或取消不写文件；提交按文件备份 `.bak`、`0600` 原子替换，跨文件不保证原子性。Qoder 同时处理已存在的国际版与国内版配置：协议不同时可分别保留，匹配到多个连接时按路径与 ID 消歧。OpenCode 支持 `provider/npm` 和 `providers/package` 两种配置，保留配置代际。
+由 `aris model export` 实现，早期 Web 管理后台的纯前端导出能力已移除。默认用 `--target` 指定 OpenCode、Claude Code、Codex、Pi、DSH、Qoder 或 MiniMax Code，用 `--model` 指定模型别名，可重复或用逗号分隔。`--protocol` 指定 `openai-completions`、`openai-responses` 或 `anthropic-messages`。连接有歧义时，按提示传 `--provider PATH=ID`，不同文件可各传一次。`--dry-run` 只做预检并列出变更。`aris model export --interactive` 启动行内向导，先选模型再选目标工具，不与上述选项或 `--yes` 混用。`/` 按别名和真实上游名过滤，真实名与模态只在焦点详情中显示。
+
+协议是客户端调用网关的格式，不指定上游。Codex 固定 Responses，Claude Code 固定 Messages；其余目标首次默认 Chat Completions，可选 OpenAI Responses 或 Anthropic Messages。未指定协议时按本地连接分别沿用现有协议，不按别名猜测。切换协议或从 DSH 清单删除未选模型时，脚本写入需传 `--yes`，向导需显式输入 `y` 或 `Y`，直接回车返回。预检失败或取消不写文件；提交按文件备份 `.bak`、`0600` 原子替换，跨文件不保证原子性。Qoder 同时处理已存在的国际版与国内版配置：协议不同时可分别保留，匹配到多个连接时按路径与 ID 消歧。OpenCode 支持 `provider/npm` 和 `providers/package` 两种配置，保留配置代际。
 MiniMax Code 使用数据目录下的 `config.yaml`（按 `MINIMAX_DATA_DIR` → `MAVIS_DATA_DIR` → `~/.minimax` 解析）。在 `custom_provider` 下识别同一网关的协议与 provider；非标准 ID 的 Responses / Messages 连接不能自动接管，必须明确选择。按别名合并所选模型，标记 `configuration_source: manual`，更新长度、输入模态和已配置的 `thinking.effortOptions`，保留未下发的手写档位、手写名称、其他模型及 `defaultModel`。
 _Avoid_: config generator, setup wizard, integration script
 
@@ -378,7 +380,17 @@ _Avoid_: trigger type, execution source, run source
 ## Agent Client（Agent 客户端）
 
 **ArisClient（Aris 客户端）**:
-独立编译的 `aris` 二进制，从 `cmd/client` 构建，包含 `init`（huh 三步配置向导：健康检查 → API Key → 保存到 `~/.aris/config.json`；旧版 `~/.aris/trace/config.json` 仅保留读取兼容）、`status`（状态面板：服务端连通性、API Key 校验、本机各 agent 配置存在性，支持 `--json`）、`model export`（模型配置导出：拉取 `GET /api/cli/v1/model/list` 后交互选模型与目标 harness，把启用模型的能力、长度与**基础档定价**（USD/1M tokens，来自服务端 `cost` 字段）写入本地配置——OpenCode 写 `cost{input,output,cache_read,cache_write}`，未计价模型整体省略该字段；Pi 写 `cost{input,output,cacheRead,cacheWrite}`，未计价回落零值（Pi 要求每个模型都有 cost 元数据）；Codex 与 Claude Code 的配置没有成本字段，不写成本；DSH 写 `~/.dsh/profiles/<profile>/cordis.patch.yml` 的 `llm-pi-ai` 条目（只替换该条目，注释与其余条目原样保留；同名模型的 `name` 缺失或仍等于 alias 时按 Title Case 派生展示名——`deepseek-v4.1-flash` → `DeepSeek-V4.1-Flash`、`mimo-v2.6-pro` → `MiMo-V2.6-Pro`，品牌惯例写法（如 DeepSeek、MiMo、GPT、GLM）查表覆盖，手写 `name` 与 `reasoningEfforts` 保留，只刷新长度与模态），并把 API Key 写进 `~/.dsh/.credentials.yaml` 的 `refs.ARIS_API_KEY`，provider 侧只留 `apiKeyEnv` 引用、不落明文）、Qoder（写 `~/.qoder/settings.json`（国际版）或 `~/.qoder-cn/settings.json`（国内版）的 `providers` 块：按网关和已确认的 `qoder-custom-<uuid>` provider 原地刷新、未命中则新建，协议、地址和鉴权方式配套更新；模型条目含 `contextWindow`/`maxOutputTokens`/`capabilities.vision`/`capabilities.thinking`——`vision` 来自 ModelCapabilities 是否含 image，`thinking` 取 ReasoningEfforts 与 Qoder 支持档位（low/medium/high/xhigh/max）的交集、过滤后为空则整体省略；顶层默认 `model` 在既有值仍保留于最终列表时不变，否则回落第一个选中别名）。重复导出时服务端列表内的同名模型整体刷新以跟随调价，用户自加的模型保留）、`version`（输出构建版本号，release 经 `-ldflags -X main.version` 注入 tag，本地构建回退 `dev`）、`update`（把自身升级到最新 release：`HEAD <releases/latest/download>/aris-<os>-<arch>.tar.gz` 从带版本号的重定向地址取 tag，下载归档时终端按总大小显示进度条（总大小未知时继续转圈，非终端不显示进度），随后校验 sha256，再以同目录临时文件 `0700` + `rename` 原子替换自身；已是最新时只提示不下载）等命令，不链接数据库、Server、lint 或 Web 静态资源。此外客户端带**使用中更新检查**：仅当 stderr 是 TTY、命令可执行、不是帮助、补全、`update`、`version`、`agent logs` 或指定了 `--json` 的命令、且当前版本可解析时，在命令执行期间后台 `HEAD` 解析最新 tag，命令结束后最多等 400ms 在 stderr 提示一行；不做本地缓存（每次实时解析，24 小时内多次发版也能提示到最新）、不自动安装，`ARIS_NO_UPDATE_CHECK` 关闭检查、`ARIS_UPDATE_BASE_URL` 覆盖更新源（镜像/测试）。支持 `darwin/amd64`、`darwin/arm64`、`linux/amd64`、`linux/arm64` 四个平台，产物发布到 GitHub Releases；`GET /install.sh` 返回的自包含脚本负责下载、校验、原子安装，并按 `$SHELL` 将安装目录 `$HOME/.aris/bin` 幂等写入 shell rc（zsh→`~/.zshrc`；bash→`~/.bashrc`，macOS 无 `.bashrc` 时用 `~/.bash_profile`；其他→`~/.profile`，写入失败仅告警不阻塞），末尾 `exec aris init --host <origin>` 进入配置向导。API Key 校验接口为 `GET /api/cli/v1/aris/client/check`。
+`aris` 从 `cmd/client` 独立构建，不链接数据库、Server、lint 或 Web 静态资源。命令结果与帮助默认输出 Markdown，缺少必填参数立即报错。`--json` 输出带缩进的 JSON。`--interactive` 启用终端向导、确认和进度显示，与 `--json` 互斥。Shell 补全脚本默认保留可直接执行的脚本格式，动态补全保留 Shell 协议。
+
+`aris init` 校验服务连通性和 API Key 后将配置写入 `~/.aris/config.json`，旧版 `~/.aris/trace/config.json` 仅保留读取兼容。`aris init --interactive` 启动三步配置向导。`aris status` 检查服务端连通性、API Key 和本机各工具的配置文件。
+
+`aris model export` 通过 `GET /api/cli/v1/model/list` 拉取启用的模型，根据命令参数或向导中的选择，将模型的能力、长度与**基础档定价**（USD/1M tokens，来自服务端 `cost` 字段）写入本地配置。OpenCode 写 `cost{input,output,cache_read,cache_write}`，未计价模型整体省略该字段；Pi 写 `cost{input,output,cacheRead,cacheWrite}`，未计价回落零值（Pi 要求每个模型都有 cost 元数据）；Codex 与 Claude Code 的配置没有成本字段，不写成本；DSH 写 `~/.dsh/profiles/<profile>/cordis.patch.yml` 的 `llm-pi-ai` 条目（只替换该条目，注释与其余条目原样保留；同名模型的 `name` 缺失或仍等于 alias 时按 Title Case 派生展示名——`deepseek-v4.1-flash` → `DeepSeek-V4.1-Flash`、`mimo-v2.6-pro` → `MiMo-V2.6-Pro`，品牌惯例写法（如 DeepSeek、MiMo、GPT、GLM）查表覆盖，手写 `name` 与 `reasoningEfforts` 保留，只刷新长度与模态），并把 API Key 写进 `~/.dsh/.credentials.yaml` 的 `refs.ARIS_API_KEY`，provider 侧只留 `apiKeyEnv` 引用，不落明文。Qoder 写 `~/.qoder/settings.json`（国际版）或 `~/.qoder-cn/settings.json`（国内版）的 `providers` 块，按网关和已确认的 `qoder-custom-<uuid>` provider 原地刷新、未命中则新建，协议、地址和鉴权方式配套更新；模型条目含 `contextWindow`/`maxOutputTokens`/`capabilities.vision`/`capabilities.thinking`——`vision` 来自 ModelCapabilities 是否含 image，`thinking` 取 ReasoningEfforts 与 Qoder 支持档位（low/medium/high/xhigh/max）的交集、过滤后为空则整体省略；顶层默认 `model` 在既有值仍保留于最终列表时不变，否则回落第一个选中别名。重复导出时服务端列表内的同名模型整体刷新以跟随调价，用户自加的模型保留。
+
+`aris version`、`aris --version` 和 `aris -v` 默认输出 Markdown 标题，脚本用 `aris version --json` 读取 `version` 字段。Release 经 `-ldflags -X main.version` 注入 tag，本地构建回退 `dev`。`aris update` 通过 `HEAD <releases/latest/download>/aris-<os>-<arch>.tar.gz` 从重定向地址取得最新 tag，已是最新版本时不重复下载。加 `--interactive` 后终端按总大小显示下载进度，总大小未知时继续转圈。下载后校验 SHA-256，再以同目录临时文件 `0700` + `rename` 原子替换自身。
+
+**使用中更新检查**仅在显式指定 `--interactive`、stderr 是 TTY 且版本可解析时运行。帮助、补全、`update`、`version`、`agent logs`、Skill 和项目记忆相关命令不参加检查。检查期间后台 `HEAD` 解析最新 tag，命令结束后最多等 400ms，在 stderr 提示一行。不做本地缓存，不自动安装。`ARIS_NO_UPDATE_CHECK` 关闭检查，`ARIS_UPDATE_BASE_URL` 覆盖更新源（镜像或测试）。
+
+支持 `darwin/amd64`、`darwin/arm64`、`linux/amd64`、`linux/arm64` 四个平台，产物发布到 GitHub Releases；`GET /install.sh` 返回的自包含脚本负责下载、校验、原子安装，并按 `$SHELL` 将安装目录 `$HOME/.aris/bin` 幂等写入 shell rc（zsh→`~/.zshrc`；bash→`~/.bashrc`，macOS 无 `.bashrc` 时用 `~/.bash_profile`；其他→`~/.profile`，写入失败仅告警不阻塞），末尾运行 `aris init --host <origin> --interactive` 进入配置向导。检测到不支持该选项的旧版 CLI 时沿用 `aris init --host <origin>`。API Key 校验接口为 `GET /api/cli/v1/aris/client/check`。
 _Avoid_: aris-cli, client tool
 
 ## Infrastructure（基础设施）
@@ -455,12 +467,12 @@ _Avoid_: agent message, execution event, agent update
 
 ## Aris 官方 Skill
 
-`internal/client/skills/catalog/aris-*/SKILL.md` 是产品 Skill 的唯一来源。仓库开发用的 `.agents/skills/` 不参与打包。`aris skill list` 与 `aris skill install` 默认读取内嵌副本。选用 `--version latest` 时固定 Release 标签，再从同一标签下载归档与 SHA-256。显式版本使用 `vX.Y.Z`。安装过程无需 API Key。`aris-memory` 按需读取资料，经授权可写入项目记忆和偏好。`aris-cli` 只做客户端与本地 Agent 诊断。路径与覆盖规则见[安装设计](docs/superpowers/specs/2026-12-27-aris-skill-install-design.md)。
+`internal/client/skills/catalog/aris-*/SKILL.md` 是产品 Skill 的唯一来源。仓库开发用的 `.agents/skills/` 不参与打包。`aris skill list` 与 `aris skill install` 默认读取内嵌副本。安装需选定 Skill 和目标，`--dry-run` 预览路径，覆盖不同内容需 `--force`。仅 `aris skill install --interactive` 打开选择与确认向导。选用 `--version latest` 时固定 Release 标签，再从同一标签下载归档与 SHA-256。显式版本使用 `vX.Y.Z`。安装过程无需 API Key。`aris-memory` 按需读取资料，经授权可写入项目记忆和偏好。`aris-cli` 只做客户端与本地 Agent 诊断。路径与覆盖规则见[安装设计](docs/superpowers/specs/2026-12-27-aris-skill-install-design.md)。
 
 ## Agent Connections（Agent 连接）
 
 **本机 Agent（Local Agent）**
-`aris agent start` 在连接前告知服务器地址、账号可见范围、本机工具权限及后台持续运行的影响。仅完成注册并保存状态后确认连接，重复启动显示已有实例。`aris agent status` 以守护锁和启动批次判断已停止、注册中或运行中；连接、清单同步、工具扫描与最近任务异常是相互独立的状态。正在重连不等于进程已停止，最近清单同步时间不代表所有工具都已恢复。`aris agent stop` 只请求停止原批次，未运行时也成功，等待超时不报成功。它不同于普通 `aris status` 的客户端检查和服务端 Agent Runtime。
+`aris agent start` 默认在连接前告知服务器地址、账号可见范围、本机工具权限及后台持续运行的影响。加 `--json` 时只向标准输出写入脱敏的状态摘要。完成注册并保存状态后才确认连接，重复启动显示已有实例。`aris agent status` 以守护锁和启动批次判断已停止、注册中或运行中；连接、清单同步、工具扫描与最近任务异常是相互独立的状态。正在重连不等于进程已停止，最近清单同步时间不代表所有工具都已恢复。`aris agent stop` 只请求停止原批次，未运行时也成功，等待超时不报成功。它不同于普通 `aris status` 的客户端检查和服务端 Agent Runtime。
 
 **本机 Agent 开机自启与自愈（Local Agent Autostart）**
 `aris agent start` 会写入私有、带版本的 `~/.aris/agent/autostart` 授权标记，绑定服务基址（含区分大小写的路径）、配置来源、Agent 凭据及授权世代，不保存明文密钥。仅绑定源站的旧授权只适用于根路径，符合条件的 v1 标记在持锁核实后迁移。改用另一份配置、切换服务基址或更换 Agent 凭据须重新授权。单独更新记忆密钥不会中断 Agent。普通自启拒绝旧空标记；不能证明原进程同身份交接时，须显式执行 `aris agent start`。该命令会幂等安装用户级服务（macOS `~/Library/LaunchAgents/top.lvlvko.aris.agent.plist`、Linux `~/.config/systemd/user/aris-agent.service`），并尽力立即激活；激活不可用时降级为原后台模式并告警。服务以 `ARIS_AGENT_FOREGROUND=1 aris agent start` 前台运行守护进程，服务单元携带经过过滤的绝对 PATH 目录，不含密钥。意外退出、注册网络失败与崩溃由 OS 监督者按节流重启；显式停止、认证失败、配置变更、设备或配置异常以退出码 0 结束，不触发重启循环。`aris agent stop` 删除 `autostart` 标记并写停止标志，跨重启保持停止直到再次 `start`。Linux 未登录时自启需用户自行执行 `loginctl enable-linger "$USER"`。
@@ -470,12 +482,12 @@ _Avoid_: agent message, execution event, agent update
 运行中的 Agent 检测 `aris update` 对原安装路径的原子替换；`aris agent restart` 可手动请求同样的切换，未运行时按 `start` 授权启动。重启请求按 BootID 合并：已发出的领取按原 PollID 和 `receiptOnly` 取回执，回执过期也不重派，新一轮只续租不接单，等任务终态回执落地后下线，再用安装位置的二进制注册新批次。PID 可复用，不能作为换版成功的依据。`stop` 撤销授权并取消排队重启。旧版（如 v0.3.3）不支持主动排空，首次升级需手动重启，迁移期间应暂停派发新任务。
 
 **本机事件日志（Agent Log）**
-仅持锁守护进程向 `~/.aris/agent/agent.log` 追加 UTC JSONL 事件。除事件码、级别、白名单原因、工具及计数外，启动记录进程 PID，任务记录操作类型；注册结果、进程停止及已执行任务的终态记录耗时（`durationNs`）。仅控制面请求导致的注册失败、断连、同步失败、进程异常停止或任务回执失败可附 `traceID`，取自该响应单一、规范的小写 UUID v4 `X-Trace-Id`。启动失败沿用查日志提示；纯本地错误、原生工具失败和没有响应头时不附编号。新版本可回读旧行，降级到旧版时严格解码可能跳过含新字段的行。不保存凭据、任务或会话 ID、路径、对话及原始错误。5 MiB 轮转，保留一份 `.1`；本次运行曾丢失日志会在状态中提示，不阻止任务。`aris agent logs` 停机、未配置或离线也可查看；跨两份文件按写入顺序先以 `--level info|warn|error` 过滤，再取 `--tail N` / `-n N`（默认 50，0 到 10000）。`--follow` / `-f` 继续跟随，`-n 0 -f` 只看新增，Ctrl+C 只结束查看。`--json` 按白名单重新编码，每行一个事件，无记录则为空，诊断写 stderr。
+仅持锁守护进程向 `~/.aris/agent/agent.log` 追加 UTC JSONL 事件。除事件码、级别、白名单原因、工具及计数外，启动记录进程 PID，任务记录操作类型；注册结果、进程停止及已执行任务的终态记录耗时（`durationNs`）。仅控制面请求导致的注册失败、断连、同步失败、进程异常停止或任务回执失败可附 `traceID`，取自该响应单一、规范的小写 UUID v4 `X-Trace-Id`。启动失败沿用查日志提示；纯本地错误、原生工具失败和没有响应头时不附编号。新版本可回读旧行，降级到旧版时严格解码可能跳过含新字段的行。不保存凭据、任务或会话 ID、路径、对话及原始错误。5 MiB 轮转，保留一份 `.1`；本次运行曾丢失日志会在状态中提示，不阻止任务。`aris agent logs` 停机、未配置或离线也可查看；跨两份文件按写入顺序先以 `--level info|warn|error` 过滤，再取 `--tail N` / `-n N`（默认 50，0 到 10000）。`--follow` / `-f` 继续跟随，`-n 0 -f` 只看新增，Ctrl+C 只结束查看。默认每个事件占一个 Markdown 列表项。`--interactive` 使用 Zap 控制台格式。`--json` 按白名单重新编码并输出缩进的 JSON 数组，无记录时输出 `[]`。`--follow --json` 按 JSONL 流式输出，每行一个事件。诊断写 stderr。
 
-脚本以 `aris init --non-interactive --host …` 和环境变量 `ARIS_API_KEY` 初始化，不触发终端提示或交互重试。`aris agent status --json` 只输出进程状态、连接、活动任务、重启、同步和工具摘要，省略身份、授权标识和工作目录。
+脚本用 `aris init --host <origin>` 和环境变量 `ARIS_API_KEY` 初始化，不触发终端提示或交互重试。旧脚本可保留 `--non-interactive`。设置专用记忆密钥时再加 `--memory-key`，从环境变量 `ARIS_MEMORY_API_KEY` 读取密钥。CLI 校验两把密钥属于同一账号后才保存。`aris agent status --json` 只输出进程状态、连接、活动任务、重启、同步和工具摘要，省略身份、授权标识和工作目录。
 
 **CLI 展示语言（CLI Locale）**
-每个 `aris` 进程启动时依次采用 `ARIS_LANG=zh|en`、macOS 系统首选语言、`LC_ALL` / `LC_MESSAGES` / `LANG` 中首个非空值；中文标签显示简体中文，其余回退英文。`aris agent logs` 默认以 Zap 控制台格式回放本地时间、级别、原始事件码和结构化字段，日志行不翻译、不按终端宽度折行。管道和 `NO_COLOR` 不着色。裸版本、`status --json`、日志事件码、配置、模型导出和线上协议不随展示语言改变。
+`internal/client/i18n/locales/` 内的 `en.json`、`zh.json`、`ja.json` 随二进制嵌入。调用 `i18n.T(key)` 按键读取文案，缺译时先回退英文，再回退键名。每个 `aris` 进程只选择一次语言，优先使用 `ARIS_LANG` 指定的 `en`、`zh` 或 `ja`，其次为 macOS 首选语言，再取 `LC_ALL` / `LC_MESSAGES` / `LANG` 中首个非空值。中文标签显示简体中文，日语标签显示日语，其余回退英文。Markdown 和控制台日志按本地时间展示，保留原始事件码。管道和 `NO_COLOR` 不着色。构建版本号、`status --json`、配置、模型导出文件和线上协议不随展示语言改变。
 
 **原生会话（Native Session）**
 Codex 或 Pi 在本机保存的对话。用户通过 `aris agent start` 启动守护进程，按账号、安装实例、工具、工作目录和会话共同定位目标。原生会话标识仅在该范围内有效。删除将对话移入本机归档。
@@ -505,4 +517,4 @@ Codex 或 Pi 在本机保存的对话。用户通过 `aris agent start` 启动�
 
 同一用户以项目名区分个人项目。项目知识、任务记忆和工程经验只收录明确发布的内容，用户偏好跨项目共享。记忆目录提供名称、描述和更新时间，正文按条读取。普通用户和管理员在 Web 使用登录态管理本人记忆，无需 API Key；CLI 使用本账号任一有效 API Key。两端共享全部项目记忆和个人偏好，都可读写、删除，身份不能混用。每次访问在事务内复查账号状态，CLI 还须复查 Key 归属和吊销状态。管理员不能跨账号访问。
 
-CLI 创建和更新项目、发布和更新记忆、设置偏好时，参数齐全即可直接提交。`--interactive` 启用终端输入、预览和确认。删除项目、删除记忆和清空偏好默认要求终端确认，`--yes` 可跳过确认。两种方式均保留版本校验和创建请求去重。正文可经 `--stdin` 输入，删除和清空可通过 `--dry-run` 只读核对目标与版本。建项和发布在成功输出回执后才清理未决请求，输出失败时同一账号、服务、项目和操作可恢复回执。
+CLI 创建和更新项目、发布和更新记忆、设置偏好时，参数齐全即可直接提交。`--interactive` 启用终端输入、预览和确认。正文可通过 `--stdin` 输入，不能同时传 `--text` 或 `--interactive`。删除项目、删除记忆和清空偏好必须传 `--if-version` 并明确指定操作方式。`--dry-run` 只读核对目标与版本，`--interactive` 在终端预览确认，`--yes` 直接执行。未选择时命令立即失败。建项和发布在成功输出回执后才清理未决请求，输出失败时同一账号、服务、项目和操作可恢复回执。

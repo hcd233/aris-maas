@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hcd233/aris-mass/internal/common/constant"
+	"github.com/hcd233/aris-mass/internal/client/i18n"
 )
 
 // TestMessagesNameTheirCommand 回归：交互命令曾共用同一个常量，报错文案与用户实际执行的命令不符。
@@ -14,8 +14,8 @@ func TestMessagesNameTheirCommand(t *testing.T) {
 		command string
 		message string
 	}{
-		{command: "aris init", message: constant.ArisClientInitNonInteractiveMessage},
-		{command: "aris model export", message: constant.ClientModelExportNonInteractiveMessage},
+		{command: "aris init", message: i18n.T("setup.terminalRequired")},
+		{command: "aris model export", message: i18n.T("model.nonInteractive")},
 	}
 	seen := make(map[string]string, len(cases))
 	for _, tc := range cases {

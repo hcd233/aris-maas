@@ -146,7 +146,7 @@ func (b *batch) prepareCodex() error {
 	path, host, apiKey, models := b.conn.Path, b.conn.host, b.apiKey, b.models
 	original, err := os.ReadFile(path) //nolint:gosec // path is a fixed config path from caller
 	if err != nil && !os.IsNotExist(err) {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(readConfigFileEN, readConfigFileZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgReadConfigFile))
 	}
 
 	var model string

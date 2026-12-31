@@ -89,12 +89,12 @@ curl -sS "$ARIS_ORIGIN/api/openai/v1/chat/completions" \
 从 [Releases](https://github.com/hcd233/aris-mass/releases) 下载对应平台的压缩包（macOS / Linux，amd64 / arm64），核对同名 `.sha256`，解压后将 `aris` 放入 `PATH`。如果用 `make build-client` 在仓库根目录构建，请将下方命令中的 `aris` 换成 `./aris`，或先把它加入 `PATH`。
 
 ```sh
-aris init
-aris status --json
-aris model export
+aris init --interactive
+aris status
+aris model export --interactive
 ```
 
-按提示填写服务地址和 Aris 密钥，确认连接后选择要配置的工具。只想安装[官方 Skill](#安装-aris-skill)时，可以跳过这三条命令。
+按提示填写服务地址和 Aris 密钥，确认连接后选择要配置的工具。使用 `/install.sh` 安装时，脚本已启动配置向导，可跳过第一条命令。只想安装[官方 Skill](#安装-aris-skill)时，可以跳过这三条命令。
 
 ## 模型网关
 
@@ -123,7 +123,11 @@ aris model export
 
 ### 导出客户端配置
 
-运行 `aris model export`，选择启用的模型和目标工具。支持 OpenCode、Claude Code、Codex、Pi、DSH、Qoder 和 MiniMax Code。CLI 先将已有配置备份为 `.bak`，再原子替换文件。凭据文件权限为 `0600`。
+运行 `aris model export --interactive`，在终端选择启用的模型和目标工具。支持 OpenCode、Claude Code、Codex、Pi、DSH、Qoder 和 MiniMax Code。
+
+脚本可用 `aris model export --target pi --model demo --dry-run` 预览变更。请把 `demo` 换成已启用的模型别名。支持多模型的工具可重复传 `--model`。用 `--protocol` 指定协议。同一配置文件匹配多个连接时，用 `--provider PATH=ID` 指定目标。可选值见 `aris model export --help`。
+
+去掉 `--dry-run` 后写入配置。切换协议或移除未选中的 DSH 模型还需加 `--yes`。CLI 先将已有配置备份为 `.bak`，再逐个原子替换文件。凭据文件权限为 `0600`。
 
 ## 数据与可观测性
 
@@ -157,13 +161,17 @@ aris model export
 
 ### Aris CLI
 
-[安装 CLI](#安装-aris-cli) 后，`aris init` 保存服务连接，`aris status --json` 检查配置和鉴权，`aris update` 更新版本。管理记忆时无需启动本机 Agent。
+[安装 CLI](#安装-aris-cli) 后，用 `aris status` 检查配置和鉴权，`aris version` 查看版本，`aris update` 升级。管理记忆时无需启动本机 Agent。
 
-脚本可通过密钥管理工具注入环境变量 `ARIS_API_KEY`，再执行 `aris init --non-interactive --host https://aris.example.com`。将示例地址换成可信的 HTTPS 服务，只有回环地址可用 HTTP。校验成功后，标准输出仅包含配置文件路径。设置专用记忆密钥仍需在终端运行 `aris init --memory-key`。
+- 命令结果和帮助默认输出 Markdown，缺少必填参数时直接报错。加 `--interactive` 才会启动向导、提示输入或显示进度。后台更新提醒仅在交互模式下显示。
+- 脚本可加 `--json` 获取带缩进的 JSON，例如从 `aris version --json` 读取 `version` 字段。`--json` 与 `--interactive` 互斥。
+- 用 `ARIS_LANG=en`、`ARIS_LANG=zh` 或 `ARIS_LANG=ja` 指定英语、简体中文或日语。未指定时自动检测语言。
+
+脚本可通过密钥管理工具注入环境变量 `ARIS_API_KEY`，再执行 `aris init --host https://aris.example.com`。将示例地址换成可信的 HTTPS 服务，只有回环地址可用 HTTP。旧脚本可保留 `--non-interactive`。要设置专用记忆密钥，同时注入 `ARIS_MEMORY_API_KEY` 并加 `--memory-key`。CLI 确认两把密钥属于同一账号后才会保存。
 
 ### 安装 Aris Skill
 
-当前支持 Codex、Claude Code、Pi 等 12 种工具。用 `aris skill list` 查看完整列表，再用 `aris skill install` 选择工具和安装目录。确认路径后重新加载目标工具。默认使用 CLI 内嵌的离线包，安装时无需 API Key。
+当前支持 Codex、Claude Code、Pi 等 12 种工具。用 `aris skill list` 查看完整列表，再用 `aris skill install --interactive` 选择工具和安装目录。确认路径后重新加载目标工具。默认使用 CLI 内嵌的离线包，安装时无需 API Key。
 
 | 官方 Skill | 调用场景 | 操作范围 |
 | --- | --- | --- |
@@ -180,7 +188,7 @@ aris skill install --all --dir ./custom-skills --version latest --dry-run
 ```
 
 - `aris skills add` 是 `aris skill install` 的别名。用 `--all` 选择包中全部 Skill，或用名称、`-s` 选择部分。`--agent` 可重复或用逗号分隔。部分工具共用 `.agents/skills`。
-- 安装默认面向当前项目。此处 `--project` 指**本地项目根目录**。`-g` 指当前用户。`--dir` 直接写入 `<目录>/<名称>/SKILL.md`，无需选工具。三种范围互斥。`--dry-run` 只预览，`-y` 跳过交互，覆盖不同内容还需 `--force`。
+- 安装默认面向当前项目。此处 `--project` 指**本地项目根目录**。`-g` 指当前用户。`--dir` 直接写入 `<目录>/<名称>/SKILL.md`，无需选工具。三种范围互斥。用 `--dry-run` 预览安装路径。指定 Skill 和目标后，去掉 `--dry-run` 即可直接安装。覆盖不同内容还需 `--force`。
 - 默认使用 CLI 内嵌的 `bundled` 包。`--version latest` 先确定发布标签。也可用 `--version vX.Y.Z` 固定版本。安装器从同一标签下载 `aris-skills.tar.gz` 与 `.sha256` 并校验。升级或回退前先预览，再用同一标签安装。
 
 </details>
@@ -208,7 +216,7 @@ aris memory get --project demo m3 --if-version 2 --json
 
 命令行参数可能出现在 shell 历史或进程列表中。发布、更新记忆和设置偏好时，可用 `--stdin` 替代 `--text`，例如 `aris memory update m3 --project demo --if-version 2 --stdin --json < notes.md`。输入上限为 64 KiB，内容仍受各分区的字符限额约束。需要在终端输入、预览并确认时，用 `--interactive` 替代文本参数。
 
-`project delete`、`memory delete` 和 `preference clear` 默认在终端确认。使用 `--dry-run` 可只读核对删除目标和版本，例如 `aris memory delete m3 --project demo --if-version 2 --dry-run --json`。已核对目标的脚本可传 `--yes` 跳过确认，仍须传 `--if-version`。
+`project delete`、`memory delete` 和 `preference clear` 必须传 `--if-version` 并明确指定操作方式。先用 `--dry-run` 只读核对目标和版本，例如 `aris memory delete m3 --project demo --if-version 2 --dry-run --json`。核对后，将 `--dry-run` 换成 `--yes` 即可执行。需要在终端确认时，使用 `--interactive` 并去掉 `--json`。
 
 | 命令 | 说明 |
 | --- | --- |
@@ -222,7 +230,7 @@ aris memory get --project demo m3 --if-version 2 --json
 
 ### 从网页连接本机 Codex 和 Pi
 
-在目标电脑上配置 Codex 或 Pi，运行 `aris init` 连接可信服务。**连接后，同一账号可以使用本机工具的权限操作文件，工作目录不提供沙箱隔离。** 在要操作的目录中运行以下命令。
+在目标电脑上配置 Codex 或 Pi，运行 `aris init --interactive` 连接可信服务。**连接后，同一账号可以使用本机工具的权限操作文件，工作目录不提供沙箱隔离。** 在要操作的目录中运行以下命令。
 
 ```sh
 aris agent start
@@ -236,7 +244,7 @@ aris agent status
 <details>
 <summary>排查离线、更新版本与迁移旧授权</summary>
 
-脚本可用 `aris agent status --json` 读取本机状态。`state` 区分 `stopped`、`registering` 和 `running`，`connected` 表示连接状态。运行 `aris agent logs --level warn -n 20` 查看最近的警告和错误。
+脚本可用 `aris agent status --json` 读取本机状态。`state` 区分 `stopped`、`registering` 和 `running`，`connected` 表示连接状态。运行 `aris agent logs --level warn -n 20` 查看最近的警告和错误。`aris agent logs --json` 返回数组。`aris agent logs --follow --json` 持续输出 JSONL，每行一个事件。
 
 **升级与重启**　运行 `aris update` 后，运行中的 Agent 会自动切换到新版本，已停止的 Agent 不会被唤醒。也可以用 `aris agent restart` 手动重启，它使用已安装的版本，不重新下载。未运行时等同于 `aris agent start`。两种切换都会等当前任务结束。看到「已安排重启」后可关闭终端，用 `aris agent status` 查看进度和版本。其间执行 `aris agent stop` 会取消重启。
 
@@ -594,6 +602,7 @@ internal/
   handler/        HTTP 适配层
   application/    用例编排（identity / session / llmproxy / memory / agentconnection 等）
   client/         aris 客户端实现
+    i18n/locales/ CLI 的英语、简体中文和日语词典
     skills/       版本解析、校验、安装。catalog/ 存放官方 SKILL.md
     memory/       项目、记忆与偏好的读写和交互确认
     agent/        守护进程、设备同步、Codex 与 Pi 适配器

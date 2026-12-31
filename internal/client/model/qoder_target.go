@@ -75,9 +75,9 @@ func (b *batch) prepareQoder() error {
 	path, apiKey, models := b.conn.Path, b.apiKey, b.models
 	if _, err := os.Stat(path); err != nil {
 		if os.IsNotExist(err) {
-			return ierr.New(ierr.ErrValidation, i18n.Text(qoderSettingsMissingEN, qoderSettingsMissingZH))
+			return ierr.New(ierr.ErrValidation, i18n.T(msgQoderSettingsMissing))
 		}
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(statQoderSettingsEN, statQoderSettingsZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgStatQoderSettings))
 	}
 	cfg, err := readJSONObject(path)
 	if err != nil {

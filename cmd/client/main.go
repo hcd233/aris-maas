@@ -4,13 +4,12 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
 	"syscall"
 
-	"github.com/hcd233/aris-mass/internal/client/agent"
+	"github.com/hcd233/aris-mass/internal/client/i18n"
 	"github.com/hcd233/aris-mass/internal/client/memory"
 	"github.com/hcd233/aris-mass/internal/client/ui"
 	"github.com/hcd233/aris-mass/internal/common/constant"
@@ -21,31 +20,44 @@ import (
 func main() {
 	// 根 context 只在入口创建：cobra 之前 Context() 为 nil，下游不得自行 context.Background()
 	if cmd, err := execute(context.Background(), os.Args[firstArgument:]); err != nil {
-		_, _ = fmt.Fprintln(os.Stderr, commandMessage(cmd, err))
+		writeDiagnostic(cmd, err)
 		os.Exit(failureExitCode)
 	}
 }
 
-func commandMessage(cmd *cobra.Command, err error) string {
+type diagnostic struct {
+	Error string `json:"error"`
+}
+
+func writeDiagnostic(cmd *cobra.Command, err error) {
+	json := jsonMode(cmd)
+	if errors.Is(err, ierr.ErrValidation) {
+		json = jsonRequested(cmd, os.Args[firstArgument:])
+	}
+	out := cmd.ErrOrStderr()
 	if memoryCommand(cmd) {
-		jsonMode, flagErr := cmd.Flags().GetBool(jsonFlag)
-		if errors.Is(err, ierr.ErrValidation) {
-			jsonMode = memoryJSONRequested(cmd, os.Args[firstArgument:])
-		}
-		return memory.Message(err, flagErr == nil && jsonMode, cmd.Example)
+		ui.PrintLines(out, memory.Message(err, json, cmd.Example))
+		return
 	}
-	if cmd.Name() == startCommand && cmd.HasParent() && cmd.Parent().Name() == agentCommand {
-		return agent.NewRenderer(cmd.ErrOrStderr()).StartFailure(ui.ErrorMessage(err))
-	}
-	if cmd.Name() == statusCommand && !errors.Is(err, ierr.ErrValidation) {
-		if json, flagErr := cmd.Flags().GetBool(jsonFlag); flagErr == nil && json {
-			return statusJSONDiagnostic(err)
+	message := commandMessage(cmd, err, json)
+	if json {
+		if encodeErr := ui.JSONEncoder(out).Encode(diagnostic{Error: message}); encodeErr == nil {
+			return
 		}
+	}
+	ui.PrintLines(out, message)
+}
+
+func commandMessage(cmd *cobra.Command, err error, json bool) string {
+	if cmd.Name() == startCommand && cmd.HasParent() && cmd.Parent().Name() == agentCommand && !json {
+		return agentRenderer(cmd, cmd.ErrOrStderr()).StartFailure(ui.ErrorMessage(err))
+	}
+	if json && cmd.Name() == statusCommand && !errors.Is(err, ierr.ErrValidation) {
+		return statusJSONDiagnostic(err)
 	}
 	// 更新源及其重定向被拒绝时，安全的本地校验说明在 sourceError 内层。
 	if cmd.Name() == constant.ArisClientCommandUpdate && errors.Is(err, ierr.ErrValidation) {
-		var validation *ierr.InternalError
-		if errors.As(errors.Unwrap(err), &validation) && errors.Is(validation, ierr.ErrValidation) {
+		if validation, ok := errors.AsType[*ierr.InternalError](errors.Unwrap(err)); ok && errors.Is(validation, ierr.ErrValidation) {
 			return ui.ErrorMessage(validation)
 		}
 	}
@@ -53,7 +65,7 @@ func commandMessage(cmd *cobra.Command, err error) string {
 }
 
 // pflag 在第一个无效选项处停止。仅在用法错误时补读 JSON 开关，跳过选项值和 -- 后的参数。
-func memoryJSONRequested(cmd *cobra.Command, args []string) bool {
+func jsonRequested(cmd *cobra.Command, args []string) bool {
 	var requested bool
 	for len(args) > noArguments {
 		arg := args[commandIndex]
@@ -63,6 +75,9 @@ func memoryJSONRequested(cmd *cobra.Command, args []string) bool {
 		}
 		name, ok := strings.CutPrefix(arg, flagPrefix)
 		if !ok {
+			if len(args) > noArguments && takesShortValue(cmd, arg) {
+				args = args[firstArgument:]
+			}
 			continue
 		}
 		name, value, explicit := strings.Cut(name, flagEquals)
@@ -79,6 +94,24 @@ func memoryJSONRequested(cmd *cobra.Command, args []string) bool {
 	return requested
 }
 
+// -fn 取下一个参数，-fn20 的值已在当前参数内。
+func takesShortValue(cmd *cobra.Command, arg string) bool {
+	short, ok := strings.CutPrefix(arg, shortFlagPrefix)
+	if !ok {
+		return false
+	}
+	for i := range len(short) {
+		flag := cmd.Flags().ShorthandLookup(short[i : i+oneArgument])
+		if flag == nil {
+			return false
+		}
+		if flag.NoOptDefVal == emptyOption {
+			return i+oneArgument == len(short)
+		}
+	}
+	return false
+}
+
 // 保留 status --json 的机器诊断，写失败只放行标准输出的系统错误，不透传任意 cause。
 func statusJSONDiagnostic(err error) string {
 	switch e := err.(type) {
@@ -92,5 +125,5 @@ func statusJSONDiagnostic(err error) string {
 			return e.Error()
 		}
 	}
-	return statusJSONFailure
+	return i18n.English(msgStatusFailure)
 }

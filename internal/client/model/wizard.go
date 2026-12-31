@@ -213,7 +213,7 @@ func (w *Wizard) next() {
 	switch w.page {
 	case modelsStage:
 		if len(w.checked) == emptyLength {
-			w.notice = i18n.Text(modelsRequiredEN, modelsRequiredZH)
+			w.notice = i18n.T(msgModelsRequired)
 			return
 		}
 		w.plan = ExportPlan{Models: lo.Filter(w.models, func(m api.ClientModel, _ int) bool { return w.checked[m.Alias] })}
@@ -247,17 +247,9 @@ func (w *Wizard) inspect() {
 		w.notice = plain(ui.ErrorMessage(err))
 		return
 	}
-	w.groups = nil
-	for _, c := range choices {
-		last := len(w.groups) - indexStep
-		if last < firstIndex || w.groups[last][firstIndex].Path != c.Path {
-			w.groups = append(w.groups, []Connection{c})
-		} else {
-			w.groups[last] = append(w.groups[last], c)
-		}
-	}
+	w.groups = connectionGroups(choices)
 	if len(w.groups) == emptyLength {
-		w.notice = i18n.Text(missingConnectionEN, missingConnectionZH)
+		w.notice = i18n.T(msgMissingConnection)
 		return
 	}
 	w.plan.Connections = make([]Connection, len(w.groups))

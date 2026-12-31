@@ -62,7 +62,7 @@ func StartCheck(ctx context.Context, opts CheckOptions) func() {
 			if IsNewer(latest, opts.Current) {
 				_, _ = fmt.Fprintf( //nolint:errcheck // best-effort notice
 					out,
-					i18n.Text(availableEN, availableZH),
+					i18n.T(msgAvailable),
 					latest,
 					opts.Current,
 				)

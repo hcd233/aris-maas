@@ -68,10 +68,10 @@ func AgentEndpoint(host, key string) (*url.URL, string, error) {
 	host = strings.TrimSpace(host)
 	u, err := url.Parse(strings.TrimRight(host, pathSeparator))
 	if err != nil || strings.ContainsAny(host, agentURLSuffixes) || !validAgentHost(u) {
-		return nil, emptyField, ierr.New(ierr.ErrValidation, i18n.Text(invalidAgentOriginEN, invalidAgentOriginZH))
+		return nil, emptyField, ierr.New(ierr.ErrValidation, i18n.T(msgInvalidAgentOrigin))
 	}
 	if strings.TrimSpace(key) == emptyField || strings.IndexFunc(key, unicode.IsControl) >= firstByteIndex {
-		return nil, emptyField, ierr.New(ierr.ErrValidation, i18n.Text(invalidAgentKeyEN, invalidAgentKeyZH))
+		return nil, emptyField, ierr.New(ierr.ErrValidation, i18n.T(msgInvalidAgentKey))
 	}
 
 	return &url.URL{Scheme: u.Scheme, Host: u.Host}, u.EscapedPath(), nil
@@ -211,7 +211,7 @@ func agentHTTPError(status int) error {
 	if status >= http.StatusInternalServerError {
 		return ierr.ErrProxySend
 	}
-	return ierr.Newf(ierr.ErrBadRequest, i18n.Text(agentRejectedEN, agentRejectedZH), status)
+	return ierr.Newf(ierr.ErrBadRequest, i18n.T(msgAgentRejected), status)
 }
 
 func agentBusinessError(code int) error {

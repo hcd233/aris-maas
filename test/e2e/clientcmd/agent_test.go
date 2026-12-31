@@ -76,6 +76,7 @@ func TestAgentDaemon(t *testing.T) {
 	t.Parallel()
 	binary := buildClient(t, projectRoot(t), "-X main.version=v1.2.3")
 	for name, check := range map[string]func(*testing.T, *agentCLI){
+		"JSON 启动保留权限告知":   agentStartJSON,
 		"单个工具同步异常后恢复":     agentSyncFailure,
 		"日志无法写入仍可同步并报告故障": agentLogUnavailable,
 		"旧日志轮转后权限不变":      agentLogRotate,
@@ -491,6 +492,25 @@ func agentLogRotate(t *testing.T, c *agentCLI) {
 	}
 }
 
+func agentStartJSON(t *testing.T, c *agentCLI) {
+	t.Helper()
+	c.registerGate <- struct{}{}
+	cmd := c.command(t.Context(), "agent", "start", "--json")
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	got, err := cmd.Output()
+	var result struct{ State string }
+	if err != nil || sonic.Unmarshal(got, &result) != nil || result.State != "running" {
+		t.Fatalf("agent start --json: %v %q %q", err, got, stderr.String())
+	}
+	for _, private := range []string{c.home, daemonTestKey, c.server.URL} {
+		if strings.Contains(string(got), private) {
+			t.Error("unexpected private data in agent status")
+		}
+	}
+	assertAgentText(t, stderr.String(), c.server.URL, "权限", "aris agent stop")
+}
+
 func agentInit(t *testing.T, c *agentCLI) {
 	t.Helper()
 	if err := os.Remove(filepath.Join(c.home, ".aris", "config.json")); err != nil {
@@ -578,13 +598,13 @@ func agentLifecycle(t *testing.T, c *agentCLI) {
 	assertAgentText(t, c.run(t, "status", true), "已停止", "aris agent logs")
 	c.checkStatusJSON(t, first, "stopped")
 	logs := c.run(t, "logs", true)
-	assertAgentText(t, logs, "disconnected", pollTrace, "reconnected", "task_failed", "unsupported", "stopped", `"pid": `)
+	assertAgentText(t, logs, "disconnected", pollTrace, "reconnected", "task_failed", "unsupported", "stopped", "pid=")
 	for line := range strings.SplitSeq(logs, "\n") {
 		if strings.Contains(line, "task_") {
-			assertAgentText(t, line, `"action": "send"`)
+			assertAgentText(t, line, "action=send")
 		}
 		if strings.Contains(line, "task_failed") || strings.Contains(line, "registered") {
-			assertAgentText(t, line, `"duration": `)
+			assertAgentText(t, line, "duration=")
 		}
 	}
 	if c.offline.Load() != 1 {

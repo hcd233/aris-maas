@@ -17,7 +17,7 @@ import (
 var errRestart = ierr.New(ierr.ErrInternal, restartCause)
 
 func restartError() error {
-	return ierr.New(ierr.ErrInternal, i18n.Text(restartFailedEN, restartFailedZH))
+	return ierr.New(ierr.ErrInternal, i18n.T(msgRestartFailed))
 }
 
 func (s startup) marker(prefix, boot string) string {
@@ -47,7 +47,7 @@ func RestartWithNotice(ctx context.Context, cwd, version string, notice, warn fu
 		return s.waitForService(ctx, emptyField, status.BootID)
 	}
 	if status.ConfigID != s.configID(status.BootID) {
-		return Status{}, ierr.New(ierr.ErrValidation, i18n.Text(activeConfigChangedEN, activeConfigChangedZH))
+		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgActiveConfigChanged))
 	}
 	authorized := s.currentGrant(status)
 	if status.GrantID == emptyField {
@@ -57,7 +57,7 @@ func RestartWithNotice(ctx context.Context, cwd, version string, notice, warn fu
 		authorized = s.enableAutostart(ctx, status.BootID) == nil
 	}
 	if !authorized || stopRequested(s.marker(stopPrefix, status.BootID)) {
-		return Status{}, ierr.New(ierr.ErrValidation, i18n.Text(stoppingEN, stoppingZH))
+		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgStopping))
 	}
 	if !status.CanRestart {
 		return s.restartLegacy(ctx, status, worker != emptyField, warn)
@@ -87,7 +87,7 @@ func (s startup) waitForService(ctx context.Context, previous, before string) (S
 	tick := time.Tick(statusInterval)
 	for {
 		if !s.autostartEnabled() {
-			return Status{}, ierr.New(ierr.ErrValidation, i18n.Text(stoppingEN, stoppingZH))
+			return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgStopping))
 		}
 		status, err := ReadStatus(ctx)
 		if err != nil {

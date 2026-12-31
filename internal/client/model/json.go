@@ -9,7 +9,7 @@ import (
 
 func sonicUnmarshal(data []byte, dst any) error {
 	if err := sonic.Unmarshal(data, dst); err != nil {
-		return ierr.New(ierr.ErrDTOUnmarshal, i18n.Text(decodeConfigFileEN, decodeConfigFileZH))
+		return ierr.New(ierr.ErrDTOUnmarshal, i18n.T(msgDecodeConfigFile))
 	}
 	return nil
 }
@@ -17,7 +17,7 @@ func sonicUnmarshal(data []byte, dst any) error {
 func sonicMarshal(v any) ([]byte, error) {
 	data, err := sonic.Marshal(v)
 	if err != nil {
-		return nil, ierr.New(ierr.ErrDTOMarshal, i18n.Text(encodeConfigFileEN, encodeConfigFileZH))
+		return nil, ierr.New(ierr.ErrDTOMarshal, i18n.T(msgEncodeConfigFile))
 	}
 	return data, nil
 }

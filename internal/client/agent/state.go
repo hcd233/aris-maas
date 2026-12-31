@@ -79,7 +79,7 @@ func privateFile(path string, flags int) (*os.File, error) {
 	info, err := f.Stat()
 	if err != nil || info.Mode() != privateFileMode || !ownerMatches(info) {
 		closeFile(f)
-		return nil, ierr.New(ierr.ErrValidation, i18n.Text(filePermissionEN, filePermissionZH))
+		return nil, ierr.New(ierr.ErrValidation, i18n.T(msgFilePermission))
 	}
 	return f, nil
 }
@@ -188,7 +188,7 @@ func activeBoot(root string) (string, error) {
 	}
 	boot := lockBoot(lock)
 	if boot == emptyField {
-		return emptyField, ierr.New(ierr.ErrValidation, i18n.Text(bootUnknownEN, bootUnknownZH))
+		return emptyField, ierr.New(ierr.ErrValidation, i18n.T(msgBootUnknown))
 	}
 	return boot, nil
 }
@@ -200,11 +200,11 @@ func ReadStatus(ctx context.Context) (Status, error) {
 	}
 	paths, err := config.DefaultPaths()
 	if err != nil {
-		return Status{}, ierr.New(ierr.ErrInternal, i18n.Text(statusReadEN, statusReadZH))
+		return Status{}, ierr.New(ierr.ErrInternal, i18n.T(msgStatusRead))
 	}
 	boot, err := activeBoot(paths.Root)
 	if err != nil {
-		return Status{}, ierr.New(ierr.ErrValidation, i18n.Text(statusReadEN, statusReadZH))
+		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgStatusRead))
 	}
 	if boot == emptyField {
 		return Status{}, nil
@@ -219,13 +219,13 @@ func readBootStatus(root, boot string) (Status, error) {
 		return Status{BootID: boot}, nil
 	}
 	if err != nil {
-		return Status{}, ierr.New(ierr.ErrValidation, i18n.Text(statusReadEN, statusReadZH))
+		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgStatusRead))
 	}
 	defer closeFile(file)
 	raw, err := io.ReadAll(io.LimitReader(file, maxStatusBytes))
 	var status Status
 	if err != nil || sonic.Unmarshal(raw, &status) != nil {
-		return Status{}, ierr.New(ierr.ErrValidation, i18n.Text(statusReadEN, statusReadZH))
+		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgStatusRead))
 	}
 	if status.BootID != boot {
 		return Status{BootID: boot}, nil
@@ -247,11 +247,11 @@ func Stop(ctx context.Context) error {
 func StopWithResult(ctx context.Context) (bool, error) {
 	paths, err := config.DefaultPaths()
 	if err != nil {
-		return false, ierr.New(ierr.ErrInternal, i18n.Text(stopFailedEN, stopFailedZH))
+		return false, ierr.New(ierr.ErrInternal, i18n.T(msgStopFailed))
 	}
 	boot, err := requestStop(ctx, paths)
 	if err != nil {
-		return false, ierr.New(ierr.ErrInternal, i18n.Text(stopFailedEN, stopFailedZH))
+		return false, ierr.New(ierr.ErrInternal, i18n.T(msgStopFailed))
 	}
 	if boot == emptyField {
 		return false, nil
@@ -266,7 +266,7 @@ func StopWithResult(ctx context.Context) (bool, error) {
 		case <-tick:
 			current, err := activeBoot(paths.Root)
 			if err != nil {
-				return false, ierr.New(ierr.ErrInternal, i18n.Text(statusReadEN, statusReadZH))
+				return false, ierr.New(ierr.ErrInternal, i18n.T(msgStatusRead))
 			}
 			if current == boot {
 				continue
@@ -276,7 +276,7 @@ func StopWithResult(ctx context.Context) (bool, error) {
 				return true, nil
 			}
 		}
-		return false, ierr.New(ierr.ErrInternal, i18n.Text(stopTimeoutEN, stopTimeoutZH))
+		return false, ierr.New(ierr.ErrInternal, i18n.T(msgStopTimeout))
 	}
 }
 

@@ -32,14 +32,14 @@ func commitFiles(files []pendingFile) error {
 	written := []string{}
 	for _, f := range files {
 		if committed, err := f.commit(); err != nil {
-			format := i18n.Text(writeFailedEN, writeFailedZH)
+			format := i18n.T(msgWriteFailed)
 			if committed {
-				format = i18n.Text(configWrittenEN, configWrittenZH)
+				format = i18n.T(msgConfigWritten)
 			}
 			result := fmt.Sprintf(format, plain(f.path), ui.ErrorMessage(err))
 			if len(written) != emptyLength {
 				previous := strings.Join(written, constant.CommaSpaceSeparator)
-				result = fmt.Sprintf(i18n.Text(partialWriteEN, partialWriteZH), previous, result)
+				result = fmt.Sprintf(i18n.T(msgPartialWrite), previous, result)
 			}
 			return ierr.Wrap(ierr.ErrInternal, err, result)
 		}
@@ -54,16 +54,16 @@ func checkDuplicateDestinations(connections []Connection) error {
 	for _, c := range connections {
 		path, err := filepath.Abs(c.Path)
 		if err != nil {
-			return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(resolveConfigPathEN, resolveConfigPathZH))
+			return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgResolveConfigPath))
 		}
 		dir, err := os.Stat(filepath.Dir(path))
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(statConfigDirEN, statConfigDirZH))
+			return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgStatConfigDir))
 		}
 		for other, parent := range seen {
 			sameDir := dir != nil && parent != nil && os.SameFile(dir, parent)
 			if path == other || sameDir && filepath.Base(path) == filepath.Base(other) {
-				return ierr.New(ierr.ErrValidation, i18n.Text(oneProviderPerFileEN, oneProviderPerFileZH))
+				return ierr.New(ierr.ErrValidation, i18n.T(msgOneProviderPerFile))
 			}
 		}
 		seen[path] = dir
@@ -74,18 +74,18 @@ func checkDuplicateDestinations(connections []Connection) error {
 func checkDestination(path string) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, privateDirMode); err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(createConfigDirEN, createConfigDirZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgCreateConfigDir))
 	}
 	probe, err := os.CreateTemp(dir, writeProbePattern)
 	if err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(checkDestinationDirEN, checkDestinationDirZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgCheckDestinationDir))
 	}
 	closeErr := probe.Close()
 	if err := os.Remove(probe.Name()); err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(cleanWriteProbeEN, cleanWriteProbeZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgCleanWriteProbe))
 	}
 	if closeErr != nil {
-		return ierr.Wrap(ierr.ErrInternal, closeErr, i18n.Text(closeWriteProbeEN, closeWriteProbeZH))
+		return ierr.Wrap(ierr.ErrInternal, closeErr, i18n.T(msgCloseWriteProbe))
 	}
 	return nil
 }
@@ -96,7 +96,7 @@ func (f pendingFile) original() ([]byte, error) {
 		return nil, err
 	}
 	if now != f.before {
-		return nil, ierr.Newf(ierr.ErrValidation, i18n.Text(previewChangedEN, previewChangedZH), plain(f.path))
+		return nil, ierr.Newf(ierr.ErrValidation, i18n.T(msgPreviewChanged), plain(f.path))
 	}
 	return data, nil
 }
@@ -107,10 +107,10 @@ func backupExists(path string) (bool, error) {
 		return false, nil
 	}
 	if err != nil {
-		return false, ierr.Wrap(ierr.ErrInternal, err, i18n.Text(checkBackupEN, checkBackupZH))
+		return false, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgCheckBackup))
 	}
 	if !info.Mode().IsRegular() {
-		return false, ierr.Newf(ierr.ErrValidation, i18n.Text(notRegularBackupEN, notRegularBackupZH), plain(path))
+		return false, ierr.Newf(ierr.ErrValidation, i18n.T(msgNotRegularBackup), plain(path))
 	}
 	return true, nil
 }
@@ -136,7 +136,7 @@ func (f pendingFile) commit() (committed bool, err error) {
 	saved := filepath.Join(filepath.Dir(f.path), hiddenFilePrefix+uuid.NewString())
 	if hadBackup {
 		if err := os.Rename(backup, saved); err != nil {
-			return false, ierr.Wrap(ierr.ErrInternal, err, i18n.Text(preserveBackupEN, preserveBackupZH))
+			return false, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgPreserveBackup))
 		}
 	}
 	err = atomicfile.Write(backup, data, privateFileMode)
@@ -149,7 +149,7 @@ func (f pendingFile) commit() (committed bool, err error) {
 				return false, ierr.Wrapf(
 					ierr.ErrInternal,
 					removeErr,
-					i18n.Text(checkBackupPathEN, checkBackupPathZH),
+					i18n.T(msgCheckBackupPath),
 					plain(backup),
 				)
 			}
@@ -159,7 +159,7 @@ func (f pendingFile) commit() (committed bool, err error) {
 			return false, ierr.Wrapf(
 				ierr.ErrInternal,
 				restoreErr,
-				i18n.Text(restoreFailedEN, restoreFailedZH),
+				i18n.T(msgRestoreFailed),
 				plain(backup),
 				plain(saved),
 			)
@@ -171,7 +171,7 @@ func (f pendingFile) commit() (committed bool, err error) {
 			return true, ierr.Wrapf(
 				ierr.ErrInternal,
 				err,
-				i18n.Text(backupRetainedEN, backupRetainedZH),
+				i18n.T(msgBackupRetained),
 				plain(backup),
 				plain(saved),
 			)

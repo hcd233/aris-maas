@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/hcd233/aris-mass/internal/client/i18n"
 	"github.com/hcd233/aris-mass/internal/client/setup"
+	"github.com/hcd233/aris-mass/internal/common/ierr"
 	"github.com/spf13/cobra"
 )
 
@@ -12,14 +13,20 @@ func newInitCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     initCommand,
 		Example: initExample,
-		Short:   i18n.Text(initShortEN, initShortZH),
+		Short:   i18n.T(msgInitShort),
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if nonInteractive && interactiveMode(cmd) {
+				return ierr.New(ierr.ErrValidation, i18n.T(msgInitConflict))
+			}
+			if memoryKey && clearMemoryKey {
+				return ierr.New(ierr.ErrValidation, i18n.T(msgMemoryKeyConflict))
+			}
 			return setup.RunInit(cmd.Context(), setup.InitOptions{
 				Host: host, ConfigureMemoryKey: memoryKey, ClearMemoryKey: clearMemoryKey,
-				NonInteractive: nonInteractive,
-				In:             cmd.InOrStdin(),
-				Out:            cmd.OutOrStdout(),
+				Interactive: interactiveMode(cmd), JSON: jsonMode(cmd),
+				In:  cmd.InOrStdin(),
+				Out: cmd.OutOrStdout(),
 			})
 		},
 	}
@@ -27,16 +34,15 @@ func newInitCommand() *cobra.Command {
 		&host,
 		hostFlag,
 		defaultHost,
-		i18n.Text(hostUsageEN, hostUsageZH),
+		i18n.T(msgHostUsage),
 	)
 	cmd.Flags().BoolVar(
 		&nonInteractive,
 		nonInteractiveFlag,
 		false,
-		i18n.Text(nonInteractiveUsageEN, nonInteractiveUsageZH),
+		i18n.T(msgNonInteractiveUsage),
 	)
-	cmd.Flags().BoolVar(&memoryKey, memoryKeyFlag, false, i18n.Text(memoryKeyUsageEN, memoryKeyUsageZH))
-	cmd.Flags().BoolVar(&clearMemoryKey, clearMemoryKeyFlag, false, i18n.Text(clearMemoryKeyUsageEN, clearMemoryKeyUsageZH))
-	cmd.MarkFlagsMutuallyExclusive(memoryKeyFlag, clearMemoryKeyFlag)
+	cmd.Flags().BoolVar(&memoryKey, memoryKeyFlag, false, i18n.T(msgMemoryKeyUsage))
+	cmd.Flags().BoolVar(&clearMemoryKey, clearMemoryKeyFlag, false, i18n.T(msgClearMemoryKeyUsage))
 	return cmd
 }

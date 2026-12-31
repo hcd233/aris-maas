@@ -30,7 +30,7 @@ func DownloadSkills(ctx context.Context, requested string) (archive []byte, tag 
 		}
 	}
 	if !skillsVersion.MatchString(tag) {
-		return nil, noVersion, ierr.New(ierr.ErrValidation, i18n.Text(invalidSkillsVersionEN, invalidSkillsVersionZH))
+		return nil, noVersion, ierr.New(ierr.ErrValidation, i18n.T(msgInvalidSkillsVersion))
 	}
 
 	// latest 只探测一次，避免发版时归档与摘要分别来自不同版本。

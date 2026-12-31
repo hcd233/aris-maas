@@ -5,11 +5,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
-	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
 	"github.com/hcd233/aris-mass/internal/client/i18n"
+	"github.com/hcd233/aris-mass/internal/client/ui"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
 	"github.com/hcd233/aris-mass/internal/common/memoryview"
@@ -40,14 +41,14 @@ func prompt(in *bufio.Reader, out io.Writer, label string) (string, error) {
 func (o *WriteOptions) input(in *bufio.Reader, tty io.Writer) error {
 	var err error
 	if o.Group == memoryGroup {
-		o.Title, err = prompt(in, tty, i18n.Text(titlePromptEN, titlePromptZH))
+		o.Title, err = prompt(in, tty, i18n.T(msgTitlePrompt))
 		if err != nil {
 			return err
 		}
 		o.HasTitle = true
 	}
 	if o.Group != preferenceGroup {
-		o.Description, err = prompt(in, tty, i18n.Text(descriptionPromptEN, descriptionPromptZH))
+		o.Description, err = prompt(in, tty, i18n.T(msgDescriptionPrompt))
 		if err != nil {
 			return err
 		}
@@ -57,7 +58,7 @@ func (o *WriteOptions) input(in *bufio.Reader, tty io.Writer) error {
 		return nil
 	}
 	var lines []string
-	label := i18n.Text(bodyPromptEN, bodyPromptZH)
+	label := i18n.T(msgBodyPrompt)
 	for {
 		line, e := prompt(in, tty, label)
 		if e != nil {
@@ -74,21 +75,44 @@ func (o *WriteOptions) input(in *bufio.Reader, tty io.Writer) error {
 	return nil
 }
 
+func (d *markdown) change(label string, text memoryview.Text, status enum.TaskStatus) {
+	d.add(sectionPrefix+i18n.T(label), emptyText)
+	d.field(msgTitle, text.Title)
+	d.field(msgDescription, text.Description)
+	d.field(msgStatus, string(status))
+	d.body(msgBody, text.Body)
+}
+
 func confirm(ctx context.Context, in *bufio.Reader, tty io.Writer, p Preview) error {
-	data, err := sonic.MarshalIndent(p, emptyText, jsonIndent)
-	if err != nil {
-		return ierr.ErrDTOMarshal
+	d := heading(msgPreview)
+	d.field(msgHost, ui.ServerOrigin(p.Host))
+	d.field(msgUser, strconv.FormatUint(uint64(p.UserID), decimalBase))
+	d.field(msgAction, p.Action)
+	d.field(msgProject, p.Project)
+	if p.Action == memoryDelete || p.Action == memoryUpdate {
+		d.field(msgID, p.ID)
 	}
-	if _, err = fmt.Fprintln(tty, string(data)); err != nil {
+	d.field(msgKind, string(p.Kind))
+	d.field(msgVersion, strconv.FormatInt(p.Version, decimalBase))
+	if len(p.Quota) != emptyCount {
+		d.quotas(p.Quota)
+	}
+	if p.Action != projectCreate && p.Action != memoryPublish {
+		d.change(msgBefore, p.Before, p.OldStatus)
+	}
+	if p.Action != projectDelete && p.Action != memoryDelete && p.Action != preferenceClear {
+		d.change(msgAfter, p.After, p.Status)
+	}
+	if _, err := fmt.Fprintln(tty, d); err != nil {
 		return ierr.ErrInternal
 	}
 	// 同一终端还可能有上一段粘贴的剩余行，不能用固定口令确认。
 	code := uuid.NewString()[:confirmationLength]
 	answer := code
-	question := i18n.Text(confirmPromptEN, confirmPromptZH)
+	question := i18n.T(msgConfirmPrompt)
 	if p.Action == projectDelete {
 		answer = p.Project + separator + code
-		question = i18n.Text(deletePromptEN, deletePromptZH)
+		question = i18n.T(msgDeletePrompt)
 	}
 	line, e := prompt(in, tty, fmt.Sprintf(question, code))
 	if e != nil || line != answer || ctx.Err() != nil {

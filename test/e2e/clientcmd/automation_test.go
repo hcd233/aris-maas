@@ -24,7 +24,7 @@ func TestCLIExamples(t *testing.T) {
 		{"preference set", "aris preference set", "--stdin"},
 		{"agent logs", "aris agent logs", "--json"},
 		{"skill install", "aris skill install", "--dry-run"},
-		{"init", "aris init", "--non-interactive"},
+		{"init", "aris init", "aris init --interactive"},
 	} {
 		cmd := exec.CommandContext(t.Context(), binary, append(strings.Fields(tc.path), "--help")...)
 		cmd.Env = []string{"HOME=" + t.TempDir(), "ARIS_LANG=en"}
@@ -87,8 +87,8 @@ func TestMemoryJSONFlagParsing(t *testing.T) {
 		cmd := exec.CommandContext(t.Context(), binary, strings.Fields(args)...)
 		cmd.Env = []string{"HOME=" + t.TempDir(), "ARIS_LANG=en"}
 		out, err := cmd.CombinedOutput()
-		if err == nil || !bytes.HasPrefix(out, []byte("invalid_input\naris memory ")) {
-			t.Errorf("%s: expected plain diagnostic, got %v %q", args, err, out)
+		if err == nil || !bytes.HasPrefix(out, []byte("# ")) || !bytes.Contains(out, []byte("invalid_input")) || !bytes.Contains(out, []byte("aris memory ")) {
+			t.Errorf("%s: expected Markdown diagnostic, got %v %q", args, err, out)
 		}
 	}
 }

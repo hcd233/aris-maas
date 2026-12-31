@@ -76,7 +76,7 @@ func (b *batch) prepareMiniMaxCode() error {
 	}
 	var cfg miniMaxConfig
 	if err := root.Decode(&cfg); err != nil {
-		return ierr.New(ierr.ErrValidation, i18n.Text(invalidMiniMaxProviderEN, invalidMiniMaxProviderZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgInvalidMiniMaxProvider))
 	}
 	baseURL := b.conn.baseURL(b.protocol)
 	id := b.conn.ID
@@ -95,7 +95,7 @@ func (b *batch) prepareMiniMaxCode() error {
 	}
 	var patch yaml.Node
 	if err := patch.Encode(miniMaxConfig{Providers: map[string]miniMaxProvider{id: provider}}); err != nil {
-		return ierr.New(ierr.ErrInternal, i18n.Text(encodeMiniMaxProviderEN, encodeMiniMaxProviderZH))
+		return ierr.New(ierr.ErrInternal, i18n.T(msgEncodeMiniMaxProvider))
 	}
 	if err := mergeMiniMaxFields(root, &patch); err != nil {
 		return err
@@ -104,10 +104,10 @@ func (b *batch) prepareMiniMaxCode() error {
 	encoder := yaml.NewEncoder(&buf)
 	encoder.SetIndent(len(clientModelYAMLIndent))
 	if err := encoder.Encode(root); err != nil {
-		return ierr.New(ierr.ErrInternal, i18n.Text(encodeMiniMaxConfigEN, encodeMiniMaxConfigZH))
+		return ierr.New(ierr.ErrInternal, i18n.T(msgEncodeMiniMaxConfig))
 	}
 	if err := encoder.Close(); err != nil {
-		return ierr.New(ierr.ErrInternal, i18n.Text(closeMiniMaxEncoderEN, closeMiniMaxEncoderZH))
+		return ierr.New(ierr.ErrInternal, i18n.T(msgCloseMiniMaxEncoder))
 	}
 	return b.add(buf.Bytes())
 }
@@ -115,7 +115,7 @@ func (b *batch) prepareMiniMaxCode() error {
 func readMiniMaxConfig(path string) (*yaml.Node, error) {
 	data, err := os.ReadFile(filepath.Clean(path))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.Text(readMiniMaxConfigEN, readMiniMaxConfigZH))
+		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgReadMiniMaxConfig))
 	}
 	var doc yaml.Node
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
@@ -124,7 +124,7 @@ func readMiniMaxConfig(path string) (*yaml.Node, error) {
 		return &yaml.Node{Kind: yaml.MappingNode}, nil
 	}
 	if err != nil || !errors.Is(decoder.Decode(&yaml.Node{}), io.EOF) {
-		return nil, ierr.New(ierr.ErrValidation, i18n.Text(singleMiniMaxDocumentEN, singleMiniMaxDocumentZH))
+		return nil, ierr.New(ierr.ErrValidation, i18n.T(msgSingleMiniMaxDocument))
 	}
 	return doc.Content[firstIndex], nil
 }
@@ -153,17 +153,17 @@ func newMiniMaxModel(m api.ClientModel, name string) miniMaxModel {
 // 只覆盖补丁中出现的叶子，保留其他设置、模型、字段顺序和注释。
 func mergeMiniMaxFields(dst, patch *yaml.Node) error {
 	if dst.Kind != yaml.MappingNode {
-		return ierr.New(ierr.ErrValidation, i18n.Text(miniMaxMappingEN, miniMaxMappingZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgMiniMaxMapping))
 	}
 	fields := make(map[string]*yaml.Node, len(dst.Content)/yamlPairSize)
 	for i := firstIndex; i < len(dst.Content); i += yamlPairSize {
 		key := dst.Content[i]
 		// 别名键的 Value 是锚点名，不是解码后的键，可能把补丁写到另一个供应商。
 		if key.Kind != yaml.ScalarNode {
-			return ierr.New(ierr.ErrValidation, i18n.Text(miniMaxScalarKeysEN, miniMaxScalarKeysZH))
+			return ierr.New(ierr.ErrValidation, i18n.T(msgMiniMaxScalarKeys))
 		}
 		if key.ShortTag() == clientModelYAMLMergeTag {
-			return ierr.New(ierr.ErrValidation, i18n.Text(miniMaxInheritedEN, miniMaxInheritedZH))
+			return ierr.New(ierr.ErrValidation, i18n.T(msgMiniMaxInherited))
 		}
 		fields[key.Value] = dst.Content[i+yamlValueOffset]
 	}
@@ -176,7 +176,7 @@ func mergeMiniMaxFields(dst, patch *yaml.Node) error {
 		}
 		// 修改被其他配置引用的锚点会把新凭据同步到无关供应商。
 		if current.Anchor != emptyText || current.Kind == yaml.AliasNode {
-			return ierr.New(ierr.ErrValidation, i18n.Text(miniMaxSharedEN, miniMaxSharedZH))
+			return ierr.New(ierr.ErrValidation, i18n.T(msgMiniMaxShared))
 		}
 		if value.Kind == yaml.MappingNode {
 			if err := mergeMiniMaxFields(current, value); err != nil {
@@ -185,7 +185,7 @@ func mergeMiniMaxFields(dst, patch *yaml.Node) error {
 			continue
 		}
 		if slices.ContainsFunc(current.Content, hasYAMLAnchor) {
-			return ierr.New(ierr.ErrValidation, i18n.Text(miniMaxAnchoredEN, miniMaxAnchoredZH))
+			return ierr.New(ierr.ErrValidation, i18n.T(msgMiniMaxAnchored))
 		}
 		value.HeadComment = current.HeadComment
 		value.LineComment = current.LineComment

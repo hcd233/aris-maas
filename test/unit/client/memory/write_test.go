@@ -49,9 +49,50 @@ func TestMemoryStdin(t *testing.T) {
 	}{{64 << 10, "not_configured"}, {64<<10 + 1, "invalid_text"}} {
 		o.TextInput = strings.NewReader(strings.Repeat("x", tc.size))
 		err := m.Write(t.Context(), o, io.Discard)
-		if err == nil || m.Message(err, false, "") != tc.reason {
+		if err == nil || !strings.Contains(m.Message(err, false, ""), tc.reason) {
 			t.Errorf("stdin %d bytes: %v", tc.size, err)
 		}
+	}
+}
+
+func TestClearNeedsExplicitConfirmation(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	var clears atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := `{"userId":1}`
+		if r.URL.Path == "/api/cli/v1/preference" {
+			body = `{"body":"prior value","version":4}`
+			if r.Method == http.MethodDelete {
+				clears.Add(1)
+				body = `{"version":5,"updatedAt":"2026-12-27T01:02:03Z"}`
+			}
+		}
+		if _, err := io.WriteString(w, body); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer srv.Close()
+	paths, err := config.DefaultPaths()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := config.NewStore(paths).Save(t.Context(), config.Config{Host: srv.URL, APIKey: "key"}); err != nil {
+		t.Fatal(err)
+	}
+	o := m.WriteOptions{Options: m.Options{Group: "preference", Action: "clear", HasVersion: true, Version: 4}}
+	term := &tty{Reader: strings.NewReader("")}
+	var out bytes.Buffer
+	err = m.ExecuteWrite(t.Context(), o, term, &out)
+	if err == nil || err.Error() != "confirmation_required" || term.String() != "" || out.Len() != 0 || clears.Load() != 0 {
+		t.Fatalf("default clear: err=%v terminal=%q, output=%q", err, term.String(), out.String())
+	}
+	o.Interactive = true
+	if err = m.ExecuteWrite(t.Context(), o, term, &out); err != nil {
+		t.Fatal(err)
+	}
+	if clears.Load() != 1 || !strings.Contains(term.String(), "prior value") || !strings.HasPrefix(term.String(), "#") ||
+		!strings.Contains(out.String(), "5") || strings.Contains(out.String(), "prior value") {
+		t.Fatalf("interactive clear: terminal=%q output=%q", term.String(), out.String())
 	}
 }
 
@@ -108,6 +149,7 @@ func TestMemoryConfirmation(t *testing.T) {
 	o := m.WriteOptions{Options: m.Options{Group: "memory", Action: "publish", Project: "demo", Kind: "task", JSON: true}, Title: "task", Description: "goal", Text: "SECRET"}
 	for i, answer := range []string{"task\ngoal\nSECRET\n.\nno\n", "task\ngoal\nSECRET\n.\n", "", ""} {
 		o.Interactive = i < 2
+		o.JSON = !o.Interactive
 		term := &tty{Reader: strings.NewReader(answer)}
 		var out bytes.Buffer
 		e := m.ExecuteWrite(t.Context(), o, term, &out)
@@ -140,7 +182,7 @@ func TestMemoryConfirmation(t *testing.T) {
 		defer broken.Close()
 		for attempt := range 2 {
 			err := m.ExecuteWrite(t.Context(), o, nil, broken)
-			if !errors.Is(err, io.ErrClosedPipe) || m.Message(err, true, "") != `{"reason":"output_failed"}` {
+			if !errors.Is(err, io.ErrClosedPipe) || m.Message(err, true, "") != "{\n  \"reason\": \"output_failed\"\n}" {
 				t.Fatalf("attempt %d: got %v, want closed pipe", attempt, err)
 			}
 		}

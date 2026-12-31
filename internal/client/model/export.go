@@ -20,13 +20,20 @@ import (
 
 // ExportOptions aris model export 运行参数
 type ExportOptions struct {
-	In         io.Reader
-	Out        io.Writer
-	HTTPClient *http.Client
+	In                             io.Reader
+	Out                            io.Writer
+	HTTPClient                     *http.Client
+	Target, Protocol               string
+	Models, Providers              []string
+	Interactive, JSON, DryRun, Yes bool
 }
 
-// RunExport 执行交互式模型导出：读配置 → 拉取模型 → 多选 → 选目标 → 写入
+// RunExport 只在显式进入向导时打开终端。脚本和向导共用同一套配置检查与写入流程。
 func RunExport(ctx context.Context, opts ExportOptions) error {
+	target, err := opts.resolveTarget()
+	if err != nil {
+		return err
+	}
 	in := opts.In
 	if in == nil {
 		in = os.Stdin
@@ -44,79 +51,95 @@ func RunExport(ctx context.Context, opts ExportOptions) error {
 	// 读不到或缺字段都按未初始化处理
 	cfg, loadErr := store.Load(ctx)
 	if loadErr != nil || cfg.Host == emptyText || cfg.APIKey == emptyText {
-		return ierr.New(ierr.ErrValidation, i18n.Text(needInitEN, needInitZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgNeedInit))
 	}
 	host := cfg.Host
 
-	nonInteractive := i18n.Text(constant.ClientModelExportNonInteractiveMessage, nonInteractiveZH)
-	ttyIn, ttyOut, cleanup, ttyErr := ui.TerminalIO(in, nonInteractive)
-	if ttyErr != nil {
-		return ttyErr
-	}
-	defer cleanup()
-
 	var models []api.ClientModel
-	spinErr := ui.RunWithSpinner(
-		ctx,
-		ttyIn,
-		ttyOut,
-		i18n.Text(fetchingEN, fetchingZH),
-		func(ctx context.Context) error {
-			var fetchErr error
-			models, fetchErr = api.New(host, cfg.APIKey, opts.HTTPClient).ListModels(ctx)
-			return fetchErr
-		},
-	)
-	if spinErr != nil {
-		return spinErr
+	fetch := func(ctx context.Context) error {
+		var fetchErr error
+		models, fetchErr = api.New(host, cfg.APIKey, opts.HTTPClient).ListModels(ctx)
+		return fetchErr
+	}
+	var ttyIn io.Reader
+	var ttyOut io.Writer
+	if opts.Interactive {
+		var cleanup func()
+		ttyIn, ttyOut, cleanup, err = ui.TerminalIO(in, i18n.T(msgNonInteractive))
+		if err != nil {
+			return err
+		}
+		defer cleanup()
+		err = ui.RunWithSpinner(ctx, ttyIn, ttyOut, i18n.T(msgFetching), fetch)
+	} else {
+		err = fetch(ctx)
+	}
+	if err != nil {
+		return err
 	}
 	if len(models) == emptyLength {
-		return ierr.New(ierr.ErrValidation, i18n.Text(emptyModelsEN, emptyModelsZH))
+		return ierr.New(ierr.ErrValidation, i18n.T(msgEmptyModels))
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(resolveHomeEN, resolveHomeZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgResolveHome))
 	}
-	wizard := NewWizard(home, host, models)
-	program := tea.NewProgram(
-		wizard,
-		tea.WithContext(ctx),
-		tea.WithInput(ttyIn),
-		tea.WithOutput(ttyOut),
-	)
-	if _, err := program.Run(); err != nil {
-		return ierr.New(ierr.ErrInternal, i18n.Text(runWizardEN, runWizardZH))
+	var plan ExportPlan
+	if opts.Interactive {
+		wizard := NewWizard(home, host, models)
+		program := tea.NewProgram(
+			wizard,
+			tea.WithContext(ctx),
+			tea.WithInput(ttyIn),
+			tea.WithOutput(ttyOut),
+		)
+		if _, err := program.Run(); err != nil {
+			return ierr.New(ierr.ErrInternal, i18n.T(msgRunWizard))
+		}
+		var approved bool
+		plan, approved = wizard.Result()
+		if !approved {
+			return ierr.New(ierr.ErrValidation, i18n.T(msgExportCanceled))
+		}
+		target = wizard.targets[wizard.target]
+		ui.PrintLines(out, fmt.Sprintf(i18n.T(msgWritingFormat), target.Label()))
+	} else {
+		plan, err = opts.plan(target, home, host, models)
+		if err != nil {
+			return err
+		}
 	}
-	plan, approved := wizard.Result()
-	if !approved {
-		return ierr.New(ierr.ErrValidation, i18n.Text(exportCanceledEN, exportCanceledZH))
-	}
-	target := wizard.targets[wizard.target]
-	ui.PrintLines(out, fmt.Sprintf(i18n.Text(writingFormatEN, writingFormatZH), target.Label()))
 	var backups []string
 	if err := ui.RunCommit(ctx, func() error {
 		var writeErr error
-		backups, writeErr = plan.Apply(cfg.APIKey)
+		backups, writeErr = plan.apply(cfg.APIKey, opts.DryRun)
 		return writeErr
 	}); err != nil {
 		return err
 	}
-	lines := []string{fmt.Sprintf(i18n.Text(doneFormatEN, doneFormatZH), target.Label(), len(plan.Models))}
+	if !opts.Interactive {
+		return opts.writeResult(out, plan, backups)
+	}
+	plan.showSummary(out, target, backups)
+	return nil
+}
+
+func (plan ExportPlan) showSummary(out io.Writer, target Target, backups []string) {
+	lines := []string{fmt.Sprintf(i18n.T(msgDoneFormat), target.Label(), len(plan.Models))}
 	for _, c := range plan.Connections {
 		protocol := c.Changes(plan.Models, plan.Protocol).Protocol
 		if c.ID != emptyText && c.key != clientModelTargetClaudeCode {
-			lines = append(lines, i18n.Text(providerPrefixEN, providerPrefixZH)+plain(c.ID))
+			lines = append(lines, i18n.T(msgProviderPrefix)+plain(c.ID))
 		}
-		lines = append(lines, i18n.Text(protocolPrefixEN, protocolPrefixZH)+protocolName(protocol))
+		lines = append(lines, i18n.T(msgProtocolPrefix)+protocolName(protocol))
 		if u, err := url.Parse(c.baseURL(protocol)); err == nil && u.Host != emptyText {
 			base := u.Scheme + constant.URLSchemeSeparator + u.Host + u.EscapedPath()
-			lines = append(lines, i18n.Text(baseURLPrefixEN, baseURLPrefixZH)+plain(base))
+			lines = append(lines, i18n.T(msgBaseURLPrefix)+plain(base))
 		}
-		lines = append(lines, i18n.Text(configPrefixEN, configPrefixZH)+plain(c.Path))
+		lines = append(lines, i18n.T(msgConfigPrefix)+plain(c.Path))
 	}
 	for _, path := range backups {
-		lines = append(lines, i18n.Text(backupPrefixEN, backupPrefixZH)+plain(path))
+		lines = append(lines, i18n.T(msgBackupPrefix)+plain(path))
 	}
 	ui.PrintLines(out, ui.SummaryPanel(lines...))
-	return nil
 }

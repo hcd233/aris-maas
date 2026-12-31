@@ -9,7 +9,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/hcd233/aris-mass/internal/client/i18n"
-	"github.com/hcd233/aris-mass/internal/common/constant"
 )
 
 // StepHeader 渲染向导步骤标题，如 "[1/4] Connect to server"
@@ -59,14 +58,14 @@ func SummaryPanel(lines ...string) string {
 
 // Reachable 统一向导和状态面板中的延迟展示。
 func Reachable(latency time.Duration) string {
-	return fmt.Sprintf(i18n.Text(constant.ArisClientReachableFormat, reachableZH), latency.Round(time.Millisecond))
+	return fmt.Sprintf(i18n.T(msgReachable), latency.Round(time.Millisecond))
 }
 
 // ServerOrigin 仅供终端显示，避免把 URL 中的凭据、路径或查询参数写进诊断。
 func ServerOrigin(host string) string {
 	parsed, err := url.Parse(host)
 	if err != nil || parsed.Host == noHost {
-		return i18n.Text(serverEN, serverZH)
+		return i18n.T(msgServer)
 	}
 	origin := url.URL{Scheme: parsed.Scheme, Host: parsed.Host}
 	return origin.String()

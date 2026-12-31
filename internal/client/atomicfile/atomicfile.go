@@ -18,28 +18,28 @@ func Write(path string, data []byte, perm os.FileMode) error {
 	dir := filepath.Dir(path)
 	tmp, err := os.CreateTemp(dir, hiddenPrefix+filepath.Base(path)+temporaryPattern)
 	if err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(createTempEN, createTempZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgCreateTemp))
 	}
 	tmpPath := tmp.Name()
 	defer func() { _ = os.Remove(tmpPath) }() //nolint:errcheck // best-effort cleanup
 
 	if err := tmp.Chmod(perm); err != nil {
 		_ = tmp.Close() //nolint:errcheck // already in error path
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(secureTempEN, secureTempZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgSecureTemp))
 	}
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close() //nolint:errcheck // already in error path
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(writeTempEN, writeTempZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgWriteTemp))
 	}
 	if err := tmp.Sync(); err != nil {
 		_ = tmp.Close() //nolint:errcheck // already in error path
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(syncTempEN, syncTempZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgSyncTemp))
 	}
 	if err := tmp.Close(); err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(closeTempEN, closeTempZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgCloseTemp))
 	}
 	if err := os.Rename(tmpPath, path); err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.Text(replaceTargetEN, replaceTargetZH))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgReplaceTarget))
 	}
 	if handle, openErr := os.Open(dir); openErr == nil { //nolint:gosec // dir 是目标文件所在目录
 		_ = handle.Sync()  //nolint:errcheck // best-effort durability

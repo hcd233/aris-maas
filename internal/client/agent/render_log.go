@@ -2,7 +2,11 @@ package agent
 
 import (
 	"os"
+	"strconv"
+	"strings"
+	"time"
 
+	"github.com/hcd233/aris-mass/internal/client/ui"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -27,6 +31,9 @@ func (r Renderer) Log(e LogEntry) string {
 	if !e.valid() {
 		return emptyField
 	}
+	if r.Markdown {
+		return e.markdown()
+	}
 	encoder := plainLogEncoder
 	if _, off := os.LookupEnv(noColorEnv); r.Color && !off {
 		encoder = colorLogEncoder
@@ -43,6 +50,23 @@ func (r Renderer) Log(e LogEntry) string {
 	}
 	defer buf.Free()
 	return buf.String()
+}
+
+func (e LogEntry) markdown() string {
+	parts := []string{markdownItem + ui.Code(e.Time.Local().Format(time.RFC3339Nano)), markdownBold + strings.ToUpper(e.Level) + markdownBold, ui.Code(e.Event)}
+	for _, field := range e.fields() {
+		var value string
+		switch field.Type {
+		case zapcore.StringType:
+			value = field.String
+		case zapcore.DurationType:
+			value = time.Duration(field.Integer).String()
+		default:
+			value = strconv.FormatInt(field.Integer, decimalBase)
+		}
+		parts = append(parts, ui.Code(field.Key+envSeparator+value))
+	}
+	return strings.Join(parts, space)
 }
 
 func (e LogEntry) fields() []zap.Field {
