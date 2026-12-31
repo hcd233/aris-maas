@@ -30,9 +30,15 @@ export const metricsApi = {
     });
   },
 
-  async getRuntimeMetrics(params: { range: string; since?: number }): Promise<RuntimeMetricsRsp> {
+  async getRuntimeMetrics(
+    params: { range: string; since?: number },
+    signal?: AbortSignal,
+  ): Promise<RuntimeMetricsRsp> {
     const sp = new URLSearchParams({ range: params.range });
     if (params.since && params.since > 0) sp.set("since", String(params.since));
-    return request<RuntimeMetricsRsp>(`${API_PREFIX}/metrics/runtime?${sp}`);
+    const url = `${API_PREFIX}/metrics/runtime?${sp}`;
+    return signal !== undefined
+      ? request<RuntimeMetricsRsp>(url, { signal })
+      : request<RuntimeMetricsRsp>(url);
   },
 };

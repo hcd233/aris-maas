@@ -1,4 +1,5 @@
 import type { CaptureRuntimeTraceResponse } from "./api/generated/types.gen";
+import { readNdjsonLines } from "./ndjson-lines";
 
 export const HISTORY_MS = 10_000;
 const MAX_LANES = 2048;
@@ -240,43 +241,16 @@ function applyFrame(prev: ActivityTape | undefined, frame: unknown): ActivityTap
 }
 
 export async function* decodeActivity(body: ReadableStream<Uint8Array>, signal: AbortSignal) {
-  const reader = body.getReader();
-  const cancel = () => {
-    void reader.cancel().catch(() => {});
-  };
-  signal.addEventListener("abort", cancel, { once: true });
-  const decoder = new TextDecoder("utf-8", { fatal: true });
   let tape: ActivityTape | undefined;
-  let line = "";
-  let bytes = 0;
-  try {
+  for await (const line of readNdjsonLines(body, signal, {
+    maxLineBytes: 1024 * 1024,
+    limitError: "Invalid runtime activity",
+    skipEmpty: false,
+    checkEof: ({ line: rest }) => (!rest && tape ? null : new Error("Invalid runtime activity")),
+  })) {
+    tape = applyFrame(tape, JSON.parse(line));
+    yield tape;
     signal.throwIfAborted();
-    while (true) {
-      const { done, value } = await reader.read();
-      signal.throwIfAborted();
-      if (done) {
-        check(!line && tape);
-        return;
-      }
-      for (let start = 0; start < value.length;) {
-        const lf = value.indexOf(10, start);
-        const chunk = value.subarray(start, lf === -1 ? value.length : lf);
-        bytes += chunk.length;
-        check(bytes <= 1024 * 1024);
-        line += decoder.decode(chunk, { stream: lf === -1 });
-        if (lf === -1) break;
-        tape = applyFrame(tape, JSON.parse(line));
-        yield tape;
-        signal.throwIfAborted();
-        start = lf + 1;
-        line = "";
-        bytes = 0;
-      }
-    }
-  } finally {
-    signal.removeEventListener("abort", cancel);
-    cancel();
-    reader.releaseLock();
   }
 }
 

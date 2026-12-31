@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { showErrorToast } from "@/lib/api-error-handler";
 import { useAuth } from "@/lib/auth-context";
+import { useAsyncAction } from "@/hooks/use-async-action";
 import { useT } from "@/lib/i18n";
 import type { HarnessRuleItem } from "@/lib/types";
 import { PageHeader } from "@/components/page-header";
@@ -57,7 +58,6 @@ function HarnessRules() {
   const t = useT();
   const [rules, setRules] = useState<HarnessRuleItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<RuleDraft | null>(null);
   const [deleting, setDeleting] = useState<HarnessRuleItem | null>(null);
   const [previewUA, setPreviewUA] = useState("");
@@ -65,7 +65,6 @@ function HarnessRules() {
     harness: string;
     rule?: HarnessRuleItem;
   } | null>(null);
-  const [previewing, setPreviewing] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,25 +84,26 @@ function HarnessRules() {
   }, [load]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  const save = useCallback(async () => {
-    if (!draft) return;
-    setSaving(true);
-    try {
-      const body = { pattern: draft.pattern, name: draft.name };
-      if (draft.id) {
-        await api.updateHarnessRule(draft.id, body);
+  const { run: saveRule, busy: saving } = useAsyncAction(
+    async (current: RuleDraft) => {
+      const body = { pattern: current.pattern, name: current.name };
+      if (current.id) {
+        await api.updateHarnessRule(current.id, body);
       } else {
         await api.createHarnessRule(body);
       }
-      toast.success(t("harness.saved"));
-      setDraft(null);
-      await load();
-    } catch (err) {
-      showErrorToast(err);
-    } finally {
-      setSaving(false);
-    }
-  }, [draft, load, t]);
+    },
+    {
+      onSuccess: async () => {
+        toast.success(t("harness.saved"));
+        setDraft(null);
+        await load();
+      },
+    },
+  );
+  const save = () => {
+    if (draft) void saveRule(draft);
+  };
 
   const remove = useCallback(async () => {
     if (!deleting) return;
@@ -117,18 +117,17 @@ function HarnessRules() {
     }
   }, [deleting, load, t]);
 
-  const preview = useCallback(async () => {
-    if (!previewUA.trim()) return;
-    setPreviewing(true);
-    try {
-      const rsp = await api.previewHarnessRule(previewUA.trim());
-      setPreviewResult({ harness: rsp.harness, rule: rsp.rule });
-    } catch (err) {
-      showErrorToast(err);
-    } finally {
-      setPreviewing(false);
-    }
-  }, [previewUA]);
+  const { run: runPreview, busy: previewing } = useAsyncAction(
+    async (ua: string) => {
+      const rsp = await api.previewHarnessRule(ua);
+      return { harness: rsp.harness, rule: rsp.rule };
+    },
+    { onSuccess: (result) => setPreviewResult(result) },
+  );
+  const preview = () => {
+    const ua = previewUA.trim();
+    if (ua) void runPreview(ua);
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-4">

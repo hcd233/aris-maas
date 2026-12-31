@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -178,6 +179,44 @@ export function usePaginatedList<T, Q = void, X = undefined>(
   );
 
   return { items, setItems, pageInfo, loading, failed, load, reload, cancel };
+}
+
+export interface FilterListSource<Q> {
+  pageInfo: PageInfo;
+  load: (page: number, pageSize: number, query: Q, options?: LoadOptions) => Promise<unknown>;
+  reload: (page?: number, pageSize?: number, options?: LoadOptions) => Promise<unknown>;
+}
+
+export interface FilterListLoadOptions {
+  /** one：筛选变化回第 1 页；stored：沿用当前存储页码。均沿用当前 pageSize */
+  firstPage: "one" | "stored";
+}
+
+/**
+ * 筛选变化与分页/刷新胶水：query 变化时用最新 pageSize 和显式新 query 调 list.load，
+ * 翻页与 reloadCurrent 同样显式携带当前查询。effect 内跨模块调用 load/reload，无 lint 豁免。
+ */
+export function useFilterListLoad<Q>(
+  list: FilterListSource<Q>,
+  query: Q,
+  options: FilterListLoadOptions = { firstPage: "one" },
+) {
+  const { firstPage } = options;
+  const loadForQuery = useEffectEvent(() => {
+    void list.load(firstPage === "one" ? 1 : list.pageInfo.page, list.pageInfo.pageSize, query);
+  });
+
+  useEffect(() => {
+    loadForQuery();
+  }, [query]);
+
+  const onPageChange = (page: number, pageSize?: number) => {
+    void list.load(page, pageSize ?? list.pageInfo.pageSize, query);
+  };
+  const reloadCurrent = (reloadOptions?: LoadOptions) =>
+    list.reload(undefined, undefined, reloadOptions);
+
+  return { reloadCurrent, onPageChange };
 }
 
 function readStored(key: string | undefined, fallback: number): number {

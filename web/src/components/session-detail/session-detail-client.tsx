@@ -9,11 +9,11 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, History, ListTree, Share2, Wrench } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { showErrorToast } from "@/lib/api-error-handler";
-import type { SessionQuestionItem } from "@/lib/types";
+import type { SessionMetadata, SessionQuestionItem } from "@/lib/types";
 import { QuestionMenu, QuestionRail } from "./session-questions";
 import { SESSION_MESSAGE_PAGE_SIZE, type FetchSessionMessagePage } from "./session-question-page";
 import { useSessionMessageWindow } from "./use-session-message-window";
-import { loadSessionMetadata, type MetadataResult } from "./session-metadata-load";
+import { fetchSessionMetadata, type MetadataFailure } from "./session-metadata-load";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,6 +38,8 @@ import { LoadingButton } from "@/components/shared/loading";
 import { ReadingLayout } from "@/components/shared/reading-layout";
 import { DemoAddButton } from "@/components/demo-add-button";
 import { useDemoWhitelist } from "@/hooks/use-demo-whitelist";
+import { useApiResource } from "@/hooks/use-api-resource";
+import { useAsyncAction } from "@/hooks/use-async-action";
 import { toast } from "sonner";
 
 export function SessionMetadataFailure({
@@ -45,7 +47,7 @@ export function SessionMetadataFailure({
   onRetry,
   onBack,
 }: {
-  result: Exclude<MetadataResult, { status: "ready" }>;
+  result: MetadataFailure;
   onRetry: () => void;
   onBack: () => void;
 }) {
@@ -82,23 +84,38 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
   const admin = isAdmin();
   const { loginEnabled, isInDemo, isPending, toggle } = useDemoWhitelist();
   const valid = Number.isSafeInteger(sessionId) && sessionId > 0;
-  const [result, setResult] = useState<MetadataResult | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const metadata = result?.status === "ready" ? result.session : null;
-  const metadataFailure = result && result.status !== "ready" ? result : null;
+  const [metaRetry, setMetaRetry] = useState(0);
+  const { data: loadedMetadata, error: metadataFailure } = useApiResource<
+    SessionMetadata,
+    MetadataFailure
+  >(
+    valid ? `${sessionId}:${admin}:${metaRetry}` : null,
+    (signal) => fetchSessionMetadata(sessionId, admin, signal),
+    { mapError: (err) => err as MetadataFailure },
+  );
+  const metadata = metadataFailure ? null : (loadedMetadata ?? null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [score, setScore] = useState<number | undefined>(undefined);
-  const [scoring, setScoring] = useState(false);
+  const [scoreEdit, setScoreEdit] = useState<{
+    base: SessionMetadata | undefined;
+    score: number | undefined;
+  } | null>(null);
   const [headerCompact, setHeaderCompact] = useState(false);
   const headerSentinelRef = useRef<HTMLDivElement | null>(null);
   const messagesScrollRootRef = useRef<HTMLDivElement | null>(null);
-  const [questionList, setQuestionList] = useState<
-    SessionQuestionItem[] | { traceId?: string } | null
-  >(null);
-  const [questionAttempt, setQuestionAttempt] = useState(0);
+  const [questionRetry, setQuestionRetry] = useState(0);
+  const { data: questionItems, error: questionError } = useApiResource<
+    SessionQuestionItem[],
+    { traceId?: string }
+  >(
+    valid ? `${sessionId}:${questionRetry}` : null,
+    async (signal) => (await api.listSessionQuestions(sessionId, signal)).questions ?? [],
+    { mapError: (err) => ({ traceId: parseError(err).traceId }) },
+  );
+  const score =
+    scoreEdit && scoreEdit.base === loadedMetadata ? scoreEdit.score : loadedMetadata?.score;
 
   /* eslint-disable react-hooks/set-state-in-effect -- IntersectionObserver callback inherently sets state on visibility changes */
   useEffect(() => {
@@ -118,19 +135,6 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
   }, [isMobile]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  useEffect(() => {
-    if (!valid) return;
-    let active = true;
-    void loadSessionMetadata(sessionId, admin).then((next) => {
-      if (!active) return;
-      setResult(next);
-      if (next.status === "ready") setScore(next.session.score);
-    });
-    return () => {
-      active = false;
-    };
-  }, [valid, sessionId, admin, attempt]);
-
   const handleDelete = useCallback(async () => {
     setDeleting(true);
     try {
@@ -145,36 +149,38 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
     }
   }, [sessionId, router, t]);
 
-  const handleScore = useCallback(
-    async (value: number) => {
-      if (!sessionId || scoring) return;
-      setScoring(true);
-      try {
-        await api.scoreSession({ sessionId, score: value });
-        setScore(value);
+  // 评分与删分共用 scoring 按钮禁用态：busy 或起来保持互斥，各自 inFlight 防同 tick 重入
+  const { run: runScore, busy: scoringBusy } = useAsyncAction(
+    (value: number) => api.scoreSession({ sessionId, score: value }),
+    {
+      onSuccess: (_rsp, [value]) => {
+        setScoreEdit({ base: loadedMetadata, score: value });
         toast.success(t("sessions.scored"));
-      } catch (err) {
-        showErrorToast(err, { title: t("sessions.score_error") });
-      } finally {
-        setScoring(false);
-      }
+      },
+      onError: (err) => showErrorToast(err, { title: t("sessions.score_error") }),
     },
-    [sessionId, scoring, t],
   );
+  const { run: runClearScore, busy: clearingScore } = useAsyncAction(
+    () => api.deleteScoreSession(sessionId),
+    {
+      onSuccess: () => {
+        setScoreEdit({ base: loadedMetadata, score: undefined });
+        toast.success(t("sessions.score_removed"));
+      },
+      onError: (err) => showErrorToast(err, { title: t("sessions.score_remove_error") }),
+    },
+  );
+  const scoring = scoringBusy || clearingScore;
 
-  const handleDeleteScore = useCallback(async () => {
+  const handleScore = (value: number) => {
     if (!sessionId || scoring) return;
-    setScoring(true);
-    try {
-      await api.deleteScoreSession(sessionId);
-      setScore(undefined);
-      toast.success(t("sessions.score_removed"));
-    } catch (err) {
-      showErrorToast(err, { title: t("sessions.score_remove_error") });
-    } finally {
-      setScoring(false);
-    }
-  }, [sessionId, scoring, t]);
+    void runScore(value);
+  };
+
+  const handleDeleteScore = () => {
+    if (!sessionId || scoring) return;
+    void runClearScore();
+  };
 
   const toolsCount = metadata?.toolCount ?? 0;
 
@@ -199,21 +205,6 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
       [t],
     ),
   );
-
-  useEffect(() => {
-    if (!valid) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    void api.listSessionQuestions(sessionId, signal).then(
-      (rsp) => {
-        if (!signal.aborted) setQuestionList(rsp.questions ?? []);
-      },
-      (err: unknown) => {
-        if (!signal.aborted) setQuestionList({ traceId: parseError(err).traceId });
-      },
-    );
-    return () => controller.abort();
-  }, [valid, questionAttempt, sessionId]);
 
   const fetchToolsPage = useCallback<FetchToolsPage>(
     async (page, pageSize, query, signal) => {
@@ -266,7 +257,7 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
   }, [metadata, hasMore, loadNext, failed, lastPageEmpty, pendingQuestion, jumpTarget]);
 
   const questionControls = {
-    questions: Array.isArray(questionList) ? questionList : [],
+    questions: questionItems ?? [],
     selectedIndex: jumpTarget?.messageIndex,
     pendingIndex: pendingQuestion,
     onSelect: messagesList.jumpToQuestion,
@@ -476,7 +467,7 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
 
           {questionControls.questions.length > 0 && <QuestionMenu {...questionControls} />}
 
-          {questionList && !Array.isArray(questionList) && (
+          {questionError && (
             <TooltipRoot>
               <TooltipTrigger
                 render={
@@ -485,10 +476,7 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
                     variant="ghost"
                     size="icon-lg"
                     aria-label={t("session_detail.questions_retry")}
-                    onClick={() => {
-                      setQuestionList(null);
-                      setQuestionAttempt((value) => value + 1);
-                    }}
+                    onClick={() => setQuestionRetry((n) => n + 1)}
                   />
                 }
               >
@@ -543,18 +531,17 @@ export default function SessionDetailClient({ sessionId }: { sessionId: number }
     <SessionMetadataFailure
       result={metadataFailure}
       onRetry={() => {
-        setResult(null);
-        setAttempt((value) => value + 1);
+        setMetaRetry((n) => n + 1);
         resetMessages();
       }}
       onBack={back}
     />
   ) : (
     <SessionImageProvider loadImage={loadSessionImage}>
-      {questionList && !Array.isArray(questionList) && questionList.traceId && (
+      {questionError?.traceId && (
         <div role="alert" className="mx-auto mb-2 w-fit max-w-full text-xs text-muted-foreground">
           {t("session_detail.questions_retry")}
-          <RequestTrace traceId={questionList.traceId} />
+          <RequestTrace traceId={questionError.traceId} />
         </div>
       )}
       <SessionTranscript

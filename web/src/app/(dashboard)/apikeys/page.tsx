@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { usePaginatedList } from "@/hooks/use-paginated-list";
+import { useState } from "react";
+import { useFilterListLoad, usePaginatedList } from "@/hooks/use-paginated-list";
+import { useAsyncAction } from "@/hooks/use-async-action";
 import { api } from "@/lib/api-client";
 import { showErrorToast } from "@/lib/api-error-handler";
 import type { APIKeyItem, APIKeyDetail } from "@/lib/types";
@@ -61,7 +62,6 @@ export default function APIKeysPage() {
   const isMobile = useIsMobile();
   const [createOpen, setCreateOpen] = useState(false);
   const [newKeyName, setNewKeyName] = useState("");
-  const [creating, setCreating] = useState(false);
   const [createdKey, setCreatedKey] = useState<APIKeyDetail | null>(null);
   const { copiedKey, copy } = useCopyFeedback();
   const copied = copiedKey !== null;
@@ -73,12 +73,7 @@ export default function APIKeysPage() {
   });
   const { queryParams } = filterBar;
 
-  const {
-    items: keys,
-    pageInfo,
-    loading,
-    load: fetchKeys,
-  } = usePaginatedList({
+  const list = usePaginatedList({
     persistKey: "dashboard.apikeys",
     errorTitle: t("apikeys.load_error"),
     fetchPage: async (page, pageSize, query: string | undefined, signal: AbortSignal) => {
@@ -86,39 +81,39 @@ export default function APIKeysPage() {
       return { items: rsp.keys, pageInfo: rsp.pageInfo };
     },
   });
+  const { items: keys, pageInfo, loading, load: fetchKeys } = list;
+  const { onPageChange, reloadCurrent } = useFilterListLoad(
+    list,
+    queryParams.freeText || undefined,
+    { firstPage: "one" },
+  );
 
-  /* eslint-disable react-hooks/exhaustive-deps -- 关键词 token 变化回到第 1 页查询；挂载时以持久化关键词发起首次查询 */
-  useEffect(() => {
-    fetchKeys(1, pageInfo.pageSize, queryParams.freeText || undefined);
-  }, [queryParams]);
-  /* eslint-enable react-hooks/exhaustive-deps */
-
-  const handleCreate = async () => {
-    // 单飞：回车与按钮共用同一入口，重复触发会创建多把 Key 且只保留最后一次明文
-    if (!newKeyName.trim() || creating) return;
-    setCreating(true);
-    try {
-      const rsp = await api.createAPIKey({ name: newKeyName.trim() });
-      if (rsp.key) {
-        setCreatedKey(rsp.key);
+  const { run: runCreateKey, busy: creating } = useAsyncAction(
+    async (name: string) => (await api.createAPIKey({ name })).key,
+    {
+      errorTitle: t("apikeys.create_error"),
+      onSuccess: (key) => {
+        if (!key) return;
+        setCreatedKey(key);
         setNewKeyName("");
         toast.success(t("apikeys.created_success"));
         fetchKeys(pageInfo.page, pageInfo.pageSize, queryParams.freeText || undefined);
-      }
-    } catch (err) {
-      showErrorToast(err, { title: t("apikeys.create_error") });
-    } finally {
-      setCreating(false);
-    }
+      },
+    },
+  );
+
+  const handleCreate = () => {
+    // 单飞：回车与按钮共用同一入口，useAsyncAction 的 inFlight ref 防同 tick 重复创建
+    const name = newKeyName.trim();
+    if (!name || creating) return;
+    void runCreateKey(name);
   };
 
   const deleteConfirm = useDeleteConfirm<APIKeyItem>({
     onConfirm: async (key) => {
       await api.deleteAPIKey(key.id);
       toast.success(t("apikeys.deleted_success"));
-      fetchKeys(pageInfo.page, pageInfo.pageSize, queryParams.freeText || undefined, {
-        silent: true,
-      });
+      void reloadCurrent({ silent: true });
     },
     onError: (err) => showErrorToast(err, { title: t("apikeys.delete_error") }),
   });
@@ -359,9 +354,7 @@ export default function APIKeysPage() {
 
                 <PaginationBar
                   pageInfo={pageInfo}
-                  onChange={(page, pageSize) =>
-                    fetchKeys(page, pageSize, queryParams.freeText || undefined)
-                  }
+                  onChange={onPageChange}
                   totalLabel={t("pagination.keys")}
                 />
               </>

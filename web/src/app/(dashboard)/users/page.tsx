@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Lock, MoreHorizontal, Users } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { showErrorToast } from "@/lib/api-error-handler";
@@ -37,7 +37,7 @@ import { TableSkeleton } from "@/components/table-skeleton";
 import { PaginationBar } from "@/components/pagination-bar";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { toast } from "sonner";
-import { usePaginatedList } from "@/hooks/use-paginated-list";
+import { useFilterListLoad, usePaginatedList } from "@/hooks/use-paginated-list";
 import { useOptimisticUpdate } from "@/hooks/use-optimistic-update";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useI18n } from "@/lib/i18n";
@@ -141,13 +141,7 @@ export default function UsersPage() {
   });
   const { queryParams } = filterBar;
 
-  const {
-    items,
-    setItems,
-    pageInfo,
-    loading,
-    load: fetchUsers,
-  } = usePaginatedList({
+  const list = usePaginatedList({
     persistKey: "dashboard.users",
     errorTitle: t("users.load_error"),
     fetchPage: async (page, pageSize, qp: FilterBarQueryParams, signal: AbortSignal) => {
@@ -163,12 +157,8 @@ export default function UsersPage() {
       return { items: rsp.items, pageInfo: rsp.pageInfo };
     },
   });
-
-  /* eslint-disable react-hooks/exhaustive-deps -- token 变化回到第 1 页查询；挂载时以持久化筛选发起首次查询 */
-  useEffect(() => {
-    fetchUsers(1, pageInfo.pageSize, queryParams);
-  }, [queryParams]);
-  /* eslint-enable react-hooks/exhaustive-deps */
+  const { items, setItems, pageInfo, loading, load: fetchUsers } = list;
+  const { onPageChange } = useFilterListLoad(list, queryParams, { firstPage: "one" });
 
   // 批准（pending→user）：乐观更新 + 失败回滚，避免整表重拉导致闪烁
   const promoteUser = useOptimisticUpdate<UserItem>({
@@ -353,7 +343,7 @@ export default function UsersPage() {
                 )}
                 <PaginationBar
                   pageInfo={pageInfo}
-                  onChange={(page, pageSize) => fetchUsers(page, pageSize, queryParams)}
+                  onChange={onPageChange}
                   totalLabel={t("pagination.items")}
                 />
               </>

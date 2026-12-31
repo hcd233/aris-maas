@@ -1,4 +1,5 @@
 import { AGENT_TASK_REASONS, type AgentEvent, type AgentMessage, type AgentPart } from "../types";
+import { readNdjsonLines } from "../ndjson-lines";
 import { only, record, validID, validModelName, validTime, validTitle } from "./agent-wire";
 
 // 一条回放记录不会超过 CLI 整批事件的编码上限。
@@ -175,42 +176,13 @@ export async function* decodeAgentStream(
   taskId: string,
   signal: AbortSignal,
 ): AsyncIterable<AgentEvent> {
-  const reader = body.getReader();
-  const cancel = () => {
-    void reader.cancel().catch(() => {});
-  };
-  signal.addEventListener("abort", cancel, { once: true });
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let line = "";
-  let bytes = 0;
-  try {
+  for await (const line of readNdjsonLines(body, signal, {
+    maxLineBytes,
+    limitError: "Agent event exceeds byte limit",
+    skipEmpty: true,
+    checkEof: ({ bytes }) => (bytes ? new Error("Incomplete agent event") : null),
+  })) {
+    yield parseLine(line, taskId);
     signal.throwIfAborted();
-    while (true) {
-      const { done, value } = await reader.read();
-      signal.throwIfAborted();
-      if (done) {
-        if (bytes) throw new Error("Incomplete agent event");
-        return;
-      }
-      for (let start = 0; start < value.length;) {
-        const lf = value.indexOf(10, start);
-        const chunk = value.subarray(start, lf < 0 ? value.length : lf);
-        bytes += chunk.length;
-        if (bytes > maxLineBytes) throw new Error("Agent event exceeds byte limit");
-        line += decoder.decode(chunk, { stream: lf < 0 });
-        if (lf < 0) break;
-        if (line.trim()) {
-          yield parseLine(line, taskId);
-          signal.throwIfAborted();
-        }
-        line = "";
-        bytes = 0;
-        start = lf + 1;
-      }
-    }
-  } finally {
-    signal.removeEventListener("abort", cancel);
-    cancel();
-    reader.releaseLock();
   }
 }

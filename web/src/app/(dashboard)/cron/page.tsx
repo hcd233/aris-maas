@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { usePaginatedList } from "@/hooks/use-paginated-list";
+import { useCallback, useState } from "react";
+import { useFilterListLoad, usePaginatedList } from "@/hooks/use-paginated-list";
+import { useAsyncAction } from "@/hooks/use-async-action";
 import { useOptimisticUpdate } from "@/hooks/use-optimistic-update";
 import { specToHuman } from "@/lib/cron";
 import { api } from "@/lib/api-client";
@@ -43,7 +44,6 @@ export default function CronPage() {
   const { t, locale } = useI18n();
   const [editingJob, setEditingJob] = useState<CronJobItem | null>(null);
   const [triggeringJob, setTriggeringJob] = useState<CronJobItem | null>(null);
-  const [triggering, setTriggering] = useState(false);
 
   const filterBar = useFilterBar({
     persistKey: "dashboard.cron",
@@ -52,13 +52,7 @@ export default function CronPage() {
   });
   const { queryParams } = filterBar;
 
-  const {
-    items: jobs,
-    setItems: setJobs,
-    pageInfo,
-    loading,
-    load: fetchJobs,
-  } = usePaginatedList({
+  const list = usePaginatedList({
     persistKey: "dashboard.cron",
     errorTitle: t("cron.load_error"),
     fetchPage: async (page, pageSize, query: string, signal: AbortSignal) => {
@@ -66,12 +60,8 @@ export default function CronPage() {
       return { items: rsp.jobs, pageInfo: rsp.pageInfo };
     },
   });
-
-  /* eslint-disable react-hooks/exhaustive-deps -- 关键词 token 变化回到第 1 页查询；挂载时以持久化关键词发起首次查询 */
-  useEffect(() => {
-    fetchJobs(1, pageInfo.pageSize, queryParams.freeText);
-  }, [queryParams]);
-  /* eslint-enable react-hooks/exhaustive-deps */
+  const { items: jobs, setItems: setJobs, pageInfo, loading } = list;
+  const { onPageChange } = useFilterListLoad(list, queryParams.freeText, { firstPage: "one" });
 
   // enabled 开关：乐观更新 + 失败回滚，避免整表重拉导致闪烁
   const toggleEnabled = useOptimisticUpdate<CronJobItem>({
@@ -110,28 +100,30 @@ export default function CronPage() {
     [editingJob, setJobs, t],
   );
 
-  const handleTrigger = async () => {
-    if (!triggeringJob) return;
-    setTriggering(true);
-    try {
-      await api.triggerCronJob(triggeringJob.name);
-      toast.success(t("cron.triggered"));
-    } catch (err) {
-      // ApiError 构造时已将 {error:{code,message}} 解析进 structured，优先使用
-      const parsed = (err as ApiError).structured ?? parseError(err);
-      if (parsed.code === BusinessErrorCode.ResourceLocked) {
-        showErrorToast(err, { description: t("cron.running") });
-      } else {
-        showErrorToast(err, { title: t("cron.trigger_error") });
-      }
-    } finally {
-      setTriggering(false);
-      setTriggeringJob(null);
-    }
-  };
+  const { run: runTrigger, busy: triggering } = useAsyncAction(
+    (name: string) => api.triggerCronJob(name),
+    {
+      onSuccess: () => {
+        toast.success(t("cron.triggered"));
+        setTriggeringJob(null);
+      },
+      onError: (err) => {
+        // ApiError 构造时已将 {error:{code,message}} 解析进 structured，优先使用
+        const parsed = (err as ApiError).structured ?? parseError(err);
+        if (parsed.code === BusinessErrorCode.ResourceLocked) {
+          showErrorToast(err, { description: t("cron.running") });
+        } else {
+          showErrorToast(err, { title: t("cron.trigger_error") });
+        }
+        setTriggeringJob(null);
+      },
+    },
+  );
 
-  const refresh = (page: number, pageSize?: number) =>
-    fetchJobs(page, pageSize ?? pageInfo.pageSize, queryParams.freeText);
+  const handleTrigger = () => {
+    if (!triggeringJob) return;
+    void runTrigger(triggeringJob.name);
+  };
 
   return (
     <PermissionGuard adminOnly module="cron">
@@ -264,7 +256,7 @@ export default function CronPage() {
 
               <PaginationBar
                 pageInfo={pageInfo}
-                onChange={(page, pageSize) => refresh(page, pageSize)}
+                onChange={onPageChange}
                 totalLabel={t("pagination.jobs")}
               />
             </CardContent>
