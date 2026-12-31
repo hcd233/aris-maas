@@ -12,6 +12,7 @@ import (
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/domain/llmproxy/aggregate"
@@ -214,9 +215,10 @@ type anthropicMessageNativeStream struct {
 }
 
 func (s *anthropicMessageNativeStream) Read(ctx context.Context, sink port.EventSink) error {
+	s.ctx = activity.Bind(s.ctx, ctx)
 	anthropicMsg, err := s.u.anthropicProxy.ReadCreateMessageStream(ctx, s.stream, func(event dto.AnthropicSSEEvent) error {
 		if event.Event == enum.AnthropicSSEEventTypeContentBlockDelta {
-			s.timer.markFirstToken()
+			s.timer.markFirstToken(s.ctx)
 		}
 		modifiedData := proxyutil.ReplaceModelInSSEData(event.Data, s.exposedModel)
 		return sink.WriteEvent(event.Event, modifiedData)
@@ -266,10 +268,11 @@ type anthropicMessageViaChatStream struct {
 }
 
 func (s *anthropicMessageViaChatStream) Read(ctx context.Context, sink port.EventSink) error {
+	s.ctx = activity.Bind(s.ctx, ctx)
 	s.isFirst = true
 	completion, err := s.u.openAIProxy.ReadChatCompletionStream(ctx, s.stream, func(chunk *dto.OpenAIChatCompletionChunk) error {
 		if proxyutil.HasNonEmptyDelta(chunk) {
-			s.timer.markFirstToken()
+			s.timer.markFirstToken(s.ctx)
 		}
 		events, convErr := s.conv.ToAnthropicSSEResponse(chunk, s.isFirst, s.exposedModel, s.tracker)
 		s.isFirst = false

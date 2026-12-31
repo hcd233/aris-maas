@@ -6,6 +6,7 @@ import (
 	"errors"
 	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
@@ -29,6 +30,7 @@ const (
 	googleIncomplete        = "incomplete"
 	googleErrorEvent        = "error"
 	googleCompletedEvent    = "interaction.completed"
+	googleDeltaSuffix       = ".delta"
 	googleDataPrefix        = "data:"
 )
 
@@ -73,6 +75,9 @@ type googleFrame struct {
 // space: a large content frame may be skipped, but cannot consume the next usage frame.
 type googleAuditBody struct {
 	io.ReadCloser
+	streamCtx                                  context.Context
+	hasDelta                                   bool
+	readErr                                    error
 	buf, data                                  []byte
 	skipLine, skipEvent, complete, failed, eof bool
 	usage                                      googleUsage
@@ -93,23 +98,30 @@ func (b *googleAuditBody) result(r googleResult) {
 	}
 }
 func (b *googleAuditBody) event() {
-	if !b.skipEvent && len(b.data) > 0 {
-		var e googleFrame
-		if sonic.Unmarshal(b.data, &e) == nil {
-			if e.Interaction.Usage != nil {
-				b.usage = *e.Interaction.Usage
-			}
-			switch e.Event {
-			case googleErrorEvent:
-				b.failed = true
-			case googleCompletedEvent:
-				b.result(e.Interaction)
-				b.complete = true
-			}
-		}
-	}
+	data := b.data
 	b.data = b.data[:0]
-	b.skipEvent = false
+	if b.skipEvent {
+		b.skipEvent = false
+		return
+	}
+	var e googleFrame
+	if len(data) == 0 || sonic.Unmarshal(data, &e) != nil {
+		return
+	}
+	if e.Interaction.Usage != nil {
+		b.usage = *e.Interaction.Usage
+	}
+	if !b.hasDelta && strings.HasSuffix(e.Event, googleDeltaSuffix) {
+		b.hasDelta = true
+		activity.Phase(b.streamCtx, constant.ActivityPhaseStreaming)
+	}
+	switch e.Event {
+	case googleErrorEvent:
+		b.failed = true
+	case googleCompletedEvent:
+		b.result(e.Interaction)
+		b.complete = true
+	}
 }
 func (b *googleAuditBody) line() {
 	if b.skipLine {
@@ -158,12 +170,26 @@ func (b *googleAuditBody) Read(p []byte) (int, error) {
 	b.observe(p[:n])
 	if errors.Is(err, io.EOF) {
 		b.eof = true
+	} else if err != nil {
+		b.readErr = err
 	}
 	return n, err
 }
 func (b *googleAuditBody) Close() error {
 	var err error
-	b.once.Do(func() { err = b.ReadCloser.Close(); b.finish(b.usage, b.eof && b.complete && !b.failed) })
+	b.once.Do(func() {
+		err = b.ReadCloser.Close()
+		success := b.eof && b.complete && !b.failed
+		b.finish(b.usage, success)
+		switch {
+		case success && err == nil:
+			activity.End(b.streamCtx, constant.ActivityOutcomeOK)
+		case errors.Is(b.readErr, context.Canceled) || (!b.eof && b.readErr == nil):
+			activity.End(b.streamCtx, constant.ActivityOutcomeCanceled)
+		default:
+			activity.End(b.streamCtx, constant.ActivityOutcomeError)
+		}
+	})
 	return err
 }
 func (u *googleNative) interaction(ctx context.Context, c service.Candidate, ep vo.UpstreamEndpoint, body []byte) (*port.GoogleRelay, error) {
@@ -208,6 +234,9 @@ func (u *googleNative) interaction(ctx context.Context, c service.Candidate, ep 
 		relay.Body = io.NopCloser(bytes.NewReader(raw))
 		return relay, nil
 	}
-	relay.Body = &googleAuditBody{ReadCloser: relay.Body, finish: finish}
+	// finish 使用同一独立上下文，确保审计子任务关联实际消费流的回调。
+	auditCtx = activity.Enqueue(auditCtx, constant.ActivityOpSSE)
+	relay.StreamCtx = auditCtx
+	relay.Body = &googleAuditBody{ReadCloser: relay.Body, streamCtx: auditCtx, finish: finish}
 	return relay, nil
 }

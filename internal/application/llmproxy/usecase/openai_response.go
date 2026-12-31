@@ -15,6 +15,7 @@ import (
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/config"
@@ -342,6 +343,7 @@ type responseNativeStream struct {
 }
 
 func (s *responseNativeStream) Read(ctx context.Context, sink port.EventSink) error {
+	s.ctx = activity.Bind(s.ctx, ctx)
 	proxyErr := s.u.openAIProxy.ReadCreateResponseStream(ctx, s.stream, func(event string, data []byte) error {
 		return s.onEvent(sink, event, data)
 	})
@@ -357,7 +359,7 @@ func (s *responseNativeStream) Close() error {
 
 func (s *responseNativeStream) onEvent(sink port.EventSink, event string, data []byte) error {
 	if proxyutil.IsResponseAPIDeltaEvent(event) {
-		s.timer.markFirstToken()
+		s.timer.markFirstToken(s.ctx)
 	}
 	s.handleOutputItemDone(event, data)
 	s.handleTerminalEvent(event, data)
@@ -456,6 +458,7 @@ type responseViaChatStream struct {
 }
 
 func (s *responseViaChatStream) Read(ctx context.Context, sink port.EventSink) error {
+	s.ctx = activity.Bind(s.ctx, ctx)
 	if err := writeResponseLifecycleEvent(sink, enum.ResponseStreamEventCreated, s.exposedModel, s.responseID); err != nil {
 		logger.WithCtx(ctx).Debug("[OpenAIUseCase] Failed to write response.created", logger.ErrorFields(err)...)
 	}
@@ -466,7 +469,7 @@ func (s *responseViaChatStream) Read(ctx context.Context, sink port.EventSink) e
 	completion, err := s.u.openAIProxy.ReadChatCompletionStream(ctx, s.stream, func(chunk *dto.OpenAIChatCompletionChunk) error {
 		hasWritten, writeErr := converter.WriteResponseDeltaFromChatChunk(sink, chunk, s.itemState, s.responseID, s.conv)
 		if hasWritten {
-			s.timer.markFirstToken()
+			s.timer.markFirstToken(s.ctx)
 		}
 		return writeErr
 	})
@@ -537,6 +540,7 @@ func newResponseViaAnthropicStream(ctx context.Context, u *openAIUseCase, req *d
 }
 
 func (s *responseViaAnthropicStream) Read(ctx context.Context, sink port.EventSink) error {
+	s.ctx = activity.Bind(s.ctx, ctx)
 	if err := writeResponseLifecycleEvent(sink, enum.ResponseStreamEventCreated, s.exposedModel, s.responseID); err != nil {
 		logger.WithCtx(ctx).Debug("[OpenAIUseCase] Failed to write response.created", logger.ErrorFields(err)...)
 	}
@@ -558,7 +562,7 @@ func (s *responseViaAnthropicStream) Close() error {
 
 func (s *responseViaAnthropicStream) onAnthropicEvent(sink port.EventSink, event dto.AnthropicSSEEvent) error {
 	if event.Event == enum.AnthropicSSEEventTypeContentBlockDelta {
-		s.timer.markFirstToken()
+		s.timer.markFirstToken(s.ctx)
 	}
 	chunks, convErr := s.anthropicConv.ToOpenAISSEResponse(event, s.exposedModel, s.chunkID)
 	if convErr != nil {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	cronauditport "github.com/hcd233/aris-mass/internal/application/cronaudit/port"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	commonmodel "github.com/hcd233/aris-mass/internal/common/model"
 	"github.com/hcd233/aris-mass/internal/lock"
@@ -125,6 +126,23 @@ func renewLoop(ctx context.Context, locker lock.Locker, key, value string, ttl, 
 	}
 }
 
+// runCronTask 只观察持锁后实际执行的任务，定时和手动触发共用同一边界。
+func runCronTask(
+	ctx context.Context,
+	fn func(context.Context) (*commonmodel.CronCallAuditMetadata, error),
+) (*commonmodel.CronCallAuditMetadata, error) {
+	ctx = activity.Start(ctx, constant.ActivityOpCron, constant.ActivityPhaseProcessing)
+	outcome := constant.ActivityOutcomeError
+	defer func() { activity.End(ctx, outcome) }()
+	metadata, err := fn(ctx)
+	if ctx.Err() != nil {
+		outcome = constant.ActivityOutcomeCanceled
+	} else if err == nil {
+		outcome = constant.ActivityOutcomeOK
+	}
+	return metadata, err
+}
+
 // wrapCronFunc 把 cron fn 包成"注入 traceID + 启用检查 + panic 恢复 + RunWithLock + 审计"的整体，供 AddFunc 使用。
 //
 // parentCtx 取自 SetBootstrapContext；未设置时退化为 context.Background()。
@@ -153,7 +171,7 @@ func wrapCronFunc(name string, locker lock.Locker, key string, opts LockOptions,
 		}
 
 		executed := RunWithLock(ctx, locker, key, opts, func(lockCtx context.Context) {
-			metadata, fnErr = fn(lockCtx)
+			metadata, fnErr = runCronTask(lockCtx, fn)
 		})
 		if !executed {
 			return
@@ -230,7 +248,7 @@ func TriggerWithLock(
 			}
 		}()
 		go renewLoop(childCtx, locker, key, value, ttl, renew)
-		metadata, fnErr = fn(childCtx)
+		metadata, fnErr = runCronTask(childCtx, fn)
 	}()
 
 	return true

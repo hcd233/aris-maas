@@ -12,6 +12,9 @@ import (
 // CopyContextValues 复制上下文值
 func CopyContextValues(src context.Context) (dst context.Context) {
 	dst = context.Background()
+	if task := src.Value(constant.CtxKeyActivity); task != nil {
+		dst = context.WithValue(dst, constant.CtxKeyActivity, task)
+	}
 	dst = context.WithValue(dst, constant.CtxKeyTraceID, src.Value(constant.CtxKeyTraceID))
 	dst = context.WithValue(dst, constant.CtxKeyUserID, src.Value(constant.CtxKeyUserID))
 	dst = context.WithValue(dst, constant.CtxKeyUserName, src.Value(constant.CtxKeyUserName))

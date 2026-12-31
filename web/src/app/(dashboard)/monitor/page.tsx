@@ -1,6 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { useAuth } from "@/lib/auth-context";
+import { LocaleStableText } from "@/components/locale-stable-text";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RuntimeActivityPanel } from "@/components/monitor/runtime-activity-panel";
 
 import { useI18n } from "@/lib/i18n";
 import { useChartSeriesColors } from "@/lib/theme";
@@ -89,12 +94,78 @@ function InstanceStatus({
   );
 }
 
+export default function MonitorPage() {
+  return (
+    <PermissionGuard module="monitor">
+      <Suspense>
+        <MonitorViews />
+      </Suspense>
+    </PermissionGuard>
+  );
+}
+
+function MonitorViews() {
+  const { t } = useI18n();
+  const { isAdmin, isDemo } = useAuth();
+  const allowed = isAdmin() || isDemo();
+  const activity = useSearchParams().get("tab") === "goroutine" && allowed;
+  const container = useRef<HTMLDivElement>(null);
+  const scrollTop = useRef(0);
+  const focusTab = useRef(false);
+  useLayoutEffect(() => {
+    const main = container.current?.closest(".overflow-y-auto");
+    if (main) main.scrollTop = activity ? 0 : scrollTop.current;
+    if (focusTab.current) {
+      container.current
+        ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        ?.focus({ preventScroll: true });
+      focusTab.current = false;
+    }
+    return () => {
+      if (main && !activity) scrollTop.current = main.scrollTop;
+    };
+  }, [activity]);
+
+  const tabs = allowed && (
+    <TabsList variant="line" aria-label={t("monitor.title")}>
+      <TabsTrigger value="overview">
+        <LocaleStableText text={t("monitor.overview")} />
+      </TabsTrigger>
+      <TabsTrigger value="goroutine">
+        <LocaleStableText text={t("monitor.activity")} />
+      </TabsTrigger>
+    </TabsList>
+  );
+
+  return (
+    <Tabs
+      ref={container}
+      value={activity ? "goroutine" : "overview"}
+      onValueChange={(value) => {
+        const url = new URL(window.location.href);
+        if (value === "goroutine") url.searchParams.set("tab", "goroutine");
+        else url.searchParams.delete("tab");
+        focusTab.current = true;
+        window.history.pushState(null, "", url);
+      }}
+    >
+      {activity ? (
+        <TabsContent value="goroutine">
+          <RuntimeActivityPanel demo={isDemo()} tabs={tabs} />
+        </TabsContent>
+      ) : (
+        <MonitorOverview tabs={tabs} />
+      )}
+    </Tabs>
+  );
+}
+
 /**
  * 运维监控（与 Dashboard 的业务指标刻意分工）：页头 → 6 张 KPI →
  * 流量（请求 QPS / 网络收发，1:1）→ 资源（逐 pod 的 CPU / 堆内存 / 协程，等分三栏）。
  * 版式与 Dashboard 同构：xl 以上锁定视口高度，面板内部自适应撑满；更窄时纵向堆叠滚动。
  */
-export default function MonitorPage() {
+function MonitorOverview({ tabs }: { tabs: ReactNode }) {
   const { t, locale } = useI18n();
   const {
     range,
@@ -165,12 +236,13 @@ export default function MonitorPage() {
   };
 
   return (
-    <PermissionGuard module="monitor">
+    <TabsContent value="overview">
       <TooltipProvider>
         <div className="flex flex-col gap-3 xl:h-[calc(100dvh-5rem)] xl:min-h-[680px]">
           <header className="@container/filters flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <h1 className={PAGE_TITLE_CLASS}>{t("monitor.title")}</h1>
+              {tabs}
               <InstanceStatus pods={pods} loading={loading} failed={failed} />
             </div>
             {failed && !loading && <RequestTrace traceId={traceId} />}
@@ -290,6 +362,6 @@ export default function MonitorPage() {
           </div>
         </div>
       </TooltipProvider>
-    </PermissionGuard>
+    </TabsContent>
   );
 }

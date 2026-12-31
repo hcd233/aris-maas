@@ -14,6 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/ierr"
@@ -268,6 +269,7 @@ func runWithFallback(ctx context.Context, module string, rc routeContext, cands 
 	var lastErr error
 	for i := range cands {
 		candidate := cands[i]
+		activity.Attempt(ctx, i+1)
 		endpoint := candidate.Endpoint.Name()
 		seq := tracker.endpointSeq(candidate.Endpoint.AggregateID())
 		deferral := &failureAuditDeferral{active: true}
@@ -319,6 +321,7 @@ func runWithFallback(ctx context.Context, module string, rc routeContext, cands 
 			}
 			return nil, fwdErr
 		}
+		activity.Phase(ctx, constant.ActivityPhaseFallback)
 		next := cands[i+1]
 		event := newRoutingEvent(endpoint, seq, fwdErr, elapsed)
 		event.Action = enum.RoutingActionFallback

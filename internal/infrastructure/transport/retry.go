@@ -9,6 +9,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/model"
 	"github.com/hcd233/aris-mass/internal/config"
@@ -112,6 +113,7 @@ func SendUpstreamWithRetryIf(ctx context.Context, module string, retryable func(
 		}
 		log.Warn("["+module+"] Upstream request failed, retrying", append(fields, logger.ErrorFields(err)...)...)
 
+		activity.Phase(ctx, constant.ActivityPhaseRetrying)
 		timer := time.NewTimer(backoff)
 		select {
 		case <-ctx.Done():

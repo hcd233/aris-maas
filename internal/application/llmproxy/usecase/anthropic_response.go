@@ -13,6 +13,7 @@ import (
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/converter"
 	"github.com/hcd233/aris-mass/internal/application/llmproxy/port"
 	proxyutil "github.com/hcd233/aris-mass/internal/application/llmproxy/util"
+	"github.com/hcd233/aris-mass/internal/common/activity"
 	"github.com/hcd233/aris-mass/internal/common/constant"
 	"github.com/hcd233/aris-mass/internal/common/enum"
 	"github.com/hcd233/aris-mass/internal/common/model"
@@ -104,7 +105,7 @@ type anthropicViaResponseConsumer struct {
 func (s *anthropicViaResponseConsumer) consume(ctx context.Context, onEvent func(dto.AnthropicSSEEvent) error) error {
 	err := s.u.openAIProxy.ReadCreateResponseStream(ctx, s.stream, func(event string, data []byte) error {
 		if proxyutil.IsResponseAPIDeltaEvent(event) {
-			s.timer.markFirstToken()
+			s.timer.markFirstToken(s.ctx)
 		}
 		chunks, convErr := s.responseConv.HandleEvent(event, data)
 		if convErr != nil {
@@ -201,6 +202,7 @@ type anthropicMessageViaResponseStream struct {
 }
 
 func (s *anthropicMessageViaResponseStream) Read(ctx context.Context, sink port.EventSink) error {
+	s.ctx = activity.Bind(s.ctx, ctx)
 	err := s.consume(ctx, func(event dto.AnthropicSSEEvent) error {
 		return sink.WriteEvent(event.Event, event.Data)
 	})
