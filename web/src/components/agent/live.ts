@@ -2,7 +2,7 @@ import { api, ApiError } from "@/lib/api-client";
 import type { AgentLiveWindow, AgentTarget } from "@/lib/types";
 import { selectedMachine } from "./catalog";
 import { matchesTask, waitForRetry } from "./recovery";
-import { asTarget } from "./selection";
+import { asTarget, resumeOnly } from "./selection";
 import { applyEvent, createTranscript, type TranscriptState } from "./transcript";
 import type { AgentSessionView } from "./use-agent-session";
 
@@ -33,6 +33,11 @@ export function liveTarget(view: AgentSessionView) {
     return null;
   const { machine, harness } = selectedMachine(view.machines, selection);
   if (!machine?.online || harness?.status !== "ready" || !harness.capabilities.includes("history"))
+    return null;
+  if (
+    resumeOnly(target.harness) &&
+    !catalog?.workspaces.some((w) => w.workspaceId === target.workspaceId && w.available)
+  )
     return null;
   if (machine.activeTasks.some((t) => t.action !== "history" && matchesTask(selection, t)))
     return null;

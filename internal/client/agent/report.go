@@ -317,8 +317,9 @@ func (c *Catalog) scan(
 	}
 	header.Status = enum.AgentStatusReady
 	idx := &localIndex{
-		report:  header,
-		writing: writing,
+		pinnedDirs: tool.pinnedDirs,
+		report:     header,
+		writing:    writing,
 		base: native.Target{
 			Harness: header.Harness, MachineID: c.input.Registration.MachineID, Adapter: adapter, GrantID: tool.grantID,
 			CWD: c.input.CWD, DirInfo: start,

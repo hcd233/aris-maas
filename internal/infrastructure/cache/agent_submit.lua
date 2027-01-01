@@ -15,6 +15,8 @@ local lock = prefix..'lock:'..suffix
 if s ~= '' and redis.call('EXISTS',lock) == 1 then return {'conflict'} end
 local err,model,effort = targetError(h,w,s,action,input)
 if err then return {err} end
+local grant = separateGrant(h..':') and sessionGrant(h..':',w,s)
+if separateGrant(h..':') and not grant then return {'conflict'} end
 if redis.call('ZCARD',active) >= maxTasks then return {'conflict'} end
 
 -- 只对新任务执行准入。活动任务和已有回执不因其他回放占用预算而失效。
@@ -33,7 +35,7 @@ if s ~= '' then
 end
 redis.call('HSET',t,'taskId',r,'digest',digest,'input',input,'action',action,'machineId',id,'harness',h,
     'workspaceId',w,'sessionId',s,'state','queued','lastSeq',0,'createdAt',now,'updatedAt',now,'boot',boot)
-if separateGrant(h..':') then redis.call('HSET',t,'grant',get(h..':grant')) end
+if grant then redis.call('HSET',t,'grant',grant) end
 -- 原始 input 用于成功偏好回写，摘要也不因隐式选择改变。
 if model then redis.call('HSET',t,'inheritedModel',model,'inheritedEffort',effort or '') end
 -- 同毫秒内按微秒排序，截止时间统一由 active 判定。

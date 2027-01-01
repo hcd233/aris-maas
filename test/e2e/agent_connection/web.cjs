@@ -516,23 +516,44 @@ test("接续工具只显示授权的原会话，刷新不发送消息", async (t
       assert.equal(data.posts.at(-1).sessionId, second);
       const respond = data.respond;
       const answer = "这是第二条同名会话的回复";
+      let deliveries = 0;
       data.respond = (key, req, url) => {
-        if (key !== "agent/task/stream") return respond(key, req, url);
         const id = url.searchParams.get("id");
+        if (key === "agent/task" && req.method() === "GET" && data.latest?.taskId === id)
+          return { json: { task: data.latest } };
+        if (key !== "agent/task/stream") return respond(key, req, url);
         const input = data.posts.find((p) => p.taskId === id);
-        const events = input.action === "send" ? [
-          { type: "user", messageId: "u2", text: input.text, createdAt: time },
-          { type: "delta", messageId: "a2", text: answer },
-        ] : [{ type: "history", messages: [messages[1], { ...messages[0], text: "继续" },
-          { ...messages[3], text: answer }], before: null }];
+        const events = [{ type: "history", messages: [messages[1]], before: null }];
+        const user = { messageId: "u2", text: "继续", createdAt: time };
+        if (input.action === "send") {
+          deliveries++;
+          events.push(
+            { type: "user", ...user },
+            { type: "delta", messageId: "a2", text: answer },
+          );
+          data.latest = {
+            ...target, harness, sessionId: second, taskId: id, action: "send",
+            state: "succeeded", lastSeq: 4, createdAt: time, updatedAt: time,
+          };
+        } else {
+          events[0].messages.push(
+            { role: "user", ...user },
+            { role: "assistant", messageId: "a2", text: answer, createdAt: time },
+          );
+        }
         events.push({ type: "done", sessionId: second });
-        return { contentType: "text/event-stream", body: events.map((e, i) => sseEvent(e, id, i + 1)).join("") };
+        return {
+          contentType: "text/event-stream",
+          body: events.map((e, i) => sseEvent(e, id, i + 1)).join(""),
+        };
       };
       await page.locator("textarea").fill("继续");
       await page.locator("textarea").press("Enter");
       await page.locator(transcript).nth(2).filter({ hasText: answer }).waitFor();
+      await page.waitForFunction(() => !Object.keys(localStorage).some((key) => key.startsWith("aris.agent.pending.v1.8.")));
       await page.reload();
       await page.locator(transcript).nth(2).filter({ hasText: answer }).waitFor();
+      assert.equal(deliveries, 2, "首次读取和刷新分别消费同一任务流");
       const sends = data.posts.filter((p) => p.action === "send");
       assert.equal(sends.length, 1);
       assert.deepEqual(sends[0], { ...target, harness, sessionId: second, action: "send", text: "继续", taskId: sends[0].taskId });

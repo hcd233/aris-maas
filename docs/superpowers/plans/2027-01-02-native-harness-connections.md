@@ -26,7 +26,7 @@
 
 ### Task 1: 统一协议校验与控制面隔离
 
-**文件：** `internal/common/{enum/agent.go,agentwire/task.go,constant/agent_cache.go}`，`internal/application/agentconnection/{command/catalog.go,query/task.go}`，`internal/infrastructure/cache/agent_{store,dispatch,catalog}.go` 与对应 `agent_{expire,catalog,poll,submit}.lua`（回放共用 `agent_expire.lua` 中的 `readable`），`test/unit/agent_connection/native_test.go`、`test/e2e/agent_connection/native_test.go`。
+**文件：** `internal/common/{enum/agent.go,agentwire/task.go,constant/agent_cache.go}`，`internal/application/agentconnection/{command/catalog.go,query/task.go}`，`internal/infrastructure/cache/agent_{store,dispatch,catalog,event}.go` 与对应 `agent_{expire,catalog,poll,submit}.lua`（回放共用 `agent_expire.lua` 中的 `readable`），`test/unit/agent_connection/native_test.go`、`test/e2e/agent_connection/native_test.go`。
 
 **接口：** `agentwire.Harnesses() []string` 固定顺序；`ValidHarness(name string) bool` 和 `ResumeOnly(name string) bool` 区分识别与权限。`CatalogRevisions` 是可识别清单的信息，不是授权。
 
@@ -48,7 +48,7 @@
 
 ### Task 3: Web 选择器、能力与联合验收
 
-**文件：** `web/src/lib/types.ts`、`web/src/components/agent/{actions,selection,catalog,actions.test,catalog.test}.ts`、`web/src/components/agent/{agent-reader,destination-bar,session-row,composer}.tsx`、对应三语词典、`web/CONTEXT.md`、`test/e2e/agent_connection/{web.cjs,README.md}`。
+**文件：** `web/src/lib/types.ts`、`web/src/components/agent/{actions,selection,catalog,live,use-agent-session,actions.test,catalog.test}.ts`、`web/src/components/agent/{agent-reader,destination-bar,session-row,composer}.tsx`、对应三语词典、`web/CONTEXT.md`、`test/e2e/agent_connection/{web.cjs,README.md}`。
 
 **接口：** 消费任务 1 的原协议字段；沿用 `canSubmit`、`scopeSelection`、完整目标和既有任务原因，不猜测原因或模式。
 

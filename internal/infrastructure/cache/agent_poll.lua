@@ -96,6 +96,14 @@ if not retry then
     redis.call('EXPIRE',receipt,120)
 end
 
+-- 丢失领取回执后重取仍须具备派发权限；忙碌中的既有任务仅可通过活动列表续租。
+if retry and delivered ~= '' then
+    local item = redis.call('HMGET',taskKey(delivered),'harness','workspaceId','sessionId','action')
+    if item[1] and separateGrant(item[1]..':') and
+        (not readable(delivered) or targetError(item[1],item[2],item[3],item[4])) then
+        delivered = ''
+    end
+end
 if delivered ~= '' and redis.call('HGET',taskKey(delivered),'poll') == poll and confirm(delivered) then
     local v = redis.call('HMGET',taskKey(delivered),'input','inheritedModel','inheritedEffort')
     out[taskIndex] = v[1]

@@ -73,6 +73,12 @@ export async function loadCatalog(
       catalog.sessions.push(...page.sessions.filter((s) => s.capabilities?.includes("history")));
     } else catalog.sessions.push(...page.sessions);
   }
+  if (resumeOnly(harness)) {
+    // 会话可能先于工作区到达，收齐全部页再判断可读范围。
+    catalog.workspaces = catalog.workspaces.filter((w) => w.available);
+    const visible = new Set(catalog.workspaces.map((w) => w.workspaceId));
+    catalog.sessions = catalog.sessions.filter((s) => visible.has(s.workspaceId));
+  }
   return catalog;
 }
 
@@ -140,7 +146,7 @@ export function canSubmit(
       return false;
   }
   const workspace = catalog.workspaces.find((w) => w.workspaceId === input.workspaceId);
-  if (!workspace) return false;
+  if (!workspace || (resumeOnly(input.harness) && !workspace.available)) return false;
   if (input.action === "create") {
     return (
       workspace.available &&
@@ -343,6 +349,7 @@ export function groupSessions(
   const repeated = duplicates(workspaces.map(leaf));
   const groups = new Map<string, SessionGroup>();
   for (const workspace of workspaces) {
+    if (resumeOnly(scope.harness) && !workspace.available) continue;
     const name = leaf(workspace);
     groups.set(workspace.workspaceId, {
       workspace,
@@ -360,6 +367,7 @@ export function groupSessions(
     const workspaceId = row.selection.workspaceId!;
     let group = groups.get(workspaceId);
     if (!group) {
+      if (resumeOnly(scope.harness)) continue;
       group = { workspaceId, label: workspaceId, canCreate: false, rows: [], updated: 0 };
       groups.set(workspaceId, group);
     }

@@ -1,12 +1,5 @@
 if op ~= 'machine' and op ~= 'page' and revoked() then return {'denied'} end
 
--- 清掉可见指针和旧授权；修订号和同批次的防重放水位保持单调。
-local function withdraw(h)
-    local catalog = get(h..'catalog')
-    if catalog ~= '' then redis.call('UNLINK',catalog) end
-    redis.call('HDEL',m,h..'catalog',h..'catalogBoot',h..'summary',h..'status',h..'grant',h..'contentKey',h..'content')
-end
-
 if op == 'register' then
     local b, key = ARGV[3], ARGV[4]
     if boot == '' then
@@ -98,7 +91,8 @@ end
 
 if op == 'stage' then
     if protocol ~= '2' and ARGV[16] == 'true' then return {'invalid'} end
-    local preferences = protocol == '2' and m or ''
+    -- 接续工具不存选模偏好；构建候选时仅从上一个连续可读的清单继承目标授权。
+    local source = separateGrant(h) and get(h..'catalog') or (protocol == '2' and m or '')
     local meta, page, size = ARGV[11], ARGV[12], tonumber(ARGV[13])
     local bytes = 0
     if high ~= gen then
@@ -111,7 +105,7 @@ if op == 'stage' then
         local nextPart = tonumber(redis.call('HGET',stage,'next'))
         if part < nextPart then
             if redis.call('HGET',stage,'digest:'..part) ~= digest then return {'conflict'} end
-            return {'ok',tostring(nextPart),preferences}
+            return {'ok',tostring(nextPart),source}
         end
         if part ~= nextPart then return {'conflict'} end
         bytes = tonumber(redis.call('HGET',stage,'bytes'))
@@ -129,7 +123,7 @@ if op == 'stage' then
     end
     redis.call('HSET',stage,'digest:'..part,digest,'page:'..part,page,'next',part+1,'bytes',bytes+size,'content',content)
     redis.call('EXPIRE',stage,stageSeconds)
-    return {'ok',tostring(part+1),preferences}
+    return {'ok',tostring(part+1),source}
 end
 
 -- 候选版本由调用方独立构建。发布前重查暂存身份、齐套页数及索引大小。
@@ -146,8 +140,6 @@ if status == 'ready' then
     redis.call('HSET',m,h..'catalog',KEYS[4],h..'catalogBoot',boot,h..'summary',summary,
         h..'contentKey',KEYS[4],h..'content',redis.call('HGET',stage,'content') or '')
     redis.call('HDEL',m,h..'stale')
-    -- 首次发布的随机目录键充当授权批次；普通重扫和写后更新不换批。
-    if separateGrant(h) then redis.call('HSETNX',m,h..'grant',KEYS[4]) end
 elseif separateGrant(h) then
     withdraw(h)
 elseif get(h..'catalog') == '' then
@@ -157,9 +149,9 @@ redis.call('HSET',m,h..'status',status,h..'committed',gen,h..'digest',digest)
 if separateGrant(h) then
     -- active 同时包含排队和已交付的任务，最多 16 项。撤权立即释放锁，使旧 pollId 无法续租。
     for _,r in ipairs(redis.call('ZRANGE',active,0,-1)) do
-        local item = redis.call('HMGET',taskKey(r),'harness','state','workspaceId','sessionId','action','input')
+        local item = redis.call('HMGET',taskKey(r),'harness','state','workspaceId','sessionId','action')
         if item[1] == ARGV[5] and (not readable(r) or
-            (item[2] == 'queued' and targetError(item[1],item[3],item[4],item[5],item[6]))) then
+            targetError(item[1],item[3],item[4],item[5],nil,item[2] == 'running')) then
             failTask(r,'target_changed')
         end
     end

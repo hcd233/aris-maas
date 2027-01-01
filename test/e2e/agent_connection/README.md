@@ -14,7 +14,7 @@
 
 通过条件：按[设计验收清单](../../../docs/superpowers/specs/2027-01-02-native-harness-connections-design.md)为每端记录实测版本、授权方式与执行入口。两个同名会话使用不同首轮标记；续聊只能有一次本机模拟模型请求，包含选中会话首轮，刷新和冷启后仍是原目录、同 ID、两轮，另一会话未变。断线、撤权、并发和结果不明时不得重发。未通过的端不得加入守护进程注册表。
 
-`TestNativeCatalog`、`TestNativeWithdrawal`、`TestNativeGrantBoundaries` 使用真实控制面与隔离 miniredis，`web.cjs` 的接续用例使用静态导出页与受控 API；设备测试仅注入合成授权适配器。它们均不代替上述原端验收。
+`TestNativeCatalog`、`TestNativeWithdrawal`、`TestNativeAccessChanges`、`TestNativeGrantBoundaries` 使用真实控制面与隔离 miniredis。覆盖同一会话连续可读、移除后同 ID 重现、目录不可用、同批次离线重连、仅回执重取与已有任务续租的区别。`web.cjs` 的接续用例使用静态导出页与受控 API，首帧先返回 `history`，再显示 `user`、增量和终态，刷新后通过 `latest` 回放同一任务而不重发。设备测试仅注入合成授权适配器。它们均不代替上述原端验收。
 
 ## 复跑
 

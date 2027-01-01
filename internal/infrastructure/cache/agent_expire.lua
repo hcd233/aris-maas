@@ -28,7 +28,7 @@ end
 
 -- 旧副本换批清除 committed 并降级，但不写 stale。只有本批次完整发布过的目录才可降级查看。
 local function catalogVisible(h)
-    if separateGrant(h) and (get(h..'catalogBoot') ~= boot or get(h..'grant') == ''
+    if separateGrant(h) and (get(h..'catalogBoot') ~= boot
         or redis.call('EXISTS',prefix..'revoked:'..get('key')) == 1) then return false end
     if get(h..'stale') == '1' or get(h..'committed') == '' then return false end
     local catalog = get(h..'catalog')
@@ -47,6 +47,13 @@ local function catalogStatus(h)
     return status
 end
 
+-- 清掉可见指针和旧授权；修订号和同批次的防重放水位保持单调。
+local function withdraw(h)
+    local catalog = get(h..'catalog')
+    if catalog ~= '' then redis.call('UNLINK',catalog) end
+    redis.call('HDEL',m,h..'catalog',h..'catalogBoot',h..'summary',h..'status',h..'contentKey',h..'content')
+end
+
 local function heartbeat()
     local ttl = machineTTL
     redis.call('HSET',m,'seen',now)
@@ -56,6 +63,11 @@ local function heartbeat()
     local out = {'ok',tostring(now)}
     for _,name in ipairs(harnesses) do
         local h = name..':'
+        -- 离线时可能已在本机撤权。同批次回连先封存扩展工具，再由版本变化触发重新扫描。
+        if not online and separateGrant(h) and get(h..'generation') ~= '' then
+            withdraw(h)
+            redis.call('HINCRBY',m,h..'revision',1)
+        end
         -- 旧副本会写 ready 却未清除新批次的 stale。降级一次，让周期轮询触发完整重报。
         if get(h..'status') == 'ready' and get(h..'stale') == '1' then
             redis.call('HSET',m,h..'status','degraded')
@@ -105,8 +117,14 @@ local function webPreference(h,w,s)
     return h..':web:'..w..':'..s
 end
 
+local function sessionGrant(h,w,s)
+    local catalog = get(h..'catalog')
+    if catalog == '' then return nil end
+    return redis.call('HGET',catalog,'grant:'..w..':'..s)
+end
+
 -- 入队和实际交付分别检查可见快照，history 仍受两级能力约束。
-local function targetError(h,w,s,action,input)
+local function targetError(h,w,s,action,input,writing)
     local catalog = get(h..':catalog')
     if catalogStatus(h..':') ~= 'ready' then return 'conflict' end
     local available = redis.call('HGET',catalog,'workspace:'..w)
@@ -117,11 +135,14 @@ local function targetError(h,w,s,action,input)
         if not raw then return 'missing' end
         session = cjson.decode(raw)
         if session.workspaceId ~= w then return 'missing' end
-        if not supports(session,action) or (session.busy and action ~= 'history') then return 'conflict' end
+        -- 本轮正在执行时，设备会把会话暂标为忙碌并收回 send。只允许已有任务继续。
+        if not (writing and session.busy and action == 'send') then
+            if not supports(session,action) or (session.busy and action ~= 'history') then return 'conflict' end
+        end
     end
-    if available ~= 'true' and action ~= 'history' then return 'conflict' end
+    if available ~= 'true' and (action ~= 'history' or separateGrant(h..':')) then return 'conflict' end
     if not supports(cjson.decode(get(h..':summary')),action) then return 'conflict' end
-    if action ~= 'create' and action ~= 'send' then return end
+    if separateGrant(h..':') or (action ~= 'create' and action ~= 'send') then return end
     if not input then return 'conflict' end
     local task = cjson.decode(input)
     if protocol ~= '2' and (task.modelKey or task.followNative) then return 'invalid' end
@@ -151,7 +172,7 @@ local function readable(r)
     local v = redis.call('HMGET',taskKey(r),'machineId','action','harness','workspaceId','sessionId','state','revoked','grant','boot')
     if v[1] ~= id or v[7] then return false end
     local h = v[3]..':'
-    if separateGrant(h) and (v[9] ~= boot or not v[8] or v[8] ~= get(h..'grant')
+    if separateGrant(h) and (v[9] ~= boot or not v[8] or v[8] ~= sessionGrant(h,v[4],v[5])
         or targetError(v[3],v[4],v[5],'history')) then
         return false
     end

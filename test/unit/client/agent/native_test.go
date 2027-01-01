@@ -75,7 +75,7 @@ func (a *grantedAdapter) GrantID() string { return a.scope }
 
 func TestNativeGrant(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"legacy", "granted", "changed", "revoked", "unsupported", "directory"} {
+	for _, mode := range []string{"legacy", "granted", "changed", "revoked", "unsupported", "directory", "rescan"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
@@ -124,12 +124,21 @@ func TestNativeGrant(t *testing.T) {
 					if len(f.tools["pi"].pages) != 2 || len(f.tools["codex"].pages) != 2 {
 						t.Fatal("可选版本缺项阻塞了已有工具")
 					}
-				case "directory":
+				case "directory", "rescan":
 					if err := os.Rename(dir, dir+".old"); err != nil {
 						t.Fatal(err)
 					}
 					if err := os.Mkdir(dir, 0o700); err != nil {
 						t.Fatal(err)
+					}
+				}
+				if mode == "rescan" {
+					c.ApplyPoll(c.BeginPoll(), map[string]int64{"codex": 0, "pi": 4, "dsh": 1})
+					synctest.Wait()
+					c.ApplyPoll(c.BeginPoll(), map[string]int64{"codex": 0, "pi": 4, "dsh": 2})
+					synctest.Wait()
+					if a.scans != 3 {
+						t.Fatal("未复核两次替换后的目录")
 					}
 				}
 				target, err := c.Resolve(in)

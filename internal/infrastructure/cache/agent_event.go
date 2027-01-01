@@ -168,7 +168,7 @@ func (s *AgentStore) patchCatalog(
 			return err
 		}
 		pages[page.Part] = page
-		size, err := s.storeCatalog(ctx, candidate, pages, &h)
+		size, err := s.storeCatalog(ctx, candidate, out[5], pages, &h)
 		if err != nil {
 			return err
 		}

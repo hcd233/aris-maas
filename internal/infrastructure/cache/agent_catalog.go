@@ -129,17 +129,19 @@ func (s *AgentStore) confirmCatalog(ctx context.Context, keys, stageArgs []strin
 // buildCatalog 每次发布使用独立候选键。并发重试失败或进程崩溃时由暂存 TTL 回收。
 func (s *AgentStore) buildCatalog(
 	ctx context.Context,
-	stage, candidate, machine string,
+	stage, candidate, source string,
 	h *wire.Harness,
 ) (int, error) {
 	pages, err := s.catalogPages(ctx, stage, h.Parts)
 	if err != nil {
 		return 0, err
 	}
-	if err := s.mergePreferences(ctx, machine, h.Harness, pages); err != nil {
-		return 0, err
+	if !wire.ResumeOnly(h.Harness) {
+		if err := s.mergePreferences(ctx, source, h.Harness, pages); err != nil {
+			return 0, err
+		}
 	}
-	return s.storeCatalog(ctx, candidate, pages, h)
+	return s.storeCatalog(ctx, candidate, source, pages, h)
 }
 
 func (s *AgentStore) catalogPages(ctx context.Context, key string, parts int) ([]wire.CatalogPage, error) {
@@ -167,7 +169,7 @@ func (s *AgentStore) catalogPages(ctx context.Context, key string, parts int) ([
 
 func (s *AgentStore) storeCatalog(
 	ctx context.Context,
-	candidate string,
+	candidate, previous string,
 	pages []wire.CatalogPage,
 	h *wire.Harness,
 ) (int, error) {
@@ -194,12 +196,19 @@ func (s *AgentStore) storeCatalog(
 	for id, w := range dirs {
 		index["workspace:"+id] = strconv.FormatBool(w.Available)
 	}
+	grants := []string{}
 	for id, session := range sessions {
+		if wire.ResumeOnly(h.Harness) && dirs[session.WorkspaceID].Available {
+			grants = append(grants, "grant:"+session.WorkspaceID+":"+id)
+		}
 		data, err := sonic.MarshalString(session)
 		if err != nil {
 			return 0, ierr.ErrInternal
 		}
 		index["session:"+id] = data
+	}
+	if err := s.indexGrants(ctx, previous, h.CatalogID, grants, index); err != nil {
+		return 0, err
 	}
 	pipe := s.client.TxPipeline()
 	pipe.HSet(ctx, candidate, index)
@@ -208,6 +217,30 @@ func (s *AgentStore) storeCatalog(
 		return 0, ierr.Wrap(ierr.ErrInternal, err, "write candidate catalog")
 	}
 	return len(index), nil
+}
+
+// 只有连续出现在相同目录的可读目标才继承授权。移除后同 ID 重现不能恢复旧任务。
+// 在脚本外批量读取，发布时仍由代次、修订号和候选键校验保护。
+func (s *AgentStore) indexGrants(ctx context.Context, previous, catalogID string, fields []string, index map[string]string) error {
+	if len(fields) == 0 {
+		return nil
+	}
+	for _, field := range fields {
+		index[field] = catalogID
+	}
+	if previous == "" {
+		return nil
+	}
+	prior, err := s.client.HMGet(ctx, previous, fields...).Result()
+	if err != nil {
+		return ierr.Wrap(ierr.ErrInternal, err, "read session grants")
+	}
+	for i, value := range prior {
+		if grant, ok := value.(string); ok && grant != "" {
+			index[fields[i]] = grant
+		}
+	}
+	return nil
 }
 
 // 偏好随设备续期，单次重扫缺少的会话不入新清单，也不清除其选择。

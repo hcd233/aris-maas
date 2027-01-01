@@ -150,6 +150,78 @@ func TestNativeWithdrawal(t *testing.T) {
 	f.deliver(t, history)
 }
 
+func TestNativeAccessChanges(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"unavailable", "reappear", "reconnect", "readonly", "busy"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			f := modelDevice(t)
+			f.catalog.Harness, f.send.Harness, f.catalog.BaseRevision = "dsh", "dsh", 0
+			f.catalog.Capabilities = []string{"history", "send"}
+			f.catalog.Sessions[0].Capabilities = slices.Clone(f.catalog.Capabilities)
+			f.publish(t)
+			f.submit(t, f.send)
+			poll := f.pollInput(1)
+			if f.poll(t, poll).Task == nil {
+				t.Fatal("未取得写任务")
+			}
+			if mode == "readonly" || mode == "busy" {
+				f.catalog.Sessions[0].Capabilities = []string{"history"}
+				f.catalog.Sessions[0].Busy = mode == "busy"
+				f.publish(t)
+				if retry := f.poll(t, poll); retry.Task != nil || len(retry.Leases) != 0 {
+					t.Fatal("重取旧回执重新下发禁写任务")
+				}
+				renew := f.poll(t, f.pollInput(0, f.send.TaskID))
+				if (mode == "busy") != (len(renew.Leases) == 1) {
+					t.Fatal("仅本轮执行造成的忙碌允许已有任务续租", renew.Leases)
+				}
+				return
+			}
+			f.ack(t, f.send.TaskID, eventFixture(t).Events...)
+			f.catalog.BaseRevision++
+			switch mode {
+			case "unavailable":
+				f.catalog.Workspaces[0].Available = false
+				f.publish(t)
+			case "reconnect":
+				f.expireHeartbeat(t)
+				result := f.poll(t, f.pollInput(0))
+				if result.CatalogRevisions["dsh"] <= f.catalog.BaseRevision {
+					t.Error("重连未触发新清单复核")
+				}
+			case "reappear":
+				sessions := f.catalog.Sessions
+				f.catalog.Sessions = []wire.Session{}
+				f.publish(t)
+				f.catalog.Sessions = sessions
+				f.publish(t)
+			}
+			if _, err := f.store.Task(ctx, f.owner, f.send.TaskID); err == nil {
+				t.Error("已失效的旧任务又能读取")
+			}
+			if latest, err := f.store.Latest(ctx, f.owner, f.target()); err != nil || latest != nil {
+				t.Error("不应恢复已失效回放", err)
+			}
+			if mode == "reappear" {
+				f.send.TaskID = uuid.NewString()
+				f.deliver(t, f.send)
+				return
+			}
+			if reader, err := f.store.SubscribeLive(ctx, f.owner, wire.LiveQuery(f.target())); err == nil {
+				reader.Close()
+				t.Error("未经复核仍接受新读者")
+			}
+			history := f.send
+			history.TaskID, history.Action, history.Text = uuid.NewString(), "history", ""
+			if _, err := f.store.Submit(ctx, f.owner, history); err == nil {
+				t.Error("失效目录获准读取历史")
+			}
+		})
+	}
+}
+
 func TestNativeGrantBoundaries(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"key", "boot", "legacy boot", "degraded", "removed"} {

@@ -12,6 +12,7 @@ import {
 import { emptySelection, selectionIds } from "./selection";
 import { buildTask, canSend, harnessNames } from "./actions";
 import { createTranscript } from "./transcript";
+import { liveTarget } from "./live";
 import { createAgentSession, type AgentSessionView } from "./use-agent-session";
 
 const directory = { machineId: "aaaaaaaa11", harness: "codex", workspaceId: "w1" } as const;
@@ -85,6 +86,18 @@ afterEach(() => {
 });
 
 describe("原生会话接续", () => {
+  it("目录不可用时既不能选中会话，也不能读取或订阅其历史", () => {
+    const view = sample();
+    view.machines[0].protocolVersion = 2;
+    view.machines[0].harnesses[0].harness = "dsh";
+    view.selection = { ...selection, harness: "dsh" };
+    view.observationReady = true;
+    expect(liveTarget(view)?.sessionId).toBe("s1");
+    view.catalog!.workspaces[1].available = false;
+    expect.soft(canSubmit(view, { ...history, harness: "dsh" })).toBe(false);
+    expect.soft(liveTarget(view)).toBeNull();
+    expect.soft(groupSessions(view, "").some((g) => g.workspaceId === "w1")).toBe(false);
+  });
   it("同目录同名且短 ID 相同时显示可区分的目标，不改原始标题", () => {
     const view = sample();
     view.machines[0].protocolVersion = 2;

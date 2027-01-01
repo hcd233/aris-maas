@@ -47,6 +47,7 @@ type catalogTask struct {
 }
 
 type toolCatalog struct {
+	pinnedDirs     map[string]os.FileInfo // 只由当前工具的串行扫描访问，撤下会话不重置目录身份。
 	granted        native.GrantedAdapter
 	isRevoked      bool
 	grantID        string
@@ -100,6 +101,9 @@ func NewCatalog(in CatalogInput) *Catalog {
 			revision: revision,
 			active:   map[string]catalogTask{},
 			wake:     make(chan struct{}, constant.AgentWakeBuffer),
+		}
+		if granted != nil {
+			tool.pinnedDirs = map[string]os.FileInfo{}
 		}
 		if !ok || revision < constant.AgentMinRevision {
 			tool.waitPoll = constant.AgentPollStep
@@ -330,13 +334,14 @@ func (c *Catalog) ApplyPoll(token uint64, revisions map[string]int64) {
 }
 
 type localIndex struct {
-	digest  string
-	report  wire.ReportInput
-	targets map[string]native.Target
-	models  map[string]native.Model
-	writing map[string]native.Target
-	dirs    map[string]string
-	base    native.Target
+	pinnedDirs map[string]os.FileInfo
+	digest     string
+	report     wire.ReportInput
+	targets    map[string]native.Target
+	models     map[string]native.Model
+	writing    map[string]native.Target
+	dirs       map[string]string
+	base       native.Target
 }
 
 func (idx *localIndex) workspace(path string) string {
@@ -356,6 +361,13 @@ func (idx *localIndex) workspace(path string) string {
 				target.DirInfo = info
 			}
 		}
+	}
+	if idx.pinnedDirs != nil {
+		previous := idx.pinnedDirs[path]
+		if target.DirInfo == nil || previous != nil && !os.SameFile(previous, target.DirInfo) {
+			return constant.EmptyString
+		}
+		idx.pinnedDirs[path] = target.DirInfo
 	}
 	id := target.WorkspaceKey()
 	idx.dirs[path] = id
