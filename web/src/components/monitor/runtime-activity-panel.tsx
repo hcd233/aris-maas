@@ -283,7 +283,7 @@ function Player({ tape, tabs, visible, action, message, status }: PlayerProps) {
               size="compact"
               value={live ? windowSize : speed}
               onValueChange={live ? setWindowSize : setSpeed}
-              options={(live ? ["2", "5", "10"] : ["0.25", "0.5", "1", "2"]).map((value) => ({
+              options={(live ? ["10", "30", "60"] : ["0.25", "0.5", "1", "2"]).map((value) => ({
                 value,
                 label: value + (live ? "s" : "×"),
               }))}

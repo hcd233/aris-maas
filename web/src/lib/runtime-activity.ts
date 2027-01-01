@@ -1,7 +1,8 @@
 import type { CaptureRuntimeTraceResponse } from "./api/generated/types.gen";
 import { readNdjsonLines } from "./ndjson-lines";
 
-export const HISTORY_MS = 10_000;
+// 覆盖最大实时时间窗口（60s），并允许暂停后回看同一范围。
+export const HISTORY_MS = 60_000;
 const MAX_LANES = 2048;
 const MAX_STEPS = 256;
 
