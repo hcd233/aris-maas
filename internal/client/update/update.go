@@ -29,15 +29,15 @@ import (
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
-// Options aris update 运行参数；In/Out/BaseURL/BinaryPath/HTTPClient 为空时使用默认实现
+// Options 配置 aris update。In 为 nil 时进度显示不读取标准输入。
 type Options struct {
-	Current           string
-	Interactive, JSON bool
-	In                io.Reader
-	Out               io.Writer
-	BaseURL           string
-	BinaryPath        string
-	HTTPClient        *http.Client
+	Current          string
+	NoProgress, JSON bool
+	In               io.Reader
+	Out              io.Writer
+	BaseURL          string
+	BinaryPath       string
+	HTTPClient       *http.Client
 }
 
 type updateReport struct {
@@ -49,10 +49,6 @@ type updateReport struct {
 
 // Run 将当前 aris 二进制更新到最新 release；已是最新时只提示不下载
 func Run(ctx context.Context, opts Options) error {
-	in := opts.In
-	if in == nil {
-		in = os.Stdin
-	}
 	out := opts.Out
 	if out == nil {
 		out = os.Stdout
@@ -98,12 +94,12 @@ func Run(ctx context.Context, opts Options) error {
 	var binary []byte
 	title := fmt.Sprintf(i18n.T(constant.UpdateMsgDownloading), latest)
 	progress := out
-	if !opts.Interactive {
+	if opts.JSON || opts.NoProgress {
 		progress = io.Discard
 	}
 	err = ui.RunWithProgress(
 		ctx,
-		in,
+		opts.In,
 		progress,
 		title,
 		func(ctx context.Context, report func(int64, int64)) error {

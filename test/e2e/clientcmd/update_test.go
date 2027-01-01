@@ -143,7 +143,9 @@ func TestUpdateCommand_DownloadInTerminal(t *testing.T) {
 	if err != nil {
 		t.Skip("script is required to run aris in a pseudo-terminal")
 	}
-	const command = `stty cols 80 rows 24; printf '%s\n' "$$" > "$ARIS_TEST_PID"; exec "$ARIS_TEST_BINARY" update --interactive`
+	const command = `stty cols 80 rows 24
+printf '%s\n' "$$" > "$ARIS_TEST_PID"
+exec "$ARIS_TEST_BINARY" update ${ARIS_TEST_FLAG:+"$ARIS_TEST_FLAG"}`
 	args := []string{"-q", os.DevNull, "/bin/sh", "-c", command}
 	if runtime.GOOS == "linux" {
 		args = []string{"-q", "-c", command, os.DevNull}
@@ -153,12 +155,16 @@ func TestUpdateCommand_DownloadInTerminal(t *testing.T) {
 	archive, checksum := releaseArchive(t, []byte(replacement))
 	cases := []struct {
 		name      string
+		flag      string
 		marker    string
 		hasLength bool
 		terminate bool
 	}{
 		{name: "with content length", marker: "]  50%", hasLength: true},
 		{name: "without content length", marker: "Downloading aris"},
+		{name: "explicit progress", flag: "--interactive", marker: "]  50%", hasLength: true},
+		{name: "disabled progress", flag: "--interactive=false"},
+		{name: "json", flag: "--json"},
 		{name: "terminated mid-download", marker: "]  50%", hasLength: true, terminate: true},
 	}
 	for _, tc := range cases {
@@ -171,7 +177,12 @@ func TestUpdateCommand_DownloadInTerminal(t *testing.T) {
 			if tc.terminate {
 				releaseRest = nil
 			}
-			server := newStreamingReleaseServer(t, archive, checksum, tc.hasLength, releaseRest)
+			var server *httptest.Server
+			if tc.marker == "" {
+				server = newReleaseServer(t, "v9.9.9", archive, checksum)
+			} else {
+				server = newStreamingReleaseServer(t, archive, checksum, tc.hasLength, releaseRest)
+			}
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, script, args...)
@@ -183,6 +194,7 @@ func TestUpdateCommand_DownloadInTerminal(t *testing.T) {
 				"TERM=screen-256color", // 伪终端不应答背景色探测，避免等到超时。
 				"ARIS_TEST_PID="+pidFile,
 				"ARIS_TEST_BINARY="+binary,
+				"ARIS_TEST_FLAG="+tc.flag,
 				constant.ArisClientUpdateBaseURLEnv+"="+server.URL,
 			)
 			out := &progressOutput{marker: tc.marker, seen: seen}
@@ -207,9 +219,10 @@ func TestUpdateCommand_DownloadInTerminal(t *testing.T) {
 			if signalErr != nil {
 				t.Fatalf("terminate aris: %v; output: %.240q", signalErr, output)
 			}
-			select {
-			case <-seen:
-			default:
+			if tc.marker == "" && (strings.Contains(output, "Downloading") || strings.Contains(output, "\x1b")) {
+				t.Fatalf("%s printed terminal progress: %q", tc.flag, output)
+			}
+			if tc.marker != "" && !strings.Contains(output, tc.marker) {
 				t.Fatalf("did not display %q mid-download: %.240q", tc.marker, output)
 			}
 			if tc.terminate {
@@ -228,7 +241,7 @@ func TestUpdateCommand_DownloadInTerminal(t *testing.T) {
 			if tc.hasLength && !strings.Contains(output, "] 100%") {
 				t.Fatalf("missing completed download: %q", output)
 			}
-			if !tc.hasLength && strings.Contains(output, "%") {
+			if tc.marker != "" && !tc.hasLength && strings.Contains(output, "%") {
 				t.Fatalf("download with unknown size displayed a percentage: %q", output)
 			}
 			installed, readErr := os.ReadFile(binary)
@@ -291,7 +304,7 @@ type progressOutput struct {
 
 func (o *progressOutput) Write(data []byte) (int, error) {
 	n, err := o.buffer.Write(data)
-	if o.seen != nil && strings.Contains(o.buffer.String(), o.marker) {
+	if o.marker != "" && o.seen != nil && strings.Contains(o.buffer.String(), o.marker) {
 		close(o.seen)
 		o.seen = nil
 	}

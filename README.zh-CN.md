@@ -163,7 +163,7 @@ aris model export --interactive
 
 [安装 CLI](#安装-aris-cli) 后，用 `aris status` 检查配置和鉴权，`aris version` 查看版本，`aris update` 升级。管理记忆时无需启动本机 Agent。
 
-- 命令结果和帮助默认输出 Markdown，缺少必填参数时直接报错。加 `--interactive` 才会启动向导、提示输入或显示进度。后台更新提醒仅在交互模式下显示。
+- 命令结果和帮助默认输出 Markdown，缺少必填参数时直接报错。加 `--interactive` 才会启动向导、提示输入或显示后台更新提醒。`aris update` 默认在终端显示下载进度，可用 `--interactive=false` 关闭。
 - Agent 直接读取默认的 Markdown 输出，无需加 `--json`。脚本需要解析 JSON 时可加该选项，例如从 `aris version --json` 读取 `version` 字段。`--json` 与 `--interactive` 互斥。
 - 用 `ARIS_LANG=en`、`ARIS_LANG=zh` 或 `ARIS_LANG=ja` 指定英语、简体中文或日语。未指定时自动检测语言。
 

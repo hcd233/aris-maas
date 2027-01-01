@@ -163,7 +163,7 @@ Install a **skill** to let a tool look up information. Publish a **Memory** entr
 
 After [installing the CLI](#install-the-aris-cli), run `aris status` to check settings and authentication, `aris version` to see the installed version and `aris update` to upgrade. You can manage memory without running the local agent.
 
-- Commands and help default to Markdown and never prompt for missing arguments. Use `--interactive` for wizards, prompts and progress indicators. Background update notices only appear in interactive mode.
+- Commands and help default to Markdown and never prompt for missing arguments. Use `--interactive` for wizards, prompts and background update notices. `aris update` shows download progress in a terminal by default. Use `--interactive=false` to hide it.
 - Agents can read the default Markdown without `--json`. Scripts can request indented JSON, for example to read the `version` field from `aris version --json`. You cannot combine `--json` with `--interactive`.
 - Set `ARIS_LANG` to `en`, `zh` or `ja` to override automatic language detection.
 

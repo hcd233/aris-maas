@@ -13,11 +13,17 @@ func newUpdateCommand() *cobra.Command {
 		Short: i18n.T(constant.CLIMsgUpdateShort),
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return update.Run(cmd.Context(), update.Options{
-				Current: version, Interactive: interactiveMode(cmd), JSON: jsonMode(cmd),
-				In:  cmd.InOrStdin(),
-				Out: cmd.OutOrStdout(),
-			})
+			interactive := interactiveMode(cmd)
+			opts := update.Options{
+				Current:    version,
+				JSON:       jsonMode(cmd),
+				NoProgress: cmd.Flags().Changed(constant.CLIInteractiveFlag) && !interactive,
+				Out:        cmd.OutOrStdout(),
+			}
+			if interactive {
+				opts.In = cmd.InOrStdin()
+			}
+			return update.Run(cmd.Context(), opts)
 		},
 	}
 }
