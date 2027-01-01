@@ -1,9 +1,8 @@
 import type { StructuredError } from "./api-errors";
+import { readSSEData } from "./sse";
 
-const NEWLINE_BYTE = 0x0a;
-const TAIL_PREFIX_BYTES = 64;
-const SIZE_ERROR = /^# dataset export: session (\d+) exceeds size limit$/;
-const NDJSON_CONTENT_TYPE = "application/x-ndjson";
+// 与服务端 DatasetExportLineMaxBytes 一致，预留文件行尾。
+const MAX_SESSION_BYTES = 64 * 1024 * 1024 - 1;
 
 export const DATASET_EXPORT_MEMORY_LIMIT = 64 * 1024 * 1024;
 
@@ -102,7 +101,7 @@ export async function collectDatasetDownload(
     signal,
     traceId,
   );
-  return new Blob([buffer.subarray(0, bytes)], { type: NDJSON_CONTENT_TYPE });
+  return new Blob([buffer.subarray(0, bytes)], { type: "application/jsonl" });
 }
 
 async function readDatasetDownload(
@@ -113,61 +112,51 @@ async function readDatasetDownload(
   signal: AbortSignal,
   traceId?: string,
 ): Promise<number> {
-  const reader = body.getReader();
-  const cancel = () => void reader.cancel(signal.reason).catch(() => {});
-  signal.addEventListener("abort", cancel);
-
   let lines = 0;
   let bytes = 0;
-  let tailLength = 0;
-  const tailPrefix = new Uint8Array(TAIL_PREFIX_BYTES);
+  const encoder = new TextEncoder();
+  const incomplete = () =>
+    new DatasetDownloadError({ reason: "incomplete", lines, total }, traceId);
+  const messages = readSSEData(body, signal, {
+    maxDataBytes: MAX_SESSION_BYTES,
+    limitError: "Dataset session exceeds byte limit",
+    incompleteError: "Incomplete dataset event",
+  });
   try {
     for (;;) {
-      signal.throwIfAborted();
-      const { done, value } = await reader.read().catch((err) => {
+      const { done, value } = await messages.next().catch((err) => {
         signal.throwIfAborted();
         if (err instanceof Error && err.name === "AbortError") throw err;
-        throw new DatasetDownloadError({ reason: "incomplete", lines, total }, traceId);
+        throw incomplete();
       });
-      signal.throwIfAborted();
       if (done) break;
-
-      let start = 0;
-      for (
-        let end = value.indexOf(NEWLINE_BYTE);
-        end !== -1;
-        end = value.indexOf(NEWLINE_BYTE, start)
-      ) {
-        lines++;
-        start = end + 1;
-        tailLength = 0;
+      let row: { conversations?: unknown; error?: unknown; sessionId?: unknown } | null;
+      try {
+        row = JSON.parse(value);
+      } catch {
+        throw incomplete();
       }
-      const prefixLength = Math.min(value.byteLength - start, tailPrefix.length - tailLength);
-      tailPrefix.set(value.subarray(start, start + prefixLength), tailLength);
-      tailLength += prefixLength;
-
-      await write(value);
-      bytes += value.byteLength;
-      onProgress(lines, total);
-    }
-
-    if (tailLength > 0) {
-      const match = SIZE_ERROR.exec(new TextDecoder().decode(tailPrefix.subarray(0, tailLength)));
-      if (match)
+      if (
+        row?.error === "session_too_large" &&
+        typeof row.sessionId === "string" &&
+        /^\d+$/.test(row.sessionId)
+      ) {
         throw new DatasetDownloadError(
-          { reason: "session_too_large", sessionId: match[1] },
+          { reason: "session_too_large", sessionId: row.sessionId },
           traceId,
         );
+      }
+      if (!Array.isArray(row?.conversations) || lines >= total) throw incomplete();
+      // 保留原始 JSON 的数值精度，合并多行 data 时只替换 JSON 字符串外的换行。
+      const chunk = encoder.encode(value.replaceAll("\n", " ") + "\n");
+      await write(chunk);
+      bytes += chunk.byteLength;
+      lines++;
+      onProgress(lines, total);
     }
-    if (!Number.isSafeInteger(total) || total <= 0 || lines !== total || tailLength > 0) {
-      throw new DatasetDownloadError({ reason: "incomplete", lines, total }, traceId);
-    }
+    if (!Number.isSafeInteger(total) || total <= 0 || lines !== total) throw incomplete();
     return bytes;
-  } catch (err) {
-    await reader.cancel(err).catch(() => {});
-    throw err;
   } finally {
-    signal.removeEventListener("abort", cancel);
-    reader.releaseLock();
+    await messages.return(undefined);
   }
 }

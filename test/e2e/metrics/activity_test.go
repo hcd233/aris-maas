@@ -126,7 +126,11 @@ func TestRuntimeActivityHTTP(t *testing.T) {
 		}
 		req, err := http.NewRequestWithContext(t.Context(), method, base+path, strings.NewReader(body))
 		requireOK(t, err)
-		req.Header.Set("Content-Type", "application/json")
+		if body == "" {
+			req.Header.Set("Accept", "text/event-stream")
+		} else {
+			req.Header.Set("Content-Type", "application/json")
+		}
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
@@ -166,25 +170,37 @@ func TestRuntimeActivityHTTP(t *testing.T) {
 	}
 	stream := request(admin, "")
 	defer stream.Body.Close()
-	if !strings.HasPrefix(stream.Header.Get("Content-Type"), "application/x-ndjson") || stream.Header.Get("X-Accel-Buffering") != "no" || stream.Header.Get("Content-Encoding") != "" {
+	if stream.StatusCode != http.StatusOK || stream.Header.Get("Content-Type") != "text/event-stream" {
+		t.Fatalf("unexpected stream response: %s %v", stream.Status, stream.Header)
+	}
+	if stream.Header.Get("X-Accel-Buffering") != "no" || stream.Header.Get("Content-Encoding") != "" {
 		t.Fatalf("unexpected stream headers: %v", stream.Header)
 	}
 	reader := bufio.NewReader(stream.Body)
 	next := func() activity.Frame {
 		t.Helper()
-		b, err := reader.ReadBytes('\n')
+		line, err := reader.ReadBytes('\n')
 		requireOK(t, err)
+		data, ok := bytes.CutPrefix(line, []byte("data: "))
+		if !ok {
+			t.Fatalf("expected SSE data, got %q", line)
+		}
+		end, err := reader.ReadByte()
+		requireOK(t, err)
+		if end != '\n' {
+			t.Fatalf("expected blank line after SSE data, got %q", end)
+		}
 		var frame activity.Frame
-		requireOK(t, sonic.Unmarshal(b, &frame))
+		requireOK(t, sonic.Unmarshal(data, &frame))
 		return frame
 	}
 	first := next()
-	if first.Type != "snapshot" || first.Tasks == nil || len(first.Tasks) != 0 || first.BootID == "" {
+	if first.Type != "snapshot" || first.Seq != 0 || first.Tasks == nil || len(first.Tasks) != 0 || first.BootID == "" {
 		t.Fatalf("invalid snapshot %+v", first)
 	}
 	activity.End(activity.Start(t.Context(), "responses", "processing"), "ok")
 	batch := next()
-	if batch.Seq != 1 || len(batch.Events) != 2 || batch.Events[1].Outcome != "ok" {
+	if batch.Type != "batch" || batch.Seq != 1 || len(batch.Events) != 2 || batch.Events[1].Outcome != "ok" {
 		t.Fatalf("unexpected events %+v", batch)
 	}
 	if heartbeat := next(); heartbeat.Type != "heartbeat" || heartbeat.Seq != 2 || heartbeat.AtMs <= batch.AtMs {

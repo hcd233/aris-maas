@@ -38,7 +38,7 @@ func (h *metricsHandler) HandleStreamRuntimeActivity(ctx context.Context, _ *dto
 		tracker := fiber.Locals[*inflight.Tracker](f, constant.CtxKeyInflightTracker)
 		stream, cancel := subscriptionContext(base, expires, tracker)
 		f.Request().Header.Del(constant.HTTPHeaderAcceptEncoding)
-		f.Set(constant.HTTPHeaderContentType, constant.HTTPContentTypeNDJSON)
+		f.Set(constant.HTTPHeaderContentType, constant.HTTPContentTypeEventStream)
 		f.Set(constant.HTTPHeaderCacheControl, constant.HTTPCacheControlNoStore)
 		f.Set(constant.HTTPHeaderXAccelBuffering, constant.HTTPHeaderDisabled)
 		f.Response().ImmediateHeaderFlush = true

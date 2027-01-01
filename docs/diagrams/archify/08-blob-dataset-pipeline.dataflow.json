@@ -30,7 +30,7 @@
     { "id": "blob-state", "type": "database", "label": "blobs + Object Store", "sublabel": "pending → uploaded · ≤2MB", "stage": 3, "row": 0, "width": 170, "tag": "State machine" },
     { "id": "image-access", "type": "backend", "label": "Export & Image Reader", "sublabel": "ShareGPT · ImageReader", "stage": 3, "row": 2, "width": 170, "tag": "Exact reference" },
     { "id": "maintenance", "type": "backend", "label": "Retry & GC", "sublabel": "Retry · GC", "stage": 4, "row": 0, "tag": "Cron" },
-    { "id": "consumers", "type": "frontend", "label": "Detail & NDJSON", "sublabel": "Preview · base64", "stage": 4, "row": 2, "width": 150, "tag": "X-Total-Sessions" }
+    { "id": "consumers", "type": "frontend", "label": "Detail & SSE", "sublabel": "Preview · base64", "stage": 4, "row": 2, "width": 150, "tag": "X-Total-Sessions" }
   ],
   "flows": [
     { "id": "message-neutralize", "from": "message", "to": "neutralize", "label": "Raw message", "classification": "Untrusted", "variant": "emphasis", "route": "straight", "labelDy": 53 },
@@ -41,11 +41,11 @@
     { "id": "filter-query", "from": "owner-filter", "to": "export-query", "label": "ExportFilter", "classification": "owner IDs", "variant": "security", "route": "straight", "labelDy": 53 },
     { "id": "query-images", "from": "export-query", "to": "image-access", "label": "Session + image refs", "classification": "Assemble per row", "variant": "default", "route": "straight", "labelDy": 53 },
     { "id": "blob-images", "from": "blob-state", "to": "image-access", "label": "DB / S3 bytes", "classification": "Read by state", "variant": "default", "labelDy": 24 },
-    { "id": "images-consumers", "from": "image-access", "to": "consumers", "label": "NDJSON + images", "classification": "One row per session", "variant": "emphasis", "route": "straight", "labelDy": 53 }
+    { "id": "images-consumers", "from": "image-access", "to": "consumers", "label": "SSE + images", "classification": "One row per session", "variant": "emphasis", "route": "straight", "labelDy": 53 }
   ],
   "cards": [
     { "dot": "cyan", "title": "Writes & Reference Safety", "items": ["Client aris-blob refs downgrade to text; the server creates pending rows and ImageRefs by sha256", "The message transaction locks usable refs; failed uploads stay pending for pool and Cron retry"] },
-    { "dot": "emerald", "title": "Reads & Export", "items": ["pending reads DB bytes and uploaded uses presigned URLs; export filters by API Key ownership", "One NDJSON row per session inlines base64 images and validates completeness via X-Total-Sessions"] },
+    { "dot": "emerald", "title": "Reads & Export", "items": ["pending reads DB bytes and uploaded uses presigned URLs; export filters by API Key ownership", "Each SSE message carries a session with inline images. The browser checks X-Total-Sessions before saving JSONL."] },
     { "dot": "rose", "title": "State & Reclamation", "items": ["Hard-deleting messages records candidates, then recounts all-table references under lock", "Referenced blobs stay; failed object deletes retry next round without removing usable images"] }
   ]
 }

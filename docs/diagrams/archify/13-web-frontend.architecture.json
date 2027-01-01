@@ -13,15 +13,15 @@
     "viewBox": [1140, 560],
     "views": [
       { "id": "shell", "label": "Entry & Routing", "focus": ["layout", "routes"], "note": "The root layout loads providers and the theme. PermissionGuard restricts both Memory and Agent Connections." },
-      { "id": "api", "label": "Components & Data", "focus": ["comp", "lib", "api"], "note": "Memory loads an entry by ID and version. Agent Connections resumes the NDJSON stream after the last applied event." }
+      { "id": "api", "label": "Components & Data", "focus": ["comp", "lib", "api"], "note": "Memory loads an entry by ID and version. Agent Connections resumes the SSE stream after the last applied event." }
     ]
   },
   "components": [
     { "id": "layout", "type": "frontend", "label": "Browser + app/layout.tsx", "sublabel": "I18n → Theme → Auth · first-paint theme/motion · localStorage", "tag": "Static export", "pos": [40, 30], "size": [1060, 88], "sources": [{ "path": "web/src/app/layout.tsx", "label": "App Router" }] },
     { "id": "routes", "type": "frontend", "label": "App Router Groups", "sublabel": "/memory/ · /agent/connections/ · Sessions · Playground · Dashboard", "tag": "PermissionGuard", "pos": [40, 160], "size": [1060, 88] },
     { "id": "comp", "type": "frontend", "label": "components + hooks", "sublabel": "Memory directory and editor · native session reader · model and effort selection · charts · chat", "tag": "Composable", "pos": [40, 290], "size": [1060, 88] },
-    { "id": "lib", "type": "frontend", "label": "src/lib · Sole Backend Gateway", "sublabel": "Bearer · single-flight 401 refresh · error toast · NDJSON", "tag": "api.*", "pos": [40, 430], "size": [650, 96], "sources": [{ "path": "web/src/lib/api-client.ts" }, { "path": "web/src/lib/api/memory.ts" }, { "path": "web/src/lib/api/agent.ts" }] },
-    { "id": "api", "type": "backend", "label": "REST / SSE / NDJSON", "sublabel": "Memory JSON · Agent and Dataset NDJSON", "tag": "aris-maas", "pos": [760, 430], "size": [340, 96] }
+    { "id": "lib", "type": "frontend", "label": "src/lib · Sole Backend Gateway", "sublabel": "Bearer · single-flight 401 refresh · error toast · SSE", "tag": "api.*", "pos": [40, 430], "size": [650, 96], "sources": [{ "path": "web/src/lib/api-client.ts" }, { "path": "web/src/lib/api/memory.ts" }, { "path": "web/src/lib/api/agent.ts" }] },
+    { "id": "api", "type": "backend", "label": "REST / SSE", "sublabel": "Memory JSON · Agent and Dataset SSE", "tag": "aris-maas", "pos": [760, 430], "size": [340, 96] }
   ],
   "boundaries": [
     { "kind": "region", "label": "web/src · Next.js 16 static export", "wraps": ["layout", "routes", "comp", "lib"], "pad": 10 },

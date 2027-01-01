@@ -98,7 +98,7 @@ Web 路由挂在 [webapi.go](../../../internal/router/webapi.go) 的 JWT 组下�
 | `POST /task` | 验证并提交一次操作，返回 `{task: TaskSummary}`。只表示已受理 |
 | `GET /task?id=r01` | `{task: TaskSummary}`，用于刷新和提交回执不确定时查询 |
 | `GET /task/latest?machineId=mac01&harness=codex&workspaceId=w01&sessionId=s01` | `{task: TaskSummary 或 null}`。按当前用户和原生会话定位最近的 create / send，即使另一浏览器发起或机器已经离线也可查。无可用回放时返回 null |
-| `GET /task/stream?id=r01&after=3` | `application/x-ndjson`，只发 `seq > 3` 的已存在与新增记录。默认 `after=0` |
+| `GET /task/stream?id=r01&after=3` | `text/event-stream`，只发 `seq > 3` 的已存在与新增记录。默认 `after=0` |
 
 ```json
 {
@@ -179,14 +179,19 @@ stateDiagram-v2
 
 假设之前已收到 1、2，成功响应为 `{"ackSeq":4,"state":"running"}`。CLI 仅移除已确认的前缀。重复的同一序号、相同内容返回现有确认值。相同序号不同内容、序号跳跃或终态后新增内容均拒绝，返回 10009。批次校验全部通过才追加，冲突后 CLI 退回本地最后确认点，逐条重试原记录。持续冲突停止上报该任务并报告异常，绝不能重新调用模型。
 
-浏览器从 `after=0` 读取 r01 的完整示例。每行是独立 JSON，换行符为 LF。服务端补入 `taskId`。真实时间在消息或任务摘要中提供。
+浏览器从 `after=0` 读取 r01 的完整示例。每条 SSE 消息的 `data` 字段包含一个 JSON 对象，以空行结束。服务端补入 `taskId`。真实时间在消息或任务摘要中提供。
 
-```ndjson
-{"taskId":"r01","seq":1,"type":"history","messages":[{"messageId":"h1","role":"user","text":"查一下流式接口。","createdAt":"2026-12-23T14:00:00Z"}],"before":null}
-{"taskId":"r01","seq":2,"type":"user","messageId":"u1","text":"重连为什么会丢消息？","createdAt":"2026-12-23T15:00:00Z"}
-{"taskId":"r01","seq":3,"type":"delta","messageId":"a1","text":"重连时"}
-{"taskId":"r01","seq":4,"type":"delta","messageId":"a1","text":"跳过了离线期间的消息。"}
-{"taskId":"r01","seq":5,"type":"done","sessionId":"s01","title":"修复流式重连"}
+```text
+data: {"taskId":"r01","seq":1,"type":"history","messages":[{"messageId":"h1","role":"user","text":"查一下流式接口。","createdAt":"2026-12-23T14:00:00Z"}],"before":null}
+
+data: {"taskId":"r01","seq":2,"type":"user","messageId":"u1","text":"重连为什么会丢消息？","createdAt":"2026-12-23T15:00:00Z"}
+
+data: {"taskId":"r01","seq":3,"type":"delta","messageId":"a1","text":"重连时"}
+
+data: {"taskId":"r01","seq":4,"type":"delta","messageId":"a1","text":"跳过了离线期间的消息。"}
+
+data: {"taskId":"r01","seq":5,"type":"done","sessionId":"s01","title":"修复流式重连"}
+
 ```
 
 | type | 附加字段与约束 |
@@ -205,8 +210,8 @@ history 操作产生一页 history 后 done。create 允许在 user 之后才拿
 
 ### 4.2 订阅读取
 
-1. 握手前完成鉴权、所有者、过期和游标校验。负数或大于当前 `lastSeq` 的游标返回 10006。握手成功使用 `application/x-ndjson`、`X-Accel-Buffering: no`，禁用代理缓冲和影响实时性的压缩。
-2. 从同一 Redis 事件流读取严格大于 `after` 的记录。追上尾部后继续以最后一条的序号等待，实时和回放共用同一来源，不在两套队列之间切换。每批立即 flush。空闲 10 秒写空行保活，空行不推进游标。
+1. 握手前完成鉴权、所有者、过期和游标校验。负数或大于当前 `lastSeq` 的游标返回 10006。握手成功使用 `text/event-stream`、`X-Accel-Buffering: no`，禁用代理缓冲和影响实时性的压缩。
+2. 从同一 Redis 事件流读取严格大于 `after` 的记录。追上尾部后继续以最后一条的序号等待，实时和回放共用同一来源，不在两套队列之间切换。每批立即 flush。空闲时每 10 秒发一条 `: ping` 注释保活，保活不推进游标。
 3. 读到终态立即结束。若 `after` 已等于终态序号则返回空流。单次订阅最长建议 60 秒，客户端通过摘要区分正常结束与轮转。写失败、页面离开、JWT 需要续期、Pod 排空仅结束当前读者。**连接 EOF 不能当作任务成功。**
 4. 断点示例中 `after=3` 只得到 4、5。内存已丢失时从 0 重建。CLI 重试第 4 条、API 扩容、另一个标签页同时读取都不会重复触发 send。
 
@@ -260,4 +265,4 @@ history 操作产生一页 history 后 done。create 允许在 user 之后才拿
 - `test/unit/agent_connection/` 验证协议、必填字段和合法零值。`test/e2e/agent_connection/` 在隔离的 Redis 中验证缺页不发布、旧批次拒绝、同一请求并发提交、同序号不同内容、队列与任务超时、终态竞态、归档后的读取拒绝、过期清理。专测续约响应迟到、上个快照尾页迟到、只读会话、第二浏览器查询 latest、跨页消息 ID 稳定性。
 - `test/e2e/agent_connection/` 自装配两个 API 实例共享 Redis。A 接受 r01，B 下发，A 写 1–3，断开，B 写 4–5，向另一实例读 after=3 只返回 4、5。从 0 读完整结果并断言每个 seq 只出现一次。用实际 Redis 覆盖阻塞读和事务行为。
 - 交叉测试相同主机名、同一用户的第二套设备令牌、不同用户相同 ID、另一账号的管理员、demo、pending、被吊销的 Key。禁止通过伪造机器 ID、任务 ID、工作目录或 sessionId 访问目标。
-- 核对 Huma 实际响应无额外 Body 层，NDJSON 首字节在终态之前可读，JWT 过期可恢复，流关闭后不泄漏读取协程。运行依赖图、现有 CLI 探活、模型导出、统一错误契约和全仓 lint 回归。
+- 核对 Huma 实际响应无额外 Body 层，SSE 首条事件在终态之前可读，JWT 过期可恢复，流关闭后不泄漏读取协程。运行依赖图、现有 CLI 探活、模型导出、统一错误契约和全仓 lint 回归。

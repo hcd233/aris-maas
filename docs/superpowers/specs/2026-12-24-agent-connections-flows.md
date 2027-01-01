@@ -22,7 +22,7 @@
 
 ### Web → API　6 个端点
 
-沿用控制台 JWT。GET 使用 query，POST 使用 JSON Body。API 直接返回对象或顶层 `error`，流握手成功后返回逐行 JSON。登录用户和管理员只能访问自己的资源，demo 与 pending 拒绝。所有响应禁止缓存。
+沿用控制台 JWT。GET 使用 query，POST 使用 JSON Body。API 直接返回对象或顶层 `error`，流握手成功后通过 SSE 发送 JSON 事件。登录用户和管理员只能访问自己的资源，demo 与 pending 拒绝。所有响应禁止缓存。
 
 | 方法与完整路径 | 客户端方法与触发时机 | 请求字段 | 成功响应 |
 | --- | --- | --- | --- |
@@ -31,7 +31,7 @@
 | `POST /api/web/v1/agent/task` | `submitAgentTask`<br>读取历史、新建、发送、改名、归档 | taskId, action, machineId, harness, workspaceId 和动作字段 | task |
 | `GET /api/web/v1/agent/task` | `getAgentTask`<br>查提交结果、短操作进度或意外断流 | id | task |
 | `GET /api/web/v1/agent/task/latest` | `getLatestAgentTask`<br>没有活动生成时定位本会话最新生成 | machineId, harness, workspaceId, sessionId | task 或 null |
-| `GET /api/web/v1/agent/task/stream` | `streamAgentTask`<br>首次订阅、短断网、重开或连接轮转 | id, after（默认 0） | application/x-ndjson |
+| `GET /api/web/v1/agent/task/stream` | `streamAgentTask`<br>首次订阅、短断网、重开或连接轮转 | id, after（默认 0） | text/event-stream |
 
 ### 同一个 POST /task 如何区分五种操作
 
@@ -156,12 +156,12 @@ sequenceDiagram
     D->>A: POST /event，1 history、2 user、3 delta
     A->>R: 写入事件 1 至 3，更新 lastSeq
     A-->>D: ackSeq=3
-    A-->>W: NDJSON 1 至 3，立即刷新
+    A-->>W: SSE 1 至 3，立即刷新
     H-->>D: 后续文本与原生完成确认
     D->>A: POST /event，4 delta、5 done
     A->>R: 追加 4 和 5，释放占用，递增 revision
     A-->>D: ackSeq=5，succeeded
-    A-->>W: NDJSON 4 和 5，结束本次订阅
+    A-->>W: SSE 4 和 5，结束本次订阅
     D->>A: POST /poll，获取最新 revision
     D->>A: POST /report，重扫后发布
     W->>A: GET /machine/list，按版本更新目录
@@ -250,7 +250,7 @@ sequenceDiagram
 | 4 | delta，跳过了离线期间的消息。 | 4 | 只补后半句 | 拼接后半句 |
 | 5 | done | 5 | 结束 | 结束 |
 
-`ackSeq` 是 API 对 CLI 的连续写入确认，`lastSeq` 是服务端保存的最大连续序号，`lastAppliedSeq` 是浏览器已呈现的连续位置。请求中的 `after` 只取当前视图可用的 `lastAppliedSeq`。服务端已经完成也可能还有未读片段。完整请求与 NDJSON 示例见 [API 设计第 4.1 节](2026-12-23-agent-connections-api-design.md#41-上行确认和下行回放)。
+`ackSeq` 是 API 对 CLI 的连续写入确认，`lastSeq` 是服务端保存的最大连续序号，`lastAppliedSeq` 是浏览器已呈现的连续位置。请求中的 `after` 只取当前视图可用的 `lastAppliedSeq`。服务端已经完成也可能还有未读片段。完整请求与 SSE 示例见 [API 设计第 4.1 节](2026-12-23-agent-connections-api-design.md#41-上行确认和下行回放)。
 
 ## 6 状态机
 
@@ -400,7 +400,7 @@ stateDiagram-v2
     Finished --> Locate: 下一轮或重新打开
 ```
 
-读者只接受当前用户、当前视图版本和目标任务的事件。重复序号忽略，跳号时停在最后连续位置。空行每 10 秒保活，单次订阅最长 60 秒。切换会话或账号时取消旧读取，旧回调不能更新新页面。
+读者只接受当前用户、当前视图版本和目标任务的事件。重复序号忽略，跳号时停在最后连续位置。每 10 秒用 SSE 注释保活，单次订阅最长 60 秒。切换会话或账号时取消旧读取，旧回调不能更新新页面。
 
 ## 7 失败与重试
 

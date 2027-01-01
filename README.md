@@ -139,7 +139,7 @@ Start with success rates, throughput and usage trends on the dashboard. For one 
 
 1. **Review** — Aris groups messages and tool calls into sessions. Read a conversation, rate it or create a share link.
 2. **Select** — Filter sessions by model, date and rating on the dataset page.
-3. **Export** — Download ShareGPT NDJSON with one session per line, including tool calls and inline images. Check the count against the `X-Total-Sessions` response header.
+3. **Export** — Download a ShareGPT JSONL file with one session per line, including tool calls and inline images. Check the count against the `X-Total-Sessions` response header.
 
 ### Content and privacy
 
@@ -326,7 +326,7 @@ This comparison covers source code and documentation reviewed on 2026-12-28. It 
 
 **12 · Conversation body persisted** — Full credit requires reading back a complete conversation. Aris aggregates messages and tool calls by session, excluding `omit` and Playground requests. LiteLLM can [retain requests and responses](https://docs.litellm.ai/docs/proxy/ui_logs), and OmniRoute [call logs](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/LOG-EXPORT.md) can include payloads. New API usage logs and Sub2API prompt audit events alone do not establish full conversation retention.
 
-**13 · Conversation dataset export** — Aris filters by rating, model and time, then exports one ShareGPT conversation per NDJSON line with tool calls and inline images. [LiteLLM Lens](https://docs.litellm.ai/docs/proxy/lens/datasets) creates evaluation datasets from traces. General log forwarding is not a training dataset export.
+**13 · Conversation dataset export** — Aris filters by rating, model and time, then streams one ShareGPT conversation per SSE message with tool calls and inline images. [LiteLLM Lens](https://docs.litellm.ai/docs/proxy/lens/datasets) creates evaluation datasets from traces. General log forwarding is not a training dataset export.
 
 **14 · Content safety & masking** — Aris supports `deny`, `omit` and `capture` plus restricted Demo views. New API supports [redaction and moderation](https://docs.newapi.ai/en/docs/guide/feature-guide/admin/request-processing). [LiteLLM](https://docs.litellm.ai/docs/proxy/guardrails/quick_start) and [OmniRoute](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/security/GUARDRAILS.md) offer PII and prompt injection controls. Sub2API exposes [content moderation and prompt audits](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/internal/server/routes/admin.go). These do not establish general payload masking.
 
@@ -374,7 +374,7 @@ flowchart TB
 | --- | --- |
 | Backend | Go 1.26.12 · Fiber v3 · Huma v2 · Cobra · Viper · Uber Fx |
 | Data | PostgreSQL + GORM (sessions, project memory and preferences) · Redis (cache, limits, Cron locks, device catalogs and task replay) · SQLite (tests) · Pond worker pools |
-| Client | `aris` CLI · embedded `SKILL.md` files · local daemon · Codex app-server / Pi RPC · NDJSON events |
+| Client | `aris` CLI · embedded `SKILL.md` files · local daemon · Codex app-server / Pi RPC · task event uploads |
 | Observability | Zap + Lumberjack · Tencent Cloud CLS · Prometheus · fgprof · `X-Trace-Id` request tracing |
 | Frontend | Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Base UI/shadcn · Recharts · Mermaid |
 | Delivery | Frontend static assets gzip pre-compressed + `embed.FS` embedding · Docker multi-stage build (Distroless nonroot) · Docker Compose · Kubernetes · GitHub Actions |
@@ -447,7 +447,7 @@ flowchart TB
 
 **08 · Images & dataset export**
 
-Client-supplied `aris-blob:` references are downgraded to text. Valid base64 images receive server-generated ImageRefs and move through pending / uploaded states across PostgreSQL and S3-compatible storage. Session details and export share ImageReader. Export filters by API-key ownership, writes one ShareGPT object per NDJSON line, restores images as base64, and uses `X-Total-Sessions` for completeness checks. [Interactive HTML](docs/diagrams/archify/aris-arch-08.html)
+Client-supplied `aris-blob:` references are downgraded to text. Valid base64 images receive server-generated ImageRefs and move through pending / uploaded states across PostgreSQL and S3-compatible storage. Session details and export share ImageReader. Export filters by API-key ownership, sends one ShareGPT object per SSE message, restores images as base64, and uses `X-Total-Sessions` for completeness checks. [Interactive HTML](docs/diagrams/archify/aris-arch-08.html)
 
 ![Image externalization and dataset export data flow](docs/diagrams/archify/aris-arch-08.gif)
 
@@ -500,7 +500,7 @@ flowchart LR
 
 **13 · Web frontend runtime**
 
-Next.js statically exports the console. `src/lib` handles backend access. Memory loads entries by ID and version. Connections reads NDJSON events, resuming after the last applied sequence on a short disconnect or replaying from zero on a fresh page. Reads stop when the device goes offline. Resuming never resubmits a prompt. Playground uses SSE and dataset export uses NDJSON. [Archify source](docs/diagrams/archify/13-web-frontend.architecture.json)
+Next.js statically exports the console. `src/lib` handles backend access. Memory loads entries by ID and version. Connections reads SSE events, resuming after the last applied sequence on a short disconnect or replaying from zero on a fresh page. Reads stop when the device goes offline. Resuming never resubmits a prompt. Playground, runtime activity and dataset export also use SSE. The browser saves datasets as JSONL. [Archify source](docs/diagrams/archify/13-web-frontend.architecture.json)
 
 ```mermaid
 sequenceDiagram
@@ -515,7 +515,7 @@ sequenceDiagram
     D->>T: Invoke native tool
     T-->>D: Reply and tool events
     D->>A: Upload events in order
-    A-->>W: NDJSON event stream
+    A-->>W: SSE event stream
     W->>A: Resume online after last applied sequence
     A-->>W: Return only subsequent events
 ```
@@ -655,7 +655,7 @@ Development environments expose [`/docs`](http://localhost:8080/docs) and [`/ope
 | `/api/cli/v1/memory` | Bearer API key | List entries, read by version, publish, update, delete, check quota or retrieve creation receipts. Only the CLI has `/identity` |
 | `/api/web/v1/memory` | JWT, owner only | [Memory management](docs/superpowers/specs/2026-12-28-web-memory-design.md) shares data with the CLI. Web nests `/project` and `/preference` under this prefix |
 | `/api/cli/v1/agent` | Bearer API key + `X-Aris-Device` | [Daemon](internal/router/agent.go) operations include `register`, `report`, `poll`, `event`, `offline` |
-| `/api/web/v1/agent` | JWT, owner only | Devices, catalog, task submission and lookup. `GET /task/stream` resumes NDJSON events with `after` |
+| `/api/web/v1/agent` | JWT, owner only | Devices, catalog, task submission and lookup. `GET /task/stream` resumes SSE events with `after` |
 | `/api/web/v1/oauth2` · `/token` | Public (rate-limited) | OAuth2 login/callback, token refresh |
 | `/api/web/v1/user` | JWT | Profile. Admins can list, approve/demote, and delete users |
 | `/api/web/v1/apikey` · `/session` · `/dataset` | JWT + owner isolation | API keys, sessions/sharing, dataset export |

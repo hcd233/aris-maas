@@ -264,18 +264,15 @@ func readResume(t *testing.T, resp agentHTTPResult, detach bool) []wire.StreamEv
 
 func readEvents(t *testing.T, resp agentHTTPResult, limit int) []wire.StreamEvent {
 	t.Helper()
-	if resp.Header.Get("Content-Type") != "application/x-ndjson" || resp.StatusCode != http.StatusOK {
+	if resp.Header.Get("Content-Type") != "text/event-stream" || resp.StatusCode != http.StatusOK {
 		t.Fatalf("流握手失败 %d %s", resp.StatusCode, agentBody(t, resp))
 	}
 	body := bufio.NewReader(resp.Body)
 	events := []wire.StreamEvent{}
 	for {
-		line, err := body.ReadBytes('\n')
+		line, err := readAgentData(t, body)
 		if errors.Is(err, io.EOF) && len(line) == 0 {
 			return events
-		}
-		if len(line) == 1 && line[0] == '\n' {
-			continue
 		}
 		var e wire.StreamEvent
 		if err != nil || sonic.Unmarshal(line, &e) != nil {

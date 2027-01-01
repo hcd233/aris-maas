@@ -36,16 +36,18 @@ export const datasetApi = {
     return getJson<DatasetFormatPreviewRsp>(`${API_PREFIX}/dataset/sample?${sp}`, signal);
   },
 
-  /** 发起带 JWT 的 ShareGPT NDJSON 导出，交由下载端消费响应流。 */
+  /** 每个 SSE 事件携带一条 ShareGPT 对话，下载端将其写入 JSONL 文件。 */
   async exportDatasetStream(
     params: DatasetRecipe,
     signal?: AbortSignal,
   ): Promise<DatasetExportResult> {
     const sp = recipeQuery(params);
 
-    const res = await fetchWithAuth(
-      (headers) => fetch(`${API_BASE}${API_PREFIX}/dataset/export?${sp}`, { headers, signal }),
-      "application/x-ndjson",
+    const res = await fetchWithAuth((headers) =>
+      fetch(`${API_BASE}${API_PREFIX}/dataset/export?${sp}`, {
+        headers,
+        signal,
+      }),
     );
     const traceId = responseTraceId(res);
     if (!res.body) throw new ApiError(500, "", traceId);

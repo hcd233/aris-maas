@@ -84,14 +84,14 @@
 - [ ] 确认目标文件是否被 `readFileSync` 测试源码锁定；实现 hook 并用 `npx eslint` 确认零豁免通过。
 - [ ] 分批迁移调用点并跑聚焦 Vitest 与 tsc。
 
-## Task 5: Web API query/signal、NDJSON 分帧与纯展示拆分（Web worker）
+## Task 5: Web API query/signal、SSE 分帧与纯展示拆分（Web worker）
 
 **Files:**
-- Create: `web/src/lib/ndjson-lines.ts`（或确认更合适位置）、`web/src/components/monitor/activity-lanes-view.tsx`、`web/src/app/(dashboard)/audit/model/audit-mobile-card.tsx`
+- Create: `web/src/lib/sse.ts`（或确认更合适位置）、`web/src/components/monitor/activity-lanes-view.tsx`、`web/src/app/(dashboard)/audit/model/audit-mobile-card.tsx`
 - Modify: `web/src/lib/api/{cron,dataset,session,metrics}.ts`、`web/src/lib/runtime-activity.ts`、`web/src/lib/api/agent-stream.ts`、`web/src/components/monitor/runtime-activity-panel.tsx`、`web/src/app/(dashboard)/audit/model/page.tsx`、必要时 `web/src/lib/utils.ts`
 - Test: 对应新增/扩展 Vitest 测试
 
-- [ ] 核对 `audit.test.ts`、NDJSON 两处 EOF/`fatal` 语义、源码扫描测试范围；先补 NDJSON 跨 chunk UTF-8/超长行/EOF/abort 与 query URL 快照测试。
+- [ ] 核对 `audit.test.ts`、SSE 读取器的 EOF/`fatal` 语义、源码扫描测试范围；先补 SSE 跨 chunk UTF-8/超长行/EOF/abort 与 query URL 快照测试。
 - [ ] 实现并迁移；跑 `npm run lint && npm run format:check && npm run typecheck && npm run test`。
 
 ## Task 6: CLI 其余高价值收敛（CLI worker）

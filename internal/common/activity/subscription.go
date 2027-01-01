@@ -3,6 +3,7 @@ package activity
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -38,7 +39,7 @@ type Event struct {
 	AtMs         int64  `json:"atMs"`
 }
 
-// Frame 为一行 NDJSON。序号仅在本次订阅内有意义。
+// Frame 是单条 SSE 消息的 JSON 数据，序号仅在本次订阅内有意义。
 type Frame struct {
 	Type       string  `json:"type"`
 	Seq        uint64  `json:"seq"`
@@ -240,10 +241,7 @@ func writeFrame(w *bufio.Writer, frame Frame) error {
 	if err != nil {
 		return err
 	}
-	if _, err := w.Write(data); err != nil {
-		return err
-	}
-	if err := w.WriteByte('\n'); err != nil {
+	if _, err := fmt.Fprintf(w, constant.SSEDataFrameTemplate, data); err != nil {
 		return err
 	}
 	return w.Flush()

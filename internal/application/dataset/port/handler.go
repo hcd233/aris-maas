@@ -35,14 +35,14 @@ type PreviewDatasetHandler interface {
 
 // ExportStream 一次流式导出
 //
-//	Total 是起始查询的匹配会话数；Write 在固定 ID 上界内按页重新应用筛选，逐会话写入 ShareGPT JSONL。
-//	客户端收齐 Total 条完整行且没有尾部残片时才提交下载。尺寸超限时，流末尾包含不带换行的错误说明。
+//	Total 是起始查询的匹配会话数；Write 在固定 ID 上界内按页重新应用筛选，逐会话写入 ShareGPT SSE 事件。
+//	客户端收齐 Total 条会话且没有错误或残缺事件时才提交下载。尺寸超限时以错误事件结束。
 type ExportStream struct {
 	Total int
 	Write func(w *bufio.Writer) error
 }
 
-// ExportDatasetHandler 流式导出处理器（NDJSON）
+// ExportDatasetHandler 流式导出处理器（SSE）
 //
 //	筛选、鉴权与"无匹配会话"等错误在返回 ExportStream 之前给出，便于以普通 JSON 错误响应。
 type ExportDatasetHandler interface {

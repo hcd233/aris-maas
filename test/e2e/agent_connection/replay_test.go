@@ -139,20 +139,20 @@ func TestAgentOfflineReadBarrier(t *testing.T) {
 		})
 	}
 
-	t.Run("下游已收到首行时离线", func(t *testing.T) {
+	t.Run("下游已收到首条事件时离线", func(t *testing.T) {
 		t.Parallel()
 		f := newDispatch(t)
 		f.deliver(t, f.send)
 		f.ack(t, f.send.TaskID, eventFixture(t).Events...)
 		sub := f.subscribe(t, f.store, 0)
-		var lines int
+		var frames int
 		w := replayWriter(func(b []byte) (int, error) {
-			lines += bytes.Count(b, []byte{'\n'})
+			frames += bytes.Count(b, []byte("\n\n"))
 			_, err := f.store.Offline(t.Context(), f.device, wire.OfflineInput{BootID: f.reg.BootID})
 			return len(b), err
 		})
-		if err := sub.Write(t.Context(), bufio.NewWriterSize(w, 1)); !errors.Is(err, ierr.ErrResourceLocked) || lines != 1 {
-			t.Fatal("同批剩余事件仍发往下游", lines, err)
+		if err := sub.Write(t.Context(), bufio.NewWriterSize(w, 1)); !errors.Is(err, ierr.ErrResourceLocked) || frames != 1 {
+			t.Fatal("同批剩余事件仍发往下游", frames, err)
 		}
 	})
 }
@@ -272,7 +272,7 @@ func TestAgentReplay(t *testing.T) {
 				t.Fatal(err)
 			}
 			for i, row := range rows {
-				line, err := body.ReadBytes('\n')
+				line, err := readAgentData(t, &body)
 				var wireRow wire.StreamEvent
 				if err != nil || sonic.Unmarshal(line, &wireRow) != nil || wireRow.TaskID != id || row.Seq != after+int64(i)+1 ||
 					row.Seq != wireRow.Seq || wireRow.Type != events[row.Seq-1].Type || wireRow.Text != events[row.Seq-1].Text {
@@ -341,7 +341,7 @@ func TestAgentReplay(t *testing.T) {
 		f.ack(t, in.TaskID, last, done)
 		wg.Wait()
 		for seq := int64(4); seq <= 37; seq++ {
-			line, err := body.ReadBytes('\n')
+			line, err := readAgentData(t, &body)
 			var event wire.StreamEvent
 			if err != nil || sonic.Unmarshal(line, &event) != nil || event.Seq != seq || event.TaskID != in.TaskID {
 				t.Fatal(seq, event, err)
@@ -491,7 +491,7 @@ func TestAgentReplay(t *testing.T) {
 			if flushErr := out.Flush(); flushErr != nil {
 				t.Fatal(flushErr)
 			}
-			line, readErr := body.ReadBytes('\n')
+			line, readErr := readAgentData(t, &body)
 			var first wire.StreamEvent
 			if readErr != nil || sonic.Unmarshal(line, &first) != nil || first.Seq != 1 || first.Type != "history" {
 				t.Fatal("未发出首条记录", readErr)
@@ -662,7 +662,7 @@ func TestAgentReplay(t *testing.T) {
 		f.subscribe(t, f.store, 0)
 	})
 
-	t.Run("空闲十秒逐行保活，六十秒轮转", func(t *testing.T) {
+	t.Run("空闲十秒发送 SSE 注释保活，六十秒轮转", func(t *testing.T) {
 		t.Parallel()
 		synctest.Test(t, func(t *testing.T) {
 			start := time.Now()
@@ -679,7 +679,7 @@ func TestAgentReplay(t *testing.T) {
 			var ticks int
 			capture := replayWriter(func(b []byte) (int, error) {
 				ticks++
-				if string(b) != "\n" || time.Since(start) != time.Duration(ticks)*10*time.Second {
+				if string(b) != ": ping\n\n" || time.Since(start) != time.Duration(ticks)*10*time.Second {
 					t.Fatalf("保活行 %q，已过 %v", b, time.Since(start))
 				}
 				return len(b), nil

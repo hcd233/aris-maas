@@ -67,7 +67,7 @@ assert expiredJWT.refreshes == 1 && abort.toasts == 0
 
 - 运行 `rtk npm --prefix web run test -- src/lib/api/agent.test.ts`，预期agentApi 和流解码器缺失。
 - 按字段表添加类型与枚举联合。普通请求统一从 `API_PREFIX` 派生，查询串用 URLSearchParams，POST 只含动作白名单字段。识别顶层 error，显式解出 machines、task。
-- 流使用 fetchWithAuth 和 application/x-ndjson。按 UTF-8 增量解码，缓存未完行，忽略空行，逐行验证类型、ID 和序号。非法或残缺数据停止当前流并释放 reader。
+- 流使用 fetchWithAuth 和 text/event-stream。按 UTF-8 增量解码，忽略注释保活，收到空行后验证事件类型、ID 和序号。非法或残缺数据停止当前流并释放 reader。
 - 重跑 `rtk npm --prefix web run test -- src/lib/api/agent.test.ts`，预期通过，断包、取消和认证刷新不丢事件。
 - 核对变更范围。建议提交信息为 `feat(web): 接入 Agent 请求和流解析`。
 

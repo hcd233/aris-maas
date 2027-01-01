@@ -21,31 +21,36 @@
 | 方法与路径 | 触发时机 | 返回内容 |
 | --- | --- | --- |
 | `GET /runtime?range=1h&since=0` | 概览可见 | 现有跨 Pod 汇总与增量游标 |
-| `GET /runtime/activity/stream` | 管理员打开活动页 | 承接长连接的进程发送 NDJSON |
+| `GET /runtime/activity/stream` | 管理员打开活动页 | 承接长连接的进程通过 SSE 发送任务消息 |
 | `POST /runtime/trace/capture` | 管理员主动录制 | 录制完成后返回单个 JSON 响应 |
 
 新增接口使用 Web JWT 和管理员权限校验，返回 `Cache-Control: no-store`。沿用业务错误信封与 X-Trace-Id。业务成功字段直接位于响应顶层。监控路径本身不产生业务任务。API 的 `op` 与 `phase` 标签只允许固定枚举；`route` 路由标签只允许 `METHOD /静态路由模板`（长度 ≤ 160，字符白名单不含 `?`、`#`、`%` 或空白）。任何标签都不传请求参数实际值、原始 URL、查询串、密钥、用户信息、SQL、堆栈和原始追踪文件。
 
 ### 任务实况
 
-握手成功后立即刷出响应头，使用 `application/x-ndjson` 和 `X-Accel-Buffering: no`。每行一个 JSON 对象，网络读块可以跨行。下例展示请求 T7 将流式回调交给 T8，T8 又把写入交给 T9。
+握手成功后立即刷出响应头，使用 `text/event-stream` 和 `X-Accel-Buffering: no`。每条 SSE 消息的 `data` 字段包含一个 JSON 对象，以空行结束并立即刷新。网络读块可以跨越消息边界。下例展示请求 T7 将流式回调交给 T8，T8 又把写入交给 T9。
 
-```ndjson
-{"type":"snapshot","seq":0,"pod":"api-01","bootId":"05b06d6c-bf33-4a65-9f09-1d02a26318ac","atMs":12000,"sampleRate":1,"dropped":0,"tasks":[{"taskId":"T7","op":"responses","phase":"waiting_headers","startedMs":11840,"phaseMs":11865,"attempt":1}]}
-{"type":"batch","seq":1,"atMs":12100,"dropped":0,"events":[{"type":"start","taskId":"T8","parentTaskId":"T7","op":"sse","phase":"queued","atMs":12025},{"type":"end","taskId":"T7","outcome":"handed_off","atMs":12026},{"type":"phase","taskId":"T8","phase":"waiting_first_chunk","atMs":12028}]}
-{"type":"batch","seq":2,"atMs":12200,"dropped":0,"events":[{"type":"phase","taskId":"T8","phase":"streaming","atMs":12121},{"type":"pulse","taskId":"T8","atMs":12153},{"type":"start","taskId":"T9","parentTaskId":"T8","op":"message_store","phase":"queued","atMs":12186},{"type":"end","taskId":"T8","outcome":"ok","atMs":12187}]}
-{"type":"batch","seq":3,"atMs":12300,"dropped":0,"events":[{"type":"phase","taskId":"T9","phase":"processing","atMs":12210},{"type":"end","taskId":"T9","outcome":"ok","atMs":12256}]}
-{"type":"heartbeat","seq":4,"atMs":12400,"dropped":0}
+```text
+data: {"type":"snapshot","seq":0,"pod":"api-01","bootId":"05b06d6c-bf33-4a65-9f09-1d02a26318ac","atMs":12000,"sampleRate":1,"dropped":0,"tasks":[{"taskId":"T7","op":"responses","phase":"waiting_headers","startedMs":11840,"phaseMs":11865,"attempt":1}]}
+
+data: {"type":"batch","seq":1,"atMs":12100,"dropped":0,"events":[{"type":"start","taskId":"T8","parentTaskId":"T7","op":"sse","phase":"queued","atMs":12025},{"type":"end","taskId":"T7","outcome":"handed_off","atMs":12026},{"type":"phase","taskId":"T8","phase":"waiting_first_chunk","atMs":12028}]}
+
+data: {"type":"batch","seq":2,"atMs":12200,"dropped":0,"events":[{"type":"phase","taskId":"T8","phase":"streaming","atMs":12121},{"type":"pulse","taskId":"T8","atMs":12153},{"type":"start","taskId":"T9","parentTaskId":"T8","op":"message_store","phase":"queued","atMs":12186},{"type":"end","taskId":"T8","outcome":"ok","atMs":12187}]}
+
+data: {"type":"batch","seq":3,"atMs":12300,"dropped":0,"events":[{"type":"phase","taskId":"T9","phase":"processing","atMs":12210},{"type":"end","taskId":"T9","outcome":"ok","atMs":12256}]}
+
+data: {"type":"heartbeat","seq":4,"atMs":12400,"dropped":0}
+
 ```
 
-传输保留 fetch ReadableStream + NDJSON 而不改用 SSE：管理端鉴权依赖 `Authorization` 请求头与 401 自动刷新（原生 `EventSource` 不支持自定义请求头），重连以新快照全量替换且 `seq` 仅在单连接内递增，SSE 的 `Last-Event-ID` 续传无法复用，项目现有 `readNdjsonLines` 与 `fetchWithAuth` 已覆盖分帧、体积上限与续期。
+Web 端通过 `fetchWithAuth` 发起 GET 请求，携带 `Authorization` 和 `Accept: text/event-stream`，握手遇到登录过期时刷新令牌。重连后以新快照替换旧窗口。`seq` 只在本次连接内有效，服务端不发送 `id`，也不依赖 `Last-Event-ID`。
 
 - `route` 是可选的接口路由标签：Huma 全局中间件在业务执行前把匹配到的路由模板通过 `activity.Route` 写入活动任务并发送 `type: "route"` 增量事件（快照任务与录制片段同样可带 `route` 字段）。该事件只更新标签，不开启新阶段，重复同值去重。没有 `route` 的后台子任务继续显示 `op` 对应的操作类别。
 - `bootId` 区分进程重启。时间取相对进程内单调时钟的毫秒偏移。`seq` 在每条连接内从零连续递增，同一批按数组顺序应用。新连接只收到活动快照和后续增量，快照保留当前阶段和已知任务起点。
 - `start` 建行，`phase` 更新阶段，`attempt` 标记候选端点序号，`pulse` 表示本时间桶内观察到输出。`end` 包含 `ok`、`error`、`canceled`、`rejected` 或 `handed_off`。最后一项表示完成任务交接。
 - 无观众且未追踪时关闭采集。进程最多 8 位观众，活动表最多 1024 项，业务投递队列和每位观众的待发队列各限 2048 个定长或枚举字段组成的事件。单个慢读者只使自己的增量失效。源队列丢失事件时清空不可信活动，避免遗漏终态使任务永久延伸。
-- 每 100 ms 合批，最后一条任务移出 10 秒窗口前继续推进播放边界。无活动后每 5 秒保活。当前不做主动抽样。出现序号缺口、`dropped` 增加或 15 秒无帧时停止推进，按 1、2、4 秒退避重连，上限 15 秒。新快照替换旧窗口，换进程后提示。切换页面或浏览器隐藏时释放连接，暂停只冻结显示。
-- 播放器限制每帧 1 MiB，任务窗口最长 10 秒，最多保留 2048 行，每行最多 256 个阶段和 256 个脉冲。高并发时优先展示等待、活动任务及选中链路，按页查看其余轨道。
+- 每 100 ms 合批，最后一条任务移出 60 秒窗口前继续推进播放边界。无活动后每 5 秒保活。当前不做主动抽样。出现序号缺口、`dropped` 增加或 15 秒无帧时停止推进，按 1、2、4 秒退避重连，上限 15 秒。新快照替换旧窗口，换进程后提示。切换页面或浏览器隐藏时释放连接，暂停只冻结显示。
+- 播放器限制每帧 1 MiB，任务窗口最长 60 秒，最多保留 2048 行，每行最多 256 个阶段和 256 个脉冲。高并发时优先展示等待、活动任务及选中链路，按页查看其余轨道。
 
 ### 限时录制
 

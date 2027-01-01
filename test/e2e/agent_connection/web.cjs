@@ -8,6 +8,7 @@ const { background, refresh, launchBrowser } = require("./chromium.cjs");
 
 const root = path.resolve(__dirname, "../../../web/out");
 const routePath = "agent/connections/";
+const sseEvent = (event, taskId, seq) => `data: ${JSON.stringify({ ...event, taskId, seq })}\n\n`;
 const storageKey = "aris.agent.selection.v1.8";
 const time = "2026-12-23T06:20:16Z";
 const target = {
@@ -130,7 +131,7 @@ function fixture() {
               ? [messages[1]]
               : state.history;
           return {
-            contentType: "application/x-ndjson",
+            contentType: "text/event-stream",
             body: [
               {
                 type: "history",
@@ -139,7 +140,7 @@ function fixture() {
               },
               { type: "done", sessionId: input.sessionId },
             ]
-              .map((e, i) => JSON.stringify({ ...e, taskId: id, seq: i + 1 }) + "\n")
+              .map((e, i) => sseEvent(e, id, i + 1))
               .join(""),
           };
         }
@@ -515,16 +516,14 @@ test("agent connections layout", async (t) => {
         data.sessions.push({ ...data.sessions[0], sessionId: nextId, title: "Pi 工作区" });
         data.machine.harnesses[1].catalogId = "updated";
         return {
-          contentType: "application/x-ndjson",
+          contentType: "text/event-stream",
           body: [
             { type: "user", messageId: user.messageId, createdAt: time, text: user.text },
             { type: "bound", sessionId: nextId, title: "Pi 工作区" },
             { type: "delta", messageId: assistant.messageId, text: assistant.text },
             { type: "done", sessionId: nextId },
           ]
-            .map(
-              (event, i) => JSON.stringify({ ...event, taskId: input.taskId, seq: i + 1 }) + "\n",
-            )
+            .map((event, i) => sseEvent(event, input.taskId, i + 1))
             .join(""),
         };
       }
@@ -688,13 +687,13 @@ test("agent connections layout", async (t) => {
       { type: "delta", messageId: "a", text: "重连时" },
       { type: "delta", messageId: "a", text: "跳过了离线期间的消息。" },
       { type: "done", sessionId: target.sessionId },
-    ].map((e, i) => JSON.stringify({ ...e, taskId, seq: i + 1 }) + "\n");
+    ].map((e, i) => sseEvent(e, taskId, i + 1));
     const after = [];
     // 保持第一次 HTTP 读取挂起，服务端进度已前进时，前台必须主动撤销这个读者。
     const server = createServer((req, res) => {
       const url = new URL(req.url, "http://localhost");
       after.push(url.searchParams.get("after"));
-      res.writeHead(200, { "Content-Type": "application/x-ndjson" });
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
       res.write(events.slice(Number(after.at(-1)), task.lastSeq).join(""));
       if (task.lastSeq === 5) res.end();
     });

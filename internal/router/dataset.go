@@ -28,7 +28,10 @@ func initDatasetRouter(datasetGroup huma.API, datasetHandler handler.DatasetHand
 		Method:      http.MethodGet,
 		Path:        "/export",
 		Summary:     "ExportDataset",
-		Description: "Stream export filtered sessions as ShareGPT-format NDJSON (application/x-ndjson), one conversation per line; X-Total-Sessions carries the matched count, fewer lines means the stream was aborted. Admin sees all; user sees only their own API key sessions.",
+		Description: "Export filtered sessions as SSE, one ShareGPT conversation per event. " +
+			"Admin sees all, users see only their own API key sessions.",
+		Responses: sseResponses("Expect X-Total-Sessions conversations. A terminal session_too_large error " +
+			"includes the sessionId as a string. Discard incomplete exports."),
 		Tags:        []string{constant.TagDataset},
 		Security:    []map[string][]string{{constant.SecuritySchemeJWT: {}}},
 		Middlewares: huma.Middlewares{middleware.LimitUserPermissionMiddleware("exportDataset", enum.PermissionUser)},

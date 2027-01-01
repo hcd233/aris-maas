@@ -149,7 +149,7 @@ func (h AgentHandler) HandleStream(ctx context.Context, req *dto.AgentStreamReq)
 		tracker := fiber.Locals[*inflight.Tracker](f, constant.CtxKeyInflightTracker)
 		stream, cancel := subscriptionContext(base, expiresAt, tracker)
 		f.Request().Header.Del(constant.HTTPHeaderAcceptEncoding)
-		f.Set(constant.HTTPHeaderContentType, constant.HTTPContentTypeNDJSON)
+		f.Set(constant.HTTPHeaderContentType, constant.HTTPContentTypeEventStream)
 		f.Set(constant.HTTPHeaderXAccelBuffering, constant.HTTPHeaderDisabled)
 		// 追尾时可能暂无新事件。立即确认握手，避免等到十秒后的保活。
 		f.Response().ImmediateHeaderFlush = true

@@ -139,7 +139,7 @@ aris model export --interactive
 
 1. **整理**　网关将消息和工具调用聚合成会话。可以回看完整对话、评分，或创建分享链接。
 2. **筛选**　在数据集页面按模型、时间和评分选出要保留的会话。
-3. **导出**　下载 ShareGPT 格式的 NDJSON，每行一个会话，保留工具调用和内联图片。用响应头 `X-Total-Sessions` 核对条数。
+3. **导出**　下载 ShareGPT 格式的 JSONL 文件，每行一个会话，保留工具调用和内联图片。用响应头 `X-Total-Sessions` 核对条数。
 
 ### 内容与隐私
 
@@ -326,7 +326,7 @@ aris agent status
 
 **12 · 对话正文落库** — 此项看能否按完整对话回读。Aris 按 Session 聚合消息与工具调用，触发 `omit` 或使用 Playground 时不入库。LiteLLM 可[开启请求与响应日志](https://docs.litellm.ai/docs/proxy/ui_logs)，OmniRoute 的[调用日志](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/frameworks/LOG-EXPORT.md)可附带正文。New API 用量日志和 Sub2API 提示审计事件不能证明会保存完整对话。
 
-**13 · 对话数据集导出** — Aris 支持按评分、模型和时间筛选，一行一个会话导出 ShareGPT NDJSON，保留工具调用和内联图片。[LiteLLM Lens](https://docs.litellm.ai/docs/proxy/lens/datasets) 从轨迹创建评测集。通用日志外发不计为训练集导出。
+**13 · 对话数据集导出** — Aris 支持按评分、模型和时间筛选，通过 SSE 导出并将每条会话保存为一行 ShareGPT JSONL，保留工具调用和内联图片。[LiteLLM Lens](https://docs.litellm.ai/docs/proxy/lens/datasets) 从轨迹创建评测集。通用日志外发不计为训练集导出。
 
 **14 · 内容安全与脱敏** — Aris 用触发词执行 `deny`、`omit`、`capture`，并限制 Demo 可见内容。New API 提供[请求脱敏和审核](https://docs.newapi.ai/en/docs/guide/feature-guide/admin/request-processing)。[LiteLLM](https://docs.litellm.ai/docs/proxy/guardrails/quick_start) 和 [OmniRoute](https://github.com/cheaper-inference/OmniRoute/blob/v3.8.56/docs/security/GUARDRAILS.md) 支持个人信息保护与提示注入检查。Sub2API 有[内容审核和提示审计](https://github.com/Wei-Shaw/sub2api/blob/v0.2.33/backend/internal/server/routes/admin.go)，未据此推定具备通用正文脱敏。
 
@@ -374,7 +374,7 @@ flowchart TB
 | --- | --- |
 | 后端 | Go 1.26.12 · Fiber v3 · Huma v2 · Cobra · Viper · Uber Fx |
 | 数据 | PostgreSQL + GORM（会话、项目记忆与偏好）· Redis（缓存、限流、Cron 锁、设备清单与任务回放）· SQLite（测试）· Pond 协程池 |
-| 客户端 | `aris` CLI · 内嵌 `SKILL.md` · 本机守护进程 · Codex app-server / Pi RPC · NDJSON 事件流 |
+| 客户端 | `aris` CLI · 内嵌 `SKILL.md` · 本机守护进程 · Codex app-server / Pi RPC · 任务事件上报 |
 | 可观测 | Zap + Lumberjack · 腾讯云 CLS · Prometheus · fgprof · `X-Trace-Id` 链路追踪 |
 | 前端 | Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Base UI/shadcn · Recharts · Mermaid |
 | 交付 | 前端静态产物 gzip 预压缩 + `embed.FS` 内嵌 · Docker 多阶段构建（Distroless nonroot）· Docker Compose · Kubernetes · GitHub Actions |
@@ -447,7 +447,7 @@ flowchart TB
 
 **08 · 图片与数据集**
 
-客户端自带的 `aris-blob:` 引用先降级为文本，合法 base64 图片由服务端生成 ImageRef，并经 pending / uploaded 状态写入 DB 与 S3 兼容对象存储。详情读取与数据集导出共用 ImageReader。导出按 API Key 归属过滤，一会话一行 NDJSON，图片恢复为 base64，`X-Total-Sessions` 用于完整性校验。[交互 HTML](docs/diagrams/archify/aris-arch-08.html)
+客户端自带的 `aris-blob:` 引用先降级为文本，合法 base64 图片由服务端生成 ImageRef，并经 pending / uploaded 状态写入 DB 与 S3 兼容对象存储。详情读取与数据集导出共用 ImageReader。导出按 API Key 归属过滤，每条 SSE 消息携带一个会话，图片恢复为 base64，`X-Total-Sessions` 用于完整性校验。[交互 HTML](docs/diagrams/archify/aris-arch-08.html)
 
 ![图片外置与数据集导出数据流](docs/diagrams/archify/aris-arch-08.gif)
 
@@ -500,7 +500,7 @@ flowchart LR
 
 **13 · Web 前端运行时**
 
-Next.js 静态导出控制台，`src/lib` 统一调用 API。记忆管理按 ID 和版本展开正文。连接页用 NDJSON 接收消息与工具事件。短断网后从最后已应用序号续读，重开页面从头回放。设备离线时停止读取，不会重发提问。Playground 使用 SSE，数据集导出使用 NDJSON。[Archify 图源](docs/diagrams/archify/13-web-frontend.architecture.json)
+Next.js 静态导出控制台，`src/lib` 统一调用 API。记忆管理按 ID 和版本展开正文。连接页用 SSE 接收消息与工具事件。短断网后从最后已应用序号续读，重开页面从头回放。设备离线时停止读取，不会重发提问。Playground、任务实况和数据集导出也使用 SSE，下载文件保留 JSONL 格式。[Archify 图源](docs/diagrams/archify/13-web-frontend.architecture.json)
 
 ```mermaid
 sequenceDiagram
@@ -515,7 +515,7 @@ sequenceDiagram
     D->>T: 调用原生工具
     T-->>D: 回复与工具事件
     D->>A: 按序回传事件
-    A-->>W: NDJSON 事件流
+    A-->>W: SSE 事件流
     W->>A: 在线续读，after 为已应用序号
     A-->>W: 只返回后续事件
 ```
@@ -655,7 +655,7 @@ test/             单元测试与 E2E（含 e2e/memory、e2e/agent_connection）
 | `/api/cli/v1/memory` | Bearer API Key | 记忆目录、按版本读取、发布、更新、删除、配额与创建回执。`/identity` 仅 CLI 提供 |
 | `/api/web/v1/memory` | JWT，仅本人 | [记忆管理](docs/superpowers/specs/2026-12-28-web-memory-design.md)与 CLI 共用数据，项目和偏好分别挂在此路径下的 `/project` 和 `/preference` |
 | `/api/cli/v1/agent` | Bearer API Key + `X-Aris-Device` | [守护进程](internal/router/agent.go)支持 `register`、`report`、`poll`、`event`、`offline` |
-| `/api/web/v1/agent` | JWT，仅本人 | 设备、清单、提交与查询任务。`GET /task/stream` 通过 `after` 续读 NDJSON 事件 |
+| `/api/web/v1/agent` | JWT，仅本人 | 设备、清单、提交与查询任务。`GET /task/stream` 通过 `after` 续读 SSE 事件 |
 | `/api/web/v1/oauth2` · `/token` | 公开（限流） | OAuth2 登录/回调、Token 刷新 |
 | `/api/web/v1/user` | JWT | 个人资料。管理员可列表、审核（approve/demote）、删除用户 |
 | `/api/web/v1/apikey` · `/session` · `/dataset` | JWT + Owner 隔离 | API Key、会话/分享、数据集导出 |

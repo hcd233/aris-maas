@@ -210,7 +210,7 @@ assert idle(10s).nextLine == LF && idle(60s).closed && task.state == running
 assert cli(validKey, token32).machineId == lowerHex(sha256(rawToken))
 assert deny(missingToken | wrongKey | demo | pending | anonymous | JWTonCLI | keyOnWeb)
 assert web(adminB, taskOfA).error.code == 10003 && successfulBody.data == absent
-assert stream.contentType == "application/x-ndjson" && firstChunk.time < done.time
+assert stream.contentType == "text/event-stream" && firstChunk.time < done.time
 assert stream.cacheControl == "no-store" && stream.accelBuffering == "no"
 assert jwtExpired.reconnectAfter(3).seq == [4,5] && logs.containsAny(secrets, title, text, cwd) == false
 assert endpoints(cliPOST=5, webGET=5, webPOST=1) && missingActor.denied

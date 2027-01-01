@@ -75,5 +75,7 @@ func initAgentWebRouter(group huma.API, h handler.AgentHandler) {
 	huma.Register(group, operation(http.MethodPost, "submitAgentTask", constant.AgentTaskRoutePath), h.HandleSubmit)
 	huma.Register(group, operation(http.MethodGet, "getAgentTask", constant.AgentTaskRoutePath), h.HandleTask)
 	huma.Register(group, operation(http.MethodGet, "latestAgentTask", constant.AgentTaskLatestRoutePath), h.HandleLatest)
-	huma.Register(group, operation(http.MethodGet, "streamAgentTask", constant.AgentTaskStreamRoutePath), h.HandleStream)
+	stream := operation(http.MethodGet, "streamAgentTask", constant.AgentTaskStreamRoutePath)
+	stream.Responses = sseResponses("Agent task events as SSE. Resume after the last applied sequence with the after query parameter.")
+	huma.Register(group, stream, h.HandleStream)
 }

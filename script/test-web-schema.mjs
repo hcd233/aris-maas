@@ -26,6 +26,14 @@ test('只注册 Web 路由，包括公开入口、管理员路由和可选 handl
   }
 });
 
+test('Web 订阅与数据集导出声明 SSE 成功流和 JSON 错误', () => {
+  for (const route of ['agent/task/stream', 'metrics/runtime/activity/stream', 'dataset/export']) {
+    const { responses } = paths[prefix + route].get;
+    assert.deepEqual(Object.keys(responses[200].content), ['text/event-stream'], route);
+    assert.ok(responses.default.content['application/json'], route);
+  }
+});
+
 test('更新规则的 id 在 query 中，body 与成功响应均不额外包一层', () => {
   const patch = paths[`${prefix}harness/rule`]?.patch;
   assert.ok(patch);

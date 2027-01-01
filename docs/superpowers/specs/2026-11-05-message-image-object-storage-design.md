@@ -306,7 +306,7 @@ Redis 里的 message 内容缓存（TTL 60 分钟）不需要主动失效：迁�
    - 退出顺序：store 池排空 → 图片池排空（剩余图片不再压缩上传，直接落 pending）→ agent 池。
    - 已知代价：进程被强杀（OOM/SIGKILL）时内存中未处理的图片会丢失，message 中的引用变为悬空（接口返回"图片不存在"）。这放宽了第 2 节"图片丢失"反目标，用户已确认。
    - `object migrate` 使用同步模式（不经过池），保证 message 改写前 blobs 行已存在。第 5.2 节的 60s 任务总超时随之删除。
-3. **数据集导出改为 NDJSON 流**：`GET /dataset/export` 返回 `application/x-ndjson`，每行一条 ShareGPT JSON，`X-Total-Sessions` 头给出匹配总数。服务端每批读 50 个会话的 message/tool，写完即 Flush；无匹配、鉴权失败等在流开始前以普通 JSON 业务错误返回。客户端以收到的行数少于总数判定中断。前端收集原始字节块合成 Blob，不再拼字符串。单会话内联的 data URI 总量上限 32MB（超出的图片连同 `<image>` 占位符跳过），跨会话缓存上限 64MB 降到 16MB。
+3. **数据集通过 SSE 导出**。`GET /dataset/export` 返回 `text/event-stream`，每个事件携带一条 ShareGPT 对话。网页逐条写入 JSONL，按 `X-Total-Sessions` 核对完整性。无匹配、鉴权失败等在流开始前以普通 JSON 业务错误返回。单会话内联的 data URI 总量上限 32MB（超出的图片连同 `<image>` 占位符跳过），跨会话缓存上限 64MB 降到 16MB。
 4. **生命周期**：软删清理 cron 在硬删孤儿 message 前收集它们引用的图片，删除后对其中不再出现在任何 message（含软删行，子串匹配，宁多留不误删）中的图片删除对象与 blobs 行；对象删除失败或未配置对象存储时保留 `uploaded` 行。与在线写入之间无锁，秒级窗口内复用同一张图的新 message 可能丢图（已用 ponytail 注释标记）。
 5. **unprocessable 不作预览**：图片接口对 `unprocessable` 行只返回元数据，不返回 dataUrl（原图可能远超 2MB），前端显示"图片过大，无法预览"；导出照常内联。
 6. **audio 目录与旧对象存储删除**：OAuth 新用户注册时创建空 `audio/<userID>/` 目录是项目模板遗留，`ObjDAO` 的读写接口无调用方，且建目录失败会让登录失败。已删除 `internal/infrastructure/storage`、`AudioDirCreator`、`object bucket create` 命令、COS/MinIO 配置项与 `cos-go-sdk-v5` 依赖。新 objectstore 改为进程内单例 `objectstore.Default()`，fx、cron、CLI 共用。配置键改为点号风格（`object.storage.access.key` 等），环境变量名不变。

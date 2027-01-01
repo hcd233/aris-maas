@@ -18,15 +18,13 @@
 ## 2. 范围与非目标
 
 - 做：桌面端（`xl+`）任务实况卡片按剩余视口高度撑满；时间线与 12 行列表精确对齐；删除全屏；增加具体接口路由标签；无事件时保留完整空图表；同步 i18n、OpenAPI TS 类型、领域词汇与旧设计文档。
-- 不做：不改实时推送协议（保留 NDJSON，理由见下节）；不改全局主体宽度（仍遵守 `max-w-[1600px]` 与页面外层边距契约）；不新增 Glass 依赖、不运行 `shadcn add`、不改 `op` 词表语义；不提交、不推送（提交、MR、推送权限留给用户）。
+- 不做：不改全局主体宽度（仍遵守 `max-w-[1600px]` 与页面外层边距契约）；不新增 Glass 依赖、不运行 `shadcn add`、不改 `op` 词表语义；不提交、不推送（提交、MR、推送权限留给用户）。
 
-## 3. 后台流协议评估：保留 NDJSON，不改成 SSE
+## 3. 任务实况使用 SSE
 
-结论：**不改 SSE，继续使用 fetch ReadableStream + NDJSON**。依据：
+`GET /api/web/v1/metrics/runtime/activity/stream` 成功时返回 `text/event-stream`。服务端将快照、增量和心跳分别写成 SSE 消息，保留 JSON 内的 `type` 和 `seq`。详见[任务实况协议与示例](2026-12-31-runtime-goroutine-design.md#任务实况)。
 
-1. **鉴权与刷新**：浏览器原生 `EventSource` 不能携带 `Authorization: Bearer` 请求头，也不能在 401 时走现有 `fetchWithAuth`（`withSessionRetry`）令牌刷新。本页监控只面向管理员 Bearer JWT 鉴权。
-2. **fetch + SSE 也无净收益**：若用 fetch 解析 `text/event-stream`，仍需自写 `data:` / 多行拼接解析器；SSE 的核心增值点 `Last-Event-ID` 断点续传在本协议里不成立——`seq` 在每条连接内从 0 递增，重连语义本来就是“新快照全量替换 + 后续增量”，且 `bootId` 区分进程重启。
-3. **项目契约已围绕 NDJSON 对齐**：`fetchWithAuth` 对 `application/x-ndjson` 有专门的 401 / 10001 续期分支；`readNdjsonLines` 提供 1 MiB 单行上限、跨 chunk UTF-8 fatal 解码、EOF 未闭合行检测；`agent-stream.ts`、`dataset.ts` 也复用这套 NDJSON 基建。响应已带 `Cache-Control: no-store`、`X-Accel-Buffering: no` 和 `ImmediateHeaderFlush`，代理缓冲问题已解决。换 SSE 只会增加 framing 开销与回归面，不改变流式行为。
+浏览器通过 `fetch` 携带管理员 JWT 并读取响应流，令牌过期时可在握手阶段刷新并重试 GET 请求。每次连接从新快照开始。单条消息的上限为 1 MiB，帧损坏或连接中断时重新订阅。
 
 ## 4. 具体接口粒度：独立 `route` 字段 + Huma 全局中间件
 
@@ -78,6 +76,6 @@
    - 解码快照与增量 `route` 字段，`route` 事件不新增 `steps`；拒绝带 `?`、非法字符、超长的 `route` 帧；`traceRecording` 透传片段 `route`。
    - `ActivityList` / `ActivityInspector` 组件渲染测试验证优先显示具体路由、后台任务回退类别。
 3. **Chrome E2E（`test/e2e/runtime_activity/web.cjs` 扩展）**：
-   - 管理员实时模式 mock NDJSON 流：0 事件时 Canvas 与右侧列表可见且无“正在监听”替换文案；推入 `web_api` + `route` 帧后行内出现 `GET /api/web/v1/session/list`；全屏按钮数量为 0。
+   - 在管理员实时模式下模拟 SSE 流。空快照应保留 Canvas 与右侧列表，推入 `web_api` 和 `route` 事件后应显示 `GET /api/web/v1/session/list`。两种状态下都不显示全屏按钮。
    - 1440×900、1920×1080 桌面下 Canvas 高度随剩余空间增长且底部贴近主滚动区底部（不留大片空白、不出现卡片内部裁切/垂直溢出）；1360/768/390/320 无横向溢出；双主题与演示数据隔离保持通过。
 4. **静态门禁**：`make api-check`、`npm run lint`、`npm run format:check`、`npm run typecheck`、`npm test`（清除本机宿主泄漏的 `NEXT_PUBLIC_API_BASE_URL` 后运行）、`next build --webpack`（配置字体代理）、相关 Go lint / 测试。

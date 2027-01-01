@@ -66,7 +66,7 @@ it("未知 HTTP 错误与响应读取失败只显示安全说明和本次编号"
 });
 
 it("流式握手拒绝不需要成功读取流就有编号", async () => {
-  await expect(fetchWithAuth(async () => failure(a), "text/event-stream")).rejects.toMatchObject({
+  await expect(fetchWithAuth(async () => failure(a))).rejects.toMatchObject({
     traceId: a,
   });
 });

@@ -1,6 +1,7 @@
 package dataset_image
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/bytedance/sonic"
@@ -9,6 +10,23 @@ import (
 	"github.com/hcd233/aris-maas/internal/common/vo"
 	"github.com/hcd233/aris-maas/internal/domain/session"
 )
+
+func TestMarshalJSONLineKeepsToolSchemaOnOneLine(t *testing.T) {
+	t.Parallel()
+	c := &converter.ShareGPTConversation{
+		Tools: []converter.ShareGPTTool{{
+			Name:       "inspect",
+			Parameters: &vo.JSONSchemaProperty{Default: sonic.NoCopyRawMessage("{\r\n\"text\": \"one\\ntwo\"\n}")},
+		}},
+	}
+	line, err := converter.MarshalJSONLine(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.ContainsAny(line, "\r\n") || !bytes.Contains(line, []byte(`"one\ntwo"`)) {
+		t.Fatalf("expected one line preserving escaped newlines, got %q", line)
+	}
+}
 
 func TestExportParallelCallsAndReversedReplies(t *testing.T) {
 	t.Parallel()

@@ -284,28 +284,30 @@ export async function publicGet<T>(path: string, signal?: AbortSignal): Promise<
 /** 只检查握手：成功流直接交给调用方；其他响应在读取流之前解析一次。 */
 export function fetchWithAuth(
   doFetch: (headers: HeadersInit) => Promise<Response>,
-  streamType: "text/event-stream" | "application/x-ndjson",
+  method: "GET" | "POST" = "GET",
 ): Promise<Response> {
   return withSessionRetry(async () => {
-    const res = await doFetch(getHeaders());
+    const res = await doFetch({ ...getHeaders(), Accept: "text/event-stream" });
     const mediaType = res.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
-    if (mediaType === streamType) {
-      if (!res.ok) throw new ApiError(res.status, "", responseTraceId(res));
-      return res;
+    if (mediaType === "text/event-stream" && res.ok) return res;
+    // 滚动发布时可能连到旧实例，不能把协议不匹配的长连接读成错误正文。
+    if (mediaType === "text/event-stream" || mediaType === "application/x-ndjson") {
+      void res.body?.cancel().catch(() => {});
+      throw new ApiError(res.status, "", responseTraceId(res));
     }
     // Playground 会透传上游 HTTP 401：只有明确的管理端错误码才续期；聊天 POST 不自动重发。
     const text = await readResponseText(res);
     const biz = extractBizError(parseBody(text));
     if (
-      (res.status === 401 && streamType === "application/x-ndjson") ||
+      (res.status === 401 && method === "GET") ||
       ((res.status === 200 || res.status === 401) &&
         biz?.code === BusinessErrorCode.Unauthorized &&
-        (streamType === "application/x-ndjson" || biz.message !== undefined))
+        (method === "GET" || biz.message !== undefined))
     ) {
       throw new SessionUnauthorized(responseTraceId(res));
     }
     throw new ApiError(res.status, text, responseTraceId(res));
-  }, streamType !== "text/event-stream");
+  }, method === "GET");
 }
 
 /**

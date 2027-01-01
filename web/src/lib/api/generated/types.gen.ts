@@ -4459,10 +4459,12 @@ export type StreamAgentTaskError = StreamAgentTaskErrors[keyof StreamAgentTaskEr
 
 export type StreamAgentTaskResponses = {
   /**
-   * OK
+   * Agent task events as SSE. Resume after the last applied sequence with the after query parameter.
    */
-  200: unknown;
+  200: string;
 };
+
+export type StreamAgentTaskResponse = StreamAgentTaskResponses[keyof StreamAgentTaskResponses];
 
 export type DeleteApiKeyData = {
   body?: never;
@@ -5255,10 +5257,12 @@ export type ExportDatasetError = ExportDatasetErrors[keyof ExportDatasetErrors];
 
 export type ExportDatasetResponses = {
   /**
-   * OK
+   * Expect X-Total-Sessions conversations. A terminal session_too_large error includes the sessionId as a string. Discard incomplete exports.
    */
-  200: unknown;
+  200: string;
 };
+
+export type ExportDatasetResponse = ExportDatasetResponses[keyof ExportDatasetResponses];
 
 export type PreviewDatasetData = {
   body?: never;
@@ -6511,10 +6515,13 @@ export type StreamRuntimeActivityError =
 
 export type StreamRuntimeActivityResponses = {
   /**
-   * OK
+   * SSE stream of JSON snapshot, batch and heartbeat messages.
    */
-  200: unknown;
+  200: string;
 };
+
+export type StreamRuntimeActivityResponse =
+  StreamRuntimeActivityResponses[keyof StreamRuntimeActivityResponses];
 
 export type CaptureRuntimeTraceData = {
   body?: RuntimeTraceCaptureReqBody;

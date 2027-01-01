@@ -15,7 +15,6 @@ import { selectionFields, validCatalog, validSettings } from "./agent-wire";
 import { API_BASE, API_PREFIX, decodeResponseStream, fetchWithAuth, request } from "./core";
 
 const prefix = `${API_PREFIX}/agent`;
-const streamType = "application/x-ndjson";
 const actionFields: Record<AgentAction, string[]> = {
   history: ["sessionId", "before"],
   create: ["text", "title", ...selectionFields],
@@ -106,13 +105,11 @@ export const agentApi = {
     onOpen?: (traceId?: string) => void,
   ): AsyncIterable<AgentEvent> {
     const params = new URLSearchParams({ id, after: String(after) });
-    const response = await fetchWithAuth(
-      (headers) =>
-        fetch(`${API_BASE}${prefix}/task/stream?${params}`, {
-          headers: { ...headers, Accept: streamType },
-          signal,
-        }),
-      streamType,
+    const response = await fetchWithAuth((headers) =>
+      fetch(`${API_BASE}${prefix}/task/stream?${params}`, {
+        headers,
+        signal,
+      }),
     );
     yield* decodeResponseStream(
       response,

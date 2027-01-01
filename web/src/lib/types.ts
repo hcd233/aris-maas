@@ -534,7 +534,6 @@ export type DatasetPreviewRsp = Wire.DatasetPreviewRsp;
 
 export type DatasetFormatPreviewRsp = Wire.DatasetFormatPreviewRsp;
 
-/** 数据集 NDJSON 导出结果：原始字节块、实际收到的行数与服务端声明的会话总数 */
 export interface DatasetRecipe {
   minScore?: number;
   modelIds?: string[];
@@ -542,6 +541,7 @@ export interface DatasetRecipe {
   endTime?: string;
 }
 
+/** SSE 响应流和服务端声明的会话总数。 */
 export interface DatasetExportResult {
   traceId?: string;
   body: ReadableStream<Uint8Array>;

@@ -192,10 +192,10 @@ describe("stream handshake", () => {
   );
 
   it.each([() => rejected(), () => new Response(null, { status: 401 })])(
-    "refreshes before handing the untouched NDJSON body to the caller",
+    "refreshes before handing the untouched SSE body to the caller",
     async (denied) => {
       const stream = new Response(new ReadableStream(), {
-        headers: { "Content-Type": "application/x-ndjson", "X-Total-Sessions": "3" },
+        headers: { "Content-Type": "text/event-stream", "X-Total-Sessions": "3" },
       });
       const clone = vi.spyOn(stream, "clone");
       fetchMock
@@ -208,6 +208,9 @@ describe("stream handshake", () => {
       expect(stream.bodyUsed).toBe(false);
       expect(clone).not.toHaveBeenCalled();
       expect(result.total).toBe(3);
+      expect(new Headers(fetchMock.mock.calls[2][1]?.headers).get("Accept")).toBe(
+        "text/event-stream",
+      );
     },
   );
 
@@ -382,7 +385,7 @@ describe("session refresh", () => {
           : rejected();
       }
       return isExport
-        ? new Response("{}\n", { headers: { "Content-Type": "application/x-ndjson" } })
+        ? new Response("data: {}\n\n", { headers: { "Content-Type": "text/event-stream" } })
         : Response.json({ ok: true });
     });
     const exportRequest = datasetApi.exportDatasetStream({});

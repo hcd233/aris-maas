@@ -8,15 +8,12 @@ import { decodeActivity } from "../runtime-activity";
 
 export const metricsApi = {
   async *streamRuntimeActivity(signal: AbortSignal, onOpen?: (traceId?: string) => void) {
-    const contentType = "application/x-ndjson";
-    const response = await fetchWithAuth(
-      (headers) =>
-        fetch(`${API_BASE}${API_PREFIX}/metrics/runtime/activity/stream`, {
-          signal,
-          headers: { ...headers, Accept: contentType },
-          cache: "no-store",
-        }),
-      contentType,
+    const response = await fetchWithAuth((headers) =>
+      fetch(`${API_BASE}${API_PREFIX}/metrics/runtime/activity/stream`, {
+        signal,
+        headers,
+        cache: "no-store",
+      }),
     );
     yield* decodeResponseStream(response, signal, (body) => decodeActivity(body, signal), onOpen);
   },

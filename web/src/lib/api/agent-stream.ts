@@ -1,9 +1,9 @@
 import { AGENT_TASK_REASONS, type AgentEvent, type AgentMessage, type AgentPart } from "../types";
-import { readNdjsonLines } from "../ndjson-lines";
+import { readSSEData } from "../sse";
 import { only, record, validID, validModelName, validTime, validTitle } from "./agent-wire";
 
 // 一条回放记录不会超过 CLI 整批事件的编码上限。
-const maxLineBytes = 256 * 1024;
+const maxDataBytes = 256 * 1024;
 
 const encoder = new TextEncoder();
 
@@ -159,10 +159,10 @@ function isAgentEvent(value: unknown, taskId: string): value is AgentEvent {
   }
 }
 
-function parseLine(line: string, taskId: string): AgentEvent {
+function parseEvent(data: string, taskId: string): AgentEvent {
   let value: unknown;
   try {
-    value = JSON.parse(line);
+    value = JSON.parse(data);
   } catch {
     // 解析器生成的 SyntaxError 可能带有原始消息片段。
     throw new Error("Invalid agent event JSON");
@@ -176,13 +176,11 @@ export async function* decodeAgentStream(
   taskId: string,
   signal: AbortSignal,
 ): AsyncIterable<AgentEvent> {
-  for await (const line of readNdjsonLines(body, signal, {
-    maxLineBytes,
+  for await (const data of readSSEData(body, signal, {
+    maxDataBytes,
     limitError: "Agent event exceeds byte limit",
-    skipEmpty: true,
-    checkEof: ({ bytes }) => (bytes ? new Error("Incomplete agent event") : null),
+    incompleteError: "Incomplete agent event",
   })) {
-    yield parseLine(line, taskId);
-    signal.throwIfAborted();
+    yield parseEvent(data, taskId);
   }
 }

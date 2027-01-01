@@ -3,6 +3,7 @@ package query
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -105,7 +106,7 @@ func (s *Subscription) Write(ctx context.Context, w *bufio.Writer) error {
 
 func (s *Subscription) flushBatch(ctx context.Context, w *bufio.Writer, events []wire.StreamEvent) error {
 	if len(events) == 0 {
-		if err := w.WriteByte('\n'); err != nil {
+		if _, err := w.WriteString(constant.SSEPingFrame); err != nil {
 			return err
 		}
 	}
@@ -114,13 +115,13 @@ func (s *Subscription) flushBatch(ctx context.Context, w *bufio.Writer, events [
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, err := sonic.Marshal(event)
+		data, err := sonic.Marshal(event)
 		if err != nil {
 			return ierr.ErrInternal
 		}
-		line = append(line, '\n')
-		// 先按整行边界刷出，避免 bufio 自动用下一条正文的前缀填满缓冲区。
-		if w.Buffered() > 0 && len(line) > w.Available() {
+		frame := fmt.Appendf(w.AvailableBuffer(), constant.SSEDataFrameTemplate, data)
+		// 按完整事件刷出，避免 bufio 用下一条正文的前缀填满缓冲区。
+		if w.Buffered() > 0 && len(frame) > w.Available() {
 			if err := w.Flush(); err != nil {
 				return err
 			}
@@ -132,7 +133,7 @@ func (s *Subscription) flushBatch(ctx context.Context, w *bufio.Writer, events [
 				return err
 			}
 		}
-		if _, err = w.Write(line); err != nil {
+		if _, err := w.Write(frame); err != nil {
 			return err
 		}
 		wroteDownstream = w.Buffered() == 0

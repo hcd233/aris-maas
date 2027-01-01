@@ -31,11 +31,12 @@ func initMetricsRouter(metricsGroup huma.API, metricsHandler handler.MetricsHand
 		Method:                       http.MethodGet,
 		Path:                         "/runtime/activity/stream",
 		Summary:                      "StreamRuntimeActivity",
-		Description:                  "Subscribe to bounded, single-process task events as NDJSON. Admin only.",
+		Description:                  "Subscribe to task activity on this process via SSE. Admin only.",
 		Tags:                         []string{constant.TagMonitor},
 		Security:                     []map[string][]string{{constant.SecuritySchemeJWT: {}}},
 		Middlewares:                  huma.Middlewares{middleware.LimitUserPermissionMiddleware("streamRuntimeActivity", enum.PermissionAdmin)},
 		RejectUnknownQueryParameters: true,
+		Responses:                    sseResponses("SSE stream of JSON snapshot, batch and heartbeat messages."),
 	}, metricsHandler.HandleStreamRuntimeActivity)
 	huma.Register(metricsGroup, huma.Operation{
 		OperationID: "captureRuntimeTrace",

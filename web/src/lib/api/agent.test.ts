@@ -25,8 +25,12 @@ const delta = { taskId: "r01", seq: 3, type: "delta", messageId: "a1", text: "�
 const signal = new AbortController().signal;
 const encoder = new TextEncoder();
 
+function frame(event: unknown) {
+  return `data: ${JSON.stringify(event)}\n\n`;
+}
+
 function stream(body: string | ReadableStream<Uint8Array>) {
-  return new Response(body, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8" } });
+  return new Response(body, { headers: { "Content-Type": "text/event-stream; charset=utf-8" } });
 }
 
 function openStream(bytes: Uint8Array) {
@@ -50,7 +54,7 @@ it("Agent 断流归本轮、重连不沿用，原生失败只是合法事件", a
     await expect(read()).rejects.toMatchObject({ traceId: id });
   }
   const event = { taskId: "r01", seq: 1, type: "error", reason: "native_error" };
-  const res = stream(JSON.stringify(event) + "\n");
+  const res = stream(frame(event));
   res.headers.set("X-Trace-Id", ids[0]);
   fetchMock.mockResolvedValueOnce(res);
   await expect(read()).resolves.toEqual([event]);
@@ -59,7 +63,7 @@ it("Agent 断流归本轮、重连不沿用，原生失败只是合法事件", a
 it("独立传递握手编号而不向事件写入请求信息", async () => {
   const id = "11111111-1111-4111-8111-111111111111";
   const event = { taskId: "r01", seq: 3, type: "error", reason: "native_error" };
-  const res = stream(JSON.stringify(event) + "\n");
+  const res = stream(frame(event));
   res.headers.set("X-Trace-Id", id);
   fetchMock.mockResolvedValueOnce(res);
   const handshake = vi.fn();
@@ -212,7 +216,7 @@ describe("agent wire v2", () => {
       { type: "done", sessionId: target.sessionId, routedModel: "C" },
       { type: "error", reason: "interrupted", routedModel: "D" },
     ].map((e, i) => ({ ...e, seq: i + 1, taskId: "r01" }));
-    fetchMock.mockResolvedValueOnce(stream(events.map((e) => JSON.stringify(e) + "\n").join("")));
+    fetchMock.mockResolvedValueOnce(stream(events.map(frame).join("")));
     await expect(read()).resolves.toEqual(events);
   });
 
@@ -244,9 +248,7 @@ describe("agent wire v2", () => {
     { ...part, part: { type: "reasoning", id: "p", text: "摘要", summary: "true" } },
     { ...part, part: { type: "reasoning", id: "p", text: "摘要", signature: "private" } },
   ])("拒绝未知、混用和非法字段 %j", async (event) => {
-    fetchMock.mockResolvedValueOnce(
-      stream(JSON.stringify({ taskId: "r01", seq: 1, ...event }) + "\n"),
-    );
+    fetchMock.mockResolvedValueOnce(stream(frame({ taskId: "r01", seq: 1, ...event })));
     await expect(read()).rejects.toThrow("Invalid agent event");
   });
 
@@ -258,7 +260,7 @@ describe("agent wire v2", () => {
       { id: "r", type: "reasoning", text },
     ]) {
       fetchMock.mockResolvedValueOnce(
-        stream(JSON.stringify({ ...part, taskId: "r01", seq: 1, part: value }) + "\n"),
+        stream(frame({ ...part, taskId: "r01", seq: 1, part: value })),
       );
       await expect(read()).rejects.toThrow(/^Invalid agent event$/);
     }
@@ -373,15 +375,13 @@ describe("agent transport", () => {
     },
   );
 
-  it("逐字节拆开中文并保留跨块半行，忽略空行，处理同一块内的多条事件", async () => {
+  it("逐字节拆开中文和 SSE 分隔符，忽略注释心跳，处理同一块内的多条事件", async () => {
     const next = { ...delta, seq: 4, text: "继续" };
     const end = { taskId: "r01", seq: 5, type: "done", sessionId: target.sessionId };
     const body = new ReadableStream({
       start(controller) {
-        for (const b of encoder.encode(JSON.stringify(delta))) controller.enqueue(Uint8Array.of(b));
-        controller.enqueue(
-          encoder.encode("\n \r\n\n" + JSON.stringify(next) + "\n" + JSON.stringify(end) + "\n"),
-        );
+        for (const b of encoder.encode(frame(delta))) controller.enqueue(Uint8Array.of(b));
+        controller.enqueue(encoder.encode(": ping\n\n" + frame(next) + frame(end)));
         controller.close();
       },
     });
@@ -390,12 +390,12 @@ describe("agent transport", () => {
     expect(body.locked).toBe(false);
   });
 
-  it("单行上限按 UTF-8 字节计算，接受 256 KiB，超一字节拒绝", async () => {
+  it("单个 SSE 事件的 data 按 UTF-8 字节计算，接受 256 KiB，超一字节拒绝", async () => {
     const line = JSON.stringify(delta);
     const padded = line + " ".repeat(256 * 1024 - encoder.encode(line).length);
     fetchMock
-      .mockResolvedValueOnce(stream(padded + "\n"))
-      .mockResolvedValueOnce(stream(padded + " \n"));
+      .mockResolvedValueOnce(stream(`data: ${padded}\n\n`))
+      .mockResolvedValueOnce(stream(`data: ${padded} \n\n`));
     await expect(read(2)).resolves.toEqual([delta]);
     await expect(read(2)).rejects.toThrow();
   });
@@ -409,7 +409,7 @@ describe("agent transport", () => {
       { type: "tool", toolId: "t1", name: "read", phase: "started" },
       { type: "error", reason: "interrupted" },
     ].map((event, index) => ({ taskId: "r01", seq: index + 1, ...event }));
-    fetchMock.mockResolvedValueOnce(stream(events.map((e) => JSON.stringify(e) + "\n").join("")));
+    fetchMock.mockResolvedValueOnce(stream(events.map(frame).join("")));
     await expect(read()).resolves.toEqual(events);
   });
 
@@ -424,12 +424,12 @@ describe("agent transport", () => {
         { role: "assistant", messageId: "two", text: "再答", createdAt: "2026-12-23T14:59:59Z" },
       ],
     };
-    fetchMock.mockResolvedValueOnce(stream(JSON.stringify(event) + "\n"));
+    fetchMock.mockResolvedValueOnce(stream(frame(event)));
     await expect(read()).resolves.toEqual([event]);
   });
 
-  it("最后一行缺 LF 即使是完整 JSON 也不应用，已收齐的事件仍可用于续传", async () => {
-    const response = stream(JSON.stringify(delta) + "\n" + JSON.stringify({ ...delta, seq: 4 }));
+  it("最后一帧缺空行 即使是完整 JSON 也不应用，已收齐的事件仍可用于续传", async () => {
+    const response = stream(frame(delta) + frame({ ...delta, seq: 4 }).slice(0, -1));
     fetchMock.mockResolvedValueOnce(response);
     const events: AgentEvent[] = [];
     await expect(read(2, events)).rejects.toThrow();
@@ -459,9 +459,7 @@ describe("agent transport", () => {
     { type: "tool", toolId: "t1", name: "read", phase: "unknown" },
     { type: "error", reason: "stderr" },
   ])("非法事件立即停止并释放读取器 %j", async (fields) => {
-    const { body, cancel } = openStream(
-      encoder.encode(JSON.stringify({ ...delta, ...fields }) + "\n"),
-    );
+    const { body, cancel } = openStream(encoder.encode(frame({ ...delta, ...fields })));
     const events = api.streamAgentTask("r01", 2, signal)[Symbol.asyncIterator]();
     await expect(events.next()).rejects.toThrow();
     expect(cancel).toHaveBeenCalledOnce();
@@ -469,9 +467,9 @@ describe("agent transport", () => {
   });
 
   it.each([
-    ["非法 JSON", encoder.encode("{\n")],
+    ["非法 JSON", encoder.encode("data: {\n\n")],
     ["非法 UTF-8", Uint8Array.of(0xff, 10)],
-    ["超过 256 KiB 的未结束行", encoder.encode("中".repeat(90_000))],
+    ["超过 256 KiB 的未结束行", encoder.encode("data: " + "中".repeat(90_000))],
   ] as const)("拒绝%s", async (_, bytes) => {
     const { body, cancel } = openStream(bytes);
     await expect(read()).rejects.toThrow();
@@ -484,7 +482,7 @@ describe("agent transport", () => {
     fetchMock
       .mockResolvedValueOnce(Response.json({ error: { code: 10001, message: "过期" } }))
       .mockResolvedValueOnce(Response.json({ accessToken: "new" }))
-      .mockResolvedValueOnce(stream(JSON.stringify(event) + "\n"));
+      .mockResolvedValueOnce(stream(frame(event)));
     await expect(read(3)).resolves.toEqual([event]);
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "/api/web/v1/agent/task/stream?id=r01&after=3",
@@ -494,7 +492,7 @@ describe("agent transport", () => {
     const init = fetchMock.mock.calls[2][1];
     expect(init?.signal).toBe(signal);
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer new");
-    expect(new Headers(init?.headers).get("Accept")).toBe("application/x-ndjson");
+    expect(new Headers(init?.headers).get("Accept")).toBe("text/event-stream");
   });
 
   it("写入遇到过期令牌只续期，不自动重发 POST", async () => {
@@ -521,7 +519,7 @@ describe("agent transport", () => {
   });
 
   it("终态后从末尾读到空流时不合成成功事件", async () => {
-    fetchMock.mockResolvedValueOnce(stream("\n"));
+    fetchMock.mockResolvedValueOnce(stream(": ping\n\n"));
     await expect(read()).resolves.toEqual([]);
     expect(fetchMock.mock.calls[0][0]).toBe("/api/web/v1/agent/task/stream?id=r01&after=0");
   });
@@ -529,9 +527,7 @@ describe("agent transport", () => {
   it("切换账号撤销后不再交付同一块的后续事件，不弹提示", async () => {
     const onError = vi.spyOn(toast, "error");
     const controller = new AbortController();
-    const response = stream(
-      JSON.stringify(delta) + "\n" + JSON.stringify({ ...delta, seq: 4 }) + "\n",
-    );
+    const response = stream(frame(delta) + frame({ ...delta, seq: 4 }));
     fetchMock.mockResolvedValueOnce(response);
     const events = api.streamAgentTask("r01", 2, controller.signal)[Symbol.asyncIterator]();
     await expect(events.next()).resolves.toMatchObject({ value: delta });
@@ -543,7 +539,7 @@ describe("agent transport", () => {
 
   it("读取等待中撤销会立即关闭本页读者", async () => {
     const controller = new AbortController();
-    const { body, cancel } = openStream(encoder.encode(JSON.stringify(delta) + "\n"));
+    const { body, cancel } = openStream(encoder.encode(frame(delta)));
     const events = api.streamAgentTask("r01", 2, controller.signal)[Symbol.asyncIterator]();
     await events.next();
     const waiting = events.next();
@@ -554,7 +550,7 @@ describe("agent transport", () => {
   });
 
   it("消费方在序号缺口处退出时释放待续传的读取器", async () => {
-    const { body, cancel } = openStream(encoder.encode(JSON.stringify(delta) + "\n"));
+    const { body, cancel } = openStream(encoder.encode(frame(delta)));
     for await (const event of api.streamAgentTask("r01", 1, signal)) {
       expect(event.seq).toBe(3);
       break;

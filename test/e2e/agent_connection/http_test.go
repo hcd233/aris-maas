@@ -260,6 +260,7 @@ func (a *agentHTTP) request(t *testing.T, path, auth, token string, body []byte)
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if strings.Contains(path, "/stream?") {
+		req.Header.Set("Accept", "text/event-stream")
 		req.Header.Set("Accept-Encoding", "gzip, br")
 	}
 	resp, err := a.http.Do(req)
@@ -292,9 +293,6 @@ func agentRejected(t *testing.T, resp agentHTTPResult, status, code int) []byte 
 	if err := sonic.Unmarshal(body, &envelope); err != nil || envelope.Error == nil || envelope.Error.Code != code || resp.StatusCode != status {
 		t.Fatalf("expected status %d, error %d, got %d %v (%v)", status, code, resp.StatusCode, envelope.Error, err)
 	}
-	if strings.Contains(resp.Header.Get("Content-Type"), "ndjson") {
-		t.Fatal("failed handshake returned stream headers")
-	}
 	return body
 }
 
@@ -324,17 +322,38 @@ func (a *agentHTTP) web(t *testing.T, path string, raw []byte) agentHTTPResult {
 	return a.request(t, webAgentPath+path, a.jwt, "", raw)
 }
 
+func readAgentData(t *testing.T, r interface{ ReadBytes(byte) ([]byte, error) }) ([]byte, error) {
+	t.Helper()
+	for {
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			return line, err
+		}
+		if end, err := r.ReadBytes('\n'); err != nil || string(end) != "\n" {
+			t.Fatalf("missing SSE event separator: %q, %v", end, err)
+		}
+		if string(line) == ": ping\n" {
+			continue
+		}
+		data, ok := bytes.CutPrefix(line, []byte("data: "))
+		if !ok {
+			t.Fatalf("missing SSE data prefix: %q", line)
+		}
+		return data, nil
+	}
+}
+
 func agentStream(t *testing.T, resp agentHTTPResult, id string, seqs ...int64) time.Time {
 	t.Helper()
 	h := resp.Header
-	if resp.StatusCode != http.StatusOK || h.Get("Content-Type") != "application/x-ndjson" ||
+	if resp.StatusCode != http.StatusOK || h.Get("Content-Type") != "text/event-stream" ||
 		h.Get("Cache-Control") != "no-store" || h.Get("X-Accel-Buffering") != "no" || h.Get("Content-Encoding") != "" {
 		t.Fatalf("bad stream %d %v", resp.StatusCode, h)
 	}
 	r := bufio.NewReader(resp.Body)
 	var first time.Time
 	for _, seq := range seqs {
-		raw, err := r.ReadBytes('\n')
+		raw, err := readAgentData(t, r)
 		if first.IsZero() {
 			first = time.Now()
 		}

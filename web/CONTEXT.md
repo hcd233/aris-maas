@@ -100,7 +100,7 @@ _Avoid_: wizard, stepper, filter-explore-export flow
 _Avoid_: filter form, export config
 
 **Result Bar（结果栏）**:
-吸顶的当前配方结果：匹配会话数、消息数、平均每段消息数、带工具占比，以及导出按钮。是页面上唯一展示「当前结果」的地方；导出在这里原地进行（进度线、取消、完成后的文件名）。
+吸顶的当前配方结果：匹配会话数、消息数、平均每段消息数、带工具占比，以及导出按钮。是页面上唯一展示「当前结果」的地方；导出时按完整 SSE 会话事件更新进度，支持取消，确认会话数量与 `X-Total-Sessions` 相符后提交 JSONL 文件并显示文件名。
 _Avoid_: export confirmation panel, summary card
 
 **Quality Histogram（质量直方图）**:

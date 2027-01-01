@@ -42,7 +42,9 @@ const batch = {
 const heartbeat = { type: "heartbeat", seq: 2, atMs: 60_200, dropped: 3 };
 
 function stream(...frames: unknown[]) {
-  const bytes = new TextEncoder().encode(frames.map((f) => JSON.stringify(f) + "\n").join(""));
+  const bytes = new TextEncoder().encode(
+    frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(""),
+  );
   return new ReadableStream<Uint8Array>({
     start(controller) {
       const split = bytes.indexOf(0xe5) + 1;
@@ -95,9 +97,28 @@ describe("任务实况", () => {
   ])("缺帧、丢弃、损坏或越过播放边界时停止应用帧 %#", async (frame) => {
     await expect(collect(snapshot, frame)).rejects.toThrow();
   });
-  it("拒绝缺快照、坏 JSON 和未闭合的最后一行", async () => {
+  it("按 SSE 空行派发，支持 CRLF、注释和多行 data", async () => {
+    const data = JSON.stringify(snapshot).replace(",", ",\r\ndata:");
+    const body = new Response(`: ping\r\n\r\nevent: message\r\ndata: ${data}\r\n\r\n`).body!;
+    const frames = decodeActivity(body, new AbortController().signal);
+    await expect(frames.next()).resolves.toMatchObject({ value: { pod: "实例-1" } });
+    await expect(frames.next()).resolves.toMatchObject({ done: true });
+  });
+  it("按 UTF-8 字节限制整个 SSE 事件，多行 data 不能绕过 1 MiB 上限", async () => {
+    const text = "中".repeat(180_000);
+    const data = JSON.stringify({ extra: text, ...snapshot, more: text }).replace(",", ",\ndata: ");
+    const body = new Response(`data: ${data}\n\n`).body!;
+    await expect(decodeActivity(body, new AbortController().signal).next()).rejects.toThrow(
+      "Invalid runtime activity",
+    );
+  });
+  it("拒绝缺快照、坏 JSON 和未闭合的 SSE 事件", async () => {
     await expect(collect(batch)).rejects.toThrow();
-    for (const body of ["{\n", JSON.stringify(snapshot)]) {
+    for (const body of [
+      "data: {\n\n",
+      `data: ${JSON.stringify(snapshot)}\n`,
+      JSON.stringify(snapshot) + "\n",
+    ]) {
       await expect(
         decodeActivity(new Response(body).body!, new AbortController().signal).next(),
       ).rejects.toThrow();

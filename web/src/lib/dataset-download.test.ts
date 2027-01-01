@@ -30,8 +30,8 @@ it("导出只在接收失败时附编号，不给内存或本地写入错误贴�
     },
   });
   for (const input of [
-    body("{}\n"),
-    body("# dataset export: session 42 exceeds size limit"),
+    body('data: {"conversations":[]}\n\n'),
+    body('data: {"error":"session_too_large","sessionId":"42"}\n\n'),
     broken,
   ]) {
     await expect(
@@ -39,25 +39,46 @@ it("导出只在接收失败时附编号，不给内存或本地写入错误贴�
     ).rejects.toMatchObject({ structured: { traceId: id } });
   }
   await expect(
-    collectDatasetDownload(body("{}\n"), 1, vi.fn(), signal, 1, id),
+    collectDatasetDownload(body('data: {"conversations":[]}\n\n'), 1, vi.fn(), signal, 1, id),
   ).rejects.not.toHaveProperty("structured.traceId");
   const target = writer();
   const diskError = new Error("disk");
   target.write.mockRejectedValueOnce(diskError);
-  await expect(writeDatasetDownload(body("{}\n"), 1, target, vi.fn(), signal, id)).rejects.toBe(
-    diskError,
-  );
+  await expect(
+    writeDatasetDownload(body('data: {"conversations":[]}\n\n'), 1, target, vi.fn(), signal, id),
+  ).rejects.toBe(diskError);
 });
 
 describe("dataset downloads", () => {
-  it("writes each chunk and commits only after all lines arrive", async () => {
+  it("downloads clean ShareGPT JSONL without SSE framing or comments", async () => {
+    const row = '{"conversations":[{"value":"测试\\n消息"}]}';
+    const blob = await collectDatasetDownload(
+      body(`: ping\r\n\r\ndata: ${row}\r\n\r\n`),
+      1,
+      vi.fn(),
+      new AbortController().signal,
+    );
+    expect(await blob.text()).toBe(row + "\n");
+  });
+
+  it.each([
+    'data: {"conversations":[]}\n',
+    "data: broken\n\n",
+    'data: {"conversations":[]}\n\ndata: {"conversations":[]}\n\n',
+  ])("rejects partial, malformed or surplus messages %#", async (payload) => {
+    await expect(
+      collectDatasetDownload(body(payload), 1, vi.fn(), new AbortController().signal),
+    ).rejects.toMatchObject({ failure: { reason: "incomplete" } });
+  });
+
+  it("writes one JSONL row per SSE message and commits only after all sessions arrive", async () => {
     const target = writer();
     const progress = vi.fn();
     const first = '{"conversations":[]}\n';
     const second = '{"conversations":[{"value":"猫"}]}';
     const full = first + second + "\n";
     const result = await writeDatasetDownload(
-      body(first, second, "\n"),
+      body(": keepalive\n\nda", "ta: " + first, "\ndata: " + second, "\n", "\n"),
       2,
       target,
       progress,
@@ -65,11 +86,9 @@ describe("dataset downloads", () => {
     );
     expect(target.write.mock.calls).toEqual([
       [encoder.encode(first)],
-      [encoder.encode(second)],
-      [encoder.encode("\n")],
+      [encoder.encode(second + "\n")],
     ]);
     expect(progress.mock.calls).toEqual([
-      [1, 2],
       [1, 2],
       [2, 2],
     ]);
@@ -83,17 +102,17 @@ describe("dataset downloads", () => {
     const progress = vi.fn();
     await expect(
       writeDatasetDownload(
-        body('{"conversations":[]}\n# dataset export: ses', "sion 82 exceeds size limit"),
+        body(
+          'data: {"conversations":[]}\n\ndata: {"error":"session_',
+          'too_large","sessionId":"82"}\n\n',
+        ),
         2,
         target,
         progress,
         new AbortController().signal,
       ),
     ).rejects.toMatchObject({ failure: { reason: "session_too_large", sessionId: "82" } });
-    expect(progress.mock.calls).toEqual([
-      [1, 2],
-      [1, 2],
-    ]);
+    expect(progress.mock.calls).toEqual([[1, 2]]);
     expect(target.abort).toHaveBeenCalledTimes(1);
     expect(target.close).not.toHaveBeenCalled();
   });
@@ -102,7 +121,7 @@ describe("dataset downloads", () => {
     const target = writer();
     await expect(
       writeDatasetDownload(
-        body('{"conversations":[]}\n{"conversations":['),
+        body('data: {"conversations":[]}\n\ndata: {"conversations":['),
         2,
         target,
         vi.fn(),
@@ -119,7 +138,7 @@ describe("dataset downloads", () => {
     const cancel = vi.fn();
     const incoming = new ReadableStream<Uint8Array>({
       start(stream) {
-        stream.enqueue(encoder.encode('{"conversations":[]}\n'));
+        stream.enqueue(encoder.encode('data: {"conversations":[]}\n\n'));
       },
       cancel,
     });
@@ -135,7 +154,7 @@ describe("dataset downloads", () => {
     const cancel = vi.fn();
     const incoming = new ReadableStream<Uint8Array>({
       start(controller) {
-        controller.enqueue(new Uint8Array(17));
+        controller.enqueue(encoder.encode('data: {"conversations":[]}\n\n'));
       },
       cancel,
     });

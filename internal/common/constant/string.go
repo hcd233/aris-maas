@@ -311,10 +311,10 @@ const (
 	DatasetExportMaxReferences     = 4096
 	// DatasetExportPayloadMaxBytes 单个会话的原始消息与工具 JSON 总字节上限，重复引用逐次计入。
 	DatasetExportPayloadMaxBytes = 32 << 20
-	// DatasetExportLineMaxBytes 单个会话的成品 NDJSON 行上限（含内联图片和 JSON 转义）。
+	// DatasetExportLineMaxBytes 单个会话保存为 JSONL 后的行上限（含内联图片、JSON 转义和换行符）。
 	DatasetExportLineMaxBytes = 64 << 20
-	// DatasetExportSizeErrorFormat 导出流末尾的尺寸错误片段，无换行以兼容按完整行计数的客户端。
-	DatasetExportSizeErrorFormat = "# dataset export: session %d exceeds size limit"
+	// DatasetExportSizeErrorFormat 尺寸超限时的末尾 SSE 事件，使用字符串避免会话 ID 丢失精度。
+	DatasetExportSizeErrorFormat = SSEDataPrefix + `{"error":"session_too_large","sessionId":"%d"}` + DoubleNewline
 
 	ContentPartTypeText = "text"
 

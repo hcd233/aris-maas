@@ -93,10 +93,12 @@ func (h *datasetHandler) HandleExport(ctx context.Context, req *dto.DatasetExpor
 	return &huma.StreamResponse{
 		Body: func(humaCtx huma.Context) {
 			fiberCtx := humafiber.Unwrap(humaCtx)
-			fiberCtx.Set(constant.HTTPHeaderContentType, constant.HTTPContentTypeNDJSON)
-			fiberCtx.Set(constant.HTTPHeaderCacheControl, constant.HTTPCacheControlNoCache)
+			fiberCtx.Request().Header.Del(constant.HTTPHeaderAcceptEncoding)
+			fiberCtx.Set(constant.HTTPHeaderContentType, constant.HTTPContentTypeEventStream)
+			fiberCtx.Set(constant.HTTPHeaderCacheControl, constant.HTTPCacheControlNoStore)
 			fiberCtx.Set(constant.HTTPHeaderXAccelBuffering, constant.HTTPHeaderDisabled)
 			fiberCtx.Set(constant.HTTPHeaderXTotalSessions, strconv.Itoa(stream.Total))
+			fiberCtx.Response().ImmediateHeaderFlush = true
 			fiberCtx.Status(http.StatusOK)
 
 			_ = response.SendStreamWriter(fiberCtx, func(w *bufio.Writer) { //nolint:errcheck // stream write errors propagate via Fiber

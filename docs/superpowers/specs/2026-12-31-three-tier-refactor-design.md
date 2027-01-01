@@ -65,10 +65,10 @@
   `useAsyncAction<A extends unknown[], R>(fn: (...args: A) => Promise<R>, options?: { errorTitle?: string; onSuccess?: (result: R, args: A) => void | Promise<void>; onError?: (err: unknown) => void })` 返回 `{ run, busy }`。用 `inFlight` ref 防同 tick 重入，`busy` state 驱动按钮态；`fn` 抛错走 `onError`（默认 `showErrorToast`，传 `errorTitle` 透传）并复位；`onSuccess` 放在 catch 范围外，避免 `onSuccess` 里的刷新异常被误报成保存失败。
   迁移 `harness/page.tsx`、`session-detail-client.tsx`（评分/删分，保留与 loading 互斥）、`cron/page.tsx`（保留 ResourceLocked 特判）、`apikeys/page.tsx`、`trigger/page.tsx` 中语义匹配的 `setX(true) → try/catch/finally` 动作；不动失败关窗语义不同的 `useDeleteConfirm`/`AlertDialogAction`。
 - **W3 扩展 `usePaginatedList` 筛选胶水**：在 `src/hooks/use-paginated-list.ts` 增导出 `useFilterListLoad`（内部跨模块调用已有 `load`/`reload`，返回 `{ reloadCurrent, onPageChange }`），支持首屏页码 `"one" | "stored"` 两档；迁移 `apikeys`、`cron`、`users`（首屏第 1 页档）与 `trigger` 刷新；`shares` 与 `sessions` 特殊快照逻辑不迁。显式把新 query 传给 `load(1, pageSize, query)`，避免闭包旧值。
-- **W4 API query / signal / NDJSON 与 `utils.ts` 复用**：
+- **W4 API query / signal / SSE 与 `utils.ts` 复用**：
   - `cron.ts` 复用 `auditListQuery`（先确认参数子集与顺序字节一致），`dataset.ts` 内提私有 `recipeQuery`（保持参数顺序与 `minScore:0` 省略规则）。
   - `getSessionMetadata`、`getRuntimeMetrics`、`previewDataset`、`previewDatasetFormat` 末尾追加可选 `signal?: AbortSignal`：仅当 `signal !== undefined` 时传 `{ signal }`（或按现有测试精确断言的形状处理），保证未传 signal 的旧调用 `request` 第二参数形状完全不变。
-  - 新建 `src/lib/ndjson-lines.ts` 收敛 `runtime-activity.ts` 与 `api/agent-stream.ts` 的重复字节分帧逻辑；`TextDecoder` 的 `fatal` 配置、单行字节上限、`finally` `releaseLock()`、EOF 残行策略按两处各自原语义参数化或保留差异，不强行统一 EOF 行为。两处继续走 `fetchWithAuth`。
+  - `src/lib/sse.ts` 统一处理任务实况、Agent 和数据集导出的 SSE 分帧、UTF-8 校验、字节上限与取消。各自的业务解码器校验快照、事件或会话，握手复用 `fetchWithAuth`。
   - 纯通用格式化/query 辅助若在两处以上重复且无编码差异，按 `web-frontend.md` 契约放 `src/lib/utils.ts` 并在 `utils.test.ts` 补测。
 - **W5 纯展示拆分（仅无源码测试耦合处）**：
   - `monitor/runtime-activity-panel.tsx` 的 `rowGrid`/`rowSize` 与纯展示 `ActivityList`/`ActivityInspector` 移新 `src/components/monitor/activity-lanes-view.tsx`（先确认无 `<Table fit>` 源码扫描或文件名断言受影响），`Player` state/定时器留原处。

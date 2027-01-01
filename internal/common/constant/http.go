@@ -61,7 +61,6 @@ const (
 	HTTPContentTypeJSON            = "application/json"
 	HTTPContentTypeProblemJSON     = "application/problem+json"
 	HTTPContentTypeEventStream     = "text/event-stream"
-	HTTPContentTypeNDJSON          = "application/x-ndjson"
 	HTTPContentTypeTextPlain       = "text/plain; charset=utf-8"
 	HTTPContentTypeFormURLEncoded  = "application/x-www-form-urlencoded"
 	HTTPAcceptJSONAny              = "application/json, text/plain, */*"

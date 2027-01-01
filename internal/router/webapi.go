@@ -9,6 +9,17 @@ import (
 	"github.com/hcd233/aris-maas/internal/middleware"
 )
 
+func sseResponses(description string) map[string]*huma.Response {
+	return map[string]*huma.Response{
+		"200": {
+			Description: description,
+			Content: map[string]*huma.MediaType{
+				constant.HTTPContentTypeEventStream: {Schema: &huma.Schema{Type: huma.TypeString}},
+			},
+		},
+	}
+}
+
 // RegisterWebAPIRoutes 注册 Web 分区路由。
 //
 // 结构约束（huma Group.Middlewares 继承语义，见 master 29727321 的教训）：

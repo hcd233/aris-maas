@@ -106,9 +106,6 @@ func (h *exportDatasetHandler) write(ctx context.Context, f session.ExportFilter
 				return err
 			}
 		}
-		if err := w.Flush(); err != nil {
-			return ierr.Wrap(ierr.ErrInternal, err, "flush export")
-		}
 		after = rows[len(rows)-1].ID
 	}
 	if failed, skipped := images.Failed(), images.Skipped(); failed > 0 || skipped > 0 {
@@ -136,14 +133,20 @@ func (h *exportDatasetHandler) writeSession(ctx context.Context, row *session.Ex
 	if len(line) >= constant.DatasetExportLineMaxBytes {
 		return writeDatasetSizeError(w, row.ID)
 	}
+	// 分段写入，避免为含图片的会话再分配一份完整的 SSE 帧。
+	if _, err := w.WriteString(constant.SSEDataPrefix); err != nil {
+		return err
+	}
 	if _, err := w.Write(line); err != nil {
 		return ierr.Wrap(ierr.ErrInternal, err, "write export line")
 	}
-	return w.WriteByte('\n')
+	if _, err := w.WriteString(constant.DoubleNewline); err != nil {
+		return err
+	}
+	return w.Flush()
 }
 
 func writeDatasetSizeError(w *bufio.Writer, sessionID uint) error {
-	// 失败片段没有行尾，任何按 X-Total-Sessions 验证完整行的旧客户端也会判失败。
 	if _, err := fmt.Fprintf(w, constant.DatasetExportSizeErrorFormat, sessionID); err != nil {
 		return err
 	}

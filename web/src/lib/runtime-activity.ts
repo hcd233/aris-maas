@@ -1,5 +1,5 @@
 import type { CaptureRuntimeTraceResponse } from "./api/generated/types.gen";
-import { readNdjsonLines } from "./ndjson-lines";
+import { readSSEData } from "./sse";
 
 // 覆盖最大实时时间窗口（60s），并允许暂停后回看同一范围。
 export const HISTORY_MS = 60_000;
@@ -273,16 +273,16 @@ function applyFrame(prev: ActivityTape | undefined, frame: unknown): ActivityTap
 
 export async function* decodeActivity(body: ReadableStream<Uint8Array>, signal: AbortSignal) {
   let tape: ActivityTape | undefined;
-  for await (const line of readNdjsonLines(body, signal, {
-    maxLineBytes: 1024 * 1024,
-    limitError: "Invalid runtime activity",
-    skipEmpty: false,
-    checkEof: ({ line: rest }) => (!rest && tape ? null : new Error("Invalid runtime activity")),
+  const invalid = "Invalid runtime activity";
+  for await (const data of readSSEData(body, signal, {
+    maxDataBytes: 1024 * 1024,
+    limitError: invalid,
+    incompleteError: invalid,
   })) {
-    tape = applyFrame(tape, JSON.parse(line));
+    tape = applyFrame(tape, JSON.parse(data));
     yield tape;
-    signal.throwIfAborted();
   }
+  if (!tape) throw new Error(invalid);
 }
 
 // 只沿当前片段的显式任务交接查找，不把同一 G 先后处理的任务串为同一条链。

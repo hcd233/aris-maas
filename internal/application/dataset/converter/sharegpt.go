@@ -2,6 +2,7 @@
 package converter
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/bytedance/sonic"
@@ -177,5 +178,10 @@ func extractText(c *vo.UnifiedContent, resolve func(part *vo.UnifiedContentPart)
 
 // MarshalJSONLine 将 ShareGPT 对话序列化为一行 JSON（不含换行符）
 func MarshalJSONLine(c *ShareGPTConversation) ([]byte, error) {
-	return sonic.Marshal(c)
+	line, err := sonic.Marshal(c)
+	if c == nil || len(c.Tools) == 0 {
+		return line, err
+	}
+	// 工具参数里的原始 JSON 可能保留排版换行。字符串内的换行已经转义。
+	return slices.DeleteFunc(line, func(b byte) bool { return b == '\r' || b == '\n' }), err
 }

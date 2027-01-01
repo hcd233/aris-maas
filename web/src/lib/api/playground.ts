@@ -23,7 +23,7 @@ export const playgroundApi = {
           body: JSON.stringify({ ...body, stream: true }),
           signal,
         }),
-      "text/event-stream",
+      "POST",
     );
     const traceId = responseTraceId(res);
     if (!res.body) throw new ApiError(500, "", traceId);

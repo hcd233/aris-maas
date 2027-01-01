@@ -20,6 +20,7 @@ const (
 	// ResponseObjectValue Response API 响应对象的 object 字段值
 	ResponseObjectValue = "response"
 
+	SSEPingFrame               = ": ping\n\n"
 	SSEDataFrameTemplate       = "data: %s\n\n"
 	SSEEventLineTemplate       = "event: %s\n"
 	SSEDataLineTemplate        = "data: %s\n\n"

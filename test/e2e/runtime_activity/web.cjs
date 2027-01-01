@@ -117,6 +117,7 @@ function startMockAdminServer() {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify(obj));
   };
+  const writeFrame = (res, frame) => res.write(`data: ${JSON.stringify(frame)}\n\n`);
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
     const p = url.pathname;
@@ -130,25 +131,23 @@ function startMockAdminServer() {
     }
     if (p === "/api/web/v1/metrics/runtime/activity/stream") {
       res.writeHead(200, {
-        "Content-Type": "application/x-ndjson",
+        "Content-Type": "text/event-stream",
         "Cache-Control": "no-store",
       });
       res.flushHeaders();
       const entry = { res, seq: 0 };
       viewers.set(res, entry);
       // 与后端 Subscription 一致：新连接先立即收到快照，重连后序号从 0 重新开始。
-      res.write(
-        JSON.stringify({
-          type: "snapshot",
-          seq: 0,
-          atMs,
-          dropped: 0,
-          pod: "api-01",
-          bootId: "boot-admin-1",
-          sampleRate: 1,
-          tasks: [],
-        }) + "\n",
-      );
+      writeFrame(res, {
+        type: "snapshot",
+        seq: 0,
+        atMs,
+        dropped: 0,
+        pod: "api-01",
+        bootId: "boot-admin-1",
+        sampleRate: 1,
+        tasks: [],
+      });
       res.on("close", () => viewers.delete(res));
       return;
     }
@@ -177,9 +176,7 @@ function startMockAdminServer() {
       atMs = Math.max(atMs + 10, ...events.map((e) => e.atMs));
       for (const entry of viewers.values()) {
         entry.seq += 1;
-        entry.res.write(
-          JSON.stringify({ type: "batch", seq: entry.seq, atMs, dropped: 0, events }) + "\n",
-        );
+        writeFrame(entry.res, { type: "batch", seq: entry.seq, atMs, dropped: 0, events });
       }
     },
     close: () =>
