@@ -5,6 +5,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
@@ -15,7 +16,7 @@ type dtoFieldTypes struct {
 func (c *checker) checkDTOFields() {
 	packages := map[string]*dtoFieldTypes{}
 	for _, file := range c.files {
-		if !isUnder(file.Path, convCheckPathDTO) || strings.HasSuffix(file.Path, convCheckSuffixTestGo) {
+		if !isUnder(file.Path, constant.ConvCheckPathDTO) || strings.HasSuffix(file.Path, constant.ConvCheckSuffixTestGo) {
 			continue
 		}
 		dir := path.Dir(file.Path)
@@ -28,7 +29,7 @@ func (c *checker) checkDTOFields() {
 	}
 	for _, file := range c.files {
 		types := packages[path.Dir(file.Path)]
-		if types != nil && !strings.HasSuffix(file.Path, convCheckSuffixTestGo) {
+		if types != nil && !strings.HasSuffix(file.Path, constant.ConvCheckSuffixTestGo) {
 			c.checkDTOFieldsInFile(file, types)
 		}
 	}
@@ -64,8 +65,8 @@ func (c *checker) checkDTOFieldsInFile(file SourceFile, types *dtoFieldTypes) {
 						file,
 						field,
 						enum.SeverityError,
-						ruleDTOUntypedField,
-						convCheckMsgUntypedField,
+						constant.RuleDTOUntypedField,
+						constant.ConvCheckMsgUntypedField,
 					)
 				}
 			}
@@ -117,7 +118,7 @@ func (t *dtoFieldTypes) isEmptyInterface(expr ast.Expr, memo map[*ast.TypeSpec]b
 	case *ast.Ident:
 		spec := t.decls[n.Name]
 		if spec == nil {
-			return n.Name == convCheckAnyIdent
+			return n.Name == constant.ConvCheckAnyIdent
 		}
 		if empty, ok := memo[spec]; ok {
 			return empty
@@ -142,7 +143,7 @@ func (t *dtoFieldTypes) isUntypedName(name string, params *ast.FieldList, seen m
 	}
 	spec := t.decls[name]
 	if spec == nil {
-		return name == convCheckAnyIdent
+		return name == constant.ConvCheckAnyIdent
 	}
 	if seen[spec] {
 		return false

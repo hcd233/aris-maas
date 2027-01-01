@@ -25,8 +25,6 @@ import (
 	"strings"
 )
 
-const proxyModelsPath = "/models"
-
 type googleCreate struct{ RawBody []byte }
 type googleCount struct {
 	Action  string `path:"action"`
@@ -198,7 +196,11 @@ func RegisterGoogleRoutes(api huma.API, native usecase.GoogleNative, db *gorm.DB
 			return native.CountGoogleTokens(up, alias, in.RawBody)
 		})
 	})
-	huma.Register(g, huma.Operation{OperationID: "googleListModels", Method: "GET", Path: proxyModelsPath}, func(ctx context.Context, in *googleList) (*huma.StreamResponse, error) {
+	huma.Register(g, huma.Operation{
+		OperationID: "googleListModels",
+		Method:      "GET",
+		Path:        constant.ProxyModelsPath,
+	}, func(ctx context.Context, in *googleList) (*huma.StreamResponse, error) {
 		size := 50
 		if in.PageSize != "" {
 			v, e := strconv.Atoi(in.PageSize)

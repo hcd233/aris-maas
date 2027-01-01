@@ -27,8 +27,8 @@ func (s *memoryStore) withAccess(ctx context.Context, a m.Actor, work func(*gorm
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var u dbm.User
-		lock := clause.Locking{Strength: shareLock}
-		if err := tx.Clauses(lock).Select(permissionField).Where(activeByID, a.UserID).Take(&u).Error; err != nil {
+		lock := clause.Locking{Strength: constant.MemoryShareLock}
+		if err := tx.Clauses(lock).Select(constant.FieldPermission).Where(constant.MemoryActiveByID, a.UserID).Take(&u).Error; err != nil {
 			// Web 失权会清空草稿，查询故障不能视为撤权。CLI 保留原有拒绝语义。
 			if a.WebSession && !errors.Is(err, gorm.ErrRecordNotFound) {
 				return ierr.ErrInternal
@@ -42,7 +42,7 @@ func (s *memoryStore) withAccess(ctx context.Context, a m.Actor, work func(*gorm
 			return work(tx)
 		}
 		var k dbm.ProxyAPIKey
-		key := tx.Clauses(lock).Select(constant.FieldID).Where(activeUserKey, a.KeyID, a.UserID)
+		key := tx.Clauses(lock).Select(constant.FieldID).Where(constant.MemoryActiveUserKey, a.KeyID, a.UserID)
 		if err := key.Take(&k).Error; err != nil {
 			return ierr.ErrNoPermission
 		}

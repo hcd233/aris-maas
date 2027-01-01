@@ -16,8 +16,6 @@ import (
 	"strings"
 )
 
-const googleInteractionsPath = "/interactions"
-
 type googleProxy struct {
 	tracker *inflight.Tracker
 	guard   *EndpointGuard
@@ -27,7 +25,7 @@ func NewGoogleProxy(t *inflight.Tracker, g *EndpointGuard) usecase.GoogleProxyPo
 	return &googleProxy{t, g}
 }
 func (p *googleProxy) ForwardInteraction(ctx context.Context, ep vo.UpstreamEndpoint, body []byte) (*port.GoogleRelay, error) {
-	relay, err := p.send(ctx, ep, googleInteractionsPath, body)
+	relay, err := p.send(ctx, ep, constant.GoogleInteractionsPath, body)
 	return relay, err
 }
 

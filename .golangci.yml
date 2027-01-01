@@ -237,9 +237,32 @@ linters:
         text: '^wrapCronFunc - (opts|source) always receives '
 
       # G101 对常量名中的 Token/Key 也报警；这些文件保存的是 SQL、Header、指标、环境变量名或 CLI 提示。
-      - path: '^internal/(client/(api|model|setup)/consts|common/constant/(dashboard|http|log|metrics|oauth_subscription|rediskey|sql|string)|common/enum/oauth_credential_status|tool/lintconv/consts)[.]go$'
+      - path: '^internal/common/(constant/(dashboard|http|log|metrics|oauth_subscription|rediskey|sql|string)|enum/oauth_credential_status)[.]go$'
         linters: [gosec]
         text: '^G101:'
+      # 只匹配翻译键和环境变量的名称，替换为其他值仍触发凭据检查。
+      - path: '^internal/common/constant/client_(messages|model_export|setup)[.]go$'
+        linters: [gosec]
+        text: '^G101:'
+        source: '^\s*(ModelMsgReadDSHCredentials\s*=\s*"model[.]readDSHCredentials"|(ClientModelDSHCredentialRef|ClientSetupAPIKeyEnv)\s*=\s*"ARIS_API_KEY"|ClientModelClaudeEnvAuthToken\s*=\s*"ANTHROPIC_AUTH_TOKEN")\s*$'
+      # 日志脱敏规则的报错文案只包含字段名。
+      - path: '^internal/common/constant/convcheck[.]go$'
+        linters: [gosec]
+        text: '^G101:'
+        source: '^\s*ConvCheckMsgUseMaskSecret\s*=\s*"logging Key/Token/Secret/Password must use commonutil[.]MaskSecret\(\)"\s*$'
+      # 仅打开已验证根目录下的固定子目录，拒绝符号链接并复核句柄的属主和权限。
+      - path: '^internal/client/agent/device[.]go$'
+        linters: [gosec]
+        text: '^G304:'
+        source: 'os[.]OpenFile\(path, os[.]O_RDONLY\|syscall[.]O_DIRECTORY\|syscall[.]O_NOFOLLOW, constant[.]ClientIgnoredMode\)'
+      # macOS 语言探测与 Linux 用户服务的命令、参数和单元名均为固定常量。
+      - path: '^internal/client/(i18n/locale|agent/service_linux)[.]go$'
+        linters: [gosec]
+        text: '^G204:'
+        source: >-
+          exec[.]CommandContext\(ctx, constant[.](ClientI18nDefaultsPath, constant[.]ClientI18nReadPreference,
+          constant[.]ClientI18nGlobalDomain, constant[.]ClientI18nLanguagesKey|AgentSystemctlCommand,
+          constant[.]AgentSystemctlUserFlag, constant[.](AgentSystemctlReload|AgentSystemctlStart, constant[.]AgentServiceUnitName))\)
       # 仅这些认证和隔离用例写入假密钥，其他测试照常扫描硬编码凭据。
       - path: '^test/(e2e/(chat_to_response|client_models|goroutine_leak|read_cache)|unit/(apikey_auth_cache|application_apikey|audit_query|llmproxy_usecase|upstream_query))/.+_test[.]go$'
         linters: [gosec]

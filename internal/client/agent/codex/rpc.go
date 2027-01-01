@@ -12,6 +12,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-maas/internal/client/agent/native"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 type clientInfo struct {
@@ -66,11 +67,11 @@ type rpcError struct {
 }
 
 func (e rpcError) unsupported(method, cursor string) bool {
-	if method == modelList {
+	if method == constant.CodexModelList {
 		// 只有首查明确返回方法不支持才可兼容旧版，不能因部分目录失败回退默认模型。
-		return cursor == emptyField && e.Code == requestUnsupported
+		return cursor == constant.EmptyString && e.Code == constant.CodexRequestUnsupported
 	}
-	return e.Code == requestUnsupported || e.Code == invalidRequest
+	return e.Code == constant.CodexRequestUnsupported || e.Code == constant.CodexInvalidRequest
 }
 
 type rpcResult struct {
@@ -103,8 +104,8 @@ func open(ctx context.Context, binary, cwd string) (*rpc, error) {
 	}
 	// 外层取消后留出发 turn/interrupt 的窗口，子进程卡住写管道也必须回收。
 	child, kill := context.WithCancel(context.WithoutCancel(ctx))
-	stop := context.AfterFunc(ctx, func() { time.AfterFunc(killTimeout, kill) })
-	cmd, stdin, stdout, err := native.Start(child, binary, cwd, []string{appServer})
+	stop := context.AfterFunc(ctx, func() { time.AfterFunc(constant.CodexKillTimeout, kill) })
+	cmd, stdin, stdout, err := native.Start(child, binary, cwd, []string{constant.CodexAppServer})
 	if err != nil {
 		stop()
 		kill()
@@ -125,19 +126,19 @@ func (r *rpc) close() {
 }
 
 func (r *rpc) initialize(ctx context.Context) error {
-	info := &clientInfo{Name: clientName, Version: clientVersion}
-	hello, err := r.call(ctx, initialize, parameters{ClientInfo: info})
+	info := &clientInfo{Name: constant.CodexClientName, Version: constant.CodexClientVersion}
+	hello, err := r.call(ctx, constant.CodexInitialize, parameters{ClientInfo: info})
 	if err != nil {
 		return err
 	}
 	r.version = protocolVersion(hello.UserAgent)
-	if r.version == emptyField {
+	if r.version == constant.EmptyString {
 		return native.ErrUnsupported
 	}
-	if err := r.request(ctx, rpcInput{Method: initialized}); err != nil {
+	if err := r.request(ctx, rpcInput{Method: constant.CodexInitialized}); err != nil {
 		return err
 	}
-	cfg, err := r.call(ctx, configRead, parameters{})
+	cfg, err := r.call(ctx, constant.CodexConfigRead, parameters{})
 	if err != nil && !errors.Is(err, native.ErrUnsupported) {
 		return err
 	}
@@ -145,7 +146,7 @@ func (r *rpc) initialize(ctx context.Context) error {
 		return nil
 	}
 	// 未覆盖 model_provider 时，Codex 使用内置 openai。启动或恢复后再次核对实际提供方。
-	r.provider = cmp.Or(cfg.Config.Provider, defaultProvider)
+	r.provider = cmp.Or(cfg.Config.Provider, constant.CodexDefaultProvider)
 	return nil
 }
 
@@ -172,7 +173,7 @@ func (r *rpc) next(ctx context.Context) (frame, error) {
 			return f, cmp.Or(ctx.Err(), native.ErrNative)
 		}
 	}
-	if f.Method != emptyField && len(f.ID) > noBytes {
+	if f.Method != constant.EmptyString && len(f.ID) > constant.ClientNoBytes {
 		return f, r.decline(ctx, f)
 	}
 	return f, nil
@@ -184,7 +185,7 @@ func (r *rpc) call(ctx context.Context, method string, p parameters) (rpcResult,
 	if err := ctx.Err(); err != nil {
 		return zero, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, metadataTimeout)
+	ctx, cancel := context.WithTimeout(ctx, constant.CodexMetadataTimeout)
 	defer cancel()
 	r.seq++
 	if err := r.request(ctx, rpcInput{ID: r.seq, Method: method, Params: p}); err != nil {
@@ -196,9 +197,9 @@ func (r *rpc) call(ctx context.Context, method string, p parameters) (rpcResult,
 		if err != nil {
 			return zero, err
 		}
-		if method == turnStart && isTurnEvent(f.Method) {
+		if method == constant.CodexTurnStart && isTurnEvent(f.Method) {
 			size += len(f.Params) + len(f.Method)
-			if size > maxEarlyBytes {
+			if size > constant.CodexMaxEarlyBytes {
 				return zero, native.ErrOutputLimit
 			}
 			r.early = append(r.early, f)
@@ -206,7 +207,7 @@ func (r *rpc) call(ctx context.Context, method string, p parameters) (rpcResult,
 		if string(f.ID) != strconv.Itoa(r.seq) {
 			continue
 		}
-		if f.Error != nil && f.Error.Code == invalidRequest && strings.HasPrefix(f.Error.Message, invalidIDPrefix) {
+		if f.Error != nil && f.Error.Code == constant.CodexInvalidRequest && strings.HasPrefix(f.Error.Message, constant.CodexInvalidIDPrefix) {
 			return zero, native.ErrTargetChanged
 		}
 		if f.Error != nil && f.Error.unsupported(method, p.Cursor) {
@@ -221,7 +222,10 @@ func (r *rpc) call(ctx context.Context, method string, p parameters) (rpcResult,
 
 func isTurnEvent(method string) bool {
 	switch method {
-	case itemStarted, itemCompleted, agentDelta, summaryDelta, commandDelta, modelRerouted, turnCompleted:
+	case constant.CodexItemStarted, constant.CodexItemCompleted,
+		constant.CodexAgentDelta, constant.CodexSummaryDelta,
+		constant.CodexCommandDelta, constant.CodexModelRerouted,
+		constant.CodexTurnCompleted:
 		return true
 	}
 	return false
@@ -244,14 +248,14 @@ func (r *rpc) decline(ctx context.Context, f frame) error {
 	}
 	reply := replyBody{ID: f.ID}
 	switch f.Method {
-	case commandApproval, fileApproval:
-		reply.Result = &rejection{Decision: declineCancel}
-	case permissionApproval:
+	case constant.CodexCommandApproval, constant.CodexFileApproval:
+		reply.Result = &rejection{Decision: constant.CodexDeclineCancel}
+	case constant.CodexPermissionApproval:
 		reply.Result = &rejection{Permissions: &struct{}{}}
-	case legacyExecApproval, legacyPatchApproval:
-		reply.Result = &rejection{Decision: declineAbort}
+	case constant.CodexLegacyExecApproval, constant.CodexLegacyPatchApproval:
+		reply.Result = &rejection{Decision: constant.CodexDeclineAbort}
 	default:
-		reply.Error = &failure{Code: requestUnsupported, Message: unsupported}
+		reply.Error = &failure{Code: constant.CodexRequestUnsupported, Message: constant.CodexUnsupported}
 	}
 	data, err := sonic.Marshal(reply)
 	if err != nil {

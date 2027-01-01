@@ -18,7 +18,7 @@ func TerminalIO(in io.Reader, nonInteractiveMessage string) (ttyIn io.Reader, tt
 	if file, ok := in.(*os.File); ok && term.IsTerminal(int(file.Fd())) && term.IsTerminal(int(os.Stdout.Fd())) {
 		return in, os.Stdout, func() {}, nil
 	}
-	tty, openErr := os.OpenFile(constant.ArisClientDevTTYPath, os.O_RDWR, existingTTYMode)
+	tty, openErr := os.OpenFile(constant.ArisClientDevTTYPath, os.O_RDWR, constant.ClientUIExistingTTYMode)
 	if openErr != nil {
 		return nil, nil, nil, ierr.New(ierr.ErrValidation, nonInteractiveMessage)
 	}

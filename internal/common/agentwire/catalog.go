@@ -3,6 +3,7 @@ package agentwire
 import (
 	"time"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -118,7 +119,7 @@ func (r *RegisterInput) UnmarshalJSON(data []byte) error {
 func (r *ReportInput) UnmarshalJSON(data []byte) error {
 	type body ReportInput
 	var v body
-	fields, err := decodeFields(data, &v, fieldBaseRevision, fieldPart)
+	fields, err := decodeFields(data, &v, constant.AgentFieldBaseRevision, constant.AgentFieldPart)
 	if err != nil || hasEmpty(fields["models"], fields["modelSelection"]) {
 		return ierr.ErrBadRequest
 	}

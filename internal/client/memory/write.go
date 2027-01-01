@@ -25,7 +25,7 @@ type WriteOptions struct {
 }
 
 func (o WriteOptions) isDestructive() bool {
-	return o.Action == actionDelete || o.Action == actionClear
+	return o.Action == constant.MemoryActionDelete || o.Action == constant.MemoryActionClear
 }
 
 func Write(ctx context.Context, o WriteOptions, out io.Writer) error {
@@ -34,41 +34,41 @@ func Write(ctx context.Context, o WriteOptions, out io.Writer) error {
 
 // 先检查本地参数，再读管道、申请终端或请求凭据。
 func (o *WriteOptions) prepare() error {
-	if o.Group == projectGroup {
+	if o.Group == constant.CLIProjectGroup {
 		o.Project = o.Argument
 	}
 	o.Project = strings.TrimSpace(o.Project)
-	if o.Group != preferenceGroup && o.Project == emptyText {
-		return Failure(projectRequired)
+	if o.Group != constant.CLIPreferenceGroup && o.Project == constant.EmptyString {
+		return Failure(constant.MemoryProjectRequired)
 	}
-	create := o.Action == actionPublish || o.Action == actionCreate
-	if !create && (!o.HasVersion || o.Version < unsetVersion || o.Version == unsetVersion && o.Action != actionSet) {
-		return Failure(versionRequired)
+	create := o.Action == constant.MemoryActionPublish || o.Action == constant.MemoryActionCreate
+	if !create && (!o.HasVersion || o.Version < constant.MemoryUnsetVersion || o.Version == constant.MemoryUnsetVersion && o.Action != constant.MemoryActionSet) {
+		return Failure(constant.MemoryVersionRequired)
 	}
-	if o.Action == actionPublish {
+	if o.Action == constant.MemoryActionPublish {
 		switch enum.MemoryKind(o.Kind) {
 		case enum.MemoryKnowledge, enum.MemoryExperience, enum.MemoryTask:
 		default:
-			return Failure(invalidKind)
+			return Failure(constant.MemoryInvalidKind)
 		}
 	}
 	if o.isDestructive() && !o.Yes && !o.DryRun && !o.Interactive {
-		return Failure(confirmationRequired)
+		return Failure(constant.MemoryConfirmationRequired)
 	}
 	if o.Interactive {
 		if o.Yes || o.DryRun || o.JSON {
-			return Failure(conflictingInput)
+			return Failure(constant.MemoryConflictingInput)
 		}
 		return nil
 	}
 	if o.TextInput != nil {
-		if o.Action == actionPublish &&
-			(strings.TrimSpace(o.Title) == emptyText || strings.TrimSpace(o.Description) == emptyText) {
-			return Failure(invalidText)
+		if o.Action == constant.MemoryActionPublish &&
+			(strings.TrimSpace(o.Title) == constant.EmptyString || strings.TrimSpace(o.Description) == constant.EmptyString) {
+			return Failure(constant.MemoryInvalidText)
 		}
-		data, err := io.ReadAll(io.LimitReader(o.TextInput, stdinLimit+overflowByte))
-		if err != nil || len(data) > stdinLimit {
-			return Failure(invalidText)
+		data, err := io.ReadAll(io.LimitReader(o.TextInput, constant.MemoryStdinLimit+constant.MemoryOverflowByte))
+		if err != nil || len(data) > constant.MemoryStdinLimit {
+			return Failure(constant.MemoryInvalidText)
 		}
 		o.Text, o.HasText = string(data), true
 	}
@@ -76,33 +76,33 @@ func (o *WriteOptions) prepare() error {
 }
 
 func (o *WriteOptions) validateFields() error {
-	switch o.Group + separator + o.Action {
-	case projectCreate:
+	switch o.Group + constant.MemorySeparator + o.Action {
+	case constant.MemoryProjectCreate:
 		project, err := rules.NormalizeProject(o.Project, o.Description)
 		if err != nil {
-			return Failure(invalidProject)
+			return Failure(constant.MemoryInvalidProject)
 		}
 		o.Project, o.Description = project.Name, project.Description
-	case projectUpdate:
+	case constant.MemoryProjectUpdate:
 		if !o.HasName && !o.HasDescription {
-			return Failure(emptyPatch)
+			return Failure(constant.MemoryEmptyPatch)
 		}
-	case memoryPublish:
+	case constant.MemoryPublish:
 		text, err := rules.NormalizeText(m.Text{Title: o.Title, Description: o.Description, Body: o.Text})
 		if err != nil {
-			return Failure(invalidText)
+			return Failure(constant.MemoryInvalidText)
 		}
 		o.Title, o.Description, o.Text = text.Title, text.Description, text.Body
-	case memoryUpdate:
+	case constant.MemoryUpdate:
 		if !o.HasTitle && !o.HasDescription && !o.HasText && !o.HasStatus {
-			return Failure(emptyPatch)
+			return Failure(constant.MemoryEmptyPatch)
 		}
-		if o.HasText && strings.TrimSpace(o.Text) == emptyText {
-			return Failure(invalidText)
+		if o.HasText && strings.TrimSpace(o.Text) == constant.EmptyString {
+			return Failure(constant.MemoryInvalidText)
 		}
-	case preferenceSet:
+	case constant.MemoryPreferenceSet:
 		if _, err := rules.NormalizePreference(o.Text); err != nil {
-			return Failure(invalidPreference)
+			return Failure(constant.MemoryInvalidPreference)
 		}
 	}
 	return nil
@@ -113,9 +113,9 @@ func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io
 		return err
 	}
 	if o.Interactive && tty == nil {
-		file, e := os.OpenFile(constant.ArisClientDevTTYPath, os.O_RDWR, existingFileMode)
+		file, e := os.OpenFile(constant.ArisClientDevTTYPath, os.O_RDWR, constant.ClientExistingFileMode)
 		if e != nil {
-			return Failure(terminalRequired)
+			return Failure(constant.MemoryTerminalRequired)
 		}
 		defer func() { err = errors.Join(err, file.Close()) }()
 		tty = file
@@ -137,7 +137,7 @@ func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io
 		}
 	}
 	var pending Pending
-	if o.Action == actionPublish || o.Action == actionCreate {
+	if o.Action == constant.MemoryActionPublish || o.Action == constant.MemoryActionCreate {
 		var receipt *dto.MemoryCreationRsp
 		pending, receipt, e = s.recover(ctx, o)
 		if e != nil {
@@ -154,20 +154,20 @@ func (o WriteOptions) confirmWrite(
 	ctx context.Context, s Session, pending Pending, in *bufio.Reader, tty io.Writer, out io.Writer,
 ) error {
 	var e error
-	create := pending.RequestID != emptyText
+	create := pending.RequestID != constant.EmptyString
 	p := Preview{
 		Host: s.Host, UserID: s.Identity.UserID, Project: o.Project,
-		Action: o.Group + separator + o.Action, ID: o.Argument, Version: o.Version,
+		Action: o.Group + constant.MemorySeparator + o.Action, ID: o.Argument, Version: o.Version,
 	}
 	switch o.Group {
-	case projectGroup:
+	case constant.CLIProjectGroup:
 		e = o.projectPreview(ctx, s.Client, &p)
-	case preferenceGroup:
+	case constant.CLIPreferenceGroup:
 		e = o.preferencePreview(ctx, s.Client, &p)
-	case memoryGroup:
+	case constant.CLIMemoryGroup:
 		e = o.entryPreview(ctx, s.Client, &p)
 	default:
-		return Failure(invalidCommand)
+		return Failure(constant.MemoryInvalidCommand)
 	}
 	if e != nil {
 		return e
@@ -175,11 +175,11 @@ func (o WriteOptions) confirmWrite(
 	if o.DryRun {
 		return writeDeletionPreview(out, p, o.JSON)
 	}
-	if pending.ProjectVersion != unsetVersion && pending.ProjectVersion != p.Version {
+	if pending.ProjectVersion != constant.MemoryUnsetVersion && pending.ProjectVersion != p.Version {
 		if e := pending.clear(s); e != nil {
 			return e
 		}
-		return Failure(versionConflict)
+		return Failure(constant.MemoryVersionConflict)
 	}
 	if in != nil {
 		if e := confirm(ctx, in, tty, p); e != nil {
@@ -205,7 +205,7 @@ func (o WriteOptions) confirmWrite(
 
 func (o WriteOptions) projectPreview(ctx context.Context, c *api.Client, p *Preview) error {
 	name, description := o.Project, o.Description
-	if o.Action == actionCreate {
+	if o.Action == constant.MemoryActionCreate {
 		return p.projectFields(name, description)
 	}
 	old, e := c.MemoryGetProject(ctx, &dto.MemoryGetProjectReq{Name: o.Project})
@@ -213,13 +213,13 @@ func (o WriteOptions) projectPreview(ctx context.Context, c *api.Client, p *Prev
 		return e
 	}
 	if old.Name != o.Project {
-		return Failure(invalidResponse)
+		return Failure(constant.MemoryInvalidResponse)
 	}
 	if old.Version != o.Version {
-		return Failure(versionConflict)
+		return Failure(constant.MemoryVersionConflict)
 	}
 	p.Before = m.Text{Title: old.Name, Description: old.Description}
-	if o.Action == actionDelete {
+	if o.Action == constant.MemoryActionDelete {
 		return o.deletionQuota(ctx, c, p)
 	}
 
@@ -234,7 +234,7 @@ func (o WriteOptions) projectPreview(ctx context.Context, c *api.Client, p *Prev
 func (p *Preview) projectFields(name, description string) error {
 	v, e := rules.NormalizeProject(name, description)
 	if e != nil {
-		return Failure(invalidProject)
+		return Failure(constant.MemoryInvalidProject)
 	}
 	p.After = m.Text{Title: v.Name, Description: v.Description}
 	return nil
@@ -246,7 +246,7 @@ func (o WriteOptions) deletionQuota(ctx context.Context, c *api.Client, p *Previ
 		return e
 	}
 	if q.ProjectVersion != o.Version {
-		return Failure(versionConflict)
+		return Failure(constant.MemoryVersionConflict)
 	}
 	p.Quota = q.Partitions
 	return nil
@@ -258,13 +258,13 @@ func (o WriteOptions) preferencePreview(ctx context.Context, c *api.Client, p *P
 		return e
 	}
 	if old.Version != o.Version {
-		return Failure(versionConflict)
+		return Failure(constant.MemoryVersionConflict)
 	}
 	p.Before.Body = old.Body
-	if o.Action == actionSet {
+	if o.Action == constant.MemoryActionSet {
 		p.After.Body, e = rules.NormalizePreference(o.Text)
 		if e != nil {
-			return Failure(invalidPreference)
+			return Failure(constant.MemoryInvalidPreference)
 		}
 	}
 	return nil
@@ -278,7 +278,7 @@ func (o WriteOptions) entryPreview(ctx context.Context, c *api.Client, p *Previe
 	p.Quota = q.Partitions
 	var before *m.Text
 	switch o.Action {
-	case actionPublish:
+	case constant.MemoryActionPublish:
 		p.Version = q.ProjectVersion
 		p.Kind = enum.MemoryKind(o.Kind)
 		p.After = m.Text{Title: o.Title, Description: o.Description, Body: o.Text}
@@ -291,13 +291,13 @@ func (o WriteOptions) entryPreview(ctx context.Context, c *api.Client, p *Previe
 			return e
 		}
 		if old.ID != o.Argument || old.Project != o.Project {
-			return Failure(invalidResponse)
+			return Failure(constant.MemoryInvalidResponse)
 		}
 		if old.Version != o.Version {
-			return Failure(versionConflict)
+			return Failure(constant.MemoryVersionConflict)
 		}
 		p.Kind, p.OldStatus, p.Before = old.Kind, old.Status, old.Text()
-		if o.Action == actionDelete {
+		if o.Action == constant.MemoryActionDelete {
 			return nil
 		}
 		before = &p.Before
@@ -307,18 +307,18 @@ func (o WriteOptions) entryPreview(ctx context.Context, c *api.Client, p *Previe
 	}
 	p.After, e = rules.NormalizeText(p.After)
 	if e != nil {
-		return Failure(invalidText)
+		return Failure(constant.MemoryInvalidText)
 	}
 	for _, part := range p.Quota {
 		if part.Limit.Kind == p.Kind {
 			_, e = rules.CheckQuota(p.Kind, part.Used, before, &p.After)
 			if v, ok := errors.AsType[*m.QuotaViolation](e); ok {
-				return &api.MemoryError{MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: quotaExceeded, QuotaViolation: v}}
+				return &api.MemoryError{MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: constant.MemoryQuotaExceeded, QuotaViolation: v}}
 			}
 			return e
 		}
 	}
-	return Failure(invalidKind)
+	return Failure(constant.MemoryInvalidKind)
 }
 
 func (o WriteOptions) applyEntryPatch(p *Preview) error {
@@ -336,7 +336,7 @@ func (o WriteOptions) applyEntryPatch(p *Preview) error {
 	if o.HasStatus {
 		p.Status = enum.TaskStatus(o.Status)
 		if !rules.ValidTaskStatus(p.Kind, p.Status) {
-			return Failure(invalidStatus)
+			return Failure(constant.MemoryInvalidStatus)
 		}
 	}
 	return nil
@@ -345,10 +345,10 @@ func (o WriteOptions) applyEntryPatch(p *Preview) error {
 func (o WriteOptions) send(ctx context.Context, c *api.Client, p Preview, id string) (Result, error) {
 	t := p.After
 	switch p.Action {
-	case projectCreate:
+	case constant.MemoryProjectCreate:
 		body := &dto.MemoryCreateProjectReqBody{RequestID: id, Name: t.Title, Description: t.Description}
 		return c.MemoryCreateProject(ctx, &dto.MemoryCreateProjectReq{Body: body})
-	case projectUpdate:
+	case constant.MemoryProjectUpdate:
 		b := &dto.MemoryUpdateProjectReqBody{ExpectedVersion: o.Version}
 		if o.HasName {
 			b.NewName = &t.Title
@@ -357,20 +357,20 @@ func (o WriteOptions) send(ctx context.Context, c *api.Client, p Preview, id str
 			b.Description = &t.Description
 		}
 		return c.MemoryUpdateProject(ctx, &dto.MemoryUpdateProjectReq{Name: o.Project, Body: b})
-	case projectDelete:
+	case constant.MemoryProjectDelete:
 		return c.MemoryDeleteProject(ctx, &dto.MemoryDeleteProjectReq{Name: o.Project, ExpectedVersion: o.Version})
-	case preferenceSet:
+	case constant.MemoryPreferenceSet:
 		body := &dto.MemoryPutPreferenceReqBody{Body: t.Body, ExpectedVersion: o.Version}
 		return c.MemoryPutPreference(ctx, &dto.MemoryPutPreferenceReq{Body: body})
-	case preferenceClear:
+	case constant.MemoryPreferenceClear:
 		return c.MemoryClearPreference(ctx, &dto.MemoryClearPreferenceReq{ExpectedVersion: o.Version})
-	case memoryPublish:
+	case constant.MemoryPublish:
 		body := &dto.MemoryPublishReqBody{
 			RequestID: id, ExpectedProjectVersion: p.Version, Kind: p.Kind,
 			Title: t.Title, Description: t.Description, Body: t.Body,
 		}
 		return c.MemoryPublish(ctx, &dto.MemoryPublishReq{Project: o.Project, Body: body})
-	case memoryUpdate:
+	case constant.MemoryUpdate:
 		b := &dto.MemoryUpdateReqBody{ExpectedVersion: o.Version}
 		if o.HasTitle {
 			b.Title = &t.Title
@@ -385,8 +385,8 @@ func (o WriteOptions) send(ctx context.Context, c *api.Client, p Preview, id str
 			b.Status = &p.Status
 		}
 		return c.MemoryUpdate(ctx, &dto.MemoryUpdateReq{Project: o.Project, ID: o.Argument, Body: b})
-	case memoryDelete:
+	case constant.MemoryDelete:
 		return c.MemoryDelete(ctx, &dto.MemoryDeleteReq{Project: o.Project, ID: o.Argument, ExpectedVersion: o.Version})
 	}
-	return nil, Failure(invalidCommand)
+	return nil, Failure(constant.MemoryInvalidCommand)
 }

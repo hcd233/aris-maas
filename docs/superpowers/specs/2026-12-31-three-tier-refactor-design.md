@@ -30,8 +30,8 @@
    - 接口层（handler/middleware/router/dto/application）不新增 `context.Background()` / `context.TODO()`。
 2. Go lint 细则：
    - 非 `enum`/`vo`/`dto` 包禁止 `type X = Y` 与 `type X 底层类型`（含具名函数类型与 `type CommonParam = model.CommonParam` 别名）；只允许 struct / interface 类型定义。
-   - `internal/`、`cmd/` 禁导出 `const`（跨包常量放 `internal/common/constant` 或 `enum`；包内常量未导出；constant/enum 内禁 `const X = otherPkg.Y` 转发）。
-   - `cmd/client` 与 `internal/client` 非测试文件里函数体中的任何字符串/数字字面量（含 `0`、`1`、`"GET"`）必须提取到 `const` 块或 `consts.go` 未导出常量。
+   - 按 2027-01-01 更新的 [Go 后端编码契约](../../agents/go-backend.md#代码契约)，`internal/`、`cmd/` 的非测试代码只允许在 `internal/common/constant` 或 `internal/common/enum` 中声明 `const`。未导出常量和函数内常量同样受限。两个包都禁止 `const X = otherPkg.Y` 转发。
+   - `cmd/client` 与 `internal/client` 非测试文件里函数体中的任何字符串/数字字面量（含 `0`、`1`、`"GET"`）必须使用上述公共包或标准库中的具名常量。
    - 非豁免包避免 len≥2 字符串字面量与 `>=30` 整数裸字面量（包级 `var` 或 `const` 声明内豁免，logger、`ierr.New/Wrap*` 首参豁免）；禁止函数内非空匿名 struct；struct 命名不得以 `Req`/`Rsp`/`Request`/`Response` 结尾（除非在 `internal/dto`）。
    - 业务错误用 `ierr`（禁 `fmt.Errorf`、`errors.New`），JSON 用 `sonic`（禁 `encoding/json`），注释不写 `@param` 等模板 tag，不新建 `common.go` 堆场文件。
    - `golangci-lint`（本地固定用 go1.26.12 编译的 v2.12.2 + 独立 `GOLANGCI_LINT_CACHE` 防跨 worktree 缓存串扰）：关注 `unparam`（参数不要所有调用点传同一常量）、`gocognit`(<25)、`nestif`(<5)、`errcheck`（含 `check-blank`）、`nolintlint`（精确 linter + 理由、不冗余）、`revive` `unexported-return`、`musttag`、`gosec`。

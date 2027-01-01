@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"github.com/hcd233/aris-maas/internal/client/setup"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	"github.com/spf13/cobra"
 )
@@ -11,16 +12,16 @@ func newInitCommand() *cobra.Command {
 	var host string
 	var memoryKey, clearMemoryKey, nonInteractive bool
 	cmd := &cobra.Command{
-		Use:     initCommand,
-		Example: initExample,
-		Short:   i18n.T(msgInitShort),
+		Use:     constant.CLIInitCommand,
+		Example: constant.CLIInitExample,
+		Short:   i18n.T(constant.CLIMsgInitShort),
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if nonInteractive && interactiveMode(cmd) {
-				return ierr.New(ierr.ErrValidation, i18n.T(msgInitConflict))
+				return ierr.New(ierr.ErrValidation, i18n.T(constant.CLIMsgInitConflict))
 			}
 			if memoryKey && clearMemoryKey {
-				return ierr.New(ierr.ErrValidation, i18n.T(msgMemoryKeyConflict))
+				return ierr.New(ierr.ErrValidation, i18n.T(constant.CLIMsgMemoryKeyConflict))
 			}
 			return setup.RunInit(cmd.Context(), setup.InitOptions{
 				Host: host, ConfigureMemoryKey: memoryKey, ClearMemoryKey: clearMemoryKey,
@@ -32,17 +33,17 @@ func newInitCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(
 		&host,
-		hostFlag,
-		defaultHost,
-		i18n.T(msgHostUsage),
+		constant.CLIHostFlag,
+		constant.CLIDefaultHost,
+		i18n.T(constant.CLIMsgHostUsage),
 	)
 	cmd.Flags().BoolVar(
 		&nonInteractive,
-		nonInteractiveFlag,
+		constant.CLINonInteractiveFlag,
 		false,
-		i18n.T(msgNonInteractiveUsage),
+		i18n.T(constant.CLIMsgNonInteractiveUsage),
 	)
-	cmd.Flags().BoolVar(&memoryKey, memoryKeyFlag, false, i18n.T(msgMemoryKeyUsage))
-	cmd.Flags().BoolVar(&clearMemoryKey, clearMemoryKeyFlag, false, i18n.T(msgClearMemoryKeyUsage))
+	cmd.Flags().BoolVar(&memoryKey, constant.CLIMemoryKeyFlag, false, i18n.T(constant.CLIMsgMemoryKeyUsage))
+	cmd.Flags().BoolVar(&clearMemoryKey, constant.CLIClearMemoryKeyFlag, false, i18n.T(constant.CLIMsgClearMemoryKeyUsage))
 	return cmd
 }

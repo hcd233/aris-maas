@@ -5,6 +5,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
@@ -18,9 +19,9 @@ type ProjectPage struct {
 }
 
 type Receipt struct {
-	State   string `json:"state"`
-	ID      string `json:"id,omitempty"`
-	Version int64  `json:"version,omitzero"`
+	State   enum.MemoryCreationState `json:"state"`
+	ID      string                   `json:"id,omitempty"`
+	Version int64                    `json:"version,omitzero"`
 }
 
 type Preference struct {
@@ -66,7 +67,7 @@ type Usage struct {
 	Count int `json:"count"`
 }
 
-func (*QuotaViolation) Error() string { return quotaExceeded }
+func (*QuotaViolation) Error() string { return constant.MemoryQuotaExceeded }
 
 type Project struct {
 	Name        string    `json:"name"`

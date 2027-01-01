@@ -7,6 +7,7 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/bytedance/sonic/ast"
 	"github.com/hcd233/aris-maas/internal/application/model/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/samber/mo"
 )
@@ -56,11 +57,11 @@ func (c cachePrice) apply(t *port.PricingTier) {
 	}
 	t.CacheCreation = w.short
 	switch w.shape {
-	case cachePair1h:
+	case constant.ModelsDevCachePair1h:
 		t.CacheCreation1h = w.long
-	case cache30m, cachePair12h:
+	case constant.ModelsDevCache30m, constant.ModelsDevCachePair12h:
 		t.CacheCreation30m = new(w.short)
-		if w.shape == cachePair12h {
+		if w.shape == constant.ModelsDevCachePair12h {
 			t.CacheCreation12h = new(w.long)
 		}
 	}
@@ -133,7 +134,7 @@ func parseWrite(raw sonic.NoCopyRawMessage) (writePrice, enum.PrefillPricingIssu
 		if issue != "" {
 			return writePrice{}, enum.PrefillUnsupportedCache
 		}
-		return writePrice{shape: scalarWrite, short: value}, ""
+		return writePrice{shape: constant.ModelsDevScalarWrite, short: value}, ""
 	}
 	node := ast.NewRaw(string(raw))
 	it, err := node.Properties()
@@ -152,12 +153,12 @@ func parseWrite(raw sonic.NoCopyRawMessage) (writePrice, enum.PrefillPricingIssu
 			return writePrice{}, enum.PrefillUnsupportedCache
 		}
 		switch {
-		case w.shape == "" && (pair.Key == cache5m || pair.Key == cache30m):
+		case w.shape == "" && (pair.Key == constant.ModelsDevCache5m || pair.Key == constant.ModelsDevCache30m):
 			w.shape, w.short = pair.Key, value
-		case w.shape == cache5m && pair.Key == cache1h && value > 0:
-			w.shape, w.long = cachePair1h, value
-		case w.shape == cache30m && pair.Key == cache12h:
-			w.shape, w.long = cachePair12h, value
+		case w.shape == constant.ModelsDevCache5m && pair.Key == constant.ModelsDevCache1h && value > 0:
+			w.shape, w.long = constant.ModelsDevCachePair1h, value
+		case w.shape == constant.ModelsDevCache30m && pair.Key == constant.ModelsDevCache12h:
+			w.shape, w.long = constant.ModelsDevCachePair12h, value
 		default:
 			return writePrice{}, enum.PrefillUnsupportedCache
 		}

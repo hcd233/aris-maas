@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	view "github.com/hcd233/aris-maas/internal/common/memoryview"
 )
@@ -16,7 +17,7 @@ type CreationRecord struct {
 func RequiredProject(name string) (string, error) {
 	normalized, err := ProjectName(name)
 	if err != nil {
-		return "", Fail(ierr.ErrBadRequest, projectRequired)
+		return "", Fail(ierr.ErrBadRequest, constant.MemoryProjectRequired)
 	}
 	return normalized, nil
 }

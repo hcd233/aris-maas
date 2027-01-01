@@ -38,7 +38,7 @@ func (s *AgentStore) Latest(ctx context.Context, a port.Actor, in wire.Target) (
 		return nil, err
 	}
 	keys := machineKeys(agentPrefix(a.UserID), in.MachineID)
-	args := []string{agentLatest, in.MachineID, in.Harness, in.WorkspaceID, in.SessionID}
+	args := []string{constant.AgentCacheLatest, in.MachineID, in.Harness, in.WorkspaceID, in.SessionID}
 	out, err := s.agentRun(ctx, replayScript, keys, args)
 	if err != nil || len(out) == 1 {
 		return nil, err
@@ -57,14 +57,14 @@ func (s *AgentStore) replayArgs(ctx context.Context, a port.Actor, in wire.Strea
 	}
 	prefix := agentPrefix(a.UserID)
 	key := fmt.Sprintf(constant.AgentTaskKeyTemplate, prefix, in.ID)
-	id, err := s.client.HGet(ctx, key, agentMachineID).Result()
+	id, err := s.client.HGet(ctx, key, constant.AgentCacheMachineID).Result()
 	if errors.Is(err, redis.Nil) {
 		return nil, nil, ierr.ErrDataNotExists
 	}
 	if err != nil {
 		return nil, nil, ierr.Wrap(ierr.ErrInternal, err, "agent replay")
 	}
-	return machineKeys(prefix, id), []string{agentTask, id, in.ID, strconv.FormatInt(in.After, agentDecimal)}, nil
+	return machineKeys(prefix, id), []string{constant.AgentCacheTask, id, in.ID, strconv.FormatInt(in.After, constant.DecimalBase)}, nil
 }
 
 func (s *AgentStore) replaySummary(ctx context.Context, keys, args []string) (wire.TaskSummary, error) {
@@ -91,12 +91,12 @@ func (s *AgentStore) AcquireReader(ctx context.Context, a port.Actor, in wire.St
 		return nil, ierr.ErrTooManyRequests
 	}
 	token := uuid.NewString()
-	args[0] = agentSubscribe
-	args = append(args, token, strconv.FormatInt(ttl.Milliseconds(), agentDecimal), strconv.Itoa(agentReaderLimit))
+	args[0] = constant.AgentCacheSubscribe
+	args = append(args, token, strconv.FormatInt(ttl.Milliseconds(), constant.DecimalBase), strconv.Itoa(constant.AgentCacheReaderLimit))
 	cleanup := util.CopyContextValues(ctx)
 	releaseReader := func() {
 		<-s.readers
-		release, cancel := context.WithTimeout(cleanup, agentReaderCleanup)
+		release, cancel := context.WithTimeout(cleanup, time.Second)
 		defer cancel()
 		// 连接断开时仍尝试立即回收，Redis 不可用时由订阅 TTL 兜底。
 		s.client.ZRem(release, agentPrefix(a.UserID)+"readers", token)
@@ -120,12 +120,12 @@ func (s *AgentStore) Read(ctx context.Context, a port.Actor, in wire.StreamQuery
 		return nil, err
 	}
 	key := fmt.Sprintf(constant.AgentEventsKeyTemplate, agentPrefix(a.UserID), in.ID)
-	read := &redis.XReadArgs{Streams: []string{key, args[3] + "-0"}, Count: agentReadBatch, Block: -1}
+	read := &redis.XReadArgs{Streams: []string{key, args[3] + "-0"}, Count: constant.AgentCacheReadBatch, Block: -1}
 	if in.After == task.LastSeq {
 		if task.State != enum.AgentStateRunning && task.State != enum.AgentStateQueued {
 			return nil, nil
 		}
-		read.Block = agentReadBlock
+		read.Block = constant.AgentCacheReadBlock
 	}
 	for {
 		streams, readErr := s.client.XRead(ctx, read).Result()
@@ -160,7 +160,7 @@ func decodeReplay(messages []redis.XMessage, in wire.StreamQuery, last int64) ([
 			return nil, ierr.ErrInternal
 		}
 		seq := in.After + int64(i) + 1
-		if event.TaskID != in.ID || event.Seq != seq || seq > last || item.ID != strconv.FormatInt(seq, agentDecimal)+"-0" {
+		if event.TaskID != in.ID || event.Seq != seq || seq > last || item.ID != strconv.FormatInt(seq, constant.DecimalBase)+"-0" {
 			return nil, ierr.ErrInternal
 		}
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"github.com/hcd233/aris-maas/internal/client/memory"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/spf13/cobra"
 )
 
@@ -11,54 +12,54 @@ func memoryWrite(group, action, short, example string) *cobra.Command {
 	var stdin bool
 	o.Group, o.Action = group, action
 	cmd := &cobra.Command{Use: action, Short: i18n.T(short), Example: example, Args: cobra.NoArgs}
-	if group == projectGroup {
-		cmd.Use += nameArgument
-		cmd.Args = cobra.ExactArgs(oneArgument)
+	if group == constant.CLIProjectGroup {
+		cmd.Use += constant.CLINameArgument
+		cmd.Args = cobra.ExactArgs(constant.CLIOneArgument)
 	}
-	if group == memoryGroup && action != publishAction {
-		cmd.Use += idArgument
-		cmd.Args = cobra.ExactArgs(oneArgument)
+	if group == constant.CLIMemoryGroup && action != constant.CLIPublishAction {
+		cmd.Use += constant.CLIIdArgument
+		cmd.Args = cobra.ExactArgs(constant.CLIOneArgument)
 	}
 	f := cmd.Flags()
-	if action != publishAction && action != createAction {
-		f.Int64Var(&o.Version, versionFlag, unsetVersion, i18n.T(msgExpectedVersionUsage))
+	if action != constant.CLIPublishAction && action != constant.CLICreateAction {
+		f.Int64Var(&o.Version, constant.CLIVersionFlag, constant.MemoryUnsetVersion, i18n.T(constant.CLIMsgExpectedVersionUsage))
 	}
-	if group == memoryGroup {
-		f.StringVar(&o.Project, projectGroup, emptyOption, i18n.T(msgProjectUsage))
-		if action == publishAction {
-			f.StringVar(&o.Kind, kindFlag, emptyOption, kindChoices)
+	if group == constant.CLIMemoryGroup {
+		f.StringVar(&o.Project, constant.CLIProjectGroup, constant.CLIEmptyOption, i18n.T(constant.CLIMsgProjectUsage))
+		if action == constant.CLIPublishAction {
+			f.StringVar(&o.Kind, constant.CLIKindFlag, constant.CLIEmptyOption, constant.CLIKindChoices)
 		}
-		if action == updateAction {
-			f.StringVar(&o.Status, statusFlag, emptyOption, taskChoices)
+		if action == constant.CLIUpdateAction {
+			f.StringVar(&o.Status, constant.CLIStatusFlag, constant.CLIEmptyOption, constant.CLITaskChoices)
 		}
 	}
-	if group == projectGroup && action == updateAction {
-		f.StringVar(&o.NewName, nameFlag, emptyOption, i18n.T(msgNameUsage))
+	if group == constant.CLIProjectGroup && action == constant.CLIUpdateAction {
+		f.StringVar(&o.NewName, constant.CLINameFlag, constant.CLIEmptyOption, i18n.T(constant.CLIMsgNameUsage))
 	}
 	addTextFlags(cmd, &o)
-	if f.Lookup(textFlag) != nil {
-		f.BoolVar(&stdin, stdinFlag, false, i18n.T(msgStdinUsage))
+	if f.Lookup(constant.CLITextFlag) != nil {
+		f.BoolVar(&stdin, constant.CLIStdinFlag, false, i18n.T(constant.CLIMsgStdinUsage))
 	}
 	cmd.RunE = func(c *cobra.Command, args []string) error {
-		if len(args) > noArguments {
-			o.Argument = args[commandIndex]
+		if len(args) > constant.CLINoArguments {
+			o.Argument = args[constant.CLICommandIndex]
 		}
 		o.JSON = jsonMode(c)
 		o.Interactive = interactiveMode(c)
-		o.HasVersion = f.Changed(versionFlag)
-		o.HasName = f.Changed(nameFlag)
-		o.HasTitle = f.Changed(titleFlag)
-		o.HasDescription = f.Changed(descriptionFlag)
-		o.HasText = f.Changed(textFlag)
-		o.HasStatus = f.Changed(statusFlag)
+		o.HasVersion = f.Changed(constant.CLIVersionFlag)
+		o.HasName = f.Changed(constant.CLINameFlag)
+		o.HasTitle = f.Changed(constant.CLITitleFlag)
+		o.HasDescription = f.Changed(constant.CLIDescriptionFlag)
+		o.HasText = f.Changed(constant.CLITextFlag)
+		o.HasStatus = f.Changed(constant.CLIStatusFlag)
 		if stdin {
 			if o.HasText || o.Interactive {
-				return memory.Failure(conflictingInput)
+				return memory.Failure(constant.MemoryConflictingInput)
 			}
 			o.TextInput = c.InOrStdin()
 		}
 		if o.Interactive && (o.HasTitle || o.HasDescription || o.HasText) {
-			return memory.Failure(conflictingInput)
+			return memory.Failure(constant.MemoryConflictingInput)
 		}
 		return memory.Write(c.Context(), o, c.OutOrStdout())
 	}
@@ -68,20 +69,20 @@ func memoryWrite(group, action, short, example string) *cobra.Command {
 func addTextFlags(cmd *cobra.Command, o *memory.WriteOptions) {
 	f := cmd.Flags()
 	group, action := o.Group, o.Action
-	if action == deleteAction || action == clearAction {
-		cmd.Long = cmd.Short + lineBreak + lineBreak + i18n.T(msgConfirmAction)
-		f.BoolVar(&o.Yes, yesFlag, false, i18n.T(msgYesUsage))
-		f.BoolVar(&o.DryRun, dryRunFlag, false, i18n.T(msgDryRunUsage))
+	if action == constant.CLIDeleteAction || action == constant.CLIClearAction {
+		cmd.Long = cmd.Short + constant.NewlineLF + constant.NewlineLF + i18n.T(constant.CLIMsgConfirmAction)
+		f.BoolVar(&o.Yes, constant.CLIYesFlag, false, i18n.T(constant.CLIMsgYesUsage))
+		f.BoolVar(&o.DryRun, constant.CLIDryRunFlag, false, i18n.T(constant.CLIMsgDryRunUsage))
 		return
 	}
-	cmd.Long = cmd.Short + lineBreak + lineBreak + i18n.T(msgDirectAction)
-	if group != preferenceGroup {
-		f.StringVar(&o.Description, descriptionFlag, emptyOption, i18n.T(msgDescriptionUsage))
+	cmd.Long = cmd.Short + constant.NewlineLF + constant.NewlineLF + i18n.T(constant.CLIMsgDirectAction)
+	if group != constant.CLIPreferenceGroup {
+		f.StringVar(&o.Description, constant.CLIDescriptionFlag, constant.CLIEmptyOption, i18n.T(constant.CLIMsgDescriptionUsage))
 	}
-	if group == memoryGroup {
-		f.StringVar(&o.Title, titleFlag, emptyOption, i18n.T(msgTitleUsage))
+	if group == constant.CLIMemoryGroup {
+		f.StringVar(&o.Title, constant.CLITitleFlag, constant.CLIEmptyOption, i18n.T(constant.CLIMsgTitleUsage))
 	}
-	if group != projectGroup {
-		f.StringVar(&o.Text, textFlag, emptyOption, i18n.T(msgTextUsage))
+	if group != constant.CLIProjectGroup {
+		f.StringVar(&o.Text, constant.CLITextFlag, constant.CLIEmptyOption, i18n.T(constant.CLIMsgTextUsage))
 	}
 }

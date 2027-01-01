@@ -14,6 +14,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/agent/native"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
@@ -25,38 +26,38 @@ type adapter struct {
 
 // New 使用已锁定的程序路径。留空的 sessionRoot 按 Pi 的目录优先级解析。
 func New(binary, sessionRoot string) native.Adapter {
-	if sessionRoot == emptyField {
-		sessionRoot = os.Getenv(sessionRootVar)
+	if sessionRoot == constant.EmptyString {
+		sessionRoot = os.Getenv(constant.PiSessionRootVar)
 	}
-	if sessionRoot == emptyField {
-		agent := os.Getenv(agentDirVar)
-		if agent == emptyField {
+	if sessionRoot == constant.EmptyString {
+		agent := os.Getenv(constant.PiAgentDirVar)
+		if agent == constant.EmptyString {
 			home, err := os.UserHomeDir()
 			if err != nil {
 				return &adapter{binary: binary}
 			}
-			agent = filepath.Join(home, defaultAgent)
+			agent = filepath.Join(home, constant.PiDefaultAgent)
 		}
-		sessionRoot = filepath.Join(agent, sessionsDir)
+		sessionRoot = filepath.Join(agent, constant.PiSessionsDir)
 	}
 	return &adapter{binary: binary, root: filepath.Clean(sessionRoot)}
 }
 
-var versionNumber = regexp.MustCompile(versionExpression)
+var versionNumber = regexp.MustCompile(constant.PiVersionExpression)
 
 // 已实测 Pi 1.6.1 的 agent_settled 和 prompt disposition。
-var knownVersion = regexp.MustCompile(knownVersionExpression)
+var knownVersion = regexp.MustCompile(constant.PiKnownVersionExpression)
 
 func (a *adapter) version(ctx context.Context, cwd string) (string, error) {
-	cmd, stdin, stdout, err := native.Start(ctx, a.binary, cwd, []string{versionArg})
+	cmd, stdin, stdout, err := native.Start(ctx, a.binary, cwd, []string{constant.PiVersionArg})
 	if err != nil {
-		return emptyField, err
+		return constant.EmptyString, err
 	}
 	defer native.Close(cmd, stdin, stdout)
-	raw, err := io.ReadAll(io.LimitReader(stdout, maxVersion))
+	raw, err := io.ReadAll(io.LimitReader(stdout, constant.PiMaxVersion))
 	version := strings.TrimSpace(string(raw))
-	if err != nil || len(raw) >= maxVersion || !versionNumber.MatchString(version) {
-		return emptyField, native.ErrUnsupported
+	if err != nil || len(raw) >= constant.PiMaxVersion || !versionNumber.MatchString(version) {
+		return constant.EmptyString, native.ErrUnsupported
 	}
 	return version, nil
 }
@@ -76,13 +77,13 @@ func (a *adapter) ScanFiles(
 	index *Index,
 	writing map[string]native.Target,
 ) (native.Snapshot, error) {
-	if !filepath.IsAbs(a.root) || a.root == filesystemRoot {
+	if !filepath.IsAbs(a.root) || a.root == constant.PiFilesystemRoot {
 		return native.Snapshot{}, native.ErrUnsupported
 	}
-	if cwd == emptyField {
-		cwd = filesystemRoot
+	if cwd == constant.EmptyString {
+		cwd = constant.PiFilesystemRoot
 	}
-	ctx, cancel := context.WithTimeout(ctx, responseTimeout)
+	ctx, cancel := context.WithTimeout(ctx, constant.PiResponseTimeout)
 	defer cancel()
 	version, err := a.version(ctx, cwd)
 	if err != nil {
@@ -101,7 +102,7 @@ func (a *adapter) ScanFiles(
 		index,
 		writing,
 	)
-	if err != nil || out.Skipped > emptyList && len(out.Sessions) == emptyList {
+	if err != nil || out.Skipped > constant.ClientEmptyList && len(out.Sessions) == constant.ClientEmptyList {
 		return native.Snapshot{Status: enum.AgentStatusDegraded, Skipped: out.Skipped}, err
 	}
 	omitFixedEfforts(&out)
@@ -109,7 +110,7 @@ func (a *adapter) ScanFiles(
 }
 
 func (a *adapter) probe(ctx context.Context, cwd string, out *native.Snapshot) error {
-	r, err := connect(ctx, a.binary, cwd, emptyField)
+	r, err := connect(ctx, a.binary, cwd, constant.EmptyString)
 	if err != nil {
 		return err
 	}
@@ -124,10 +125,10 @@ func (a *adapter) probe(ctx context.Context, cwd string, out *native.Snapshot) e
 	if err == nil {
 		out.Models = r.checkCurrent(ctx, state.Model, models)
 	}
-	if out.ModelSelection && len(out.Models) == emptyList {
+	if out.ModelSelection && len(out.Models) == constant.ClientEmptyList {
 		return nil
 	}
-	if state.Model != nil && state.Model.ID != emptyField && state.Model.Provider != emptyField {
+	if state.Model != nil && state.Model.ID != constant.EmptyString && state.Model.Provider != constant.EmptyString {
 		out.Capabilities = append(out.Capabilities, enum.AgentActionSend)
 		if a.accepts(state.File) {
 			out.Capabilities = append(out.Capabilities, enum.AgentActionCreate)
@@ -150,7 +151,7 @@ func (a *adapter) Run(ctx context.Context, target native.Target, in wire.TaskInp
 		return err
 	}
 	op := operation{adapter: a, target: target, input: in, emit: emit, before: &session{}}
-	if target.File != emptyField {
+	if target.File != constant.EmptyString {
 		file, err := a.open(target.File)
 		if err != nil {
 			return err
@@ -211,12 +212,12 @@ func (op *operation) read(ctx context.Context, file *os.File) (*session, error) 
 		if err != nil {
 			return nil, err
 		}
-		if _, err := file.Seek(noPrefix, io.SeekStart); err != nil {
+		if _, err := file.Seek(constant.PiNoPrefix, io.SeekStart); err != nil {
 			return nil, native.ErrNative
 		}
 		base := op.before.leaf
 		if op.input.Action == enum.AgentActionCreate {
-			base = emptyField
+			base = constant.EmptyString
 		}
 		options.required = meta.turnMessages(base)
 	}
@@ -280,7 +281,7 @@ func (op *operation) write(ctx context.Context, done *wire.Event) error {
 			return err
 		}
 	}
-	if op.input.Title != emptyField {
+	if op.input.Title != constant.EmptyString {
 		if err := op.target.Check(op.input); err != nil {
 			return err
 		}
@@ -298,7 +299,7 @@ func (op *operation) verifyState() error {
 		return native.ErrTargetChanged
 	}
 	if op.input.Action == enum.AgentActionCreate {
-		if _, err := os.Lstat(s.File); !errors.Is(err, os.ErrNotExist) || *s.Count != emptyList {
+		if _, err := os.Lstat(s.File); !errors.Is(err, os.ErrNotExist) || *s.Count != constant.ClientEmptyList {
 			return native.ErrTargetChanged
 		}
 		dir, err := op.folder(s.File, false)
@@ -310,7 +311,7 @@ func (op *operation) verifyState() error {
 		return native.ErrTargetChanged
 	}
 	if op.input.Action != enum.AgentActionRename &&
-		(s.Model == nil || s.Model.ID == emptyField || s.Model.Provider == emptyField) {
+		(s.Model == nil || s.Model.ID == constant.EmptyString || s.Model.Provider == constant.EmptyString) {
 		return native.ErrUnsupported
 	}
 	return nil
@@ -370,7 +371,7 @@ func (op *operation) generate(ctx context.Context, r *rpc, done *wire.Event) err
 	if err := r.generate(ctx, t); err != nil {
 		return err
 	}
-	if last := t.replies[len(t.replies)-lastReplyOffset]; last.reason == toolUse {
+	if last := t.replies[len(t.replies)-constant.PiLastReplyOffset]; last.reason == constant.PiToolUse {
 		op.terminatedAt = last.at // 只有已核实的 agent_settled 才能走到这里。
 	}
 	saved, err := op.persisted(ctx)
@@ -388,7 +389,7 @@ func (op *operation) generate(ctx context.Context, r *rpc, done *wire.Event) err
 		return err
 	}
 	// 旁支或其他未核实的记录必须等重扫，不影响已核实的本轮回复。
-	op.confirmed = op.confirmedAppend(saved, t.userParent, userMessageCount+len(t.replies)+t.results)
+	op.confirmed = op.confirmedAppend(saved, t.userParent, constant.PiUserMessageCount+len(t.replies)+t.results)
 	op.before = saved
 	return nil
 }
@@ -416,7 +417,7 @@ func (op *operation) persisted(ctx context.Context) (*session, error) {
 }
 
 func (op *operation) rename(ctx context.Context, r *rpc) error {
-	if _, err := r.call(ctx, command{Type: setName, Name: op.input.Title}, nil); err != nil {
+	if _, err := r.call(ctx, command{Type: constant.PiSetName, Name: op.input.Title}, nil); err != nil {
 		return err
 	}
 	state, err := r.state(ctx)
@@ -440,7 +441,7 @@ func (op *operation) rename(ctx context.Context, r *rpc) error {
 	if state.Name != op.input.Title || saved.Title != op.input.Title {
 		return native.ErrNative
 	}
-	op.confirmed = saved.appended(op.before, titleEntryCount) && saved.titleID == saved.leaf &&
+	op.confirmed = saved.appended(op.before, constant.PiTitleEntryCount) && saved.titleID == saved.leaf &&
 		saved.nodes[saved.leaf].parent == op.before.leaf
 	op.before = saved
 	return nil

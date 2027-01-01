@@ -47,17 +47,17 @@ func classifyWhen(raw sonic.NoCopyRawMessage) (start int64, excluded bool, issue
 		return 0, false, enum.PrefillInvalidTiers
 	}
 	for op, v := range limits {
-		if op != greaterThan && op != atLeast {
+		if op != constant.ModelsDevGreaterThan && op != constant.ModelsDevAtLeast {
 			return 0, false, enum.PrefillUnsupportedCondition
 		}
-		n, err := strconv.ParseInt(string(bytes.TrimSpace(v)), decimalBase, constant.PricingParseBitSize)
-		if err != nil || n < 0 || n > maxSafeInteger {
+		n, err := strconv.ParseInt(string(bytes.TrimSpace(v)), constant.DecimalBase, constant.PricingParseBitSize)
+		if err != nil || n < 0 || n > constant.ModelsDevMaxSafeInteger {
 			return 0, false, enum.PrefillInvalidTiers
 		}
-		if op == greaterThan {
+		if op == constant.ModelsDevGreaterThan {
 			n++
 		}
-		if n > maxSafeInteger {
+		if n > constant.ModelsDevMaxSafeInteger {
 			return 0, false, enum.PrefillInvalidTiers
 		}
 		return n, false, ""
@@ -72,23 +72,23 @@ func excludesStandard(key string, raw sonic.NoCopyRawMessage) bool {
 	}
 	value := string(bytes.TrimSpace(f["equals"]))
 	switch key {
-	case batchField:
-		return value == trueLiteral
-	case serviceTierField:
+	case constant.ModelsDevBatchField:
+		return value == constant.ModelsDevTrueLiteral
+	case constant.ModelsDevServiceTierField:
 		return slices.Contains([]string{`"priority"`, `"flex"`, `"fast"`, `"ultrafast"`, `"standby"`}, value)
-	case regionField:
+	case constant.ModelsDevRegionField:
 		if value != "" {
 			var region string
-			return sonic.Unmarshal(f["equals"], &region) == nil && region != "" && region != globalRegion
+			return sonic.Unmarshal(f["equals"], &region) == nil && region != "" && region != constant.ModelsDevGlobalRegion
 		}
 		var regions []string
 		if sonic.Unmarshal(f["in"], &regions) != nil || len(regions) == 0 {
 			return false
 		}
-		return !slices.Contains(regions, globalRegion) && !slices.Contains(regions, "")
-	case negatedField:
+		return !slices.Contains(regions, constant.ModelsDevGlobalRegion) && !slices.Contains(regions, "")
+	case constant.ModelsDevNegatedField:
 		region := map[string]sonic.NoCopyRawMessage{}
-		if sonic.Unmarshal(f[regionField], &region) != nil || len(region) != 1 {
+		if sonic.Unmarshal(f[constant.ModelsDevRegionField], &region) != nil || len(region) != 1 {
 			return false
 		}
 		return string(bytes.TrimSpace(region["equals"])) == `"global"`
@@ -113,7 +113,7 @@ func affectsStandard(multipliers []sonic.NoCopyRawMessage) bool {
 		}
 		for field := range factors {
 			switch field {
-			case audioCost, imageCost, videoCost, searchCost:
+			case constant.ModelsDevAudioCost, constant.ModelsDevImageCost, constant.ModelsDevVideoCost, constant.ModelsDevSearchCost:
 				continue
 			default:
 				return true

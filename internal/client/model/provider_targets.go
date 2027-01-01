@@ -41,7 +41,7 @@ type opencodeVariant struct {
 // toOpenCodeVariants 推理强度档位 → OpenCode 变体：每档一个变体，
 // 内置变体中不受模型支持的显式禁用（否则 OpenCode 会提供模型不认的档位）；未配置返回 nil。
 func toOpenCodeVariants(efforts []string) map[string]opencodeVariant {
-	if len(efforts) == emptyLength {
+	if len(efforts) == constant.ClientEmptyLength {
 		return nil
 	}
 	variants := lo.SliceToMap(efforts, func(e string) (string, opencodeVariant) {
@@ -91,27 +91,27 @@ func defaultCapabilities() []string { return []string{enum.InputModalityText} }
 
 // 从最近的旧键开始合并，优先保留新配置。预览和写入执行相同的协议、模型校验。
 func (c Connection) migrateLegacyProviders(providers map[string]any) error {
-	for _, id := range []string{constant.LegacyProjectName, clientModelLegacyProviderID} {
+	for _, id := range []string{constant.LegacyProjectName, constant.ClientModelLegacyProviderID} {
 		old, found := providers[id]
 		if !found {
 			continue
 		}
 		legacy, ok := old.(map[string]any)
 		if !ok {
-			return ierr.New(ierr.ErrValidation, i18n.T(msgInvalidLegacyProvider))
+			return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgInvalidLegacyProvider))
 		}
-		if err := c.collectModels(legacy[clientModelKeyModels]); err != nil {
+		if err := c.collectModels(legacy[constant.ClientModelKeyModels]); err != nil {
 			return err
 		}
 		if value, exists := providers[c.ID]; exists {
 			current, ok := value.(map[string]any)
 			if !ok {
-				return ierr.New(ierr.ErrValidation, i18n.T(msgInvalidProvider))
+				return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgInvalidProvider))
 			}
 			before, err := c.providerProtocol(legacy)
 			after, currentErr := c.providerProtocol(current)
 			if err != nil || currentErr != nil || before != after {
-				return ierr.New(ierr.ErrValidation, i18n.T(msgConflictingLegacyProtocols))
+				return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgConflictingLegacyProtocols))
 			}
 			mergeProviderSettings(current, legacy)
 			mergeProviderModels(current, legacy)
@@ -126,7 +126,7 @@ func (c Connection) migrateLegacyProviders(providers map[string]any) error {
 // 同名设置以新键为准，旧配置只补缺失项。模型有独立的按 ID 合并规则。
 func mergeProviderSettings(current, legacy map[string]any) {
 	for key, value := range legacy {
-		if key == clientModelKeyModels {
+		if key == constant.ClientModelKeyModels {
 			continue
 		}
 		existing, found := current[key]
@@ -145,21 +145,21 @@ func mergeProviderSettings(current, legacy map[string]any) {
 // mergeProviderModels 把旧 provider 的 models 并入新 provider：
 // OpenCode 是 map，Pi 是 []any，两种形态都按「新键优先、旧键只补缺」处理。
 func mergeProviderModels(current, legacy map[string]any) {
-	switch currentModels := current[clientModelKeyModels].(type) {
+	switch currentModels := current[constant.ClientModelKeyModels].(type) {
 	case map[string]any:
 		mergeModelMap(currentModels, legacy)
 	case []any:
-		current[clientModelKeyModels] = mergeModelSlice(currentModels, legacy)
+		current[constant.ClientModelKeyModels] = mergeModelSlice(currentModels, legacy)
 	case nil:
-		if legacyModels, ok := legacy[clientModelKeyModels]; ok {
-			current[clientModelKeyModels] = legacyModels
+		if legacyModels, ok := legacy[constant.ClientModelKeyModels]; ok {
+			current[constant.ClientModelKeyModels] = legacyModels
 		}
 	}
 }
 
 // mergeModelMap 把旧 provider 的 map 形态模型按 id 补进新 provider。
 func mergeModelMap(currentModels, legacy map[string]any) {
-	legacyModels, _ := legacy[clientModelKeyModels].(map[string]any)
+	legacyModels, _ := legacy[constant.ClientModelKeyModels].(map[string]any)
 	for id, model := range legacyModels {
 		if _, exists := currentModels[id]; !exists {
 			currentModels[id] = model
@@ -169,7 +169,7 @@ func mergeModelMap(currentModels, legacy map[string]any) {
 
 // mergeModelSlice 把旧 provider 的 []any 形态模型按 id 补进新 provider。
 func mergeModelSlice(currentModels []any, legacy map[string]any) []any {
-	legacyModels, _ := legacy[clientModelKeyModels].([]any)
+	legacyModels, _ := legacy[constant.ClientModelKeyModels].([]any)
 	seen := make(map[string]struct{}, len(currentModels))
 	for _, model := range currentModels {
 		if id, ok := modelID(model); ok {
@@ -192,19 +192,19 @@ func mergeModelSlice(currentModels []any, legacy map[string]any) []any {
 func modelID(model any) (string, bool) {
 	obj, ok := model.(map[string]any)
 	if !ok {
-		return emptyText, false
+		return constant.EmptyString, false
 	}
-	id, ok := obj[clientModelKeyID].(string)
+	id, ok := obj[constant.ClientModelKeyID].(string)
 	return id, ok
 }
 
 // OpenCodeTarget 写入 ~/.config/opencode/opencode.json
 type OpenCodeTarget struct{}
 
-func (OpenCodeTarget) Key() string   { return clientModelTargetOpenCode }
-func (OpenCodeTarget) Label() string { return clientModelLabelOpenCode }
+func (OpenCodeTarget) Key() string   { return constant.ClientModelTargetOpenCode }
+func (OpenCodeTarget) Label() string { return constant.ClientModelLabelOpenCode }
 func (OpenCodeTarget) ConfigPaths(home string) []string {
-	return []string{filepath.Join(home, clientModelOpenCodePath)}
+	return []string{filepath.Join(home, constant.ClientModelOpenCodePath)}
 }
 
 // Write merge 本工具 provider 的 models 到既有配置；provider 段只覆盖本工具管理的键
@@ -214,20 +214,26 @@ func (OpenCodeTarget) Write(path, host, apiKey string, models []api.ClientModel)
 
 // 只修改 OpenCode 定义的模型和 provider 引用，提示词、命令模板与第三方配置原样保留。
 func migrateOpenCodeReferences(cfg map[string]any) {
-	migrateOpenCodeModel(cfg, clientModelKeyModel)
-	migrateOpenCodeModel(cfg, clientModelKeySmallModel)
-	for _, section := range []string{openCodeAgent, openCodeAgents, openCodeMode, openCodeCommand, openCodeCommands} {
+	migrateOpenCodeModel(cfg, constant.ClientModelKeyModel)
+	migrateOpenCodeModel(cfg, constant.ClientModelKeySmallModel)
+	for _, section := range []string{
+		constant.ClientModelOpenCodeAgent,
+		constant.ClientModelOpenCodeAgents,
+		constant.ClientModelOpenCodeMode,
+		constant.ClientModelOpenCodeCommand,
+		constant.ClientModelOpenCodeCommands,
+	} {
 		entries, _ := cfg[section].(map[string]any)
 		for _, entry := range entries {
 			fields, _ := entry.(map[string]any)
-			migrateOpenCodeModel(fields, clientModelKeyModel)
+			migrateOpenCodeModel(fields, constant.ClientModelKeyModel)
 		}
 	}
-	for _, key := range []string{openCodeEnabledProviders, openCodeDisabledProviders} {
+	for _, key := range []string{constant.ClientModelOpenCodeEnabledProviders, constant.ClientModelOpenCodeDisabledProviders} {
 		ids, _ := cfg[key].([]any)
 		for i, id := range ids {
-			if id == constant.LegacyProjectName || id == clientModelLegacyProviderID {
-				ids[i] = clientModelProviderID
+			if id == constant.LegacyProjectName || id == constant.ClientModelLegacyProviderID {
+				ids[i] = constant.ProjectName
 			}
 		}
 	}
@@ -235,41 +241,41 @@ func migrateOpenCodeReferences(cfg map[string]any) {
 
 func migrateOpenCodeModel(fields map[string]any, key string) {
 	value, _ := fields[key].(string)
-	id, alias, found := strings.Cut(value, urlPathSeparator)
-	if found && (id == constant.LegacyProjectName || id == clientModelLegacyProviderID) {
-		fields[key] = clientModelProviderID + urlPathSeparator + alias
+	id, alias, found := strings.Cut(value, constant.ClientModelURLPathSeparator)
+	if found && (id == constant.LegacyProjectName || id == constant.ClientModelLegacyProviderID) {
+		fields[key] = constant.ProjectName + constant.ClientModelURLPathSeparator + alias
 	}
 }
 
 func (b *batch) prepareOpenCode() error {
 	models := b.models
 	return b.editJSON(func(cfg map[string]any) error {
-		section := clientModelKeyProvider
+		section := constant.ClientModelKeyProvider
 		if b.conn.isModern {
-			section = clientModelKeyProviders
+			section = constant.ClientModelKeyProviders
 		}
 		providers := childMap(cfg, section)
 		if err := b.conn.migrateLegacyProviders(providers); err != nil {
 			return err
 		}
 		migrateOpenCodeReferences(cfg)
-		provider := childMap(providers, clientModelProviderID)
+		provider := childMap(providers, constant.ProjectName)
 		b.configureOpenCode(provider)
-		entries := childMap(provider, clientModelKeyModels)
+		entries := childMap(provider, constant.ClientModelKeyModels)
 		for _, m := range models {
 			caps := m.Capabilities
-			if len(caps) == emptyLength {
+			if len(caps) == constant.ClientEmptyLength {
 				caps = defaultCapabilities()
 			}
 			entry := opencodeModel{
 				Name:       upperFirst(m.Alias),
 				Modalities: &modalitiesSpec{Input: caps, Output: []string{enum.InputModalityText}},
-				Reasoning:  len(m.ReasoningEfforts) > emptyLength,
+				Reasoning:  len(m.ReasoningEfforts) > constant.ClientEmptyLength,
 				Variants:   toOpenCodeVariants(m.ReasoningEfforts),
 				Cost:       toOpenCodeCost(m.Cost),
 				Limit: limitSpec{
-					Context: positiveOr(m.ContextLength, clientModelDefaultContext),
-					Output:  positiveOr(m.MaxOutputTokens, clientModelOpenCodeDefaultOutput),
+					Context: positiveOr(m.ContextLength, constant.ClientModelDefaultContext),
+					Output:  positiveOr(m.MaxOutputTokens, constant.ClientModelOpenCodeDefaultOutput),
 				},
 				Temperature: true,
 				ToolCall:    true,
@@ -312,10 +318,10 @@ type piCost struct {
 // PiTarget 写入 ~/.pi/agent/models.json
 type PiTarget struct{}
 
-func (PiTarget) Key() string   { return clientModelTargetPi }
-func (PiTarget) Label() string { return clientModelLabelPi }
+func (PiTarget) Key() string   { return constant.ClientModelTargetPi }
+func (PiTarget) Label() string { return constant.ClientModelLabelPi }
 func (PiTarget) ConfigPaths(home string) []string {
-	return []string{filepath.Join(home, clientModelPiPath)}
+	return []string{filepath.Join(home, constant.ClientModelPiPath)}
 }
 
 // Write merge 模型到 providers.<providerID>.models 列表（Pi models.json 顶层为 providers 包裹）
@@ -326,22 +332,22 @@ func (PiTarget) Write(path, host, apiKey string, models []api.ClientModel) error
 func (b *batch) preparePi() error {
 	apiKey, models := b.apiKey, b.models
 	return b.editJSON(func(cfg map[string]any) error {
-		providers := childMap(cfg, clientModelKeyProviders)
+		providers := childMap(cfg, constant.ClientModelKeyProviders)
 		if err := b.conn.migrateLegacyProviders(providers); err != nil {
 			return err
 		}
-		provider := childMap(providers, clientModelProviderID)
+		provider := childMap(providers, constant.ProjectName)
 		// name/baseUrl/apiKey 由本工具管理，每次导出覆盖：保留旧值会让存量配置永远停在错误地址。
 		// models 保持 merge 语义：服务端列表内的同名条目整体刷新（否则调价后仍是旧价），
 		// 用户自己添加的模型（不在服务端列表内）原样保留。
-		provider[clientModelKeyName] = clientModelProviderID
-		provider[clientModelKeyBaseUrl] = b.conn.baseURL(b.protocol)
-		provider[clientModelKeyAPIKey] = apiKey
-		provider[clientModelKeyAPI] = b.protocol
-		rawModels, _ := provider[clientModelKeyModels].([]any)
+		provider[constant.ClientModelKeyName] = constant.ProjectName
+		provider[constant.ClientModelKeyBaseUrl] = b.conn.baseURL(b.protocol)
+		provider[constant.ClientModelKeyAPIKey] = apiKey
+		provider[constant.ClientModelKeyAPI] = b.protocol
+		rawModels, _ := provider[constant.ClientModelKeyModels].([]any)
 		// 服务端列表内的同名条目原地刷新（否则调价后重导出仍是旧价），其余条目（用户自加）不动。
-		rawModels, _ = upsertModelEntries(rawModels, models, clientModelKeyID, false, newPiModel)
-		provider[clientModelKeyModels] = rawModels
+		rawModels, _ = upsertModelEntries(rawModels, models, constant.ClientModelKeyID, false, newPiModel)
+		provider[constant.ClientModelKeyModels] = rawModels
 		return nil
 	})
 }
@@ -395,8 +401,8 @@ func newPiModel(m api.ClientModel) piModel {
 		Name:             m.Alias,
 		Reasoning:        true,
 		Input:            piInputModalities(m.Capabilities),
-		ContextWindow:    positiveOr(m.ContextLength, clientModelDefaultContext),
-		MaxTokens:        positiveOr(m.MaxOutputTokens, clientModelPiDefaultMaxTokens),
+		ContextWindow:    positiveOr(m.ContextLength, constant.ClientModelDefaultContext),
+		MaxTokens:        positiveOr(m.MaxOutputTokens, constant.ClientModelPiDefaultMaxTokens),
 		Cost: piCost{
 			Input:      cost.Input,
 			Output:     cost.Output,
@@ -412,7 +418,7 @@ func piInputModalities(capabilities []string) []string {
 	modalities := lo.Filter(capabilities, func(capability string, _ int) bool {
 		return slices.Contains(constant.ClientModelPiInputModalities, capability)
 	})
-	if len(modalities) == emptyLength {
+	if len(modalities) == constant.ClientEmptyLength {
 		return defaultCapabilities()
 	}
 	return modalities
@@ -421,7 +427,7 @@ func piInputModalities(capabilities []string) []string {
 // toPiThinkingLevelMap 推理强度档位 → Pi thinkingLevelMap：支持的档位同名透传、其余置 null 隐藏；
 // off 仅在模型支持 none 时映射为 none，否则省略（沿用 Pi 默认：不传推理参数）。未配置返回 nil。
 func toPiThinkingLevelMap(efforts []string) map[string]*string {
-	if len(efforts) == emptyLength {
+	if len(efforts) == constant.ClientEmptyLength {
 		return nil
 	}
 	levels := make(map[string]*string, len(enum.ReasoningEfforts))
@@ -432,7 +438,7 @@ func toPiThinkingLevelMap(efforts []string) map[string]*string {
 		}
 		if e == enum.ReasoningEffortNone {
 			if value != nil {
-				levels[clientModelThinkingLevelOff] = value
+				levels[constant.ClientModelThinkingLevelOff] = value
 			}
 			continue
 		}
@@ -446,7 +452,7 @@ func toPiThinkingLevelMap(efforts []string) map[string]*string {
 // upperFirst 首字符大写、其余原样；空串与多字节首字符都安全
 func upperFirst(s string) string {
 	first, size := utf8.DecodeRuneInString(s)
-	if size == emptyLength {
+	if size == constant.ClientEmptyLength {
 		return s
 	}
 	return string(unicode.ToUpper(first)) + s[size:]
@@ -456,12 +462,12 @@ func upperFirst(s string) string {
 func secureDefaultDir(path string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgResolveHome))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ModelMsgResolveHome))
 	}
 	dir := filepath.Dir(path)
 	if withinHome(dir, home) && dir != home {
-		if chmodErr := os.Chmod(dir, privateDirMode); chmodErr != nil {
-			return ierr.Wrap(ierr.ErrInternal, chmodErr, i18n.T(msgSecureConfigDir))
+		if chmodErr := os.Chmod(dir, constant.ClientPrivateDirMode); chmodErr != nil {
+			return ierr.Wrap(ierr.ErrInternal, chmodErr, i18n.T(constant.ModelMsgSecureConfigDir))
 		}
 	}
 	return nil
@@ -473,5 +479,5 @@ func withinHome(path, home string) bool {
 	if err != nil {
 		return false
 	}
-	return rel != clientModelParentRel && !strings.HasPrefix(rel, clientModelParentRelSep)
+	return rel != constant.ClientModelParentRel && !strings.HasPrefix(rel, constant.ClientModelParentRelSep)
 }

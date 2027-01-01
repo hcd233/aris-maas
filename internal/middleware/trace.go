@@ -62,14 +62,6 @@ func ActivityRouteMiddleware() func(ctx huma.Context, next func(huma.Context)) {
 
 // requestOperation 只返回固定标签，未识别的 API 路径不会作为标签下发。
 func requestOperation(path string) string {
-	const (
-		apiPrefix          = "/api/"
-		googlePrefix       = apiPrefix + "google/v1beta"
-		googleInteractions = googlePrefix + "/interactions"
-		googleModels       = googlePrefix + "/models/"
-		googleCountSuffix  = ":counttokens"
-		playgroundChat     = constant.WebAPIPrefix + "/playground/chat"
-	)
 	path = strings.TrimRight(strings.ToLower(path), "/")
 	switch path {
 	case constant.OpenAIProxyPrefix + constant.UpstreamPathOpenAIChatCompletions:
@@ -82,9 +74,9 @@ func requestOperation(path string) string {
 		return constant.ActivityOpMessages
 	case constant.AnthropicProxyPrefix + constant.UpstreamPathAnthropicCountTokens:
 		return constant.ActivityOpCountTokens
-	case googleInteractions:
+	case constant.TraceGoogleInteractions:
 		return constant.ActivityOpInteractions
-	case playgroundChat:
+	case constant.TracePlaygroundChat:
 		return constant.ActivityOpPlayground
 	}
 	switch {
@@ -94,9 +86,9 @@ func requestOperation(path string) string {
 		return constant.ActivityOpWebAPI
 	case strings.HasPrefix(path, constant.CLIAPIPrefix+"/"):
 		return constant.ActivityOpCLIAPI
-	case strings.HasPrefix(path, googleModels) && strings.HasSuffix(path, googleCountSuffix):
+	case strings.HasPrefix(path, constant.TraceGoogleModels) && strings.HasSuffix(path, constant.TraceGoogleCountSuffix):
 		return constant.ActivityOpCountTokens
-	case strings.HasPrefix(path, apiPrefix):
+	case strings.HasPrefix(path, constant.TraceAPIPrefix):
 		return constant.ActivityOpAPI
 	default:
 		return ""

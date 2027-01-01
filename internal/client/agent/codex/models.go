@@ -27,15 +27,15 @@ type modelEntry struct {
 }
 
 func (e modelEntry) binding(provider string) (native.Model, bool) {
-	foreign := e.Provider != emptyField && e.Provider != provider
-	if e.Hidden || foreign || e.Modalities != nil && !slices.Contains(e.Modalities, textType) {
+	foreign := e.Provider != constant.EmptyString && e.Provider != provider
+	if e.Hidden || foreign || e.Modalities != nil && !slices.Contains(e.Modalities, constant.CodexTextType) {
 		return native.Model{}, false
 	}
 	opt := wire.ModelOption{
 		Key: native.ModelKey(enum.AgentHarnessCodex, provider, e.Model), Name: e.Name,
 		Provider: native.SafeModelName(provider), IsDefault: e.IsDefault, Efforts: []string{},
 	}
-	for level := range strings.FieldsSeq(effortOrder) {
+	for level := range strings.FieldsSeq(constant.CodexEffortOrder) {
 		for _, supported := range e.Efforts {
 			if level == supported.Level {
 				opt.Efforts = append(opt.Efforts, level)
@@ -51,16 +51,16 @@ func (e modelEntry) binding(provider string) (native.Model, bool) {
 }
 
 func (r *rpc) models(ctx context.Context) ([]native.Model, error) {
-	p := parameters{Limit: modelPageSize, IncludeHidden: new(bool)}
+	p := parameters{Limit: constant.CodexModelPageSize, IncludeHidden: new(bool)}
 	models := []native.Model{}
 	cursors, keys := map[string]bool{}, map[string]bool{}
 	var total int
 	for range constant.AgentMaxParts {
-		result, err := r.call(ctx, modelList, p)
+		result, err := r.call(ctx, constant.CodexModelList, p)
 		if err != nil {
 			return nil, err
 		}
-		if result.Provider != emptyField && result.Provider != r.provider {
+		if result.Provider != constant.EmptyString && result.Provider != r.provider {
 			return nil, native.ErrTargetChanged
 		}
 		total += len(result.Data) + len(result.Next)
@@ -82,7 +82,7 @@ func (r *rpc) models(ctx context.Context) ([]native.Model, error) {
 			keys[m.Option.Key] = true
 			models = append(models, m)
 		}
-		if result.Next == emptyField {
+		if result.Next == constant.EmptyString {
 			return models, nil
 		}
 		if cursors[result.Next] {
@@ -95,12 +95,12 @@ func (r *rpc) models(ctx context.Context) ([]native.Model, error) {
 }
 
 func (s *stream) reroute(id string) {
-	if id == emptyField {
+	if id == constant.EmptyString {
 		return
 	}
-	if i := slices.IndexFunc(s.models, func(m native.Model) bool { return m.ID == id }); i >= firstIndex {
+	if i := slices.IndexFunc(s.models, func(m native.Model) bool { return m.ID == id }); i >= constant.ClientFirstIndex {
 		s.record(s.models[i].Option.Name)
-	} else if name := native.SafeModelName(id); name != emptyField && wire.ValidSelection(id, emptyField, false) {
+	} else if name := native.SafeModelName(id); name != constant.EmptyString && wire.ValidSelection(id, constant.EmptyString, false) {
 		s.record(name)
 	}
 }

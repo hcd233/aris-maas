@@ -334,3 +334,9 @@ const (
 	AgentStageKeyTemplate   = "%sstage:%s:%s"
 	AgentCatalogKeyTemplate = "%scatalog:%s:%s:%s"
 )
+
+const NewlineLF = "\n"
+
+const EmptyString = ""
+
+const CarriageReturn = "\r"

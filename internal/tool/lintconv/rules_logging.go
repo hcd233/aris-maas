@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
@@ -20,7 +21,7 @@ func (c *checker) checkLogging() {
 			case *ast.StructType:
 				c.checkZapLoggerFields(file, current.Fields, zapAliases)
 			case *ast.CallExpr:
-				if !isUnder(file.Path, convCheckPathInternal) {
+				if !isUnder(file.Path, constant.ConvCheckPathInternal) {
 					return
 				}
 				c.checkLoggerPrefix(file, current)
@@ -38,7 +39,7 @@ func (c *checker) checkZapLoggerParams(file SourceFile, fields *ast.FieldList, z
 	}
 	for _, field := range fields.List {
 		if isZapLoggerType(field.Type, zapAliases) {
-			c.report(file, field, enum.SeverityError, ruleLoggingZapLoggerParam, convCheckMsgZapLoggerParam)
+			c.report(file, field, enum.SeverityError, constant.RuleLoggingZapLoggerParam, constant.ConvCheckMsgZapLoggerParam)
 		}
 	}
 }
@@ -49,7 +50,7 @@ func (c *checker) checkZapLoggerFields(file SourceFile, fields *ast.FieldList, z
 	}
 	for _, field := range fields.List {
 		if isZapLoggerType(field.Type, zapAliases) {
-			c.report(file, field, enum.SeverityError, ruleLoggingZapLoggerField, convCheckMsgZapLoggerField)
+			c.report(file, field, enum.SeverityError, constant.RuleLoggingZapLoggerField, constant.ConvCheckMsgZapLoggerField)
 		}
 	}
 }
@@ -58,10 +59,10 @@ func zapImportAliases(file SourceFile) map[string]bool {
 	aliases := make(map[string]bool)
 	for _, imp := range file.File.Imports {
 		path, err := strconv.Unquote(imp.Path.Value)
-		if err != nil || path != convCheckImportZap {
+		if err != nil || path != constant.ConvCheckImportZap {
 			continue
 		}
-		name := convCheckRecvZap
+		name := constant.ConvCheckRecvZap
 		if imp.Name != nil {
 			name = imp.Name.Name
 		}
@@ -81,7 +82,7 @@ func isZapLoggerType(expr ast.Expr, zapAliases map[string]bool) bool {
 		expr = star.X
 	}
 	selector, ok := expr.(*ast.SelectorExpr)
-	if !ok || selector.Sel.Name != convCheckTypeLogger {
+	if !ok || selector.Sel.Name != constant.ConvCheckTypeLogger {
 		return false
 	}
 	ident, ok := selector.X.(*ast.Ident)
@@ -91,7 +92,7 @@ func isZapLoggerType(expr ast.Expr, zapAliases map[string]bool) bool {
 func isLoggerCall(call *ast.CallExpr) (string, bool) {
 	// Direct: logger.Info(...)
 	receiver, method, ok := selectorName(call.Fun)
-	if ok && receiver == convCheckRecvLogger && isLoggerMethod(method) && len(call.Args) > 0 {
+	if ok && receiver == constant.ConvCheckRecvLogger && isLoggerMethod(method) && len(call.Args) > 0 {
 		literal, ok := call.Args[0].(*ast.BasicLit)
 		if !ok || literal.Kind != token.STRING {
 			return "", false
@@ -112,7 +113,7 @@ func isLoggerCall(call *ast.CallExpr) (string, bool) {
 		return "", false
 	}
 	innerRecv, innerMethod, ok := selectorName(inner.Fun)
-	if !ok || innerRecv != convCheckRecvLogger || (innerMethod != convCheckLogWithCtx && innerMethod != convCheckLogWithFCtx) {
+	if !ok || innerRecv != constant.ConvCheckRecvLogger || (innerMethod != constant.ConvCheckLogWithCtx && innerMethod != constant.ConvCheckLogWithFCtx) {
 		return "", false
 	}
 	literal, ok := call.Args[0].(*ast.BasicLit)
@@ -131,8 +132,8 @@ func (c *checker) checkLoggerPrefix(file SourceFile, call *ast.CallExpr) {
 	if !ok {
 		return
 	}
-	if !strings.HasPrefix(message, convCheckPrefixBracket) {
-		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, ruleLoggingPrefix, convCheckMsgShouldPrefix)
+	if !strings.HasPrefix(message, constant.ConvCheckPrefixBracket) {
+		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, constant.RuleLoggingPrefix, constant.ConvCheckMsgShouldPrefix)
 	}
 }
 
@@ -141,7 +142,7 @@ func (c *checker) checkLogMessageFormat(file SourceFile, call *ast.CallExpr) {
 	if !ok {
 		return
 	}
-	if !strings.HasPrefix(message, convCheckPrefixBracket) {
+	if !strings.HasPrefix(message, constant.ConvCheckPrefixBracket) {
 		return
 	}
 	_, after, found := strings.Cut(message, "]")
@@ -149,20 +150,20 @@ func (c *checker) checkLogMessageFormat(file SourceFile, call *ast.CallExpr) {
 		return
 	}
 	if after == "" {
-		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, ruleLoggingFormat, convCheckMsgAfterModuleName)
+		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, constant.RuleLoggingFormat, constant.ConvCheckMsgAfterModuleName)
 		return
 	}
 	if after[0] != ' ' {
-		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, ruleLoggingFormat, convCheckMsgAfterModuleSpace)
+		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, constant.RuleLoggingFormat, constant.ConvCheckMsgAfterModuleSpace)
 		return
 	}
 	rest := strings.TrimLeft(after, " ")
 	if rest == "" {
-		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, ruleLoggingFormat, convCheckMsgAfterModuleName)
+		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, constant.RuleLoggingFormat, constant.ConvCheckMsgAfterModuleName)
 		return
 	}
 	if !unicode.IsUpper(rune(rest[0])) {
-		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, ruleLoggingFormat, convCheckMsgMustStartUppercase)
+		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, constant.RuleLoggingFormat, constant.ConvCheckMsgMustStartUppercase)
 	}
 }
 
@@ -172,7 +173,7 @@ func (c *checker) checkLogMessageChinese(file SourceFile, call *ast.CallExpr) {
 		return
 	}
 	if containsChinese(message) {
-		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, ruleLoggingChinese, convCheckMsgMustNotChinese)
+		c.report(file, call.Args[0].(*ast.BasicLit), enum.SeverityWarning, constant.RuleLoggingChinese, constant.ConvCheckMsgMustNotChinese)
 	}
 }
 
@@ -192,7 +193,7 @@ func containsChinese(s string) bool {
 
 func (c *checker) checkSensitiveZapString(file SourceFile, call *ast.CallExpr) {
 	receiver, method, ok := selectorName(call.Fun)
-	if !ok || receiver != convCheckRecvZap || method != convCheckMethodString || len(call.Args) < 2 {
+	if !ok || receiver != constant.ConvCheckRecvZap || method != constant.ConvCheckMethodString || len(call.Args) < 2 {
 		return
 	}
 	name := stringLiteral(call.Args[0])
@@ -202,12 +203,12 @@ func (c *checker) checkSensitiveZapString(file SourceFile, call *ast.CallExpr) {
 	if containsMaskSecret(call.Args[1]) {
 		return
 	}
-	c.report(file, call, enum.SeverityError, ruleLoggingSensitive, convCheckMsgUseMaskSecret)
+	c.report(file, call, enum.SeverityError, constant.RuleLoggingSensitive, constant.ConvCheckMsgUseMaskSecret)
 }
 
 func isLoggerMethod(method string) bool {
 	switch method {
-	case convCheckLogInfo, convCheckLogError, convCheckLogWarn, convCheckLogDebug:
+	case constant.ConvCheckLogInfo, constant.ConvCheckLogError, constant.ConvCheckLogWarn, constant.ConvCheckLogDebug:
 		return true
 	default:
 		return false
@@ -228,15 +229,20 @@ func stringLiteral(expr ast.Expr) string {
 
 func isSensitiveFieldName(name string) bool {
 	lower := strings.ToLower(name)
-	return strings.Contains(lower, convCheckSensitiveAPIKey) ||
-		strings.Contains(lower, convCheckSensitiveToken) ||
-		strings.Contains(lower, convCheckSensitiveSecret) ||
-		strings.Contains(lower, convCheckSensitivePassword)
+	return strings.Contains(lower, constant.ConvCheckSensitiveAPIKey) ||
+		strings.Contains(lower, constant.ConvCheckSensitiveToken) ||
+		strings.Contains(lower, constant.ConvCheckSensitiveSecret) ||
+		strings.Contains(lower, constant.ConvCheckSensitivePassword)
 }
 
 func isAllowedSensitiveFieldName(name string) bool {
 	lower := strings.ToLower(name)
-	for _, item := range []string{convCheckAllowedAPIKeyName, convCheckAllowedTokenType, convCheckAllowedTokenExpir, convCheckAllowedSessionAPIKeyName} {
+	for _, item := range []string{
+		constant.ConvCheckAllowedAPIKeyName,
+		constant.ConvCheckAllowedTokenType,
+		constant.ConvCheckAllowedTokenExpir,
+		constant.ConvCheckAllowedSessionAPIKeyName,
+	} {
 		if strings.Contains(lower, item) {
 			return true
 		}
@@ -252,7 +258,7 @@ func containsMaskSecret(expr ast.Expr) bool {
 			return true
 		}
 		_, method, ok := selectorName(call.Fun)
-		if ok && method == convCheckMethodMaskSecret {
+		if ok && method == constant.ConvCheckMethodMaskSecret {
 			found = true
 			return false
 		}

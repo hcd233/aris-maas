@@ -8,6 +8,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/agent/native"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
@@ -31,9 +32,9 @@ func (m model) efforts() []string {
 	if m.Reasoning == nil || !*m.Reasoning {
 		return levels
 	}
-	for level := range strings.FieldsSeq(levelOrder) {
+	for level := range strings.FieldsSeq(constant.PiLevelOrder) {
 		mapped, exists := m.Mapping[level]
-		if exists && mapped == nil || !exists && (level == xhigh || level == maxLevel) {
+		if exists && mapped == nil || !exists && (level == constant.PiXhigh || level == constant.PiMaxLevel) {
 			continue
 		}
 		levels = append(levels, level)
@@ -42,28 +43,28 @@ func (m model) efforts() []string {
 }
 
 func (r *rpc) models(ctx context.Context) ([]native.Model, error) {
-	data, err := r.call(ctx, command{Type: getModels}, nil)
+	data, err := r.call(ctx, command{Type: constant.PiGetModels}, nil)
 	if err != nil {
 		return nil, err
 	}
 	if data.Models == nil {
 		return nil, native.ErrNative
 	}
-	out := make([]native.Model, emptyList, len(data.Models))
+	out := make([]native.Model, constant.ClientEmptyList, len(data.Models))
 	seen := make(map[string]bool, len(data.Models))
 	for _, m := range data.Models {
 		key := native.ModelKey(enum.AgentHarnessPi, m.Provider, m.ID)
-		if strings.TrimSpace(m.Provider) == emptyField || strings.TrimSpace(m.ID) == emptyField || seen[key] {
+		if strings.TrimSpace(m.Provider) == constant.EmptyString || strings.TrimSpace(m.ID) == constant.EmptyString || seen[key] {
 			return nil, native.ErrNative
 		}
 		seen[key] = true
-		if m.Hidden || m.Input != nil && !slices.Contains(m.Input, textKind) {
+		if m.Hidden || m.Input != nil && !slices.Contains(m.Input, constant.PiTextKind) {
 			continue
 		}
 		option := wire.ModelOption{Key: key, Name: m.Name, Provider: native.SafeModelName(m.Provider), Efforts: m.efforts()}
 		binding := native.Model{Provider: m.Provider, ID: m.ID, Option: option}
 		if m.Reasoning != nil && !*m.Reasoning {
-			binding.FixedEffort = off
+			binding.FixedEffort = constant.PiOff
 		}
 		if binding.Valid(enum.AgentHarnessPi) {
 			out = append(out, binding)
@@ -76,14 +77,14 @@ func (r *rpc) models(ctx context.Context) ([]native.Model, error) {
 func omitFixedEfforts(out *native.Snapshot) {
 	fixed := map[string]string{}
 	for _, model := range out.Models {
-		if model.FixedEffort != emptyField {
+		if model.FixedEffort != constant.EmptyString {
 			fixed[model.Option.Key] = model.FixedEffort
 		}
 	}
 	for i := range out.Sessions {
 		s := &out.Sessions[i]
-		if s.Effort != emptyField && s.Effort == fixed[s.ModelKey] {
-			s.Effort = emptyField
+		if s.Effort != constant.EmptyString && s.Effort == fixed[s.ModelKey] {
+			s.Effort = constant.EmptyString
 		}
 	}
 }
@@ -97,8 +98,8 @@ func (r *rpc) checkCurrent(ctx context.Context, current *model, models []native.
 		if !current.matches(&models[i]) {
 			continue
 		}
-		data, err := r.call(ctx, command{Type: getLevels}, nil)
-		if err != nil || len(data.Levels) == emptyList {
+		data, err := r.call(ctx, command{Type: constant.PiGetLevels}, nil)
+		if err != nil || len(data.Levels) == constant.ClientEmptyList {
 			return nil
 		}
 		option := &models[i].Option
@@ -124,20 +125,20 @@ func (op *operation) selectModel(ctx context.Context, r *rpc) error {
 	selected := op.target.Model
 	switching := !op.state.Model.matches(selected)
 	if switching {
-		cmd := command{Type: setModel, Provider: selected.Provider, ModelID: selected.ID}
+		cmd := command{Type: constant.PiSetModel, Provider: selected.Provider, ModelID: selected.ID}
 		if _, err := r.call(ctx, cmd, nil); err != nil {
 			return selectionError(err)
 		}
 	}
-	data, err := r.call(ctx, command{Type: getLevels}, nil)
+	data, err := r.call(ctx, command{Type: constant.PiGetLevels}, nil)
 	level := op.target.Effort
-	if err != nil || len(data.Levels) == emptyList || level != emptyField && !slices.Contains(data.Levels, level) {
+	if err != nil || len(data.Levels) == constant.ClientEmptyList || level != constant.EmptyString && !slices.Contains(data.Levels, level) {
 		return selectionError(err)
 	}
 	// 换模型可能自动钳制档位，此时旧档位不再能证明当前设置。
-	setting := level != emptyField && (switching || level != op.state.Level)
+	setting := level != constant.EmptyString && (switching || level != op.state.Level)
 	if setting {
-		if _, err := r.call(ctx, command{Type: setLevel, Level: level}, nil); err != nil {
+		if _, err := r.call(ctx, command{Type: constant.PiSetLevel, Level: level}, nil); err != nil {
 			return selectionError(err)
 		}
 	}
@@ -153,17 +154,17 @@ func (op *operation) confirmModel(ctx context.Context, r *rpc, switching bool, l
 		return native.ErrTargetChanged
 	}
 	level := op.target.Effort
-	if !slices.Contains(levels, state.Level) || level != emptyField && level != state.Level {
+	if !slices.Contains(levels, state.Level) || level != constant.EmptyString && level != state.Level {
 		return native.ErrTargetChanged
 	}
-	setting := level != emptyField && level != op.state.Level
+	setting := level != constant.EmptyString && level != op.state.Level
 	op.state = state
 	if switching || setting {
 		op.switching, op.levels = switching, levels
 	}
 	if op.levels != nil && op.before.FileInfo != nil && !op.target.CheckFile() {
 		saved, err := op.persisted(ctx)
-		if err != nil || !op.confirmedAppend(saved, saved.leaf, emptyList) {
+		if err != nil || !op.confirmedAppend(saved, saved.leaf, constant.ClientEmptyList) {
 			return native.ErrTargetChanged
 		}
 		op.target.FileInfo, op.before = saved.FileInfo, saved
@@ -191,21 +192,21 @@ func (op *operation) checkWrittenSettings(saved *session) error {
 	base := op.before.leaf
 	if op.input.Action == enum.AgentActionCreate {
 		// 二次回读不能只看新标题之后的记录，先前落盘的本轮设置也必须仍然一致。
-		base = emptyField
+		base = constant.EmptyString
 	}
 	var beforeUser, haveModel, haveLevel bool
-	for id := saved.leaf; id != base && id != emptyField; {
+	for id := saved.leaf; id != base && id != constant.EmptyString; {
 		n := saved.nodes[id]
-		if n.visible.Role == roleUser {
+		if n.visible.Role == enum.RoleUser {
 			beforeUser = true
 		}
-		if n.kind == modelChange && !haveModel {
+		if n.kind == constant.PiModelChange && !haveModel {
 			if n.modelKey != op.input.ModelKey {
 				return native.ErrTargetChanged
 			}
 			haveModel = beforeUser
 		}
-		if n.kind == thinkingChange && !haveLevel {
+		if n.kind == constant.PiThinkingChange && !haveLevel {
 			if n.level != op.state.Level {
 				return native.ErrTargetChanged
 			}
@@ -220,29 +221,29 @@ func (op *operation) checkWrittenSettings(saved *session) error {
 // 其余新增条目（包括旁支）或前缀改写都不能成为 prompt 的新基线。
 func (op *operation) confirmedAppend(saved *session, leaf string, messages int) bool {
 	if leaf == op.before.leaf {
-		return messages > emptyList && saved.appended(op.before, messages)
+		return messages > constant.ClientEmptyList && saved.appended(op.before, messages)
 	}
 	// 设置可能单独落盘，也可能紧邻用户消息一起落盘；同一操作只能确认一次。
 	if op.levels == nil {
 		return false
 	}
 	var changes int
-	if n := saved.nodes[leaf]; leaf != op.before.leaf && n.kind == thinkingChange {
+	if n := saved.nodes[leaf]; leaf != op.before.leaf && n.kind == constant.PiThinkingChange {
 		if n.level != op.state.Level {
 			return false
 		}
-		leaf, changes = n.parent, changes+changeStep
-		if auto := saved.nodes[leaf]; op.switching && op.target.Effort != emptyField && leaf != op.before.leaf &&
-			auto.kind == thinkingChange && slices.Contains(op.levels, auto.level) && auto.level != n.level {
-			leaf, changes = auto.parent, changes+changeStep
+		leaf, changes = n.parent, changes+constant.PiChangeStep
+		if auto := saved.nodes[leaf]; op.switching && op.target.Effort != constant.EmptyString && leaf != op.before.leaf &&
+			auto.kind == constant.PiThinkingChange && slices.Contains(op.levels, auto.level) && auto.level != n.level {
+			leaf, changes = auto.parent, changes+constant.PiChangeStep
 		}
 	}
 	if op.switching {
 		n := saved.nodes[leaf]
-		if n.kind != modelChange || n.modelKey != op.input.ModelKey {
+		if n.kind != constant.PiModelChange || n.modelKey != op.input.ModelKey {
 			return false
 		}
-		leaf, changes = n.parent, changes+changeStep
+		leaf, changes = n.parent, changes+constant.PiChangeStep
 	}
-	return changes > emptyList && leaf == op.before.leaf && saved.appended(op.before, messages+changes)
+	return changes > constant.ClientEmptyList && leaf == op.before.leaf && saved.appended(op.before, messages+changes)
 }

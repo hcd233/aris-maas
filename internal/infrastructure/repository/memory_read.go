@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	m "github.com/hcd233/aris-maas/internal/common/memoryview"
@@ -28,15 +29,15 @@ func (s *memoryStore) List(ctx context.Context, a m.Actor, name string, f m.Filt
 		if e != nil {
 			return e
 		}
-		q = q.Where(byProjectID, p.ID)
+		q = q.Where(constant.MemoryByProjectID, p.ID)
 		if f.Kind != "" {
-			q = q.Where(byMemoryKind, f.Kind)
+			q = q.Where(constant.MemoryByMemoryKind, f.Kind)
 		}
 		if f.Status != "" {
-			q = q.Where(byTaskStatus, f.Status)
+			q = q.Where(constant.MemoryByTaskStatus, f.Status)
 		}
 		var rows []dbm.ProjectMemory
-		if e := q.Select(directoryColumns).Find(&rows).Error; e != nil {
+		if e := q.Select(constant.MemoryDirectoryColumns).Find(&rows).Error; e != nil {
 			return e
 		}
 		out.Project = p.Name

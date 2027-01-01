@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	view "github.com/hcd233/aris-maas/internal/common/memoryview"
@@ -8,9 +9,9 @@ import (
 
 func Limits() []view.Limit {
 	return []view.Limit{
-		{Kind: enum.MemoryKnowledge, Usage: view.Usage{Count: knowledgeCount}, PerItem: knowledgeItemChars},
-		{Kind: enum.MemoryTask, Usage: view.Usage{Count: taskCount}, PerItem: taskItemChars},
-		{Kind: enum.MemoryExperience, Usage: view.Usage{Count: experienceCount}, PerItem: experienceItemChars},
+		{Kind: enum.MemoryKnowledge, Usage: view.Usage{Count: constant.MemoryKnowledgeCount}, PerItem: constant.MemoryKnowledgeItemChars},
+		{Kind: enum.MemoryTask, Usage: view.Usage{Count: constant.MemoryTaskCount}, PerItem: constant.MemoryTaskItemChars},
+		{Kind: enum.MemoryExperience, Usage: view.Usage{Count: constant.MemoryExperienceCount}, PerItem: constant.MemoryExperienceItemChars},
 	}
 }
 
@@ -36,8 +37,8 @@ func CheckQuota(kind enum.MemoryKind, u view.Usage, before, after *view.Text) (v
 			item = after.Chars()
 		}
 		for _, c := range []quotaDimension{
-			{itemDimension, 0, item, limit.PerItem},
-			{countDimension, u.Count, next.Count, limit.Count},
+			{constant.MemoryItemDimension, 0, item, limit.PerItem},
+			{constant.MemoryCountDimension, u.Count, next.Count, limit.Count},
 		} {
 			if c.total > c.limit {
 				violation := &view.QuotaViolation{

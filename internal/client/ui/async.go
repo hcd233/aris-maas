@@ -14,6 +14,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -47,17 +48,17 @@ func RunWithProgress(
 	model := &spinModel{
 		spinner: spinner.New(spinner.WithSpinner(spinner.Dot)),
 		title:   title,
-		percent: clientUIProgressUnknown,
+		percent: constant.ClientUIProgressUnknown,
 	}
 	program := tea.NewProgram(model, tea.WithInput(in), tea.WithOutput(out))
-	done := make(chan error, completionBufferSize)
+	done := make(chan error, constant.ClientUICompletionBufferSize)
 	go func() {
-		lastPercent := clientUIProgressUnknown
+		lastPercent := constant.ClientUIProgressUnknown
 		report := func(received, total int64) {
-			if total <= unknownTotal {
+			if total <= constant.ClientUIUnknownTotal {
 				return
 			}
-			percent := int(float64(min(received, total)) * clientUIProgressFull / float64(total))
+			percent := int(float64(min(received, total)) * constant.ClientUIProgressFull / float64(total))
 			if percent != lastPercent {
 				lastPercent = percent
 				program.Send(actionProgressMsg{percent: percent})
@@ -72,10 +73,10 @@ func RunWithProgress(
 	cancel()
 	actionErr := <-done
 	if err != nil {
-		return ierr.New(ierr.ErrInternal, i18n.T(msgRenderFailure))
+		return ierr.New(ierr.ErrInternal, i18n.T(constant.UIMsgRenderFailure))
 	}
 	if !finalModel.(*spinModel).isDone {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgAborted))
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.UIMsgAborted))
 	}
 	return actionErr
 }
@@ -95,7 +96,7 @@ func RunCommit(ctx context.Context, commit func() error) error {
 func runAction(ctx context.Context, action func(context.Context) error) (err error) {
 	defer func() {
 		if recover() != nil {
-			err = ierr.New(ierr.ErrInternal, i18n.T(msgActionFailure))
+			err = ierr.New(ierr.ErrInternal, i18n.T(constant.UIMsgActionFailure))
 		}
 	}()
 	return action(ctx)
@@ -129,7 +130,7 @@ func (m *spinModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 	}
-	if m.percent != clientUIProgressUnknown {
+	if m.percent != constant.ClientUIProgressUnknown {
 		return m, nil
 	}
 	var cmd tea.Cmd
@@ -139,12 +140,12 @@ func (m *spinModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *spinModel) View() string {
 	title := lipgloss.NewStyle().Foreground(colorMuted).Render(m.title)
-	if m.percent == clientUIProgressUnknown {
-		return m.spinner.View() + rowGap + title
+	if m.percent == constant.ClientUIProgressUnknown {
+		return m.spinner.View() + constant.ClientUIRowGap + title
 	}
-	filled := m.percent * clientUIProgressWidth / clientUIProgressFull
-	bar := strings.Repeat(progressFilled, filled) + strings.Repeat(progressRemaining, clientUIProgressWidth-filled)
-	return fmt.Sprintf(progressFormat, bar, m.percent, title)
+	filled := m.percent * constant.ClientUIProgressWidth / constant.ClientUIProgressFull
+	bar := strings.Repeat(constant.ClientUIProgressFilled, filled) + strings.Repeat(constant.ClientUIProgressRemaining, constant.ClientUIProgressWidth-filled)
+	return fmt.Sprintf(constant.ClientUIProgressFormat, bar, m.percent, title)
 }
 
 func isTerminal(w io.Writer) bool {

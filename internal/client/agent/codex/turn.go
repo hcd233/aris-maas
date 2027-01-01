@@ -9,6 +9,7 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-maas/internal/client/agent/native"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
@@ -53,16 +54,16 @@ func (s *stream) startTurn(ctx context.Context, r *rpc, target native.Target, in
 	id, text := s.threadID, in.Text
 	params := parameters{
 		ThreadID: id,
-		Input:    []textInput{{Type: textType, Text: text, TextElements: []string{}}},
+		Input:    []textInput{{Type: constant.CodexTextType, Text: text, TextElements: []string{}}},
 	}
 	if target.Model != nil {
 		params.Model, params.Effort = target.Model.ID, target.Effort
 	}
-	result, err := r.call(ctx, turnStart, params)
+	result, err := r.call(ctx, constant.CodexTurnStart, params)
 	if err != nil {
 		return err
 	}
-	if result.Turn.ID == emptyField || result.Turn.Status != inProgress {
+	if result.Turn.ID == constant.EmptyString || result.Turn.Status != constant.CodexInProgress {
 		return native.ErrNative
 	}
 	s.turnID = result.Turn.ID
@@ -76,16 +77,16 @@ func (s *stream) startTurn(ctx context.Context, r *rpc, target native.Target, in
 		return err
 	}
 	// 完成通知可能只有摘要，必须再从原生持久历史读到同一轮。
-	turns, _, err := r.turns(ctx, parameters{ThreadID: id, Limit: latestTurnLimit})
+	turns, _, err := r.turns(ctx, parameters{ThreadID: id, Limit: constant.CodexLatestTurnLimit})
 	if err != nil {
 		return err
 	}
-	if len(turns) == emptyList || turns[firstTurn].ID != s.turnID || turns[firstTurn].Status != completed {
+	if len(turns) == constant.ClientEmptyList || turns[constant.CodexFirstTurn].ID != s.turnID || turns[constant.CodexFirstTurn].Status != constant.CodexCompleted {
 		return native.ErrNative
 	}
-	for _, saved := range turns[firstTurn].Items {
-		if role, body := saved.visible(); role == roleUser && body == text {
-			return s.finish(turns[firstTurn])
+	for _, saved := range turns[constant.CodexFirstTurn].Items {
+		if role, body := saved.visible(); role == enum.RoleUser && body == text {
+			return s.finish(turns[constant.CodexFirstTurn])
 		}
 	}
 	return native.ErrNative
@@ -95,8 +96,8 @@ func (s *stream) follow(ctx context.Context, r *rpc) error {
 	for {
 		var f frame
 		var err error
-		if len(r.early) > emptyList {
-			f, r.early = r.early[firstFrame], r.early[consumedFrame:]
+		if len(r.early) > constant.ClientEmptyList {
+			f, r.early = r.early[constant.CodexFirstFrame], r.early[constant.CodexConsumedFrame:]
 		} else {
 			f, err = r.next(ctx)
 		}
@@ -108,8 +109,8 @@ func (s *stream) follow(ctx context.Context, r *rpc) error {
 			}
 		}
 		if err != nil || ctx.Err() != nil {
-			stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), interruptTimeout)
-			_, _ = r.call(stop, turnInterrupt, parameters{ThreadID: s.threadID, TurnID: s.turnID}) //nolint:errcheck // 保留原始失败原因，中断超时由自有进程回收兜底。
+			stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), constant.CodexInterruptTimeout)
+			_, _ = r.call(stop, constant.CodexTurnInterrupt, parameters{ThreadID: s.threadID, TurnID: s.turnID}) //nolint:errcheck // 保留原始失败原因，中断超时由自有进程回收兜底。
 			cancel()
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -130,14 +131,14 @@ func (s *stream) receive(f frame) (bool, error) {
 	if p.ThreadID != s.threadID {
 		return false, nil
 	}
-	if f.Method == turnCompleted {
+	if f.Method == constant.CodexTurnCompleted {
 		if p.Turn.ID != s.turnID {
 			return false, nil
 		}
 		switch p.Turn.Status {
-		case completed:
+		case constant.CodexCompleted:
 			return true, s.checkDisplay(p.Turn)
-		case interrupted:
+		case constant.CodexInterrupted:
 			return true, context.Canceled
 		default:
 			return true, native.ErrNative
@@ -146,14 +147,14 @@ func (s *stream) receive(f frame) (bool, error) {
 	if p.TurnID != s.turnID {
 		return false, nil
 	}
-	if f.Method == modelRerouted {
+	if f.Method == constant.CodexModelRerouted {
 		if !p.hidden() {
 			s.reroute(p.ToModel)
 		}
 		return false, nil
 	}
-	if f.Method == itemStarted || f.Method == itemCompleted {
-		if p.ItemID != emptyField && p.Item.ID != p.ItemID || strings.TrimSpace(p.Item.ID) == emptyField {
+	if f.Method == constant.CodexItemStarted || f.Method == constant.CodexItemCompleted {
+		if p.ItemID != constant.EmptyString && p.Item.ID != p.ItemID || strings.TrimSpace(p.Item.ID) == constant.EmptyString {
 			return false, nil
 		}
 		p.ItemID = p.Item.ID
@@ -161,27 +162,27 @@ func (s *stream) receive(f frame) (bool, error) {
 	if p.Item.hidden() || p.hidden() {
 		return false, s.hide(p.ItemID)
 	}
-	if f.Method == itemStarted {
+	if f.Method == constant.CodexItemStarted {
 		return false, s.begin(p.Item)
 	}
 	out := s.messages[p.ItemID]
 	if out == nil || out.hidden || out.closed {
 		return false, nil
 	}
-	if f.Method == itemCompleted {
+	if f.Method == constant.CodexItemCompleted {
 		return false, s.complete(p.Item, false)
 	}
 	return false, s.delta(f.Method, p, out)
 }
 
 func (s *stream) delta(method string, p progress, out *output) error {
-	if p.Delta == emptyField {
+	if p.Delta == constant.EmptyString {
 		return nil
 	}
 	switch {
-	case method == agentDelta && out.kind == agentMessage:
+	case method == constant.CodexAgentDelta && out.kind == constant.CodexAgentMessage:
 		return s.append(p.ItemID, out, p.Delta)
-	case method == summaryDelta && out.kind == reasoning && p.SummaryIndex >= firstIndex:
+	case method == constant.CodexSummaryDelta && out.kind == constant.CodexReasoning && p.SummaryIndex >= constant.ClientFirstIndex:
 		if out.summaries == nil {
 			out.summaries = map[int]*strings.Builder{}
 		}
@@ -189,7 +190,7 @@ func (s *stream) delta(method string, p progress, out *output) error {
 			out.summaries[p.SummaryIndex] = &strings.Builder{}
 		}
 		return s.buffer(out.summaries[p.SummaryIndex], p.Delta)
-	case method == commandDelta && out.kind == commandExecution:
+	case method == constant.CodexCommandDelta && out.kind == constant.CodexCommandExecution:
 		// 增量不保证完整，也可能含跨帧凭据。只记其存在和预算，不用它重建命令结果。
 		out.hasCommandDelta = true
 		return s.account(len(p.Delta))
@@ -210,7 +211,7 @@ func (s *stream) checkDisplay(t turn) error {
 
 // 隐藏决定不可逆，已发出的增量也不能撤回。迟到的隐藏标记必须终止本轮。
 func (s *stream) hide(id string) error {
-	if id == emptyField {
+	if id == constant.EmptyString {
 		return nil
 	}
 	if out := s.messages[id]; out != nil && out.emitted {
@@ -226,16 +227,16 @@ func (s *stream) begin(i item) error {
 	}
 	out := &output{kind: i.Type}
 	s.messages[i.ID] = out
-	if i.Type == agentMessage || i.Type == reasoning {
+	if i.Type == constant.CodexAgentMessage || i.Type == constant.CodexReasoning {
 		return nil
 	}
 	parts := i.parts(s.messageID, s.cwd, true)
-	if len(parts) == emptyList {
+	if len(parts) == constant.ClientEmptyList {
 		return nil
 	}
 	// 未完成时只发送名称和状态。保留已确认输入，以便完成帧省略该字段时补回。
-	out.tool = &parts[firstPart]
-	start := parts[firstPart]
+	out.tool = &parts[constant.AgentFirstPart]
+	start := parts[constant.AgentFirstPart]
 	start.Input, start.Redacted, start.Truncated = nil, false, false
 	return s.put(out, start)
 }
@@ -248,16 +249,16 @@ func (s *stream) finish(t turn) error {
 	saved := map[string]*item{}
 	for n := range t.Items {
 		i := &t.Items[n]
-		if i.Type != userMessage && strings.TrimSpace(i.ID) != emptyField {
+		if i.Type != constant.CodexUserMessage && strings.TrimSpace(i.ID) != constant.EmptyString {
 			saved[i.ID] = i
 		}
 	}
 	for id, out := range s.messages {
-		if out.kind != agentMessage || !out.emitted {
+		if out.kind != constant.CodexAgentMessage || !out.emitted {
 			continue
 		}
 		i := saved[id]
-		if i == nil || i.Type != agentMessage || !strings.HasPrefix(i.Text, out.text.String()) {
+		if i == nil || i.Type != constant.CodexAgentMessage || !strings.HasPrefix(i.Text, out.text.String()) {
 			return native.ErrNative
 		}
 	}
@@ -270,7 +271,7 @@ func (s *stream) finish(t turn) error {
 			return err
 		}
 		if out := s.messages[i.ID]; out != nil && out.kind == i.Type && out.emitted {
-			visible = visible || i.Type != agentMessage || strings.TrimSpace(i.Text) != emptyField
+			visible = visible || i.Type != constant.CodexAgentMessage || strings.TrimSpace(i.Text) != constant.EmptyString
 		}
 	}
 	if !visible {
@@ -289,14 +290,14 @@ func (s *stream) complete(i item, persisted bool) error {
 	if out.hidden || out.kind != i.Type {
 		return nil
 	}
-	if i.Type == agentMessage {
+	if i.Type == constant.CodexAgentMessage {
 		return s.completeText(i, out)
 	}
 	if out.closed && out.emitted && out.tool == nil {
 		return nil
 	}
 	out.closed = true
-	if i.Type == reasoning && len(i.Summary) == emptyList {
+	if i.Type == constant.CodexReasoning && len(i.Summary) == constant.ClientEmptyList {
 		for _, index := range slices.Sorted(maps.Keys(out.summaries)) {
 			i.Summary = append(i.Summary, out.summaries[index].String())
 		}
@@ -319,10 +320,10 @@ func (s *stream) complete(i item, persisted bool) error {
 // 只保留仍缺输出的工具快照。回读可补足一次结果，但不能改变已确认的身份、状态和输入。
 func (out *output) matchTool(p *wire.Part) bool {
 	prior := out.tool
-	if p.Name != prior.Name || p.CallID != prior.CallID || p.Phase == toolStarted {
+	if p.Name != prior.Name || p.CallID != prior.CallID || p.Phase == enum.AgentToolStarted {
 		return false
 	}
-	completedBefore := prior.Phase != toolStarted
+	completedBefore := prior.Phase != enum.AgentToolStarted
 	if completedBefore && (p.Phase != prior.Phase || p.Output == nil && !out.hasCommandDelta) {
 		return false
 	}
@@ -344,7 +345,7 @@ func (s *stream) completeText(i item, out *output) error {
 		return native.ErrNative
 	}
 	out.closed = true
-	if strings.TrimSpace(i.Text) == emptyField || extra == emptyField {
+	if strings.TrimSpace(i.Text) == constant.EmptyString || extra == constant.EmptyString {
 		return nil
 	}
 	return s.append(i.ID, out, extra)
@@ -352,7 +353,7 @@ func (s *stream) completeText(i item, out *output) error {
 
 func (s *stream) account(size int) error {
 	s.bytes += size
-	if s.bytes > maxOutputBytes {
+	if s.bytes > constant.CodexMaxOutputBytes {
 		return native.ErrOutputLimit
 	}
 	return nil
@@ -383,7 +384,7 @@ func (s *stream) append(id string, out *output, text string) error {
 	out.emitted = true
 	// 默认纯文本保留 delta。它对应的首个正文块以 messageId 为块 ID；转入 part 后仍按该 ID 追加。
 	if !s.structured {
-		if s.legacyItemID == emptyField {
+		if s.legacyItemID == constant.EmptyString {
 			s.legacyItemID = id
 		}
 		if id == s.legacyItemID {

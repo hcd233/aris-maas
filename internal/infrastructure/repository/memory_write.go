@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	m "github.com/hcd233/aris-maas/internal/common/memoryview"
@@ -16,12 +17,12 @@ import (
 )
 
 func scopedMemory(tx *gorm.DB, project dbm.MemoryProject) *gorm.DB {
-	return tx.Model(&dbm.ProjectMemory{}).Where(activeProjectEntries, project.UserID, project.ID)
+	return tx.Model(&dbm.ProjectMemory{}).Where(constant.MemoryActiveProjectEntries, project.UserID, project.ID)
 }
 
 func usedMemory(tx *gorm.DB, project dbm.MemoryProject, kind enum.MemoryKind) (m.Usage, error) {
 	var usage m.Usage
-	err := scopedMemory(tx, project).Where(byMemoryKind, kind).Select(memoryUsageProjection).Scan(&usage).Error
+	err := scopedMemory(tx, project).Where(constant.MemoryByMemoryKind, kind).Select(constant.MemoryUsageProjection).Scan(&usage).Error
 	return usage, err
 }
 
@@ -91,7 +92,7 @@ func (s *memoryStore) Publish(
 		if digestErr != nil {
 			return digestErr
 		}
-		err = tx.Where(byCreationRequest, actor.UserID, input.RequestID).Take(&entry).Error
+		err = tx.Where(constant.MemoryByCreationRequest, actor.UserID, input.RequestID).Take(&entry).Error
 		if err == nil {
 			if entry.ProjectID != project.ID || entry.DeletedAt != 0 || digest != entry.RequestDigest {
 				return staleMemory()
@@ -127,7 +128,7 @@ func newEntry(actor m.Actor, project dbm.MemoryProject, input m.PublishInput, di
 		UserID: actor.UserID, ProjectID: project.ID,
 		RequestID: input.RequestID, RequestDigest: digest, Kind: input.Kind,
 		Title: input.Text.Title, Description: input.Text.Description, Body: input.Text.Body,
-		Version: initialEntryVersion,
+		Version: constant.MemoryInitialEntryVersion,
 	}
 	if entry.Kind == enum.MemoryTask {
 		entry.TaskStatus = enum.TaskActive
@@ -141,9 +142,9 @@ func entryRow(tx *gorm.DB, project dbm.MemoryProject, id string) (dbm.ProjectMem
 	if err != nil || n == 0 || id != entryID(uint(n)) {
 		return entry, ierr.ErrBadRequest
 	}
-	err = scopedMemory(tx, project).Where(memoryByID, n).Take(&entry).Error
+	err = scopedMemory(tx, project).Where(constant.MemoryByID, n).Take(&entry).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return entry, rules.Fail(ierr.ErrDataNotExists, memoryNotFound)
+		return entry, rules.Fail(ierr.ErrDataNotExists, constant.MemoryNotFound)
 	}
 	return entry, err
 }
@@ -200,9 +201,9 @@ func (s *memoryStore) edit(
 		}
 		entry.Version++
 		entry.UpdatedAt = time.Now().UTC().Truncate(time.Microsecond)
-		err = scopedMemory(tx, project).Where(memoryByID, entry.ID).
-			Select(versionField, updatedAtField, titleField, descriptionField, bodyField,
-				taskStatusField, deletedAtField, requestDigestField).
+		err = scopedMemory(tx, project).Where(constant.MemoryByID, entry.ID).
+			Select(constant.MemoryVersionField, constant.FieldUpdatedAt, constant.MemoryTitleField, constant.FieldDescription, constant.MemoryBodyField,
+				constant.MemoryTaskStatusField, constant.FieldDeletedAt, constant.MemoryRequestDigestField).
 			UpdateColumns(&entry).Error
 		if err != nil {
 			return err

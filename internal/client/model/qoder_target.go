@@ -9,6 +9,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/api"
 	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
@@ -44,22 +45,22 @@ type qoderThinking struct {
 // QoderTarget 写入 Qoder 桌面端 settings.json 的 providers 块
 type QoderTarget struct{}
 
-func (QoderTarget) Key() string   { return clientModelTargetQoder }
-func (QoderTarget) Label() string { return clientModelLabelQoder }
+func (QoderTarget) Key() string   { return constant.ClientModelTargetQoder }
+func (QoderTarget) Label() string { return constant.ClientModelLabelQoder }
 
 // ConfigPaths 返回已存在的 Qoder settings：国际版（~/.qoder）与国内版（~/.qoder-cn）。
 // 两个客户端都初始化过时两个都写，避免只配置了用户没在用的那个；
 // 都不存在时回落国内版路径，由 Write 提示先启动一次 Qoder。
 func (QoderTarget) ConfigPaths(home string) []string {
-	domestic := filepath.Join(home, clientModelQoderCNPath)
+	domestic := filepath.Join(home, constant.ClientModelQoderCNPath)
 	existing := lo.Filter([]string{
-		filepath.Join(home, clientModelQoderPath),
+		filepath.Join(home, constant.ClientModelQoderPath),
 		domestic,
 	}, func(path string, _ int) bool {
 		_, err := os.Stat(path)
 		return err == nil
 	})
-	if len(existing) == emptyLength {
+	if len(existing) == constant.ClientEmptyLength {
 		return []string{domestic}
 	}
 	return existing
@@ -75,27 +76,27 @@ func (b *batch) prepareQoder() error {
 	models := b.models
 	if _, err := os.Stat(b.conn.Path); err != nil {
 		if os.IsNotExist(err) {
-			return ierr.New(ierr.ErrValidation, i18n.T(msgQoderSettingsMissing))
+			return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgQoderSettingsMissing))
 		}
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgStatQoderSettings))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ModelMsgStatQoderSettings))
 	}
 	return b.editJSON(func(cfg map[string]any) error {
-		providers := childMap(cfg, clientModelKeyProviders)
+		providers := childMap(cfg, constant.ClientModelKeyProviders)
 		provider := childMap(providers, b.conn.ID)
-		provider[clientModelKeyBaseUrl] = b.conn.baseURL(b.protocol)
-		provider[clientModelKeyAPIKey] = b.apiKey
-		provider[clientModelKeyType] = clientModelQoderProviderType
-		provider[clientModelKeyProtocol] = b.conn.adapter(b.protocol)
-		provider[clientModelKeyAuthType] = clientModelQoderAuthType
-		if b.protocol == apiMessages {
-			provider[clientModelKeyAuthType] = qoderAPIKey
+		provider[constant.ClientModelKeyBaseUrl] = b.conn.baseURL(b.protocol)
+		provider[constant.ClientModelKeyAPIKey] = b.apiKey
+		provider[constant.ClientModelKeyType] = constant.ClientModelQoderProviderType
+		provider[constant.ClientModelKeyProtocol] = b.conn.adapter(b.protocol)
+		provider[constant.ClientModelKeyAuthType] = constant.ClientModelQoderAuthType
+		if b.protocol == constant.ClientModelApiMessages {
+			provider[constant.ClientModelKeyAuthType] = constant.ClientModelQoderAPIKey
 		}
 
-		rawModels, _ := provider[clientModelKeyModels].([]any)
+		rawModels, _ := provider[constant.ClientModelKeyModels].([]any)
 		// 服务端列表内的同名条目整体刷新，用户自加模型原样保留
-		rawModels, index := upsertModelEntries(rawModels, models, clientModelKeyModel, true, newQoderModel)
-		provider[clientModelKeyModels] = rawModels
-		provider[clientModelKeyModel] = qoderDefaultModel(provider, index, models)
+		rawModels, index := upsertModelEntries(rawModels, models, constant.ClientModelKeyModel, true, newQoderModel)
+		provider[constant.ClientModelKeyModels] = rawModels
+		provider[constant.ClientModelKeyModel] = qoderDefaultModel(provider, index, models)
 		return nil
 	})
 }
@@ -105,8 +106,8 @@ func newQoderModel(m api.ClientModel) qoderModel {
 	return qoderModel{
 		Model:           m.Alias,
 		DisplayName:     m.Alias,
-		ContextWindow:   positiveOr(m.ContextLength, clientModelDefaultContext),
-		MaxOutputTokens: positiveOr(m.MaxOutputTokens, clientModelQoderDefaultOutput),
+		ContextWindow:   positiveOr(m.ContextLength, constant.ClientModelDefaultContext),
+		MaxOutputTokens: positiveOr(m.MaxOutputTokens, constant.ClientModelQoderDefaultOutput),
 		Capabilities: qoderCapabilities{
 			Vision:   slices.Contains(m.Capabilities, enum.InputModalityImage),
 			Thinking: toQoderThinking(m.ReasoningEfforts),
@@ -120,11 +121,11 @@ func toQoderThinking(efforts []string) *qoderThinking {
 	levels := lo.Filter(efforts, func(effort string, _ int) bool {
 		return slices.Contains(clientModelQoderEffortLevels, effort)
 	})
-	if len(levels) == emptyLength {
+	if len(levels) == constant.ClientEmptyLength {
 		return nil
 	}
 	return &qoderThinking{
-		Modes:                 []string{clientModelQoderThinkingMode},
+		Modes:                 []string{constant.ClientModelQoderThinkingMode},
 		SupportsEffort:        true,
 		SupportedEffortLevels: levels,
 	}
@@ -132,12 +133,12 @@ func toQoderThinking(efforts []string) *qoderThinking {
 
 // qoderDefaultModel 顶层默认模型：既有值仍在最终列表内则保留，否则回落第一个选中别名。
 func qoderDefaultModel(provider map[string]any, index map[string]int, models []api.ClientModel) string {
-	existing, _ := provider[clientModelKeyModel].(string)
-	if _, found := index[existing]; existing != emptyText && found {
+	existing, _ := provider[constant.ClientModelKeyModel].(string)
+	if _, found := index[existing]; existing != constant.EmptyString && found {
 		return existing
 	}
-	if len(models) > emptyLength {
-		return models[firstIndex].Alias
+	if len(models) > constant.ClientEmptyLength {
+		return models[constant.ClientFirstIndex].Alias
 	}
 	return existing
 }

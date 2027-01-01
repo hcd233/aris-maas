@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/hcd233/aris-maas/internal/application/memory/usecase"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 	m "github.com/hcd233/aris-maas/internal/common/memoryview"
 	"github.com/hcd233/aris-maas/internal/domain/memory"
 )
@@ -26,17 +27,19 @@ func TestMemoryCreation(t *testing.T) {
 		record *memory.CreationRecord
 		want   m.Receipt
 	}{
-		{"absent", nil, m.Receipt{State: "absent"}},
-		{"renamed", &memory.CreationRecord{Project: "new", ID: "m1", Version: 1}, m.Receipt{State: "renamed"}},
-		{"deleted", &memory.CreationRecord{Deleted: true, ID: "m1", Version: 1}, m.Receipt{State: "deleted"}},
+		{"absent", nil, m.Receipt{State: enum.MemoryCreationAbsent}},
+		{"renamed", &memory.CreationRecord{Project: "new", ID: "m1", Version: 1},
+			m.Receipt{State: enum.MemoryCreationRenamed}},
+		{"deleted", &memory.CreationRecord{Deleted: true, ID: "m1", Version: 1},
+			m.Receipt{State: enum.MemoryCreationDeleted}},
 		{"created", &memory.CreationRecord{Project: "demo", ID: "m1", Version: 1},
-			m.Receipt{State: "created", ID: "m1", Version: 1}},
+			m.Receipt{State: enum.MemoryCreationCreated, ID: "m1", Version: 1}},
 	} {
 		t.Run(tc.state, func(t *testing.T) {
 			t.Parallel()
 			reader := usecase.NewService(creationStore{record: tc.record}).Reader
 			got, err := reader.Creation(t.Context(), m.Actor{}, "memory", " demo ", "request")
-			if err != nil || got != tc.want {
+			if err != nil || got != tc.want || string(got.State) != tc.state {
 				t.Fatalf("got %+v, %v, want %+v", got, err, tc.want)
 			}
 		})

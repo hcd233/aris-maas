@@ -6,12 +6,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 func (c *checker) checkTesting() {
 	for _, file := range c.files {
-		isTestFile := strings.HasSuffix(file.Path, convCheckSuffixTestGo)
+		isTestFile := strings.HasSuffix(file.Path, constant.ConvCheckSuffixTestGo)
 		if isTestFile {
 			c.checkTestLocation(file)
 		}
@@ -21,14 +22,14 @@ func (c *checker) checkTesting() {
 				continue
 			}
 			switch {
-			case isPackageOrSubpackage(importPath, convCheckImportTestify):
-				c.report(file, imp, enum.SeverityError, ruleTestingTestify, convCheckMsgTestingTestify)
-			case isPackageOrSubpackage(importPath, convCheckImportGoMock),
-				isPackageOrSubpackage(importPath, convCheckImportUberGoMock):
-				c.report(file, imp, enum.SeverityError, ruleTestingGoMock, convCheckMsgTestingGoMock)
+			case isPackageOrSubpackage(importPath, constant.ConvCheckImportTestify):
+				c.report(file, imp, enum.SeverityError, constant.RuleTestingTestify, constant.ConvCheckMsgTestingTestify)
+			case isPackageOrSubpackage(importPath, constant.ConvCheckImportGoMock),
+				isPackageOrSubpackage(importPath, constant.ConvCheckImportUberGoMock):
+				c.report(file, imp, enum.SeverityError, constant.RuleTestingGoMock, constant.ConvCheckMsgTestingGoMock)
 			}
 		}
-		if !isTestFile && !isUnder(file.Path, convCheckPathTest) {
+		if !isTestFile && !isUnder(file.Path, constant.ConvCheckPathTest) {
 			continue
 		}
 		inspectFile(file, func(node ast.Node) {
@@ -37,8 +38,8 @@ func (c *checker) checkTesting() {
 				return
 			}
 			receiver, method, ok := selectorName(call.Fun)
-			if ok && receiver == convCheckRecvTime && method == convCheckMethodSleep {
-				c.report(file, call, enum.SeverityError, ruleTestingSleep, convCheckMsgTestingSleep)
+			if ok && receiver == constant.ConvCheckRecvTime && method == constant.ConvCheckMethodSleep {
+				c.report(file, call, enum.SeverityError, constant.RuleTestingSleep, constant.ConvCheckMsgTestingSleep)
 			}
 		})
 	}
@@ -46,14 +47,14 @@ func (c *checker) checkTesting() {
 
 func (c *checker) checkTestLocation(file SourceFile) {
 	dir := path.Dir(file.Path)
-	rule := ruleTestingLocation
+	rule := constant.RuleTestingLocation
 	switch {
-	case isUnder(dir, convCheckPathTestUnit), isUnder(dir, convCheckPathTestE2E):
+	case isUnder(dir, constant.ConvCheckPathTestUnit), isUnder(dir, constant.ConvCheckPathTestE2E):
 		return
-	case isUnder(file.Path, convCheckPathInternal):
-		rule = ruleTestingInternalFile
-	case dir == convCheckPathTest, dir == convCheckPathTestUnit, dir == convCheckPathTestE2E:
-		rule = ruleTestingRootFile
+	case isUnder(file.Path, constant.ConvCheckPathInternal):
+		rule = constant.RuleTestingInternalFile
+	case dir == constant.ConvCheckPathTest, dir == constant.ConvCheckPathTestUnit, dir == constant.ConvCheckPathTestE2E:
+		rule = constant.RuleTestingRootFile
 	}
-	c.report(file, file.File, enum.SeverityError, rule, convCheckMsgTestingLocation)
+	c.report(file, file.File, enum.SeverityError, rule, constant.ConvCheckMsgTestingLocation)
 }

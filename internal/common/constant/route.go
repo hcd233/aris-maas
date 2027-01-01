@@ -30,3 +30,5 @@ const (
 	AgentTaskLatestRoutePath  = "/task/latest"
 	AgentTaskStreamRoutePath  = "/task/stream"
 )
+
+const ProxyModelsPath = "/models"

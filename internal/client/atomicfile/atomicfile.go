@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -16,30 +17,30 @@ import (
 // 部分 darwin 卷不支持目录 fsync，失败不影响结果。
 func Write(path string, data []byte, perm os.FileMode) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, hiddenPrefix+filepath.Base(path)+temporaryPattern)
+	tmp, err := os.CreateTemp(dir, constant.AtomicFileHiddenPrefix+filepath.Base(path)+constant.AtomicFileTemporaryPattern)
 	if err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgCreateTemp))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.AtomicFileMsgCreateTemp))
 	}
 	tmpPath := tmp.Name()
 	defer func() { _ = os.Remove(tmpPath) }() //nolint:errcheck // best-effort cleanup
 
 	if err := tmp.Chmod(perm); err != nil {
 		_ = tmp.Close() //nolint:errcheck // already in error path
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgSecureTemp))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.AtomicFileMsgSecureTemp))
 	}
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close() //nolint:errcheck // already in error path
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgWriteTemp))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.AtomicFileMsgWriteTemp))
 	}
 	if err := tmp.Sync(); err != nil {
 		_ = tmp.Close() //nolint:errcheck // already in error path
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgSyncTemp))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.AtomicFileMsgSyncTemp))
 	}
 	if err := tmp.Close(); err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgCloseTemp))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.AtomicFileMsgCloseTemp))
 	}
 	if err := os.Rename(tmpPath, path); err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgReplaceTarget))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.AtomicFileMsgReplaceTarget))
 	}
 	if handle, openErr := os.Open(dir); openErr == nil { //nolint:gosec // dir 是目标文件所在目录
 		_ = handle.Sync()  //nolint:errcheck // best-effort durability

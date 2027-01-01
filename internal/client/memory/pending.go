@@ -15,11 +15,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/hcd233/aris-maas/internal/client/api"
 	"github.com/hcd233/aris-maas/internal/client/atomicfile"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	"github.com/hcd233/aris-maas/internal/dto"
 )
 
-var entryIDPattern = regexp.MustCompile(entryPattern)
+var entryIDPattern = regexp.MustCompile(constant.MemoryEntryPattern)
 
 type Pending struct {
 	Host           string `json:"Host"`
@@ -32,7 +34,7 @@ type Pending struct {
 }
 
 func (p Pending) path(s Session) string {
-	return filepath.Join(s.Paths.Root, pendingPrefix+p.RequestID+pendingSuffix)
+	return filepath.Join(s.Paths.Root, constant.MemoryPendingPrefix+p.RequestID+constant.MemoryPendingSuffix)
 }
 
 func (p Pending) save(s Session) error {
@@ -40,12 +42,12 @@ func (p Pending) save(s Session) error {
 	if e != nil {
 		return ierr.ErrDTOMarshal
 	}
-	return atomicfile.Write(p.path(s), b, privateFile)
+	return atomicfile.Write(p.path(s), b, constant.ClientPrivateFileMode)
 }
 
 func (p Pending) clear(s Session) error {
 	if e := os.Remove(p.path(s)); e != nil && !errors.Is(e, os.ErrNotExist) {
-		return Failure(recoveryFailed)
+		return Failure(constant.MemoryRecoveryFailed)
 	}
 	return nil
 }
@@ -53,33 +55,33 @@ func (p Pending) clear(s Session) error {
 // 校验后的字段不含 NUL，分隔符能保留字段边界，未决文件不保存草稿。
 func (o WriteOptions) contentDigest() string {
 	fields := []string{o.Kind, o.Title, o.Description, o.Text}
-	if o.Group == projectGroup {
+	if o.Group == constant.CLIProjectGroup {
 		fields = []string{o.Project, o.Description}
 	}
-	sum := sha256.Sum256([]byte(strings.Join(fields, digestSeparator)))
+	sum := sha256.Sum256([]byte(strings.Join(fields, constant.ClientDigestSeparator)))
 	return hex.EncodeToString(sum[:])
 }
 
 func (s Session) loadPending(o WriteOptions, digest string) (pending Pending, err error) {
 	root, e := os.OpenRoot(s.Paths.Root)
 	if e != nil {
-		return Pending{}, Failure(recoveryFailed)
+		return Pending{}, Failure(constant.MemoryRecoveryFailed)
 	}
 	defer func() {
 		if closeErr := root.Close(); closeErr != nil && err == nil {
-			err = Failure(recoveryFailed)
+			err = Failure(constant.MemoryRecoveryFailed)
 		}
 	}()
-	files, e := fs.Glob(root.FS(), pendingPattern)
+	files, e := fs.Glob(root.FS(), constant.MemoryPendingPattern)
 	if e != nil {
-		return Pending{}, Failure(recoveryFailed)
+		return Pending{}, Failure(constant.MemoryRecoveryFailed)
 	}
 	for _, path := range files {
 		var p Pending
 		b, e := root.ReadFile(path)
 		if e != nil || sonic.Unmarshal(b, &p) != nil ||
 			uuid.Validate(p.RequestID) != nil || filepath.Base(p.path(s)) != path {
-			return Pending{}, Failure(recoveryFailed)
+			return Pending{}, Failure(constant.MemoryRecoveryFailed)
 		}
 		if p.Host != s.Host || p.UserID != s.Identity.UserID || p.Project != o.Project || p.Operation != o.Group {
 			continue
@@ -88,7 +90,7 @@ func (s Session) loadPending(o WriteOptions, digest string) (pending Pending, er
 			return p, nil
 		}
 		// 多个请求并发中断时，先找完全匹配的凭证，再处理同一项目下的其他凭证。
-		if pending.RequestID == emptyText {
+		if pending.RequestID == constant.EmptyString {
 			pending = p
 		}
 	}
@@ -101,7 +103,7 @@ func (s Session) recover(ctx context.Context, o WriteOptions) (Pending, *dto.Mem
 	if err != nil {
 		return p, nil, err
 	}
-	if p.RequestID == emptyText {
+	if p.RequestID == constant.EmptyString {
 		return Pending{
 			Host: s.Host, UserID: s.Identity.UserID, Project: o.Project, Operation: o.Group,
 			RequestID: uuid.NewString(), ContentDigest: digest,
@@ -114,24 +116,24 @@ func (s Session) recover(ctx context.Context, o WriteOptions) (Pending, *dto.Mem
 		return p, nil, err
 	}
 	switch receipt.State {
-	case stateCreated:
+	case enum.MemoryCreationCreated:
 		if !p.matches(receipt) {
-			return p, nil, Failure(recoveryFailed)
+			return p, nil, Failure(constant.MemoryRecoveryFailed)
 		}
 		if p.ContentDigest == digest {
 			return p, receipt, nil
 		}
-	case stateDeleted, stateRenamed:
+	case enum.MemoryCreationDeleted, enum.MemoryCreationRenamed:
 		if err := p.clear(s); err != nil {
 			return p, nil, err
 		}
-		return p, nil, Failure(projectChanged)
-	case stateAbsent:
+		return p, nil, Failure(constant.MemoryProjectChanged)
+	case enum.MemoryCreationAbsent:
 		if p.ContentDigest == digest {
 			return p, nil, nil
 		}
 	default:
-		return p, nil, Failure(recoveryFailed)
+		return p, nil, Failure(constant.MemoryRecoveryFailed)
 	}
 
 	// 旧请求已查明，但本次内容不同，或旧版凭证缺少摘要。
@@ -139,19 +141,19 @@ func (s Session) recover(ctx context.Context, o WriteOptions) (Pending, *dto.Mem
 		return p, nil, err
 	}
 	return p, nil, &api.MemoryError{
-		MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: pendingMismatch},
+		MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: constant.MemoryPendingMismatch},
 		PreviousReceipt:  &receipt.Receipt,
 	}
 }
 
 func (p Pending) matches(r *dto.MemoryCreationRsp) bool {
-	if r.Version <= unsetVersion {
+	if r.Version <= constant.MemoryUnsetVersion {
 		return false
 	}
-	if p.Operation == projectGroup {
+	if p.Operation == constant.CLIProjectGroup {
 		return r.ID == p.Project
 	}
-	return p.Operation == memoryGroup && entryIDPattern.MatchString(r.ID)
+	return p.Operation == constant.CLIMemoryGroup && entryIDPattern.MatchString(r.ID)
 }
 
 func (p Pending) finish(s Session, err error) error {
@@ -161,7 +163,7 @@ func (p Pending) finish(s Session, err error) error {
 			return err
 		}
 		switch failure.Reason {
-		case outputFailed, httpError, invalidResponse, requestFailed:
+		case constant.MemoryOutputFailed, constant.MemoryHTTPError, constant.MemoryInvalidResponse, constant.MemoryRequestFailed:
 			return err
 		}
 	}

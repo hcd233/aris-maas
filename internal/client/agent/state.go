@@ -63,7 +63,7 @@ func (s Status) save(ctx context.Context, lock *daemonLock) error {
 	if ctx.Err() != nil || !lock.valid() {
 		return context.Canceled
 	}
-	return atomicfile.Write(filepath.Join(lock.dir.Name(), statusFileName), data, privateFileMode)
+	return atomicfile.Write(filepath.Join(lock.dir.Name(), constant.AgentStatusFileName), data, constant.ClientPrivateFileMode)
 }
 
 func closeFile(file *os.File) {
@@ -72,21 +72,21 @@ func closeFile(file *os.File) {
 
 func privateFile(path string, flags int) (*os.File, error) {
 	flags |= syscall.O_NOFOLLOW | syscall.O_NONBLOCK
-	f, err := os.OpenFile(path, flags, privateFileMode) //nolint:gosec // 私有目录内的固定文件名，禁止跟随符号链接。
+	f, err := os.OpenFile(path, flags, constant.ClientPrivateFileMode) //nolint:gosec // 私有目录内的固定文件名，禁止跟随符号链接。
 	if err != nil {
 		return nil, err
 	}
 	info, err := f.Stat()
-	if err != nil || info.Mode() != privateFileMode || !ownerMatches(info) {
+	if err != nil || info.Mode() != constant.ClientPrivateFileMode || !ownerMatches(info) {
 		closeFile(f)
-		return nil, ierr.New(ierr.ErrValidation, i18n.T(msgFilePermission))
+		return nil, ierr.New(ierr.ErrValidation, i18n.T(constant.AgentMsgFilePermission))
 	}
 	return f, nil
 }
 
 // 锁文件只写当前批次标识。复用同一 inode，持锁期间不能 rename 或删除锁文件。
 func lockDaemon(dir *os.File, boot string) (*daemonLock, error) {
-	lock, err := privateFile(filepath.Join(dir.Name(), daemonLockName), os.O_CREATE|os.O_RDWR)
+	lock, err := privateFile(filepath.Join(dir.Name(), constant.AgentDaemonLockName), os.O_CREATE|os.O_RDWR)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func lockDaemon(dir *os.File, boot string) (*daemonLock, error) {
 		return nil, err
 	}
 	return &daemonLock{
-		file: lock, dir: dir, boot: boot, marker: filepath.Join(dir.Name(), stopPrefix+boot),
+		file: lock, dir: dir, boot: boot, marker: filepath.Join(dir.Name(), constant.AgentStopPrefix+boot),
 		previous: previous, grant: readAutostart(dir.Name()),
 	}, nil
 }
@@ -120,17 +120,17 @@ type daemonLock struct {
 
 // flock 锁定的是已打开的文件。路径或文件内的批次被替换后，旧进程不再拥有本机控制权。
 func lockBoot(lock *os.File) string {
-	data, err := io.ReadAll(io.NewSectionReader(lock, fileStart, maxStatusBytes))
+	data, err := io.ReadAll(io.NewSectionReader(lock, constant.AgentFileStart, constant.AgentMaxStatusBytes))
 	if err != nil || !wire.ValidTaskID(string(data)) {
-		return emptyField
+		return constant.EmptyString
 	}
 	held, err := lock.Stat()
 	if err != nil {
-		return emptyField
+		return constant.EmptyString
 	}
 	current, err := os.Lstat(lock.Name())
-	if err != nil || !os.SameFile(held, current) || current.Mode() != privateFileMode || !ownerMatches(current) {
-		return emptyField
+	if err != nil || !os.SameFile(held, current) || current.Mode() != constant.ClientPrivateFileMode || !ownerMatches(current) {
+		return constant.EmptyString
 	}
 	return string(data)
 }
@@ -143,12 +143,12 @@ func (l *daemonLock) valid() bool {
 // 信号或认证失败退出时也标记收尾，不能把等待下线的旧批次当作启动成功。
 func (l *daemonLock) markStopping() {
 	if l.valid() {
-		_ = atomicfile.Write(l.marker, nil, privateFileMode) //nolint:errcheck // 尽力通知并发启动，随后释放锁。
+		_ = atomicfile.Write(l.marker, nil, constant.ClientPrivateFileMode) //nolint:errcheck // 尽力通知并发启动，随后释放锁。
 	}
 }
 
 func (l *daemonLock) watch(ctx context.Context, cancel context.CancelFunc) {
-	tick := time.Tick(statusInterval)
+	tick := time.Tick(constant.AgentStatusInterval)
 	for {
 		select {
 		case <-ctx.Done():
@@ -163,32 +163,32 @@ func (l *daemonLock) watch(ctx context.Context, cancel context.CancelFunc) {
 }
 
 func activeBoot(root string) (string, error) {
-	if _, err := os.Lstat(filepath.Join(root, agentDirName)); errors.Is(err, os.ErrNotExist) {
-		return emptyField, nil
+	if _, err := os.Lstat(filepath.Join(root, constant.AgentDirName)); errors.Is(err, os.ErrNotExist) {
+		return constant.EmptyString, nil
 	}
 	dir, err := openAgentDir(root)
 	if err != nil {
-		return emptyField, err
+		return constant.EmptyString, err
 	}
 	defer closeFile(dir)
-	lock, err := privateFile(filepath.Join(dir.Name(), daemonLockName), os.O_RDONLY)
+	lock, err := privateFile(filepath.Join(dir.Name(), constant.AgentDaemonLockName), os.O_RDONLY)
 	if errors.Is(err, os.ErrNotExist) {
-		return emptyField, nil
+		return constant.EmptyString, nil
 	}
 	if err != nil {
-		return emptyField, err
+		return constant.EmptyString, err
 	}
 	defer closeFile(lock)
 	err = syscall.Flock(int(lock.Fd()), syscall.LOCK_SH|syscall.LOCK_NB)
 	if err == nil {
-		return emptyField, nil
+		return constant.EmptyString, nil
 	}
 	if !errors.Is(err, syscall.EWOULDBLOCK) {
-		return emptyField, err
+		return constant.EmptyString, err
 	}
 	boot := lockBoot(lock)
-	if boot == emptyField {
-		return emptyField, ierr.New(ierr.ErrValidation, i18n.T(msgBootUnknown))
+	if boot == constant.EmptyString {
+		return constant.EmptyString, ierr.New(ierr.ErrValidation, i18n.T(constant.AgentMsgBootUnknown))
 	}
 	return boot, nil
 }
@@ -200,37 +200,37 @@ func ReadStatus(ctx context.Context) (Status, error) {
 	}
 	paths, err := config.DefaultPaths()
 	if err != nil {
-		return Status{}, ierr.New(ierr.ErrInternal, i18n.T(msgStatusRead))
+		return Status{}, ierr.New(ierr.ErrInternal, i18n.T(constant.AgentMsgStatusRead))
 	}
 	boot, err := activeBoot(paths.Root)
 	if err != nil {
-		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgStatusRead))
+		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(constant.AgentMsgStatusRead))
 	}
-	if boot == emptyField {
+	if boot == constant.EmptyString {
 		return Status{}, nil
 	}
 	return readBootStatus(paths.Root, boot)
 }
 
 func readBootStatus(root, boot string) (Status, error) {
-	path := filepath.Join(root, agentDirName, statusFileName)
+	path := filepath.Join(root, constant.AgentDirName, constant.AgentStatusFileName)
 	file, err := privateFile(path, os.O_RDONLY)
 	if errors.Is(err, os.ErrNotExist) {
 		return Status{BootID: boot}, nil
 	}
 	if err != nil {
-		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgStatusRead))
+		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(constant.AgentMsgStatusRead))
 	}
 	defer closeFile(file)
-	raw, err := io.ReadAll(io.LimitReader(file, maxStatusBytes))
+	raw, err := io.ReadAll(io.LimitReader(file, constant.AgentMaxStatusBytes))
 	var status Status
 	if err != nil || sonic.Unmarshal(raw, &status) != nil {
-		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(msgStatusRead))
+		return Status{}, ierr.New(ierr.ErrValidation, i18n.T(constant.AgentMsgStatusRead))
 	}
 	if status.BootID != boot {
 		return Status{BootID: boot}, nil
 	}
-	staleGrant := status.GrantID != emptyField && status.GrantID != grantID(readAutostart(filepath.Dir(path)))
+	staleGrant := status.GrantID != constant.EmptyString && status.GrantID != grantID(readAutostart(filepath.Dir(path)))
 	if staleGrant || time.Since(status.LastHeartbeat) >= constant.AgentOfflineSeconds*time.Second {
 		status.Connected = false
 	}
@@ -247,26 +247,26 @@ func Stop(ctx context.Context) error {
 func StopWithResult(ctx context.Context) (bool, error) {
 	paths, err := config.DefaultPaths()
 	if err != nil {
-		return false, ierr.New(ierr.ErrInternal, i18n.T(msgStopFailed))
+		return false, ierr.New(ierr.ErrInternal, i18n.T(constant.AgentMsgStopFailed))
 	}
 	boot, err := requestStop(ctx, paths)
 	if err != nil {
-		return false, ierr.New(ierr.ErrInternal, i18n.T(msgStopFailed))
+		return false, ierr.New(ierr.ErrInternal, i18n.T(constant.AgentMsgStopFailed))
 	}
-	if boot == emptyField {
+	if boot == constant.EmptyString {
 		return false, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, startTimeout)
+	ctx, cancel := context.WithTimeout(ctx, constant.AgentStartTimeout)
 	defer cancel()
 	deadline, _ := ctx.Deadline()
-	tick := time.Tick(statusInterval)
+	tick := time.Tick(constant.AgentStatusInterval)
 	for {
 		select {
 		case <-ctx.Done():
 		case <-tick:
 			current, err := activeBoot(paths.Root)
 			if err != nil {
-				return false, ierr.New(ierr.ErrInternal, i18n.T(msgStatusRead))
+				return false, ierr.New(ierr.ErrInternal, i18n.T(constant.AgentMsgStatusRead))
 			}
 			if current == boot {
 				continue
@@ -276,29 +276,29 @@ func StopWithResult(ctx context.Context) (bool, error) {
 				return true, nil
 			}
 		}
-		return false, ierr.New(ierr.ErrInternal, i18n.T(msgStopTimeout))
+		return false, ierr.New(ierr.ErrInternal, i18n.T(constant.AgentMsgStopTimeout))
 	}
 }
 
 // 只在确定批次并撤权时与 start 互斥。等待退出期间不得再次清除用户的新授权。
 func requestStop(ctx context.Context, paths config.Paths) (string, error) {
-	if _, err := os.Lstat(filepath.Join(paths.Root, agentDirName)); errors.Is(err, os.ErrNotExist) {
-		return emptyField, nil
+	if _, err := os.Lstat(filepath.Join(paths.Root, constant.AgentDirName)); errors.Is(err, os.ErrNotExist) {
+		return constant.EmptyString, nil
 	}
 	guard, err := lockAutostart(ctx, paths)
 	if err != nil {
-		return emptyField, err
+		return constant.EmptyString, err
 	}
 	defer closeFile(guard)
 	boot, err := activeBoot(paths.Root)
 	if err != nil {
-		return emptyField, err
+		return constant.EmptyString, err
 	}
-	if err := disableAutostart(paths); err != nil || boot == emptyField {
-		return emptyField, err
+	if err := disableAutostart(paths); err != nil || boot == constant.EmptyString {
+		return constant.EmptyString, err
 	}
-	marker := filepath.Join(paths.Root, agentDirName, stopPrefix+boot)
-	return boot, atomicfile.Write(marker, nil, privateFileMode)
+	marker := filepath.Join(paths.Root, constant.AgentDirName, constant.AgentStopPrefix+boot)
+	return boot, atomicfile.Write(marker, nil, constant.ClientPrivateFileMode)
 }
 
 func stopRequested(path string) bool {

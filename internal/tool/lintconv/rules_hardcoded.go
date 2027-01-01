@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
@@ -20,7 +21,7 @@ func (c *checker) checkHardcodedValues() {
 }
 
 func (c *checker) checkHardcodedURLs(file SourceFile) {
-	if strings.HasSuffix(file.Path, convCheckSuffixTestGo) {
+	if strings.HasSuffix(file.Path, constant.ConvCheckSuffixTestGo) {
 		return
 	}
 	inspectFile(file, func(node ast.Node) {
@@ -38,12 +39,12 @@ func (c *checker) checkHardcodedURLs(file SourceFile) {
 		if !looksLikeURL(value) || looksLikeURLPatternOnly(value) {
 			return
 		}
-		c.report(file, lit, enum.SeverityWarning, ruleHardcodedURL, convCheckMsgHardcodedURL)
+		c.report(file, lit, enum.SeverityWarning, constant.RuleHardcodedURL, constant.ConvCheckMsgHardcodedURL)
 	})
 }
 
 func (c *checker) checkHardcodedErrorCodes(file SourceFile) {
-	if isUnder(file.Path, convCheckPathIerr) {
+	if isUnder(file.Path, constant.ConvCheckPathIerr) {
 		return
 	}
 	inspectFile(file, func(node ast.Node) {
@@ -52,7 +53,7 @@ func (c *checker) checkHardcodedErrorCodes(file SourceFile) {
 			return
 		}
 		receiver, method, ok := selectorName(call.Fun)
-		if !ok || receiver != convCheckRecvModel || method != convCheckMethodNewError {
+		if !ok || receiver != constant.ConvCheckRecvModel || method != constant.ConvCheckMethodNewError {
 			return
 		}
 		if len(call.Args) == 0 {
@@ -62,19 +63,19 @@ func (c *checker) checkHardcodedErrorCodes(file SourceFile) {
 		if !ok || lit.Kind != token.INT {
 			return
 		}
-		c.report(file, lit, enum.SeverityError, ruleHardcodedErrorCode, convCheckMsgHardcodedErrorCode)
+		c.report(file, lit, enum.SeverityError, constant.RuleHardcodedErrorCode, constant.ConvCheckMsgHardcodedErrorCode)
 	})
 }
 
 func isHardcodedExcludedPath(path string) bool {
 	excluded := []string{
-		convCheckPathConfig,
-		convCheckPathIerr,
-		convCheckPathConstant,
-		convCheckPathCommonEnum,
-		convCheckPathRouter,
-		convCheckPathTool,
-		convCheckPathLintconv,
+		constant.ConvCheckPathConfig,
+		constant.ConvCheckPathIerr,
+		constant.ConvCheckPathConstant,
+		constant.ConvCheckPathCommonEnum,
+		constant.ConvCheckPathRouter,
+		constant.ConvCheckPathTool,
+		constant.ConvCheckPathLintconv,
 	}
 	for _, prefix := range excluded {
 		if isUnder(path, prefix) {
@@ -85,13 +86,13 @@ func isHardcodedExcludedPath(path string) bool {
 }
 
 func looksLikeURL(value string) bool {
-	return strings.HasPrefix(value, convCheckURLPrefixHTTPS) || strings.HasPrefix(value, convCheckURLPrefixHTTP)
+	return strings.HasPrefix(value, constant.ConvCheckURLPrefixHTTPS) || strings.HasPrefix(value, constant.ConvCheckURLPrefixHTTP)
 }
 
 // looksLikeURLPatternOnly 排除只写协议前缀的占位字符串（如 "https://"），
 // 这些通常是规则/常量定义本身，而不是业务侧硬编码。
 func looksLikeURLPatternOnly(value string) bool {
-	rest := strings.TrimPrefix(value, convCheckURLPrefixHTTPS)
-	rest = strings.TrimPrefix(rest, convCheckURLPrefixHTTP)
+	rest := strings.TrimPrefix(value, constant.ConvCheckURLPrefixHTTPS)
+	rest = strings.TrimPrefix(rest, constant.ConvCheckURLPrefixHTTP)
 	return rest == ""
 }

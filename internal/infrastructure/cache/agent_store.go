@@ -27,7 +27,7 @@ var catalogScript = newAgentScript(catalogLua)
 // 只在装载脚本时注入编译期数字，所有入口与客户端沿用同一组协议边界。
 func newAgentScript(body string) *redis.Script {
 	limits := fmt.Sprintf(
-		agentLuaLimits,
+		constant.AgentCacheLuaLimits,
 		(constant.AgentOfflineSeconds * time.Second).Milliseconds(),
 		constant.AgentMaxRunning,
 		constant.AgentStageTTL/time.Second,
@@ -73,17 +73,17 @@ func agentResult(cmd *redis.Cmd) ([]string, error) {
 		return nil, ierr.Wrap(ierr.ErrInternal, err, "agent store")
 	}
 	switch out[0] {
-	case agentMissing:
+	case constant.AgentCacheMissing:
 		return nil, ierr.ErrDataNotExists
-	case agentInvalid:
+	case constant.AgentCacheInvalid:
 		return nil, ierr.ErrBadRequest
-	case agentDenied:
+	case constant.AgentCacheDenied:
 		return nil, ierr.ErrNoPermission
-	case agentConflict:
+	case constant.AgentCacheConflict:
 		return nil, ierr.ErrResourceLocked
-	case agentDuplicate:
+	case constant.AgentCacheDuplicate:
 		return nil, ierr.ErrDataExists
-	case agentLimited:
+	case constant.AgentCacheLimited:
 		return nil, ierr.ErrTooManyRequests
 	}
 	return out, nil
@@ -106,7 +106,7 @@ func (s *AgentStore) Register(ctx context.Context, a port.Actor, in wire.Registe
 		return result, ierr.ErrBadRequest
 	}
 	keys := deviceKeys(a)
-	args := []string{agentRegister, a.MachineID, in.BootID, strconv.FormatUint(uint64(a.APIKeyID), agentDecimal),
+	args := []string{constant.AgentCacheRegister, a.MachineID, in.BootID, strconv.FormatUint(uint64(a.APIKeyID), constant.DecimalBase),
 		info, strconv.Itoa(in.ProtocolVersion)}
 	out, err := s.agentRun(ctx, catalogScript, keys, args)
 	if err != nil {
@@ -122,7 +122,7 @@ func (s *AgentStore) Register(ctx context.Context, a port.Actor, in wire.Registe
 }
 
 func agentClock(out []string) (time.Time, map[string]int64, error) {
-	now, err := strconv.ParseInt(out[1], agentDecimal, agentIntBits)
+	now, err := strconv.ParseInt(out[1], constant.DecimalBase, constant.AgentCacheIntBits)
 	if err != nil {
 		return time.Time{}, nil, ierr.ErrInternal
 	}
@@ -130,7 +130,7 @@ func agentClock(out []string) (time.Time, map[string]int64, error) {
 	for i, h := range []string{enum.AgentHarnessCodex, enum.AgentHarnessPi} {
 		var rev int64
 		if out[i+2] != "" {
-			rev, err = strconv.ParseInt(out[i+2], agentDecimal, agentIntBits)
+			rev, err = strconv.ParseInt(out[i+2], constant.DecimalBase, constant.AgentCacheIntBits)
 			if err != nil {
 				return time.Time{}, nil, ierr.ErrInternal
 			}
@@ -150,7 +150,7 @@ func (s *AgentStore) Machines(ctx context.Context, a port.Actor) (wire.MachineLi
 	if err != nil {
 		return list, ierr.Wrap(ierr.ErrInternal, err, "agent machines")
 	}
-	for batch := range slices.Chunk(ids, agentMachineBatch) {
+	for batch := range slices.Chunk(ids, constant.AgentCacheMachineBatch) {
 		cmds, err := s.machineBatch(ctx, prefix, batch)
 		if err != nil {
 			return wire.MachineList{}, err
@@ -168,14 +168,14 @@ func (s *AgentStore) machineBatch(ctx context.Context, prefix string, ids []stri
 	cmds := make([]*redis.Cmd, len(ids))
 	for attempt := range 2 {
 		for i, id := range ids {
-			cmds[i] = catalogScript.EvalSha(ctx, pipe, machineKeys(prefix, id), agentMachine, id)
+			cmds[i] = catalogScript.EvalSha(ctx, pipe, machineKeys(prefix, id), constant.AgentCacheMachine, id)
 		}
 		_, err := pipe.Exec(ctx)
 		if err == nil {
 			break
 		}
 		// Pipeline 只排队，Script.Run 无法在入队时检测 NOSCRIPT。
-		if attempt > 0 || !redis.HasErrorPrefix(err, agentNoScript) {
+		if attempt > 0 || !redis.HasErrorPrefix(err, constant.AgentCacheNoScript) {
 			return nil, ierr.Wrap(ierr.ErrInternal, err, "read agent machines")
 		}
 		if err := catalogScript.Load(ctx, s.client).Err(); err != nil {
@@ -195,13 +195,13 @@ func appendMachines(list *wire.MachineList, cmds []*redis.Cmd) error {
 			return err
 		}
 		var m wire.Machine
-		seen, err := strconv.ParseInt(out[2], agentDecimal, agentIntBits)
+		seen, err := strconv.ParseInt(out[2], constant.DecimalBase, constant.AgentCacheIntBits)
 		if err != nil || sonic.UnmarshalString(out[1], &m) != nil {
 			return ierr.ErrInternal
 		}
 		m.LastSeenAt = time.UnixMilli(seen).UTC()
-		m.Online = out[3] == agentTrue
-		for i := 4; i < agentMachineFields; i += 2 {
+		m.Online = out[3] == constant.AgentCacheTrue
+		for i := 4; i < constant.AgentCacheMachineFields; i += 2 {
 			if out[i] == "" {
 				continue
 			}
@@ -212,7 +212,7 @@ func appendMachines(list *wire.MachineList, cmds []*redis.Cmd) error {
 			h.Status = out[i+1]
 			m.Harnesses = append(m.Harnesses, h)
 		}
-		for _, data := range out[agentMachineFields:] {
+		for _, data := range out[constant.AgentCacheMachineFields:] {
 			task, err := taskSummary(data)
 			if err != nil {
 				return err
@@ -231,7 +231,7 @@ func (s *AgentStore) Catalog(ctx context.Context, a port.Actor, in wire.CatalogQ
 	}
 	prefix := agentPrefix(a.UserID)
 	keys := append(machineKeys(prefix, in.MachineID), fmt.Sprintf(constant.AgentCatalogKeyTemplate, prefix, in.MachineID, in.Harness, in.CatalogID))
-	out, err := s.agentRun(ctx, catalogScript, keys, []string{agentPage, in.MachineID, in.Harness, strconv.Itoa(in.Part)})
+	out, err := s.agentRun(ctx, catalogScript, keys, []string{constant.AgentCachePage, in.MachineID, in.Harness, strconv.Itoa(in.Part)})
 	if err != nil {
 		return page, err
 	}

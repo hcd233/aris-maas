@@ -6,10 +6,11 @@ import (
 	"unicode/utf8"
 
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
-var partToken = regexp.MustCompile(partIdentifierExpression)
+var partToken = regexp.MustCompile(constant.NativePartIdentifierExpression)
 
 func validPartToken(value string) bool {
 	return partToken.MatchString(value) && !secretText.MatchString(value)
@@ -28,13 +29,13 @@ func SafePart(p wire.Part) (wire.Part, error) {
 	out := wire.Part{ID: p.ID, Type: p.Type}
 	switch p.Type {
 	case enum.AgentPartText:
-		if p.Text == emptyField || !utf8.ValidString(p.Text) {
+		if p.Text == constant.EmptyString || !utf8.ValidString(p.Text) {
 			return wire.Part{}, ErrNative
 		}
 		out.Text = p.Text
 	case enum.AgentPartReasoning:
 		text, _, cut := SafeDetail(p.Text)
-		if text == emptyField {
+		if text == constant.EmptyString {
 			return wire.Part{}, ErrNative
 		}
 		out.Text, out.Summary, out.Truncated = text, p.Summary, cut || p.Truncated
@@ -42,13 +43,13 @@ func SafePart(p wire.Part) (wire.Part, error) {
 		if !validPartToken(p.CallID) || !validPartToken(p.Name) {
 			return wire.Part{}, ErrNative
 		}
-		if p.Phase != toolStarted && p.Phase != toolFinished && p.Phase != toolFailed {
+		if p.Phase != enum.AgentToolStarted && p.Phase != enum.AgentToolFinished && p.Phase != enum.AgentToolFailed {
 			return wire.Part{}, ErrNative
 		}
 		out.CallID, out.Name, out.Phase = p.CallID, p.Name, p.Phase
 		out.Redacted, out.Truncated = p.Redacted, p.Truncated
 		out.Input = projectDetail(p.Input, &out)
-		if p.Phase != toolStarted {
+		if p.Phase != enum.AgentToolStarted {
 			out.Output = projectDetail(p.Output, &out)
 		}
 	default:
@@ -65,7 +66,7 @@ func OmitDetail(p wire.Part) wire.Part {
 			p.Input, p.Output, p.Truncated = nil, nil, true
 		}
 	case enum.AgentPartReasoning:
-		p.Text, p.Truncated = omittedText, true
+		p.Text, p.Truncated = constant.NativeOmittedText, true
 	}
 	return p
 }
@@ -92,7 +93,7 @@ func EmitPart(messageID, op string, part wire.Part, emit func(wire.Event) error)
 	for {
 		chunk := p
 		if p.Type == enum.AgentPartText {
-			chunk.Text = strings.Clone(prefix(p.Text, maxDeltaBytes))
+			chunk.Text = strings.Clone(prefix(p.Text, constant.NativeMaxDeltaBytes))
 		}
 		if err := emit(wire.Event{Type: enum.AgentEventPart, MessageID: messageID, Op: op, Part: &chunk}); err != nil {
 			return err

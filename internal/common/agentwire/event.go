@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
@@ -110,7 +111,7 @@ func (e *Event) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	for key, raw := range fields {
-		if key == fieldBefore && v.Type == enum.AgentEventHistory {
+		if key == constant.AgentFieldBefore && v.Type == enum.AgentEventHistory {
 			continue // v1 与 v2 的末页游标均为 null。
 		}
 		if hasEmpty(raw) {

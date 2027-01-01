@@ -6,20 +6,21 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/api"
 	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 // ErrorMessage 仅展示最外层的本地提示。不穿透请求错误去读取机读诊断，也不回显底层原因。
 func ErrorMessage(err error) string {
 	message := safeErrorMessage(err)
-	if id := api.TraceID(err); id != noDetail {
-		return message + traceIDPrefix + id
+	if id := api.TraceID(err); id != constant.EmptyString {
+		return message + constant.ClientUITraceIDPrefix + id
 	}
 	return message
 }
 
 func safeErrorMessage(err error) string {
-	fallback := i18n.T(msgCommandFailed)
+	fallback := i18n.T(constant.UIMsgCommandFailed)
 	switch e := err.(type) {
 	case *api.RequestError:
 		return cmp.Or(e.Error(), fallback)
@@ -27,13 +28,13 @@ func safeErrorMessage(err error) string {
 		// ierr 只公开“类别: 上下文: 原因”，按完整后缀去掉原因，保留上下文本身的冒号。
 		message := e.Error()
 		if cause := e.Unwrap(); cause != nil {
-			summary, ok := strings.CutSuffix(message, errorSeparator+cause.Error())
+			summary, ok := strings.CutSuffix(message, constant.ClientUIErrorSeparator+cause.Error())
 			if !ok {
 				return fallback
 			}
 			message = summary
 		}
-		_, detail, _ := strings.Cut(message, errorSeparator)
+		_, detail, _ := strings.Cut(message, constant.ClientUIErrorSeparator)
 		return cmp.Or(detail, fallback)
 	default:
 		return fallback

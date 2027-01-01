@@ -39,7 +39,7 @@ func parseCatalogProviders(raw []byte) (map[string]ast.Node, error) {
 		if field.Value.TypeSafe() != ast.V_OBJECT {
 			return nil, ierr.New(ierr.ErrDTOUnmarshal, "invalid models.dev provider")
 		}
-		if models := field.Value.Get(modelsField); models.Exists() {
+		if models := field.Value.Get(constant.ModelsDevModelsField); models.Exists() {
 			providers[field.Key] = *models
 		}
 	}
@@ -122,7 +122,7 @@ func modelQuote(record string) (port.PricingQuote, enum.PrefillPricingIssue) {
 	var pair ast.Pair
 	var cost sonic.NoCopyRawMessage
 	for it.Next(&pair) {
-		if !strings.EqualFold(pair.Key, costField) {
+		if !strings.EqualFold(pair.Key, constant.ModelsDevCostField) {
 			continue
 		}
 		raw, err := pair.Value.Raw()

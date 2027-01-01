@@ -20,7 +20,7 @@ import (
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
-var ErrConfigChanged = ierr.New(ierr.ErrValidation, configChangeCode)
+var ErrConfigChanged = ierr.New(ierr.ErrValidation, constant.AgentConfigChangeCode)
 
 // RunnerInput 的配置及来源取自注册前的同一次 LoadWithSource，出站方法始终绑定该身份。
 type RunnerInput struct {
@@ -50,7 +50,7 @@ type Runner struct {
 
 func NewRunner(in RunnerInput) *Runner {
 	return &Runner{
-		input: in, active: map[string]*lease{}, recent: map[string]time.Time{}, wake: make(chan struct{}, wakeBuffer),
+		input: in, active: map[string]*lease{}, recent: map[string]time.Time{}, wake: make(chan struct{}, constant.AgentWakeBuffer),
 	}
 }
 
@@ -95,7 +95,7 @@ func (r *Runner) checkConfig(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if err != nil || source == emptyField || source != r.input.Source || !sameAgentIdentity(cfg, r.input.Config) {
+	if err != nil || source == constant.EmptyString || source != r.input.Source || !sameAgentIdentity(cfg, r.input.Config) {
 		r.configNotice.Do(func() {
 			r.input.Events.Record(LogEntry{Level: enum.AgentLogWarn, Event: enum.AgentLogConfigChanged})
 		})
@@ -119,11 +119,11 @@ func (r *Runner) poll(ctx context.Context) error {
 			return err
 		}
 		r.input.Catalog.ApplyPoll(token, out.CatalogRevisions)
-		if in.Capacity == noCapacity {
+		if in.Capacity == constant.AgentNoCapacity {
 			out.Task = nil
 		}
 		r.applyLeases(ctx, sent, out)
-		if refresh || out.Task != nil && r.Active() < maxRunning {
+		if refresh || out.Task != nil && r.Active() < constant.AgentMaxRunning {
 			continue
 		}
 		// 服务端满载时即使本机有空位也会立即空返回。只补足本轮剩余的心跳间隔。
@@ -162,7 +162,7 @@ func (r *Runner) request() (wire.PollInput, bool, bool) {
 	case <-r.wake:
 	default:
 	}
-	active := make([]string, emptyList, maxRunning)
+	active := make([]string, constant.ClientEmptyList, constant.AgentMaxRunning)
 	for id, l := range r.active {
 		if !l.deadline.IsZero() {
 			active = append(active, id)
@@ -172,14 +172,14 @@ func (r *Runner) request() (wire.PollInput, bool, bool) {
 	// 写后仅发一次不领取任务的心跳。它不会被空队列阻塞，获取新版本后立即恢复领取。
 	refresh := r.refresh
 	r.refresh = false
-	capacity := maxRunning - len(r.active)
+	capacity := constant.AgentMaxRunning - len(r.active)
 	if refresh || r.draining {
-		capacity = noCapacity
+		capacity = constant.AgentNoCapacity
 	}
 	return wire.PollInput{
 		BootID: r.input.Catalog.input.BootID, PollID: uuid.NewString(),
 		Capacity: capacity, ActiveTaskIDs: active,
-	}, refresh, r.draining && len(r.active) == emptyList
+	}, refresh, r.draining && len(r.active) == constant.ClientEmptyList
 }
 
 func (r *Runner) retryPoll(ctx context.Context, in wire.PollInput) (time.Time, wire.PollResult, error) {
@@ -191,13 +191,13 @@ func (r *Runner) retryPoll(ctx context.Context, in wire.PollInput) (time.Time, w
 		}
 		// 排空时只恢复原派单。即使回执已过期，也不能用之前的容量重新领取。
 		r.mu.Lock()
-		in.ReceiptOnly = r.draining && in.Capacity > noCapacity
-		drained := r.draining && len(r.active) == emptyList
+		in.ReceiptOnly = r.draining && in.Capacity > constant.AgentNoCapacity
+		drained := r.draining && len(r.active) == constant.ClientEmptyList
 		r.mu.Unlock()
 		sent := time.Now()
 		// 断网也要能结束排空。最后一次可能派单的请求结束后，给原回执完整的保留期。
 		if in.ReceiptOnly && receiptUntil.IsZero() {
-			receiptUntil = sent.Add(pollRetention)
+			receiptUntil = sent.Add(constant.AgentPollRetention)
 		}
 		if drained && (!in.ReceiptOnly || !sent.Before(receiptUntil)) {
 			return time.Time{}, wire.PollResult{}, errRestart
@@ -213,8 +213,8 @@ func (r *Runner) retryPoll(ctx context.Context, in wire.PollInput) (time.Time, w
 }
 
 func waitRetry(ctx context.Context, delay *time.Duration) error {
-	wait := *delay - rand.N(*delay/retryJitterFactor) //nolint:gosec // 仅用于重试退避
-	*delay = min(*delay*retryMultiplier, retryCeiling)
+	wait := *delay - rand.N(*delay/constant.AgentRetryJitterFactor) //nolint:gosec // 仅用于重试退避
+	*delay = min(*delay*constant.AgentRetryMultiplier, constant.AgentRetryCeiling)
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
@@ -232,7 +232,7 @@ func (r *Runner) applyLeases(ctx context.Context, sent time.Time, out wire.PollR
 	now := time.Now()
 	maps.DeleteFunc(r.recent, func(_ string, until time.Time) bool { return !now.Before(until) })
 	in := out.Task
-	if in == nil || len(r.active) >= maxRunning || ctx.Err() != nil {
+	if in == nil || len(r.active) >= constant.AgentMaxRunning || ctx.Err() != nil {
 		return
 	}
 	if r.active[in.TaskID] != nil || !r.recent[in.TaskID].IsZero() || !wire.ValidTaskID(in.TaskID) {
@@ -240,7 +240,7 @@ func (r *Runner) applyLeases(ctx context.Context, sent time.Time, out wire.PollR
 	}
 	deadline := leaseDeadline(sent, out.Leases, in.TaskID)
 	if !now.Before(deadline) {
-		r.recent[strings.Clone(in.TaskID)] = now.Add(pollRetention)
+		r.recent[strings.Clone(in.TaskID)] = now.Add(constant.AgentPollRetention)
 		r.issue = enum.AgentReasonInterrupted
 		r.taskEvent(LogEntry{
 			Event: enum.AgentLogTaskFailed, Tool: in.Harness, Action: in.Action, Reason: r.issue,
@@ -264,7 +264,7 @@ func (r *Runner) applyLeases(ctx context.Context, sent time.Time, out wire.PollR
 // reserve 还要覆盖 create 刚得到原生 ID、尚未发布到清单的窗口。调用者持有 r.mu。
 func (r *Runner) reserve(l *lease, session string) bool {
 	for _, other := range r.active {
-		if session == emptyField || other == l || other.session != session {
+		if session == constant.EmptyString || other == l || other.session != session {
 			continue
 		}
 		if !other.deadline.IsZero() {
@@ -292,7 +292,7 @@ func (r *Runner) execute(ctx context.Context, in wire.TaskInput, l *lease, busy 
 	out.bind = func(id string) error {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		if in.Action != enum.AgentActionCreate || l.session != emptyField || !wire.ValidID(id) {
+		if in.Action != enum.AgentActionCreate || l.session != constant.EmptyString || !wire.ValidID(id) {
 			return native.ErrTargetChanged
 		}
 		if !r.reserve(l, id) || l.prior != nil {
@@ -300,7 +300,7 @@ func (r *Runner) execute(ctx context.Context, in wire.TaskInput, l *lease, busy 
 		}
 		return r.input.Catalog.bind(in, id)
 	}
-	done := make(chan error, resultBuffer)
+	done := make(chan error, constant.AgentResultBuffer)
 	go func() {
 		err := out.send(r.identity)
 		if errors.Is(err, ierr.ErrUnauthorized) || errors.Is(err, ierr.ErrNoPermission) {
@@ -341,15 +341,15 @@ func (r *Runner) execute(ctx context.Context, in wire.TaskInput, l *lease, busy 
 	sendErr := <-done
 	if errors.Is(sendErr, native.ErrOutputLimit) {
 		reason = enum.AgentReasonOutputLimit
-	} else if sendErr != nil && reason == emptyField {
+	} else if sendErr != nil && reason == constant.EmptyString {
 		reason = enum.AgentReasonInterrupted
 		entry.TraceID = api.TraceID(sendErr)
 	} else if reason == enum.AgentReasonInterrupted && context.Cause(ctx) == sendErr {
 		// 发送失败可能先取消正在执行的原生任务；不要把其他任务的失败算到这一条。
 		entry.TraceID = api.TraceID(sendErr)
 	}
-	refresh = reason == emptyField && in.Action != enum.AgentActionHistory
-	if reason != emptyField {
+	refresh = reason == constant.EmptyString && in.Action != enum.AgentActionHistory
+	if reason != constant.EmptyString {
 		r.mu.Lock()
 		r.issue = reason
 		r.mu.Unlock()
@@ -367,7 +367,7 @@ func (r *Runner) taskEvent(entry LogEntry) {
 		return
 	}
 	if !validLogAction(entry.Action) {
-		entry.Action = logEmpty
+		entry.Action = constant.AgentLogEmpty
 	}
 	entry.Level = enum.AgentLogInfo
 	if entry.Event == enum.AgentLogTaskFailed {
@@ -389,7 +389,7 @@ func (r *Runner) runNative(ctx context.Context, target native.Target, in wire.Ta
 	// 文件检查可能跨越本地截止时刻，计时器回调还没有机会调度。
 	r.mu.Lock()
 	l := r.active[in.TaskID]
-	if time.Until(l.expiresAt()) <= expiredLease {
+	if time.Until(l.expiresAt()) <= constant.AgentExpiredLease {
 		l.expire()
 	}
 	r.mu.Unlock()
@@ -432,7 +432,7 @@ func (r *Runner) release(id string, l *lease, refresh bool) {
 	delete(r.active, id)
 	close(l.released)
 	// 解码后的 ID 可能与包含正文的 JSON 共用底层字符串。
-	r.recent[strings.Clone(id)] = time.Now().Add(pollRetention)
+	r.recent[strings.Clone(id)] = time.Now().Add(constant.AgentPollRetention)
 	select {
 	case r.wake <- struct{}{}:
 	default:
@@ -442,7 +442,7 @@ func (r *Runner) release(id string, l *lease, refresh bool) {
 func failureReason(err error) string {
 	switch {
 	case err == nil:
-		return emptyField
+		return constant.EmptyString
 	case errors.Is(err, native.ErrTargetChanged):
 		return enum.AgentReasonTargetChanged
 	case errors.Is(err, native.ErrBusy):

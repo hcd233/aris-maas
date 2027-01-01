@@ -9,6 +9,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	m "github.com/hcd233/aris-maas/internal/common/memoryview"
 	rules "github.com/hcd233/aris-maas/internal/domain/memory"
@@ -31,7 +32,7 @@ func lockCreation(tx *gorm.DB, id string) error {
 	if parsed, err := uuid.Parse(id); err != nil || parsed.String() != id {
 		return ierr.ErrBadRequest
 	}
-	return tx.Exec(lockCreationRequest, id).Error
+	return tx.Exec(constant.MemoryLockCreationRequest, id).Error
 }
 
 func (s *memoryStore) LookupCreation(
@@ -43,9 +44,9 @@ func (s *memoryStore) LookupCreation(
 			return err
 		}
 		var project dbm.MemoryProject
-		query := tx.Where(byCreationRequest, actor.UserID, id)
+		query := tx.Where(constant.MemoryByCreationRequest, actor.UserID, id)
 		switch op {
-		case projectOperation:
+		case constant.MemoryOperationProject:
 			err := query.Take(&project).Error
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return nil
@@ -54,9 +55,9 @@ func (s *memoryStore) LookupCreation(
 				return err
 			}
 			record = &rules.CreationRecord{ID: project.Name, Version: project.CreatedVersion}
-		case memoryOperation:
+		case constant.MemoryOperationEntry:
 			var entry dbm.ProjectMemory
-			err := query.Select(receiptColumns).Take(&entry).Error
+			err := query.Select(constant.MemoryReceiptColumns).Take(&entry).Error
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return nil
 			}
@@ -67,10 +68,10 @@ func (s *memoryStore) LookupCreation(
 				record = &rules.CreationRecord{Deleted: true}
 				return nil
 			}
-			if err := tx.Where(projectByOwnerAndID, entry.ProjectID, actor.UserID).Take(&project).Error; err != nil {
+			if err := tx.Where(constant.MemoryProjectByOwnerAndID, entry.ProjectID, actor.UserID).Take(&project).Error; err != nil {
 				return err
 			}
-			record = &rules.CreationRecord{ID: entryID(entry.ID), Version: initialEntryVersion}
+			record = &rules.CreationRecord{ID: entryID(entry.ID), Version: constant.MemoryInitialEntryVersion}
 		default:
 			return ierr.ErrBadRequest
 		}

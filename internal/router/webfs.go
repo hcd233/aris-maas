@@ -29,10 +29,6 @@ var commonMIME = map[string]string{
 	".txt":   "text/plain",
 }
 
-// webImmutablePrefix Next 静态导出的 JS / CSS / 字体都在此目录下且文件名带内容 hash，
-// 内容变了路径必然变，可以放心长期强缓存。
-const webImmutablePrefix = "_next/static/"
-
 // RegisterWebRouter 注册前端静态资源路由
 //
 // dist 目录内的文件在构建时（make web-build / CI）已 gzip 预压缩为 <原名>.gz。
@@ -120,7 +116,7 @@ func readStatic(subFS fs.FS, name string) ([]byte, bool) {
 
 // cacheControlFor 带内容 hash 的构建产物长期强缓存，其余文件（HTML、RSC 载荷、favicon 等）每次回源。
 func cacheControlFor(filePath string) string {
-	if strings.HasPrefix(filePath, webImmutablePrefix) {
+	if strings.HasPrefix(filePath, constant.WebImmutablePrefix) {
 		return constant.HTTPCacheControlImmutable
 	}
 	return constant.HTTPCacheControlNoCache

@@ -17,8 +17,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-func staleMemory() error    { return rules.Fail(ierr.ErrResourceLocked, versionConflict) }
-func missingProject() error { return rules.Fail(ierr.ErrDataNotExists, projectNotFound) }
+func staleMemory() error    { return rules.Fail(ierr.ErrResourceLocked, constant.MemoryVersionConflict) }
+func missingProject() error { return rules.Fail(ierr.ErrDataNotExists, constant.MemoryProjectNotFound) }
 func viewProject(project dbm.MemoryProject) m.Project {
 	return m.Project{
 		Name: project.Name, Description: project.Description,
@@ -32,10 +32,10 @@ func projectRow(tx *gorm.DB, actor m.Actor, name string, write bool) (dbm.Memory
 	if err != nil {
 		return project, err
 	}
-	q := tx.Where(activeProjectByName, actor.UserID, name)
-	strength := shareLock
+	q := tx.Where(constant.MemoryActiveProjectByName, actor.UserID, name)
+	strength := constant.MemoryShareLock
 	if write {
-		strength = updateLock
+		strength = constant.DBLockStrengthUpdate
 	}
 	err = q.Clauses(clause.Locking{Strength: strength}).Take(&project).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -45,7 +45,7 @@ func projectRow(tx *gorm.DB, actor m.Actor, name string, write bool) (dbm.Memory
 }
 
 func bumpProject(tx *gorm.DB, project *dbm.MemoryProject) error {
-	if err := tx.Raw(nextProjectVersion).Scan(&project.Version).Error; err != nil {
+	if err := tx.Raw(constant.MemoryNextProjectVersion).Scan(&project.Version).Error; err != nil {
 		return err
 	}
 	project.UpdatedAt = time.Now().UTC().Truncate(time.Microsecond)
@@ -53,7 +53,7 @@ func bumpProject(tx *gorm.DB, project *dbm.MemoryProject) error {
 		return nil
 	}
 	return tx.Model(project).
-		Select(nameField, descriptionField, versionField, updatedAtField, deletedAtField, requestDigestField).
+		Select(constant.FieldName, constant.FieldDescription, constant.MemoryVersionField, constant.FieldUpdatedAt, constant.FieldDeletedAt, constant.MemoryRequestDigestField).
 		UpdateColumns(project).Error
 }
 
@@ -74,7 +74,7 @@ func (s *memoryStore) CreateProject(
 			return digestErr
 		}
 		var project dbm.MemoryProject
-		err := tx.Where(byCreationRequest, actor.UserID, requestID).Take(&project).Error
+		err := tx.Where(constant.MemoryByCreationRequest, actor.UserID, requestID).Take(&project).Error
 		if err == nil {
 			if project.DeletedAt != 0 || project.Name != input.Name || project.RequestDigest != digest {
 				return staleMemory()
@@ -100,7 +100,7 @@ func (s *memoryStore) CreateProject(
 			return r.Error
 		}
 		if r.RowsAffected == 0 {
-			return rules.Fail(ierr.ErrDataExists, projectNameConflict)
+			return rules.Fail(ierr.ErrDataExists, constant.MemoryProjectNameConflict)
 		}
 		out = viewProject(project)
 		return nil
@@ -156,8 +156,8 @@ func (s *memoryStore) UpdateProject(
 					error
 					SQLState() string
 				}](err)
-				if errors.Is(err, gorm.ErrDuplicatedKey) || ok && state.SQLState() == sqlUniqueViolation {
-					return rules.Fail(ierr.ErrDataExists, projectNameConflict)
+				if errors.Is(err, gorm.ErrDuplicatedKey) || ok && state.SQLState() == constant.MemorySQLUniqueViolation {
+					return rules.Fail(ierr.ErrDataExists, constant.MemoryProjectNameConflict)
 				}
 				return err
 			}
@@ -180,8 +180,8 @@ func (s *memoryStore) DeleteProject(ctx context.Context, actor m.Actor, name str
 		project.DeletedAt = time.Now().Unix()
 		project.Name, project.Description, project.RequestDigest = "", "", ""
 		err = tx.Model(&dbm.ProjectMemory{}).
-			Where(activeProjectEntries, actor.UserID, project.ID).
-			Select(deletedAtField, titleField, bodyField, descriptionField, requestDigestField).
+			Where(constant.MemoryActiveProjectEntries, actor.UserID, project.ID).
+			Select(constant.FieldDeletedAt, constant.MemoryTitleField, constant.MemoryBodyField, constant.FieldDescription, constant.MemoryRequestDigestField).
 			UpdateColumns(&dbm.ProjectMemory{BaseModel: dbm.BaseModel{DeletedAt: project.DeletedAt}}).Error
 		if err != nil {
 			return err
@@ -223,11 +223,11 @@ func (c directoryCursor) query(tx *gorm.DB, page m.Page) (*gorm.DB, int, error) 
 		b, err := base64.RawURLEncoding.DecodeString(page.Cursor)
 		if err != nil || sonic.Unmarshal(b, &prev) != nil || prev.ID == 0 ||
 			prev.Owner != c.Owner || prev.Project != c.Project || prev.Kind != c.Kind || prev.Status != c.Status {
-			return nil, 0, rules.Fail(ierr.ErrBadRequest, invalidCursor)
+			return nil, 0, rules.Fail(ierr.ErrBadRequest, constant.MemoryInvalidCursor)
 		}
-		tx = tx.Where(afterDirectoryCursor, prev.Time, prev.Time, prev.ID)
+		tx = tx.Where(constant.MemoryAfterDirectoryCursor, prev.Time, prev.Time, prev.ID)
 	}
-	return tx.Where(activeByOwner, c.Owner).Order(directoryOrder).Limit(size + 1), size, nil
+	return tx.Where(constant.MemoryActiveByOwner, c.Owner).Order(constant.MemoryDirectoryOrder).Limit(size + 1), size, nil
 }
 
 func (s *memoryStore) ListProjects(
@@ -241,7 +241,7 @@ func (s *memoryStore) ListProjects(
 			return err
 		}
 		var projects []dbm.MemoryProject
-		if err := q.Select(projectColumns).Find(&projects).Error; err != nil {
+		if err := q.Select(constant.MemoryProjectColumns).Find(&projects).Error; err != nil {
 			return err
 		}
 		out.Items = make([]m.Project, 0, len(projects))

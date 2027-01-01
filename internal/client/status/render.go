@@ -9,6 +9,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // Render 将检查结果渲染为三节面板
@@ -17,22 +18,22 @@ func Render(w io.Writer, r *Report) error {
 }
 
 func renderStatus(w io.Writer, r *Report, markdown bool) error {
-	indent, section := rowIndent, ui.SectionTitle
+	indent, section := constant.ClientRowIndent, ui.SectionTitle
 	okRow, warnRow, failRow := ui.CheckRowOK, ui.CheckRowWarn, ui.CheckRowFail
-	lines := []string{i18n.T(msgTitle), blankLine}
+	lines := []string{i18n.T(constant.StatusMsgTitle), constant.EmptyString}
 	if markdown {
-		lines = []string{markdownTitle + i18n.T(msgTitle)}
-		indent = markdownItem
-		section = func(text string) string { return markdownSection + text + lineBreak }
+		lines = []string{constant.ClientStatusMarkdownTitle + i18n.T(constant.StatusMsgTitle)}
+		indent = constant.ClientMarkdownItem
+		section = func(text string) string { return constant.ClientStatusMarkdownSection + text + constant.NewlineLF }
 		okRow, warnRow, failRow = markdownRow, markdownRow, markdownRow
 	}
 
-	lines = append(lines, section(i18n.T(msgServer)))
+	lines = append(lines, section(i18n.T(constant.StatusMsgServer)))
 	switch {
 	case !r.ConfigFound:
 		lines = append(lines, indent+warnRow(
-			i18n.T(msgNotInitialized),
-			i18n.T(msgInitHint),
+			i18n.T(constant.StatusMsgNotInitialized),
+			i18n.T(constant.StatusMsgInitHint),
 		))
 	case r.ServerOK:
 		lines = append(lines, indent+okRow(ui.ServerOrigin(r.Host), ui.Reachable(r.ServerLatency)))
@@ -40,40 +41,40 @@ func renderStatus(w io.Writer, r *Report, markdown bool) error {
 		lines = append(lines, indent+failRow(ui.ServerOrigin(r.Host), cmp.Or(r.serverDetail, r.ServerErr)))
 	}
 
-	lines = append(lines, section(i18n.T(msgAuth)))
+	lines = append(lines, section(i18n.T(constant.StatusMsgAuth)))
 	switch {
 	case !r.ConfigFound:
-		lines = append(lines, indent+warnRow(i18n.T(msgNotConfigured), noDetail))
+		lines = append(lines, indent+warnRow(i18n.T(constant.StatusMsgNotConfigured), constant.EmptyString))
 	case r.AuthOK:
-		lines = append(lines, indent+okRow(i18n.T(msgKeyValid), r.AuthMaskedKey))
+		lines = append(lines, indent+okRow(i18n.T(constant.StatusMsgKeyValid), r.AuthMaskedKey))
 	default:
-		lines = append(lines, indent+failRow(i18n.T(msgKeyInvalid), cmp.Or(r.authDetail, r.AuthErr)))
+		lines = append(lines, indent+failRow(i18n.T(constant.StatusMsgKeyInvalid), cmp.Or(r.authDetail, r.AuthErr)))
 	}
 
-	lines = append(lines, section(i18n.T(msgProviders)))
-	separator := i18n.T(msgListSeparator)
-	label := i18n.T(msgProviderLabel)
-	if len(r.ProvidersFound) > emptyProviderList {
+	lines = append(lines, section(i18n.T(constant.StatusMsgProviders)))
+	separator := i18n.T(constant.StatusMsgListSeparator)
+	label := i18n.T(constant.StatusMsgProviderLabel)
+	if len(r.ProvidersFound) > constant.ClientStatusEmptyProviderList {
 		detail := strings.Join(r.ProvidersFound, separator)
-		if len(r.ProvidersMissing) > emptyProviderList {
-			detail += i18n.T(msgMissing) + strings.Join(r.ProvidersMissing, separator)
+		if len(r.ProvidersMissing) > constant.ClientStatusEmptyProviderList {
+			detail += i18n.T(constant.StatusMsgMissing) + strings.Join(r.ProvidersMissing, separator)
 			lines = append(lines, indent+warnRow(label, detail))
 		} else {
 			lines = append(lines, indent+okRow(label, detail))
 		}
 	} else {
-		lines = append(lines, indent+warnRow(label, i18n.T(msgNoneFound)))
+		lines = append(lines, indent+warnRow(label, i18n.T(constant.StatusMsgNoneFound)))
 	}
 
-	_, err := fmt.Fprintln(w, strings.Join(lines, lineBreak))
+	_, err := fmt.Fprintln(w, strings.Join(lines, constant.NewlineLF))
 	return err
 }
 
 func markdownRow(label, detail string) string {
-	if detail == noDetail {
+	if detail == constant.EmptyString {
 		return label
 	}
-	return label + detailSeparator + detail
+	return label + constant.ClientStatusDetailSeparator + detail
 }
 
 // RenderJSON 将检查结果渲染为机器可读 JSON（--json）
@@ -97,10 +98,10 @@ type jsonReport struct {
 // 正常地址原样保留，包括配置的服务路径；只为 JSON 投影去掉凭据、查询和片段。
 func jsonHost(raw string) string {
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Host == absentHost {
-		return absentHost
+	if err != nil || parsed.Host == constant.ClientStatusAbsentHost {
+		return constant.ClientStatusAbsentHost
 	}
-	if parsed.User == nil && !strings.ContainsAny(raw, hostSuffixes) {
+	if parsed.User == nil && !strings.ContainsAny(raw, constant.ClientStatusHostSuffixes) {
 		return raw
 	}
 	safe := url.URL{Scheme: parsed.Scheme, Host: parsed.Host, Path: parsed.Path, RawPath: parsed.RawPath}

@@ -50,9 +50,9 @@ func (c *Catalog) Run(ctx context.Context) error {
 
 func (c *Catalog) refresh(parent context.Context, tool *toolCatalog, tick <-chan time.Time, periodic bool) error {
 	c.mu.Lock()
-	if parent.Err() != nil || tool.waitPoll != noPendingPoll {
+	if parent.Err() != nil || tool.waitPoll != constant.AgentNoPendingPoll {
 		// 首次扫描前的等待只可能来自注册版本表缺项或非法，写后等新版本本身不是故障。
-		if parent.Err() == nil && tool.generation == initialGeneration {
+		if parent.Err() == nil && tool.generation == constant.AgentInitialGeneration {
 			c.updateSync(tool, ierr.ErrProxyResponse)
 		}
 		c.mu.Unlock()
@@ -78,11 +78,11 @@ func (c *Catalog) refresh(parent context.Context, tool *toolCatalog, tick <-chan
 	tool.generation++
 	// 先作废确认。发布失败、回执不确定或写入撤销本轮后，下次必须重传。
 	previous := tool.confirmed
-	tool.confirmed = emptyField
+	tool.confirmed = constant.EmptyString
 	name := tool.summary.Harness
 	header := wire.ReportInput{
 		BootID: c.input.BootID, Harness: name, Generation: tool.generation, BaseRevision: tool.revision,
-		Parts: singlePart, Capabilities: []string{}, Workspaces: []wire.Workspace{}, Sessions: []wire.Session{},
+		Parts: constant.AgentSinglePart, Capabilities: []string{}, Workspaces: []wire.Workspace{}, Sessions: []wire.Session{},
 	}
 	c.mu.Unlock()
 
@@ -90,7 +90,7 @@ func (c *Catalog) refresh(parent context.Context, tool *toolCatalog, tick <-chan
 	c.mu.Lock()
 	if ctx.Err() == nil {
 		tool.skipped = skipped
-		c.revokeUnavailable(tool, idx, pages[firstPart].Status)
+		c.revokeUnavailable(tool, idx, pages[constant.AgentFirstPart].Status)
 	}
 	c.mu.Unlock()
 	var err error
@@ -112,7 +112,7 @@ func (c *Catalog) refresh(parent context.Context, tool *toolCatalog, tick <-chan
 	}
 	c.updateSync(tool, err)
 	if errors.Is(err, ierr.ErrResourceLocked) {
-		tool.waitPoll = c.poll + pollStep
+		tool.waitPoll = c.poll + constant.AgentPollStep
 		return err
 	}
 	if err != nil || idx == nil {
@@ -147,10 +147,10 @@ func (c *Catalog) revokeUnavailable(tool *toolCatalog, idx *localIndex, status s
 		summary.Capabilities = []string{}
 		c.updateSummary(tool, summary)
 		tool.models = nil
-	} else if len(idx.models) == emptyList && (tool.models != nil || idx.models != nil) {
+	} else if len(idx.models) == constant.ClientEmptyList && (tool.models != nil || idx.models != nil) {
 		// 枚举被撤销或已无可用模型时，网络确认前也不能继续使用旧表。
 		tool.models = map[string]native.Model{}
-		tool.published = initialGeneration
+		tool.published = constant.AgentInitialGeneration
 	}
 }
 
@@ -199,7 +199,7 @@ func (c *Catalog) scan(
 	adapter := c.input.Discover(header.Harness)
 	if adapter == nil {
 		header.Status = enum.AgentStatusMissing
-		return nil, []wire.ReportInput{header}, noSkipped
+		return nil, []wire.ReportInput{header}, constant.AgentNoSkipped
 	}
 	cwd, start := c.startDir()
 	var snapshot native.Snapshot
@@ -217,7 +217,7 @@ func (c *Catalog) scan(
 	}
 	if err == nil && snapshot.Status == enum.AgentStatusMissing {
 		header.Status = enum.AgentStatusMissing
-		return nil, []wire.ReportInput{header}, noSkipped
+		return nil, []wire.ReportInput{header}, constant.AgentNoSkipped
 	}
 	header.Status = enum.AgentStatusReady
 	idx := &localIndex{
@@ -229,7 +229,7 @@ func (c *Catalog) scan(
 		},
 	}
 	if err == nil && snapshot.Status == enum.AgentStatusReady && idx.build(ctx, snapshot) {
-		if pages := idx.splitCatalog(); len(pages) > emptyList {
+		if pages := idx.splitCatalog(); len(pages) > constant.ClientEmptyList {
 			return idx, pages, snapshot.Skipped
 		}
 	}
@@ -244,7 +244,7 @@ func (c *Catalog) publish(
 	tool *toolCatalog,
 ) error {
 	delay := time.Second
-	for i := firstPart; i < len(pages); {
+	for i := constant.AgentFirstPart; i < len(pages); {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -263,8 +263,8 @@ func (c *Catalog) publish(
 				return err
 			case <-tool.wake:
 				return err
-			case <-time.After(delay - rand.N(delay/retryJitterFactor)): //nolint:gosec // 仅用于网络退避抖动
-				delay = min(delay*retryMultiplier, retryCeiling)
+			case <-time.After(delay - rand.N(delay/constant.AgentRetryJitterFactor)): //nolint:gosec // 仅用于网络退避抖动
+				delay = min(delay*constant.AgentRetryMultiplier, constant.AgentRetryCeiling)
 				continue
 			}
 		}
@@ -289,27 +289,27 @@ func (idx *localIndex) splitCatalog() []wire.ReportInput {
 	dirs := len(in.Workspaces)
 	sessions := dirs + len(in.Sessions)
 	count := sessions + len(in.Models)
-	sessionIndex := func(i int) int { return min(max(firstItem, i-dirs), len(in.Sessions)) }
+	sessionIndex := func(i int) int { return min(max(constant.AgentFirstItem, i-dirs), len(in.Sessions)) }
 	page := func(start, end int) wire.ReportInput {
 		p := in
 		p.Workspaces = in.Workspaces[min(start, dirs):min(end, dirs)]
 		p.Sessions = in.Sessions[sessionIndex(start):sessionIndex(end)]
-		p.Models = in.Models[max(firstItem, start-sessions):max(firstItem, end-sessions)]
+		p.Models = in.Models[max(constant.AgentFirstItem, start-sessions):max(constant.AgentFirstItem, end-sessions)]
 		return p
 	}
-	header := page(firstItem, firstItem)
-	header.Part, header.Parts = constant.AgentMaxParts-partIndexOffset, constant.AgentMaxParts
+	header := page(constant.AgentFirstItem, constant.AgentFirstItem)
+	header.Part, header.Parts = constant.AgentMaxParts-constant.AgentPartIndexOffset, constant.AgentMaxParts
 	raw, err := sonic.Marshal(header)
 	if err != nil || len(raw) > constant.AgentMaxPageBytes {
 		return nil
 	}
 	overhead := len(raw)
-	if len(in.Models) != emptyList {
+	if len(in.Models) != constant.ClientEmptyList {
 		// models 在空页头中因 omitempty 缺席。
-		overhead += modelsFieldBytes
+		overhead += constant.AgentModelsFieldBytes
 	}
 	// 复用逐项编码，摘要覆盖 boot、工具、版本、能力和目录、会话、模型各行，排除递增代次及分页边界。
-	header.Generation = initialGeneration
+	header.Generation = constant.AgentInitialGeneration
 	raw, err = sonic.Marshal(header)
 	if err != nil {
 		return nil
@@ -317,7 +317,7 @@ func (idx *localIndex) splitCatalog() []wire.ReportInput {
 	digest := sha256.New()
 	digest.Write(raw)
 	pages := []wire.ReportInput{}
-	start, size := firstItem, overhead
+	start, size := constant.AgentFirstItem, overhead
 	for i := range count {
 		switch {
 		case i < dirs:

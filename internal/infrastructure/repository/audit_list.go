@@ -54,15 +54,6 @@ func applyAuditSort(db *gorm.DB, sort enum.Sort, sortField string) *gorm.DB {
 	return db.Order(clause.OrderByColumn{Column: clause.Column{Table: clause.CurrentTable, Name: constant.FieldID}, Desc: true})
 }
 
-const (
-	cronAuditFilterErrMsg = "build filter SQL"
-	cronAuditCountErrMsg  = "count cron call audits"
-	cronAuditFindErrMsg   = "paginate cron call audits"
-	demoAuditFilterErrMsg = "build demo access audit filter SQL"
-	demoAuditCountErrMsg  = "count demo access audits"
-	demoAuditFindErrMsg   = "paginate demo access audits"
-)
-
 // auditPageSpec 描述审计分页查询的静态列、条件模板、filter 字段映射与错误文案差异。
 type auditPageSpec struct {
 	selectFields []string // 为空时不调用 Select

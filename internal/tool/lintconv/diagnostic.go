@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/logger"
 	"github.com/samber/lo"
@@ -56,17 +57,17 @@ func (r Result) Log() {
 			logFunc = logger.Warn
 		default:
 		}
-		logFunc(convCheckLogPrefix+convCheckLogViolation,
+		logFunc(constant.ConvCheckLogPrefix+constant.ConvCheckLogViolation,
 			zap.String("path", fmt.Sprintf("%s:%d", diagnostic.Path, diagnostic.Line)),
 			zap.String("rule", diagnostic.Rule),
 			zap.String("message", diagnostic.Message),
 		)
 	}
 	if r.ErrorCount() == 0 && r.WarningCount() == 0 {
-		logger.Info(convCheckLogPrefix + convCheckLogPassed)
+		logger.Info(constant.ConvCheckLogPrefix + constant.ConvCheckLogPassed)
 		return
 	}
-	logger.Info(convCheckLogPrefix+convCheckLogSummary,
+	logger.Info(constant.ConvCheckLogPrefix+constant.ConvCheckLogSummary,
 		zap.Int("errors", r.ErrorCount()),
 		zap.Int("warnings", r.WarningCount()),
 	)

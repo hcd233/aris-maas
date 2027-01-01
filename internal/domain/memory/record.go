@@ -12,7 +12,7 @@ import (
 )
 
 func clean(s string) string {
-	return strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(s, windowsNewline, newline), carriageReturn, newline))
+	return strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(s, constant.NewlineCRLF, constant.NewlineLF), constant.CarriageReturn, constant.NewlineLF))
 }
 
 func valid(s string, limit int) bool {
@@ -22,7 +22,7 @@ func valid(s string, limit int) bool {
 
 func ProjectName(s string) (string, error) {
 	s = strings.TrimSpace(s)
-	if !valid(s, constant.MemoryProjectNameLimit) || strings.ContainsAny(s, windowsNewline) {
+	if !valid(s, constant.MemoryProjectNameLimit) || strings.ContainsAny(s, constant.NewlineCRLF) {
 		return "", ierr.New(ierr.ErrBadRequest, "invalid project name")
 	}
 	return s, nil

@@ -8,6 +8,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/agent/native"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
@@ -44,9 +45,9 @@ func (t *turn) receive(f frame) error {
 		return native.ErrNative
 	}
 	switch f.Type {
-	case messageStart:
-		if f.Message.Role == roleAssistant {
-			if t.current != nil || t.userTime == unsetTimestamp {
+	case constant.PiMessageStart:
+		if f.Message.Role == enum.RoleAssistant {
+			if t.current != nil || t.userTime == constant.AgentUnsetTimestamp {
 				return native.ErrNative
 			}
 			// 已发出的增量不能撤回。失败的消息也要占用独立标识。
@@ -55,28 +56,28 @@ func (t *turn) receive(f frame) error {
 			t.ended = false
 			t.nextID++
 		}
-	case messageUpdate:
-		if f.Update.Type == textDelta {
+	case constant.PiMessageUpdate:
+		if f.Update.Type == constant.PiTextDelta {
 			return t.delta(f.Update)
 		}
-	case messageEnd:
+	case constant.PiMessageEnd:
 		return t.finish(f.Message)
-	case toolStart:
+	case constant.PiToolStart:
 		return t.startTool(f)
-	case toolEnd:
+	case constant.PiToolEnd:
 		t.recordTermination(f)
-	case agentEnd:
+	case constant.PiAgentEnd:
 		t.ended = !f.Retry
 		// 一次低层请求失败后 Pi 仍可能自动重试。
 		hasError := slices.ContainsFunc(f.Messages, func(m message) bool {
-			return m.Role == roleAssistant && !successful(m.Stop)
+			return m.Role == enum.RoleAssistant && !successful(m.Stop)
 		})
 		t.failed = t.ended && (t.failed || hasError)
-	case retryEnd:
+	case constant.PiRetryEnd:
 		if f.Success == nil || !*f.Success {
 			t.failed = true
 		}
-	case agentSettled:
+	case constant.PiAgentSettled:
 		return t.settle(f.Aborted)
 	}
 	return nil
@@ -87,12 +88,12 @@ func (t *turn) settle(aborted *bool) error {
 	if aborted != nil && *aborted {
 		return context.Canceled
 	}
-	if aborted == nil || !t.ended || t.current != nil || t.failed || len(t.replies) == emptyList {
+	if aborted == nil || !t.ended || t.current != nil || t.failed || len(t.replies) == constant.ClientEmptyList {
 		return native.ErrNative
 	}
-	visible := slices.ContainsFunc(t.replies, func(out *reply) bool { return len(out.body.parts) > emptyList })
-	last := t.replies[len(t.replies)-lastReplyOffset]
-	if !visible || last.reason == toolUse && !last.allTerminated() {
+	visible := slices.ContainsFunc(t.replies, func(out *reply) bool { return len(out.body.parts) > constant.ClientEmptyList })
+	last := t.replies[len(t.replies)-constant.PiLastReplyOffset]
+	if !visible || last.reason == constant.PiToolUse && !last.allTerminated() {
 		return native.ErrNative
 	}
 	return nil
@@ -101,7 +102,7 @@ func (t *turn) settle(aborted *bool) error {
 // 扩展可在 message_end 替换结果；提前的执行帧只提供终止证据，不发布内容。
 func (t *turn) recordTermination(f frame) {
 	out := t.active()
-	if out == nil || out.reason != toolUse || f.IsError == nil || out.body.index(f.CallID, f.ToolName) < firstPart {
+	if out == nil || out.reason != constant.PiToolUse || f.IsError == nil || out.body.index(f.CallID, f.ToolName) < constant.AgentFirstPart {
 		return
 	}
 	if out.terminated == nil {
@@ -123,22 +124,22 @@ func (out *reply) allTerminated() bool {
 }
 
 func successful(reason string) bool {
-	return reason == stop || reason == length || reason == toolUse
+	return reason == constant.PiStop || reason == constant.PiLength || reason == constant.PiToolUse
 }
 
 // Pi 的 thinking_delta/toolcall_delta 没有最终可见性。首段正文可实时发送，
 // 其余块等 message_end 按内容索引一次定位，避免后面的正文抢在思考或工具之前。
 func (t *turn) delta(u update) error {
 	out := t.current
-	if out == nil || u.Index < firstPart {
+	if out == nil || u.Index < constant.AgentFirstPart {
 		return native.ErrNative
 	}
 	t.bytes += len(u.Delta)
-	if t.bytes > maxOutput {
+	if t.bytes > constant.PiMaxOutput {
 		return native.ErrOutputLimit
 	}
 	out.streamed += len(u.Delta)
-	if out.hidden || u.Index != firstPart || u.Delta == emptyField {
+	if out.hidden || u.Index != constant.AgentFirstPart || u.Delta == constant.EmptyString {
 		return nil
 	}
 	out.stream.WriteString(u.Delta)
@@ -169,18 +170,18 @@ func (t *turn) publish(out *reply) error {
 			size += len(p.Text)
 		}
 	}
-	t.bytes += max(noBytes, size-out.streamed)
-	if t.bytes > maxOutput {
+	t.bytes += max(constant.ClientNoBytes, size-out.streamed)
+	if t.bytes > constant.PiMaxOutput {
 		return native.ErrOutputLimit
 	}
 	prefix := out.stream.String()
-	if prefix != emptyField && (len(out.body.parts) == emptyList || out.body.parts[firstPart].Type != enum.AgentPartText) {
+	if prefix != constant.EmptyString && (len(out.body.parts) == constant.ClientEmptyList || out.body.parts[constant.AgentFirstPart].Type != enum.AgentPartText) {
 		return native.ErrNative
 	}
 	for i := range out.body.parts {
 		part := out.livePart(i)
-		if i == firstPart && part.Type == enum.AgentPartText && strings.HasPrefix(part.Text, prefix) {
-			if suffix := part.Text[len(prefix):]; suffix != emptyField {
+		if i == constant.AgentFirstPart && part.Type == enum.AgentPartText && strings.HasPrefix(part.Text, prefix) {
+			if suffix := part.Text[len(prefix):]; suffix != constant.EmptyString {
 				if err := t.appendText(out.id, suffix); err != nil {
 					return err
 				}
@@ -196,10 +197,10 @@ func (t *turn) publish(out *reply) error {
 }
 
 func (t *turn) active() *reply {
-	if t.current != nil || len(t.replies) == emptyList || t.failed || t.ended {
+	if t.current != nil || len(t.replies) == constant.ClientEmptyList || t.failed || t.ended {
 		return nil
 	}
-	return t.replies[len(t.replies)-lastReplyOffset]
+	return t.replies[len(t.replies)-constant.PiLastReplyOffset]
 }
 
 func (t *turn) startTool(f frame) error {
@@ -208,11 +209,11 @@ func (t *turn) startTool(f frame) error {
 		return nil
 	}
 	i := out.body.index(f.CallID, f.ToolName)
-	if i < firstPart || len(f.Args) == noBytes {
+	if i < constant.AgentFirstPart || len(f.Args) == constant.ClientNoBytes {
 		return nil
 	}
 	p := out.body.parts[i]
-	if p.Input != nil || p.Redacted || p.Phase != started {
+	if p.Input != nil || p.Redacted || p.Phase != enum.AgentToolStarted {
 		return nil
 	}
 	p.Input, p.Redacted = arguments(f.Args)
@@ -231,7 +232,7 @@ func (t *turn) completeTool(m message) error {
 		return nil
 	}
 	i := out.body.apply(m.outcome())
-	if i < firstPart {
+	if i < constant.AgentFirstPart {
 		return nil
 	}
 	return native.EmitPart(out.id, enum.AgentOpPut, out.livePart(i), t.emit)
@@ -239,18 +240,18 @@ func (t *turn) completeTool(m message) error {
 
 func (t *turn) finish(m message) error {
 	switch m.Role {
-	case roleUser:
+	case enum.RoleUser:
 		text, err := m.text()
-		if err != nil || text != t.text || t.userTime != unsetTimestamp || m.Timestamp <= unsetTimestamp {
+		if err != nil || text != t.text || t.userTime != constant.AgentUnsetTimestamp || m.Timestamp <= constant.AgentUnsetTimestamp {
 			return native.ErrNative
 		}
 		t.userTime = m.Timestamp
-	case roleToolResult:
+	case constant.PiRoleToolResult:
 		return t.completeTool(m)
-	case roleAssistant:
+	case enum.RoleAssistant:
 		out := t.current
 		t.current = nil
-		if out == nil || out.at <= unsetTimestamp || out.at != m.Timestamp {
+		if out == nil || out.at <= constant.AgentUnsetTimestamp || out.at != m.Timestamp {
 			return native.ErrNative
 		}
 		if !successful(m.Stop) {
@@ -273,31 +274,31 @@ func (t *turn) finish(m message) error {
 func (t *turn) verify(before, after *session) ([]node, error) {
 	added := []node{}
 	for id := after.leaf; id != before.leaf; {
-		if _, old := before.nodes[id]; old || id == emptyField {
+		if _, old := before.nodes[id]; old || id == constant.EmptyString {
 			return nil, native.ErrNative
 		}
 		n := after.nodes[id]
 		id = n.parent
-		if n.visible.Role == roleAssistant && !successful(n.stop) && len(added) == emptyList {
+		if n.visible.Role == enum.RoleAssistant && !successful(n.stop) && len(added) == constant.ClientEmptyList {
 			return nil, native.ErrNative
 		}
-		if n.visible.Role == roleUser || n.visible.Role == roleAssistant && successful(n.stop) {
+		if n.visible.Role == enum.RoleUser || n.visible.Role == enum.RoleAssistant && successful(n.stop) {
 			added = append(added, n)
 		}
 	}
 	slices.Reverse(added)
-	if len(added) != len(t.replies)+userMessageCount {
+	if len(added) != len(t.replies)+constant.PiUserMessageCount {
 		return nil, native.ErrNative
 	}
-	first := added[userMessageIndex]
-	if first.visible.Role != roleUser || first.visible.Text != t.text || first.at != t.userTime {
+	first := added[constant.PiUserMessageIndex]
+	if first.visible.Role != enum.RoleUser || first.visible.Text != t.text || first.at != t.userTime {
 		return nil, native.ErrNative
 	}
 	t.userParent = first.parent
-	replies := added[userMessageCount:]
+	replies := added[constant.PiUserMessageCount:]
 	for i, out := range t.replies {
 		n := replies[i]
-		if n.visible.Role != roleAssistant || n.body == nil || n.at != out.at || n.stop != out.reason {
+		if n.visible.Role != enum.RoleAssistant || n.body == nil || n.at != out.at || n.stop != out.reason {
 			return nil, native.ErrNative
 		}
 		if err := t.verifyParts(out, n.body); err != nil {
@@ -326,13 +327,13 @@ func (t *turn) verifyParts(out *reply, saved *contents) error {
 		if p.Input != nil && !sameDetail(p.Input, live.Input) {
 			return native.ErrNative
 		}
-		if p.Phase != live.Phase && (out.body.explicit[i] || live.Phase != started) {
+		if p.Phase != live.Phase && (out.body.explicit[i] || live.Phase != enum.AgentToolStarted) {
 			return native.ErrNative
 		}
 		if out.body.explicit[i] && !sameDetail(p.Output, live.Output) {
 			return native.ErrNative
 		}
-		if p.Phase != started {
+		if p.Phase != enum.AgentToolStarted {
 			t.results++
 		}
 	}

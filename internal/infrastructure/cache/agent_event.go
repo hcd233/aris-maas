@@ -45,10 +45,10 @@ func (s *AgentStore) Append(ctx context.Context, a port.Actor, in wire.EventInpu
 			return result, err
 		}
 		switch out[0] {
-		case agentPatch:
+		case constant.AgentCachePatch:
 			catalogID := uuid.NewString()
 			key := fmt.Sprintf(constant.AgentCatalogKeyTemplate, prefix, a.MachineID, out[2], catalogID)
-			patch := args[agentPatchStart:agentPatchEnd]
+			patch := args[constant.AgentCachePatchStart:constant.AgentCachePatchEnd]
 			if err := s.patchCatalog(ctx, out, catalogID, key, patch); err != nil {
 				// 读取溢出页时可能恰逢另一会话将旧键改名。仅确认换版后从头重验批次。
 				if errors.Is(err, ierr.ErrResourceLocked) {
@@ -61,11 +61,11 @@ func (s *AgentStore) Append(ctx context.Context, a port.Actor, in wire.EventInpu
 				return result, err
 			}
 			keys = deviceKeys(a, key)
-		case agentPrune:
+		case constant.AgentCachePrune:
 			args = args[:5]
-			args[0] = agentPrune
+			args[0] = constant.AgentCachePrune
 		default:
-			ack, err := strconv.ParseInt(out[1], agentDecimal, agentIntBits)
+			ack, err := strconv.ParseInt(out[1], constant.DecimalBase, constant.AgentCacheIntBits)
 			if err != nil {
 				return result, ierr.ErrInternal
 			}
@@ -75,8 +75,8 @@ func (s *AgentStore) Append(ctx context.Context, a port.Actor, in wire.EventInpu
 }
 
 func eventArgs(a port.Actor, in wire.EventInput) ([]string, error) {
-	args := []string{agentEvent, a.MachineID, in.BootID, strconv.FormatUint(uint64(a.APIKeyID), agentDecimal),
-		in.TaskID, strconv.Itoa(agentReplayBytes), strconv.Itoa(agentReplayCount), "",
+	args := []string{constant.AgentCacheEvent, a.MachineID, in.BootID, strconv.FormatUint(uint64(a.APIKeyID), constant.DecimalBase),
+		in.TaskID, strconv.Itoa(constant.AgentCacheReplayBytes), strconv.Itoa(constant.AgentMaxEventRecords), "",
 		// 版本、摘要、目标页、会话索引和页码由 patchCatalog 在写操作完成时填充。
 		"", "", "", "", ""}
 	batch := sha256.New()
@@ -97,10 +97,10 @@ func eventArgs(a port.Actor, in wire.EventInput) ([]string, error) {
 		}
 		digest := sha256.Sum256([]byte(data))
 		batch.Write(digest[:])
-		args = append(args, strconv.FormatInt(event.Seq, agentDecimal), event.Type, event.SessionID, event.Reason,
+		args = append(args, strconv.FormatInt(event.Seq, constant.DecimalBase), event.Type, event.SessionID, event.Reason,
 			strings.TrimSpace(event.Title), string(digest[:]), data, event.MessageID)
 	}
-	args[agentPatchStart-1] = string(batch.Sum(nil))
+	args[constant.AgentCachePatchStart-1] = string(batch.Sum(nil))
 	return args, nil
 }
 
@@ -114,7 +114,7 @@ func (s *AgentStore) patchCatalog(
 	action, workspace, session := out[1], out[3], out[4]
 	var h wire.Harness
 	var page wire.CatalogPage
-	now, err := strconv.ParseInt(out[9], agentDecimal, agentIntBits)
+	now, err := strconv.ParseInt(out[9], constant.DecimalBase, constant.AgentCacheIntBits)
 	if err != nil || sonic.UnmarshalString(out[6], &h) != nil || sonic.UnmarshalString(out[7], &page) != nil {
 		return ierr.ErrInternal
 	}
@@ -123,7 +123,7 @@ func (s *AgentStore) patchCatalog(
 	if index >= 0 && page.Sessions[index].WorkspaceID != workspace {
 		return ierr.ErrResourceLocked
 	}
-	if index < 0 && action == enum.AgentActionCreate && out[10] == agentPresent {
+	if index < 0 && action == enum.AgentActionCreate && out[10] == constant.AgentCachePresent {
 		index = len(page.Sessions)
 		// 新会话的能力需要等 CLI 重扫确认。
 		page.Sessions = append(page.Sessions, wire.Session{
@@ -143,7 +143,7 @@ func (s *AgentStore) patchCatalog(
 		if err := applyPreference(item, out[11]); err != nil {
 			return err
 		}
-		item.Title = cmp.Or(out[8], item.Title, agentFallbackTitle)
+		item.Title = cmp.Or(out[8], item.Title, constant.AgentCacheFallbackTitle)
 		item.UpdatedAt = time.UnixMilli(now).UTC()
 		patch[3], err = sonic.MarshalString(item)
 		if err != nil {

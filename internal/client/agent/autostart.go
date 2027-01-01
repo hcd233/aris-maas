@@ -13,6 +13,7 @@ import (
 	"github.com/hcd233/aris-maas/internal/client/atomicfile"
 	"github.com/hcd233/aris-maas/internal/client/config"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // 授权和撤销使用独立短锁，不能等待持有设备目录锁的注册进程退出。
@@ -22,11 +23,11 @@ func lockAutostart(ctx context.Context, paths config.Paths) (*os.File, error) {
 		return nil, err
 	}
 	defer closeFile(dir)
-	guard, err := privateFile(filepath.Join(dir.Name(), autostartLockName), os.O_CREATE|os.O_RDWR)
+	guard, err := privateFile(filepath.Join(dir.Name(), constant.AgentAutostartLockName), os.O_CREATE|os.O_RDWR)
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, startTimeout)
+	ctx, cancel := context.WithTimeout(ctx, constant.AgentStartTimeout)
 	defer cancel()
 	if err := lockAgentDir(ctx, guard); err != nil {
 		closeFile(guard)
@@ -42,7 +43,7 @@ func (s startup) enableAutostart(ctx context.Context, previous string) error {
 		return err
 	}
 	defer closeFile(guard)
-	if !s.sameConfig(ctx) || previous != emptyField && !s.canMigrateGrant(previous) {
+	if !s.sameConfig(ctx) || previous != constant.EmptyString && !s.canMigrateGrant(previous) {
 		return startError()
 	}
 	if s.autostartEnabled() {
@@ -55,45 +56,45 @@ func (s startup) enableAutostart(ctx context.Context, previous string) error {
 // 调用方持有授权短锁；状态只保存随机世代，不复制校验值。
 func (s startup) writeGrant() (string, error) {
 	generation := uuid.NewString()
-	grant := autostartVersion2 + generation + digestSeparator + s.grantDigest(generation)
-	return grant, atomicfile.Write(s.marker(autostartFileName, emptyField), []byte(grant), privateFileMode)
+	grant := constant.AgentAutostartVersion2 + generation + constant.ClientDigestSeparator + s.grantDigest(generation)
+	return grant, atomicfile.Write(s.marker(constant.AgentAutostartFileName, constant.EmptyString), []byte(grant), constant.ClientPrivateFileMode)
 }
 
 func grantID(grant string) string {
-	value, ok := strings.CutPrefix(grant, autostartVersion2)
+	value, ok := strings.CutPrefix(grant, constant.AgentAutostartVersion2)
 	if !ok {
-		return emptyField
+		return constant.EmptyString
 	}
-	generation, _, ok := strings.Cut(value, digestSeparator)
+	generation, _, ok := strings.Cut(value, constant.ClientDigestSeparator)
 	if !ok {
-		return emptyField
+		return constant.EmptyString
 	}
 	return generation
 }
 
 func (s startup) currentGrant(status Status) bool {
-	grant := readAutostart(filepath.Join(s.paths.Root, agentDirName))
+	grant := readAutostart(filepath.Join(s.paths.Root, constant.AgentDirName))
 	return s.matchesGrant(grant) && status.GrantID == grantID(grant)
 }
 
 // 调用方已核实旧身份；在授权短锁内确认守护批次仍持锁且空标记未被撤销。
 func (s startup) canMigrateGrant(boot string) bool {
 	current, err := activeBoot(s.paths.Root)
-	if err != nil || current != boot || stopRequested(s.marker(stopPrefix, boot)) {
+	if err != nil || current != boot || stopRequested(s.marker(constant.AgentStopPrefix, boot)) {
 		return false
 	}
-	file, err := privateFile(s.marker(autostartFileName, emptyField), os.O_RDONLY)
+	file, err := privateFile(s.marker(constant.AgentAutostartFileName, constant.EmptyString), os.O_RDONLY)
 	if err != nil {
 		return false
 	}
 	defer closeFile(file)
 	info, err := file.Stat()
-	return err == nil && info.Size() == fileStart
+	return err == nil && info.Size() == constant.AgentFileStart
 }
 
 // disableAutostart 清除常驻授权，显式停止在重启后仍然生效。
 func disableAutostart(paths config.Paths) error {
-	err := os.Remove(filepath.Join(paths.Root, agentDirName, autostartFileName))
+	err := os.Remove(filepath.Join(paths.Root, constant.AgentDirName, constant.AgentAutostartFileName))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -101,34 +102,34 @@ func disableAutostart(paths config.Paths) error {
 }
 
 func readAutostart(dir string) string {
-	file, err := privateFile(filepath.Join(dir, autostartFileName), os.O_RDONLY)
+	file, err := privateFile(filepath.Join(dir, constant.AgentAutostartFileName), os.O_RDONLY)
 	if err != nil {
-		return emptyField
+		return constant.EmptyString
 	}
 	defer closeFile(file)
-	data, err := io.ReadAll(io.LimitReader(file, int64(autostartMaxBytes)+autostartProbeByte))
+	data, err := io.ReadAll(io.LimitReader(file, int64(constant.AgentAutostartMaxBytes)+constant.AgentAutostartProbeByte))
 	if err != nil {
-		return emptyField
+		return constant.EmptyString
 	}
 	return string(data)
 }
 
 // 旧 v2 仅绑定源站，根路径的摘要保持兼容，非根路径须重新授权。
 func (s startup) grantDigest(generation string) string {
-	return s.configDigest(autostartVersion2+generation, strings.ToLower(s.origin)+s.basePath)
+	return s.configDigest(constant.AgentAutostartVersion2+generation, strings.ToLower(s.origin)+s.basePath)
 }
 
 // 普通监督启动不接受旧空标记。服务的工作目录和版本可以改变。
 func (s startup) matchesGrant(grant string) bool {
-	if digest, ok := strings.CutPrefix(grant, autostartVersion); ok {
-		want := s.configDigest(autostartVersion, strings.ToLower(s.origin))
-		return s.basePath == emptyField && hmac.Equal([]byte(digest), []byte(want))
+	if digest, ok := strings.CutPrefix(grant, constant.AgentAutostartVersion); ok {
+		want := s.configDigest(constant.AgentAutostartVersion, strings.ToLower(s.origin))
+		return s.basePath == constant.EmptyString && hmac.Equal([]byte(digest), []byte(want))
 	}
-	value, ok := strings.CutPrefix(grant, autostartVersion2)
+	value, ok := strings.CutPrefix(grant, constant.AgentAutostartVersion2)
 	if !ok {
 		return false
 	}
-	generation, digest, ok := strings.Cut(value, digestSeparator)
+	generation, digest, ok := strings.Cut(value, constant.ClientDigestSeparator)
 	return ok && wire.ValidTaskID(generation) && hmac.Equal([]byte(digest), []byte(s.grantDigest(generation)))
 }
 
@@ -137,7 +138,7 @@ func (s startup) bindGrant(ctx context.Context, lock *daemonLock) bool {
 	if !s.matchesGrant(lock.grant) {
 		return false
 	}
-	if !strings.HasPrefix(lock.grant, autostartVersion) {
+	if !strings.HasPrefix(lock.grant, constant.AgentAutostartVersion) {
 		return true
 	}
 	guard, err := lockAutostart(ctx, s.paths)
@@ -153,5 +154,5 @@ func (s startup) bindGrant(ctx context.Context, lock *daemonLock) bool {
 }
 
 func (s startup) autostartEnabled() bool {
-	return s.matchesGrant(readAutostart(filepath.Join(s.paths.Root, agentDirName)))
+	return s.matchesGrant(readAutostart(filepath.Join(s.paths.Root, constant.AgentDirName)))
 }

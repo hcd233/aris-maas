@@ -63,7 +63,7 @@ func pricingKeyIssue(node *ast.Node) enum.PrefillPricingIssue {
 				return duplicate
 			}
 			seen[key] = true
-			if key == cacheField {
+			if key == constant.ModelsDevCacheField {
 				continue
 			}
 			if issue := pricingKeyIssue(&field.Value); issue != "" {
@@ -76,14 +76,19 @@ func pricingKeyIssue(node *ast.Node) enum.PrefillPricingIssue {
 
 func duplicatePricingIssue(key string) enum.PrefillPricingIssue {
 	switch key {
-	case cacheField:
+	case constant.ModelsDevCacheField:
 		return enum.PrefillUnsupportedCache
-	case greaterThan, atLeast:
+	case constant.ModelsDevGreaterThan, constant.ModelsDevAtLeast:
 		return enum.PrefillInvalidTiers
-	case whenField, contextField, batchField, serviceTierField, regionField, negatedField, equalsField, inField:
+	case constant.ModelsDevWhenField, constant.ModelsDevContextField,
+		constant.ModelsDevBatchField, constant.ModelsDevServiceTierField,
+		constant.ModelsDevRegionField, constant.ModelsDevNegatedField,
+		constant.ModelsDevEqualsField, constant.ModelsDevInField:
 		return enum.PrefillUnsupportedCondition
-	case textField, multipliersField, inputField, outputField, unitField, priceField,
-		reasoningField, overridesField, factorField:
+	case constant.ModelsDevTextField, constant.ModelsDevMultipliersField,
+		constant.ModelsDevInputField, constant.ModelsDevOutputField,
+		constant.ModelsDevUnitField, constant.ModelsDevPriceField,
+		constant.ModelsDevReasoningField, constant.ModelsDevOverridesField, constant.ModelsDevFactorField:
 		return enum.PrefillInvalidPrice
 	}
 	return ""
@@ -98,10 +103,10 @@ func readPrice(raw sonic.NoCopyRawMessage) (float64, enum.PrefillPricingIssue) {
 	// ParseFloat 对 1e-400 等输入可能无错返回 0，不能把它当作明确免费。
 	if value == 0 {
 		mantissa := raw
-		if i := bytes.IndexAny(raw, exponentMarkers); i >= 0 {
+		if i := bytes.IndexAny(raw, constant.ModelsDevExponentMarkers); i >= 0 {
 			mantissa = raw[:i]
 		}
-		if bytes.ContainsAny(mantissa, nonZeroDigits) {
+		if bytes.ContainsAny(mantissa, constant.ModelsDevNonZeroDigits) {
 			return 0, enum.PrefillInvalidPrice
 		}
 	}

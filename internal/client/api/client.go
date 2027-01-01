@@ -27,21 +27,21 @@ type Client struct {
 // New 构造控制面客户端；hc 为 nil 或超时为 0 时使用默认超时
 func New(baseURL, apiKey string, hc *http.Client) *Client {
 	if hc == nil {
-		hc = &http.Client{Timeout: arisClientHTTPTimeout}
-	} else if hc.Timeout == unsetTimeout {
+		hc = &http.Client{Timeout: constant.ArisClientHTTPTimeout}
+	} else if hc.Timeout == constant.ClientAPIUnsetTimeout {
 		clone := *hc
-		clone.Timeout = arisClientHTTPTimeout
+		clone.Timeout = constant.ArisClientHTTPTimeout
 		hc = &clone
 	}
-	return &Client{baseURL: strings.TrimRight(baseURL, pathSeparator), apiKey: apiKey, http: hc}
+	return &Client{baseURL: strings.TrimRight(baseURL, constant.ClientPathSeparator), apiKey: apiKey, http: hc}
 }
 
 // CheckHealth 请求 GET {base}/health，返回 RTT；非 2xx 视为失败
 func (c *Client) CheckHealth(ctx context.Context) (time.Duration, error) {
 	start := time.Now()
-	resp, err := c.get(ctx, constant.RoutePathHealth, msgHealthCheck, false)
+	resp, err := c.get(ctx, constant.RoutePathHealth, constant.APIMsgHealthCheck, false)
 	if err != nil {
-		return unavailableLatency, err
+		return constant.ClientAPIUnavailableLatency, err
 	}
 	_ = resp.Body.Close() //nolint:errcheck // best-effort close
 	return time.Since(start), nil
@@ -77,24 +77,24 @@ type ClientModelCost struct {
 
 // ListModels 拉取服务端启用模型列表（GET /api/cli/v1/model/list，API Key 鉴权）
 func (c *Client) ListModels(ctx context.Context) ([]ClientModel, error) {
-	resp, err := c.get(ctx, constant.ClientModelsListPath, msgListModels, true)
+	resp, err := c.get(ctx, constant.ClientModelsListPath, constant.APIMsgListModels, true)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // best-effort close
 	traceID := responseTraceID(resp.Header)
-	data, err := io.ReadAll(io.LimitReader(resp.Body, clientModelsListMaxBodyBytes))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, constant.ClientModelsListMaxBodyBytes))
 	if err != nil {
-		return nil, &RequestError{diagnostic: ierr.ErrProxySend, message: i18n.T(msgReadModels), traceID: traceID}
+		return nil, &RequestError{diagnostic: ierr.ErrProxySend, message: i18n.T(constant.APIMsgReadModels), traceID: traceID}
 	}
 	var rsp clientModelsList
 	if err := sonic.Unmarshal(data, &rsp); err != nil {
-		return nil, &RequestError{diagnostic: ierr.ErrBadRequest, message: i18n.T(msgDecodeModels), traceID: traceID}
+		return nil, &RequestError{diagnostic: ierr.ErrBadRequest, message: i18n.T(constant.APIMsgDecodeModels), traceID: traceID}
 	}
 	if rsp.Error != nil {
 		return nil, &RequestError{
 			diagnostic: agentBusinessError(rsp.Error.Code),
-			message:    i18n.T(msgListRejected),
+			message:    i18n.T(constant.APIMsgListRejected),
 			traceID:    traceID,
 		}
 	}
@@ -103,7 +103,7 @@ func (c *Client) ListModels(ctx context.Context) ([]ClientModel, error) {
 
 // CheckAPIKey 请求 GET {base}/api/cli/v1/aris/client/check 校验 API Key；2xx 视为有效
 func (c *Client) CheckAPIKey(ctx context.Context) error {
-	resp, err := c.get(ctx, constant.ArisClientCheckPath, msgCheckKey, true)
+	resp, err := c.get(ctx, constant.ArisClientCheckPath, constant.APIMsgCheckKey, true)
 	if err != nil {
 		return err
 	}
@@ -116,22 +116,22 @@ func (c *Client) CheckAPIKey(ctx context.Context) error {
 func (c *Client) get(ctx context.Context, path, action string, withKey bool) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, http.NoBody)
 	if err != nil {
-		return nil, requestFailure(ierr.ErrBadRequest, action, msgCreateRequest)
+		return nil, requestFailure(ierr.ErrBadRequest, action, constant.APIMsgCreateRequest)
 	}
 	if withKey {
 		req.Header.Set(constant.HTTPHeaderAuthorization, constant.HTTPAuthBearerPrefix+c.apiKey)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, requestFailure(ierr.ErrProxySend, action, msgSendRequest)
+		return nil, requestFailure(ierr.ErrProxySend, action, constant.APIMsgSendRequest)
 	}
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		traceID := responseTraceID(resp.Header)
 		_ = resp.Body.Close() //nolint:errcheck // best-effort close
 		return nil, &RequestError{
 			traceID:    traceID,
-			diagnostic: ierr.Newf(ierr.ErrBadRequest, i18n.English(msgRejected), i18n.English(action), resp.StatusCode),
-			message:    fmt.Sprintf(i18n.T(msgRejected), i18n.T(action), resp.StatusCode),
+			diagnostic: ierr.Newf(ierr.ErrBadRequest, i18n.English(constant.APIMsgRejected), i18n.English(action), resp.StatusCode),
+			message:    fmt.Sprintf(i18n.T(constant.APIMsgRejected), i18n.T(action), resp.StatusCode),
 		}
 	}
 	return resp, nil

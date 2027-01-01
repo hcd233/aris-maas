@@ -6,6 +6,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-maas/internal/application/model/port"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/samber/lo"
 )
@@ -42,11 +43,9 @@ func decodeSpec(raw sonic.NoCopyRawMessage) port.ModelSpec {
 	return spec
 }
 
-const maxSafeInteger int64 = 1<<53 - 1
-
 func positiveLimit(raw sonic.NoCopyRawMessage) int64 {
 	var n int64
-	if sonic.Unmarshal(raw, &n) != nil || n <= 0 || n > maxSafeInteger {
+	if sonic.Unmarshal(raw, &n) != nil || n <= 0 || n > constant.ModelsDevMaxSafeInteger {
 		return 0
 	}
 	return n
@@ -59,7 +58,7 @@ func inputModes(raw sonic.NoCopyRawMessage) []enum.InputModality {
 	}
 	modes := make(map[string]bool)
 	for _, v := range m.Input {
-		if v == pdfMIME {
+		if v == constant.ModelsDevPDFMIME {
 			modes["pdf"] = true
 			continue
 		}

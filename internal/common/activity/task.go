@@ -44,7 +44,7 @@ func ValidOp(op string) bool {
 
 // ValidRoute 只接受方法与静态路由模板，拒绝查询串、转义符、空白和控制字符。
 func ValidRoute(route string) bool {
-	return len(route) <= maxRouteLen && routePattern.MatchString(route)
+	return len(route) <= constant.ActivityMaxRouteLen && routePattern.MatchString(route)
 }
 
 func validPhase(phase string) bool {
@@ -86,7 +86,7 @@ func Start(ctx context.Context, op, phase string) context.Context {
 	if phase != constant.ActivityPhaseQueued {
 		t.begin(ctx)
 	}
-	publish(Event{Type: eventStart, TaskID: t.id, ParentTaskID: t.parent, Op: op, Phase: phase})
+	publish(Event{Type: constant.ActivityEventStart, TaskID: t.id, ParentTaskID: t.parent, Op: op, Phase: phase})
 	return context.WithValue(ctx, constant.CtxKeyActivity, t)
 }
 
@@ -124,7 +124,7 @@ func Phase(ctx context.Context, phase string) {
 		return
 	}
 	if t := lookup(ctx); t != nil && !t.hasEnded.Load() {
-		publish(Event{Type: eventPhase, TaskID: t.id, Phase: phase})
+		publish(Event{Type: constant.ActivityEventPhase, TaskID: t.id, Phase: phase})
 	}
 }
 
@@ -134,7 +134,7 @@ func Attempt(ctx context.Context, n int) {
 		return
 	}
 	if t := lookup(ctx); t != nil && !t.hasEnded.Load() {
-		publish(Event{Type: eventPhase, TaskID: t.id, Phase: constant.ActivityPhaseAttempt, Attempt: n})
+		publish(Event{Type: constant.ActivityEventPhase, TaskID: t.id, Phase: constant.ActivityPhaseAttempt, Attempt: n})
 	}
 }
 
@@ -152,7 +152,7 @@ func Route(ctx context.Context, route string) {
 	if t.hasBegun.Load() && trace.IsEnabled() {
 		trace.Log(ctx, constant.RuntimeTraceRoute, t.id+"|"+route)
 	}
-	publish(Event{Type: eventRoute, TaskID: t.id, Route: route})
+	publish(Event{Type: constant.ActivityEventRoute, TaskID: t.id, Route: route})
 }
 
 // Pulse 每个任务每个时间桶最多投递一次，不保留流正文。
@@ -164,9 +164,9 @@ func Pulse(ctx context.Context) {
 	if t == nil || t.hasEnded.Load() {
 		return
 	}
-	bucket := int64(time.Since(origin)/batchInterval) + 1
+	bucket := int64(time.Since(origin)/constant.ActivityBatchInterval) + 1
 	if t.lastPulse.Swap(bucket) != bucket {
-		publish(Event{Type: eventPulse, TaskID: t.id})
+		publish(Event{Type: constant.ActivityEventPulse, TaskID: t.id})
 	}
 }
 
@@ -185,5 +185,5 @@ func End(ctx context.Context, outcome string) {
 	default:
 		outcome = constant.ActivityOutcomeError
 	}
-	publish(Event{Type: eventEnd, TaskID: t.id, Outcome: outcome})
+	publish(Event{Type: constant.ActivityEventEnd, TaskID: t.id, Outcome: outcome})
 }

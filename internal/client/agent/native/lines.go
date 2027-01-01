@@ -6,13 +6,15 @@ import (
 	"context"
 	"io"
 	"unicode/utf8"
+
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // ReadLines 以完整 UTF-8 行交付独占子进程的输出，超长或损坏时终止读取。
 func ReadLines(ctx context.Context, stdout io.Reader, frames chan<- []byte) {
 	defer close(frames)
 	scanner := bufio.NewScanner(stdout)
-	scanner.Buffer(nil, maxLine)
+	scanner.Buffer(nil, constant.AgentMaxLine)
 	for scanner.Scan() {
 		if !utf8.Valid(scanner.Bytes()) {
 			return
@@ -30,7 +32,7 @@ func WriteLine(ctx context.Context, stdin io.Writer, raw []byte, stop func()) er
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	writer, cancel := context.WithTimeout(ctx, writeTimeout)
+	writer, cancel := context.WithTimeout(ctx, constant.NativeWriteTimeout)
 	defer cancel()
 	detach := context.AfterFunc(writer, stop)
 	defer detach()

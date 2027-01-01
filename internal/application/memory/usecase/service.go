@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"github.com/hcd233/aris-maas/internal/application/memory/port"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 	view "github.com/hcd233/aris-maas/internal/common/memoryview"
 	"github.com/hcd233/aris-maas/internal/domain/memory"
 )
@@ -36,12 +37,12 @@ func (r reader) Creation(ctx context.Context, actor view.Actor, op, project, id 
 	}
 	switch {
 	case record == nil:
-		return view.Receipt{State: stateAbsent}, nil
+		return view.Receipt{State: enum.MemoryCreationAbsent}, nil
 	case record.Deleted:
-		return view.Receipt{State: stateDeleted}, nil
+		return view.Receipt{State: enum.MemoryCreationDeleted}, nil
 	case record.Project != name:
-		return view.Receipt{State: stateRenamed}, nil
+		return view.Receipt{State: enum.MemoryCreationRenamed}, nil
 	default:
-		return view.Receipt{State: stateCreated, ID: record.ID, Version: record.Version}, nil
+		return view.Receipt{State: enum.MemoryCreationCreated, ID: record.ID, Version: record.Version}, nil
 	}
 }

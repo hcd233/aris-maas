@@ -8,6 +8,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
@@ -20,9 +21,9 @@ var (
 // History 从正序的原生可见消息取一页。branch 取稳定分支根，无法稳定标识时传空禁用翻页。
 func History(in wire.TaskInput, branch string, messages []wire.Message) (wire.Event, error) {
 	scope := tupleID(in.MachineID, in.Harness, in.WorkspaceID, in.SessionID, branch)
-	if in.Before != emptyField {
+	if in.Before != constant.EmptyString {
 		anchor := slices.IndexFunc(messages, func(m wire.Message) bool { return tupleID(scope, m.MessageID) == in.Before })
-		if branch == emptyField || anchor < firstMessage {
+		if branch == constant.EmptyString || anchor < constant.NativeFirstMessage {
 			return wire.Event{}, ErrHistoryChanged
 		}
 		messages = messages[:anchor]
@@ -33,13 +34,13 @@ func History(in wire.TaskInput, branch string, messages []wire.Message) (wire.Ev
 	if err != nil {
 		return wire.Event{}, ErrNative
 	}
-	space := maxHistoryBytes - len(header)
+	space := constant.AgentMaxHistoryBytes - len(header)
 	seen := map[string]bool{}
 	for idx, m := range slices.Backward(messages) {
-		if len(page.Messages) == maxHistoryMessages || space <= noBytes {
+		if len(page.Messages) == constant.AgentMaxHistoryCount || space <= constant.ClientNoBytes {
 			break
 		}
-		if m.MessageID == emptyField || seen[m.MessageID] || m.CreatedAt.IsZero() || !projectMessage(&m) {
+		if m.MessageID == constant.EmptyString || seen[m.MessageID] || m.CreatedAt.IsZero() || !projectMessage(&m) {
 			return wire.Event{}, ErrNative
 		}
 		seen[m.MessageID] = true
@@ -48,15 +49,15 @@ func History(in wire.TaskInput, branch string, messages []wire.Message) (wire.Ev
 		if err != nil {
 			return wire.Event{}, ErrNative
 		}
-		if len(data) > space && len(page.Messages) > emptyPage {
+		if len(data) > space && len(page.Messages) > constant.NativeEmptyPage {
 			break
 		}
 		if len(data) > space && !shorten(&m, space) {
 			return wire.Event{}, ErrOutputLimit
 		}
 		page.Messages = append(page.Messages, m)
-		space -= len(data) + messageSeparatorBytes
-		if branch != emptyField && idx > firstMessage {
+		space -= len(data) + constant.NativeMessageSeparatorBytes
+		if branch != constant.EmptyString && idx > constant.NativeFirstMessage {
 			cursor := tupleID(scope, messages[idx].MessageID)
 			page.Before = &cursor
 		} else {
@@ -72,19 +73,19 @@ func History(in wire.TaskInput, branch string, messages []wire.Message) (wire.Ev
 }
 
 func projectMessage(m *wire.Message) bool {
-	if m.Role != roleUser && m.Role != roleAssistant {
+	if m.Role != enum.RoleUser && m.Role != enum.RoleAssistant {
 		return false
 	}
 	if m.Parts == nil {
-		return m.Text != emptyField && utf8.ValidString(m.Text)
+		return m.Text != constant.EmptyString && utf8.ValidString(m.Text)
 	}
-	if m.Text != emptyField || len(m.Parts) == emptyList {
+	if m.Text != constant.EmptyString || len(m.Parts) == constant.ClientEmptyList {
 		return false
 	}
 	seen := make(map[string]bool, len(m.Parts))
 	m.Parts = slices.Clone(m.Parts)
 	for i, p := range m.Parts {
-		if seen[p.ID] || m.Role == roleUser && p.Type != enum.AgentPartText {
+		if seen[p.ID] || m.Role == enum.RoleUser && p.Type != enum.AgentPartText {
 			return false
 		}
 		seen[p.ID] = true
@@ -112,35 +113,35 @@ func shorten(m *wire.Message, space int) bool {
 	}
 	text, parts := m.Text, slices.Clone(m.Parts)
 	limitText := func(limit int) {
-		if text != emptyField {
-			m.Text = prefix(text, limit) + truncated
+		if text != constant.EmptyString {
+			m.Text = prefix(text, limit) + constant.NativeTruncated
 		}
 		for i, p := range parts {
-			if p.Type == enum.AgentPartText && len(p.Text) > limit+len(truncated) {
-				p.Text = prefix(p.Text, limit) + truncated
+			if p.Type == enum.AgentPartText && len(p.Text) > limit+len(constant.NativeTruncated) {
+				p.Text = prefix(p.Text, limit) + constant.NativeTruncated
 			}
 			m.Parts[i] = p
 		}
 	}
-	limitText(noBytes)
+	limitText(constant.ClientNoBytes)
 	if fits(*m, space) {
-		n := sort.Search(space+prefixSearchStep, func(limit int) bool {
+		n := sort.Search(space+constant.NativePrefixSearchStep, func(limit int) bool {
 			limitText(limit)
 			return !fits(*m, space)
 		})
-		limitText(n - prefixSearchStep)
+		limitText(n - constant.NativePrefixSearchStep)
 		return fits(*m, space)
 	}
 	// 即使没有详情，数千个工具的元数据也可能超过整页。保留有序前缀，显式说明省略。
-	marker := wire.Part{ID: tupleID(m.MessageID, truncated), Type: enum.AgentPartText, Text: truncated}
+	marker := wire.Part{ID: tupleID(m.MessageID, constant.NativeTruncated), Type: enum.AgentPartText, Text: constant.NativeTruncated}
 	raw, err := sonic.Marshal(marker)
 	if err != nil {
 		return false
 	}
 	minimal := m.Parts
 	n := sort.Search(len(minimal), func(i int) bool {
-		m.Parts = minimal[:i+nextIndex]
-		return !fits(*m, space-len(raw)-messageSeparatorBytes)
+		m.Parts = minimal[:i+constant.NativeNextIndex]
+		return !fits(*m, space-len(raw)-constant.NativeMessageSeparatorBytes)
 	})
 	m.Parts = minimal[:n]
 	m.Parts = append(m.Parts, marker)
@@ -148,13 +149,13 @@ func shorten(m *wire.Message, space int) bool {
 }
 
 func prefix(text string, n int) string {
-	if n <= noBytes {
-		return emptyField
+	if n <= constant.ClientNoBytes {
+		return constant.EmptyString
 	}
 	if len(text) <= n {
 		return text
 	}
-	for n > noBytes && !utf8.RuneStart(text[n]) {
+	for n > constant.ClientNoBytes && !utf8.RuneStart(text[n]) {
 		n--
 	}
 	return text[:n]
@@ -165,8 +166,8 @@ func EmitDelta(id, text string, emit func(wire.Event) error) error {
 	if !utf8.ValidString(text) {
 		return ErrNative
 	}
-	for text != emptyField {
-		part := prefix(text, maxDeltaBytes)
+	for text != constant.EmptyString {
+		part := prefix(text, constant.NativeMaxDeltaBytes)
 		if err := emit(wire.Event{Type: enum.AgentEventDelta, MessageID: id, Text: part}); err != nil {
 			return err
 		}

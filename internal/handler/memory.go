@@ -48,17 +48,17 @@ func memoryResult(err error) dto.MemoryResult {
 	if err == nil {
 		return dto.MemoryResult{}
 	}
-	d := &dto.MemoryDiagnostic{Reason: memoryRequestFailed}
+	d := &dto.MemoryDiagnostic{Reason: constant.MemoryRequestFailed}
 	var failure *m.Failure
 	switch {
 	case errors.As(err, &failure):
 		d.Reason = failure.Reason
 	case errors.As(err, &d.QuotaViolation):
-		d.Reason = memoryQuotaExceeded
+		d.Reason = constant.MemoryQuotaExceeded
 	case errors.Is(err, ierr.ErrNoPermission):
-		d.Reason = memoryDenied
+		d.Reason = constant.MemoryDenied
 	case errors.Is(err, ierr.ErrBadRequest):
-		d.Reason = memoryInvalidInput
+		d.Reason = constant.MemoryInvalidInput
 	}
 	return dto.MemoryResult{
 		CommonRsp:  dto.CommonRsp{Error: ierr.ToBizError(err, ierr.ErrInternal.BizError())},
@@ -78,7 +78,7 @@ func (h MemoryHandler) HandleMemoryIdentity(
 	if err != nil {
 		return response.WrapHTTPResponse(&dto.MemoryIdentityRsp{MemoryResult: memoryResult(err)}, nil)
 	}
-	return response.WrapHTTPResponse(&dto.MemoryIdentityRsp{Identity: value, LegacyAccess: legacyMemoryWrite}, nil)
+	return response.WrapHTTPResponse(&dto.MemoryIdentityRsp{Identity: value, LegacyAccess: constant.LegacyMemoryWrite}, nil)
 }
 
 func (h MemoryHandler) HandleMemoryCreation(

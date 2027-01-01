@@ -17,26 +17,6 @@ import (
 	"strings"
 )
 
-const (
-	googleFileSearch         = "file_search"
-	googlePreviousID         = "previousinteractionid"
-	googleContinuation       = "continuationtoken"
-	googleWebhookConfig      = "webhookconfig"
-	googleWebhookURI         = "webhookuri"
-	googleWebhook            = "webhook"
-	googleAgent              = "agent"
-	googleAgentConfig        = "agentconfig"
-	googleEnvironment        = "environment"
-	googleEnvironmentID      = "environmentid"
-	googleBackground         = "background"
-	googleFalse              = "false"
-	googleCountRequest       = "generateContentRequest"
-	googleCountRequestSnake  = "generate_content_request"
-	googleModelPrefix        = "models/"
-	googleCachedContent      = "cachedContent"
-	googleCachedContentSnake = "cached_content"
-)
-
 type GoogleProxyPort interface {
 	ForwardInteraction(context.Context, vo.UpstreamEndpoint, []byte) (*port.GoogleRelay, error)
 	ForwardGoogleCount(context.Context, vo.UpstreamEndpoint, []byte) (*port.GoogleRelay, error)
@@ -108,17 +88,21 @@ func (u *googleNative) CreateInteraction(ctx context.Context, body []byte) (*por
 			return nil, ierr.ErrBadRequest
 		}
 		for _, tool := range tools {
-			if tool.Type == googleFileSearch || tool.FileSearch != nil {
+			if tool.Type == constant.GoogleFileSearch || tool.FileSearch != nil {
 				return nil, ierr.New(ierr.ErrBadRequest, "tenant-bound file search is not supported")
 			}
 		}
 	}
 	for key, v := range m {
 		switch strings.ToLower(strings.ReplaceAll(key, "_", "")) {
-		case googlePreviousID, googleContinuation, googleWebhookConfig, googleWebhookURI, googleWebhook, googleAgent, googleAgentConfig, googleEnvironment, googleEnvironmentID:
+		case constant.GooglePreviousID, constant.GoogleContinuation,
+			constant.GoogleWebhookConfig, constant.GoogleWebhookURI,
+			constant.GoogleWebhook, constant.GoogleAgent,
+			constant.GoogleAgentConfig, constant.GoogleEnvironment,
+			constant.GoogleEnvironmentID:
 			return nil, ierr.New(ierr.ErrBadRequest, "stateful or agent interactions are not supported")
-		case googleBackground:
-			if string(v) != googleFalse {
+		case constant.GoogleBackground:
+			if string(v) != constant.GoogleFalse {
 				return nil, ierr.New(ierr.ErrBadRequest, "background interactions are not supported")
 			}
 		}
@@ -157,7 +141,7 @@ func (u *googleNative) CountGoogleTokens(ctx context.Context, alias string, body
 	}
 	ep := googleUpstream(c)
 	if nested != nil {
-		nested["model"], err = sonic.Marshal(googleModelPrefix + ep.Model)
+		nested["model"], err = sonic.Marshal(constant.GoogleModelPrefix + ep.Model)
 		if err != nil {
 			return nil, err
 		}
@@ -175,7 +159,7 @@ func (u *googleNative) CountGoogleTokens(ctx context.Context, alias string, body
 
 // 计数 API 可在请求体里再声明一次模型；必须与路径别名一致。
 func googleCountModel(m map[string]schema.RawJSON, alias string) (field string, nested map[string]schema.RawJSON, err error) {
-	for _, key := range []string{googleCountRequest, googleCountRequestSnake} {
+	for _, key := range []string{constant.GoogleCountRequest, constant.GoogleCountRequestSnake} {
 		if _, ok := m[key]; !ok {
 			continue
 		}
@@ -191,10 +175,10 @@ func googleCountModel(m map[string]schema.RawJSON, alias string) (field string, 
 	if err != nil {
 		return "", nil, err
 	}
-	if raw, ok := nested["model"]; ok && strings.TrimPrefix(googleString(raw), googleModelPrefix) != alias {
+	if raw, ok := nested["model"]; ok && strings.TrimPrefix(googleString(raw), constant.GoogleModelPrefix) != alias {
 		return "", nil, ierr.ErrBadRequest
 	}
-	for _, key := range []string{googleCachedContent, googleCachedContentSnake} {
+	for _, key := range []string{constant.GoogleCachedContent, constant.GoogleCachedContentSnake} {
 		if _, ok := nested[key]; ok {
 			return "", nil, ierr.ErrBadRequest
 		}

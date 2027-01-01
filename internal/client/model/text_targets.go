@@ -15,6 +15,7 @@ import (
 	"github.com/hcd233/aris-maas/internal/client/api"
 	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -23,10 +24,10 @@ import (
 // ClaudeCodeTarget 写入 ~/.claude/settings.json 的 env 块
 type ClaudeCodeTarget struct{}
 
-func (ClaudeCodeTarget) Key() string   { return clientModelTargetClaudeCode }
-func (ClaudeCodeTarget) Label() string { return clientModelLabelClaudeCode }
+func (ClaudeCodeTarget) Key() string   { return constant.ClientModelTargetClaudeCode }
+func (ClaudeCodeTarget) Label() string { return constant.ClientModelLabelClaudeCode }
 func (ClaudeCodeTarget) ConfigPaths(home string) []string {
-	return []string{filepath.Join(home, clientModelClaudeCodePath)}
+	return []string{filepath.Join(home, constant.ClientModelClaudeCodePath)}
 }
 
 // Write merge ANTHROPIC_* env 到 settings.json；context ≥ 1M 的模型 alias 加 [1m] 后缀
@@ -37,22 +38,22 @@ func (ClaudeCodeTarget) Write(path, host, apiKey string, models []api.ClientMode
 func (b *batch) prepareClaudeCode() error {
 	return b.editJSON(func(cfg map[string]any) error {
 		host, apiKey, models := b.conn.host, b.apiKey, b.models
-		env := childMap(cfg, clientModelKeyEnv)
+		env := childMap(cfg, constant.ClientModelKeyEnv)
 		// Claude Code 会在 base URL 后追加 /v1/messages，故用不带 /v1 的 ClaudeCodeBaseURLPrefix
-		env[claudeEnvBaseURL] = host + constant.ClaudeCodeBaseURLPrefix
-		env[claudeEnvAuthToken] = apiKey
+		env[constant.ClientModelClaudeEnvBaseURL] = host + constant.ClaudeCodeBaseURLPrefix
+		env[constant.ClientModelClaudeEnvAuthToken] = apiKey
 		// tier 按 context 由大到小依次分配：opus 最大，sonnet 次之，haiku 最小；模型不足时缺的 tier 不写
 		byContext := slices.Clone(models)
 		slices.SortStableFunc(byContext, func(a, b api.ClientModel) int { return cmp.Compare(b.ContextLength, a.ContextLength) })
 		for tier, key := range constant.ClaudeTierEnvKeys {
 			index := slices.Index(constant.ClaudeTierOrder, tier)
-			if index < firstIndex || index >= len(byContext) {
+			if index < constant.ClientFirstIndex || index >= len(byContext) {
 				continue
 			}
 			m := byContext[index]
 			alias := m.Alias
-			if m.ContextLength >= clientModelOneMContext {
-				alias += clientModelClaudeOneMSuffix
+			if m.ContextLength >= constant.ClientModelOneMContext {
+				alias += constant.ClientModelClaudeOneMSuffix
 			}
 			env[key] = alias
 		}
@@ -65,10 +66,10 @@ func (b *batch) prepareClaudeCode() error {
 // CodexTarget 写入 ~/.codex/config.toml（TOML 文本处理）
 type CodexTarget struct{}
 
-func (CodexTarget) Key() string   { return clientModelTargetCodex }
-func (CodexTarget) Label() string { return clientModelLabelCodex }
+func (CodexTarget) Key() string   { return constant.ClientModelTargetCodex }
+func (CodexTarget) Label() string { return constant.ClientModelLabelCodex }
 func (CodexTarget) ConfigPaths(home string) []string {
-	return []string{filepath.Join(home, clientModelCodexPath)}
+	return []string{filepath.Join(home, constant.ClientModelCodexPath)}
 }
 
 // Write 清理旧 provider/root 配置后写入新的 root 与 provider TOML 块
@@ -80,14 +81,14 @@ func (b *batch) prepareCodex() error {
 	path, host, apiKey, models := b.conn.Path, b.conn.host, b.apiKey, b.models
 	original, err := os.ReadFile(path) //nolint:gosec // path is a fixed config path from caller
 	if err != nil && !os.IsNotExist(err) {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgReadConfigFile))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ModelMsgReadConfigFile))
 	}
 
 	var model string
-	contextWindow := clientModelDefaultContext
-	if len(models) > emptyLength {
-		model = models[firstIndex].Alias
-		contextWindow = positiveOr(models[firstIndex].ContextLength, clientModelDefaultContext)
+	contextWindow := constant.ClientModelDefaultContext
+	if len(models) > constant.ClientEmptyLength {
+		model = models[constant.ClientFirstIndex].Alias
+		contextWindow = positiveOr(models[constant.ClientFirstIndex].ContextLength, constant.ClientModelDefaultContext)
 	}
 
 	cleaned, err := cleanCodexConfig(original)
@@ -97,20 +98,20 @@ func (b *batch) prepareCodex() error {
 	memoryModel := cleaned.memoryModel
 
 	rootBlock := []string{
-		tomlModelPrefix + strconv.Quote(model),
-		tomlProviderPrefix + strconv.Quote(clientModelProviderID),
-		tomlContextPrefix + strconv.Itoa(contextWindow),
+		constant.ClientModelTOMLModelPrefix + strconv.Quote(model),
+		constant.ClientModelTOMLProviderPrefix + strconv.Quote(constant.ProjectName),
+		constant.ClientModelTOMLContextPrefix + strconv.Itoa(contextWindow),
 	}
 	providerBlock := []string{
-		tomlProviderStart + strconv.Quote(clientModelProviderID) + tomlTableEnd,
-		tomlNamePrefix + strconv.Quote(clientModelLabelArisMaaS),
-		tomlBaseURLPrefix + strconv.Quote(host+constant.OpenAIProxyPrefix),
-		tomlWireAPI,
-		tomlTokenPrefix + strconv.Quote(apiKey),
+		constant.ClientModelTOMLProviderStart + strconv.Quote(constant.ProjectName) + constant.ClientModelTOMLTableEnd,
+		constant.ClientModelTOMLNamePrefix + strconv.Quote(constant.ClientModelLabelArisMaaS),
+		constant.ClientModelTOMLBaseURLPrefix + strconv.Quote(host+constant.OpenAIProxyPrefix),
+		constant.ClientModelTOMLWireAPI,
+		constant.ClientModelTOMLTokenPrefix + strconv.Quote(apiKey),
 	}
 	memoryBlock := []string{
-		tomlExtractPrefix + strconv.Quote(memoryModel),
-		tomlConsolidationPrefix + strconv.Quote(memoryModel),
+		constant.ClientModelTOMLExtractPrefix + strconv.Quote(memoryModel),
+		constant.ClientModelTOMLConsolidationPrefix + strconv.Quote(memoryModel),
 	}
 
 	head := trimTrailingBlank(cleaned.head)
@@ -120,26 +121,26 @@ func (b *batch) prepareCodex() error {
 	var out []string
 	// root 键必须写在任何表头之前：TOML 里表头之后的裸键属于该表，写在文件末尾会落进别的表
 	out = append(out, head...)
-	if len(head) > emptyLength {
-		out = append(out, emptyText)
+	if len(head) > constant.ClientEmptyLength {
+		out = append(out, constant.EmptyString)
 	}
 	out = append(out, rootBlock...)
-	if len(tail) > emptyLength {
-		out = append(out, emptyText)
+	if len(tail) > constant.ClientEmptyLength {
+		out = append(out, constant.EmptyString)
 		out = append(out, tail...)
 	}
-	if len(memories) > emptyLength {
-		out = append(out, emptyText, tomlMemoriesSection)
+	if len(memories) > constant.ClientEmptyLength {
+		out = append(out, constant.EmptyString, constant.ClientModelTOMLMemoriesSection)
 		out = append(out, memories...)
 		out = append(out, memoryBlock...)
 	}
-	out = append(out, emptyText)
+	out = append(out, constant.EmptyString)
 	out = append(out, providerBlock...)
 
 	// 输入可能有待清理的旧重复键，只校验重建结果，避免覆盖内联表等无法重开的配置。
-	content := []byte(strings.Join(out, clientModelLF))
+	content := []byte(strings.Join(out, constant.NewlineLF))
 	if err := toml.Unmarshal(content, &struct{}{}); err != nil {
-		return ierr.New(ierr.ErrDTOUnmarshal, i18n.T(msgDecodeConfigFile))
+		return ierr.New(ierr.ErrDTOUnmarshal, i18n.T(constant.ModelMsgDecodeConfigFile))
 	}
 	return b.add(content)
 }
@@ -155,60 +156,60 @@ type codexCleanResult struct {
 // 只移除本工具管理的确切表名，保留路径、数组表和其他 provider。
 func codexTable(kind unstable.Kind, keys unstable.Iterator) int {
 	if kind != unstable.Table {
-		return codexOther
+		return enum.ClientModelCodexOther
 	}
 	switch string(keys.Node().Data) {
-	case tomlProviders:
+	case constant.ClientModelTOMLProviders:
 		if keys.Next() && keys.IsLast() {
 			switch string(keys.Node().Data) {
-			case clientModelProviderID, constant.LegacyProjectName, clientModelLegacyProviderID:
-				return codexProvider
+			case constant.ProjectName, constant.LegacyProjectName, constant.ClientModelLegacyProviderID:
+				return enum.ClientModelCodexProvider
 			}
 		}
-	case tomlProfiles:
+	case constant.ClientModelTOMLProfiles:
 		if !keys.IsLast() {
-			return codexProfile
+			return enum.ClientModelCodexProfile
 		}
-	case tomlMemories:
+	case constant.ClientModelTOMLMemories:
 		if keys.IsLast() {
-			return codexMemories
+			return enum.ClientModelCodexMemories
 		}
 	}
-	return codexOther
+	return enum.ClientModelCodexOther
 }
 
 // profile 引用按解码后的值识别，只替换引号内的内容，保留原键名与行尾注释。
 func migrateCodexProfile(
 	parser *unstable.Parser, key string, value *unstable.Node, lines []string,
 ) (updated string, endLine int) {
-	if key != tomlModelProvider || value.Kind != unstable.String {
-		return emptyText, firstIndex
+	if key != constant.ClientModelTOMLModelProvider || value.Kind != unstable.String {
+		return constant.EmptyString, constant.ClientFirstIndex
 	}
 	id := string(value.Data)
-	if id != constant.LegacyProjectName && id != clientModelLegacyProviderID {
-		return emptyText, firstIndex
+	if id != constant.LegacyProjectName && id != constant.ClientModelLegacyProviderID {
+		return constant.EmptyString, constant.ClientFirstIndex
 	}
 	span := parser.Shape(value.Raw)
 	raw := string(parser.Raw(value.Raw))
-	quotes := raw[:len(raw)-len(strings.TrimLeft(raw, tomlQuotes))]
-	prefix := lines[span.Start.Line-indexStep][:span.Start.Column-indexStep]
-	suffix := lines[span.End.Line-indexStep][span.End.Column-indexStep:]
-	return prefix + quotes + clientModelProviderID + quotes + suffix, span.End.Line
+	quotes := raw[:len(raw)-len(strings.TrimLeft(raw, constant.ClientModelTOMLQuotes))]
+	prefix := lines[span.Start.Line-constant.ClientModelIndexStep][:span.Start.Column-constant.ClientModelIndexStep]
+	suffix := lines[span.End.Line-constant.ClientModelIndexStep][span.End.Column-constant.ClientModelIndexStep:]
+	return prefix + quotes + constant.ProjectName + quotes + suffix, span.End.Line
 }
 
 // cleanCodexConfig 只解析语法和位置，保留未修改的原文，也允许修复旧版本写入的重复键和表头。
 func cleanCodexConfig(data []byte) (codexCleanResult, error) {
-	result := codexCleanResult{memoryModel: clientModelDefaultMemoryModel}
+	result := codexCleanResult{memoryModel: constant.ClientModelDefaultMemoryModel}
 	lines := splitLines(string(data))
-	section := codexRoot
-	cursor := firstIndex
+	section := enum.ClientModelCodexRoot
+	cursor := constant.ClientFirstIndex
 	flush := func(end int) {
 		switch section {
-		case codexProvider:
+		case enum.ClientModelCodexProvider:
 			// 整段由导出重建。
-		case codexRoot:
+		case enum.ClientModelCodexRoot:
 			result.head = append(result.head, lines[cursor:end]...)
-		case codexMemories:
+		case enum.ClientModelCodexMemories:
 			result.memories = append(result.memories, lines[cursor:end]...)
 		default:
 			result.tail = append(result.tail, lines[cursor:end]...)
@@ -219,28 +220,28 @@ func cleanCodexConfig(data []byte) (codexCleanResult, error) {
 	var parser unstable.Parser
 	parser.Reset(data)
 	var offset uint32
-	line := firstIndex
+	line := constant.ClientFirstIndex
 	for parser.NextExpression() {
 		expr := parser.Expression()
 		keys := expr.Key()
 		keys.Next()
 		next := keys.Node().Raw.Offset
-		line += bytes.Count(data[offset:next], []byte(clientModelLF))
+		line += bytes.Count(data[offset:next], []byte(constant.NewlineLF))
 		offset = next
 		flush(line)
 		if expr.Kind != unstable.KeyValue {
 			section = codexTable(expr.Kind, keys)
-			if section == codexMemories {
+			if section == enum.ClientModelCodexMemories {
 				cursor++ // 重复的 memories 表头统一由导出重建。
 			}
 			continue
 		}
-		if !keys.IsLast() || section == codexProvider {
+		if !keys.IsLast() || section == enum.ClientModelCodexProvider {
 			continue
 		}
 		key := string(keys.Node().Data)
-		if section == codexProfile {
-			if updated, end := migrateCodexProfile(&parser, key, expr.Value(), lines); updated != emptyText {
+		if section == enum.ClientModelCodexProfile {
+			if updated, end := migrateCodexProfile(&parser, key, expr.Value(), lines); updated != constant.EmptyString {
 				result.tail = append(result.tail, updated)
 				cursor = end
 			}
@@ -250,13 +251,13 @@ func cleanCodexConfig(data []byte) (codexCleanResult, error) {
 			continue
 		}
 		value := expr.Value()
-		if key == clientModelKeyModel && result.memoryModel == emptyText {
+		if key == constant.ClientModelKeyModel && result.memoryModel == constant.EmptyString {
 			result.memoryModel = string(value.Data)
 		}
-		cursor += indexStep + bytes.Count(parser.Raw(value.Raw), []byte(clientModelLF))
+		cursor += constant.ClientModelIndexStep + bytes.Count(parser.Raw(value.Raw), []byte(constant.NewlineLF))
 	}
 	if parser.Error() != nil {
-		return codexCleanResult{}, ierr.New(ierr.ErrDTOUnmarshal, i18n.T(msgDecodeConfigFile))
+		return codexCleanResult{}, ierr.New(ierr.ErrDTOUnmarshal, i18n.T(constant.ModelMsgDecodeConfigFile))
 	}
 	flush(len(lines))
 	return result, nil
@@ -264,25 +265,25 @@ func cleanCodexConfig(data []byte) (codexCleanResult, error) {
 
 // 历史版本曾把 root 键写进最后一张表。除 profile 与 memories 外仍需一并清理。
 func replacesCodexKey(section int, key string) bool {
-	if section == codexMemories {
-		return key == tomlExtractModel || key == tomlConsolidationModel
+	if section == enum.ClientModelCodexMemories {
+		return key == constant.ClientModelTOMLExtractModel || key == constant.ClientModelTOMLConsolidationModel
 	}
-	return key == clientModelKeyModel || key == tomlModelProvider || key == tomlContextWindow
+	return key == constant.ClientModelKeyModel || key == constant.ClientModelTOMLModelProvider || key == constant.ClientModelTOMLContextWindow
 }
 
 // trimTrailingBlank 移除尾部空行
 func trimTrailingBlank(lines []string) []string {
-	for len(lines) > emptyLength && strings.TrimSpace(lines[len(lines)-indexStep]) == emptyText {
-		lines = lines[:len(lines)-indexStep]
+	for len(lines) > constant.ClientEmptyLength && strings.TrimSpace(lines[len(lines)-constant.ClientModelIndexStep]) == constant.EmptyString {
+		lines = lines[:len(lines)-constant.ClientModelIndexStep]
 	}
 	return lines
 }
 
 // splitLines 按行拆分（容忍 \r\n）
 func splitLines(s string) []string {
-	s = strings.ReplaceAll(s, clientModelCRLF, clientModelLF)
-	if s == emptyText {
+	s = strings.ReplaceAll(s, constant.NewlineCRLF, constant.NewlineLF)
+	if s == constant.EmptyString {
 		return nil
 	}
-	return strings.Split(s, clientModelLF)
+	return strings.Split(s, constant.NewlineLF)
 }

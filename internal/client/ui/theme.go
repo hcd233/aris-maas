@@ -6,23 +6,24 @@ import (
 
 	"github.com/charmbracelet/huh"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/muesli/termenv"
 )
 
 // 所有共享组件（包括 huh 和面板）都遵守 NO_COLOR，即使该变量为空。
 func init() {
-	if _, off := os.LookupEnv(noColorEnv); off {
+	if _, off := os.LookupEnv(constant.ClientNoColorEnv); off {
 		lipgloss.SetColorProfile(termenv.Ascii)
 	}
 }
 
 // 语义色（明暗终端自适应）
 var (
-	colorPrimary = lipgloss.AdaptiveColor{Light: clientUIColorPrimaryLight, Dark: clientUIColorPrimaryDark}
-	colorSuccess = lipgloss.AdaptiveColor{Light: clientUIColorSuccessLight, Dark: clientUIColorSuccessDark}
-	colorWarning = lipgloss.AdaptiveColor{Light: clientUIColorWarningLight, Dark: clientUIColorWarningDark}
-	colorError   = lipgloss.AdaptiveColor{Light: clientUIColorErrorLight, Dark: clientUIColorErrorDark}
-	colorMuted   = lipgloss.AdaptiveColor{Light: clientUIColorMutedLight, Dark: clientUIColorMutedDark}
+	colorPrimary = lipgloss.AdaptiveColor{Light: constant.ClientUIColorPrimaryLight, Dark: constant.ClientUIColorPrimaryDark}
+	colorSuccess = lipgloss.AdaptiveColor{Light: constant.ClientUIColorSuccessLight, Dark: constant.ClientUIColorSuccessDark}
+	colorWarning = lipgloss.AdaptiveColor{Light: constant.ClientUIColorWarningLight, Dark: constant.ClientUIColorWarningDark}
+	colorError   = lipgloss.AdaptiveColor{Light: constant.ClientUIColorErrorLight, Dark: constant.ClientUIColorErrorDark}
+	colorMuted   = lipgloss.AdaptiveColor{Light: constant.ClientUIColorMutedLight, Dark: constant.ClientUIColorMutedDark}
 )
 
 // HuhTheme 返回与 ui 主题对齐的 huh 表单主题
@@ -43,7 +44,7 @@ func Hint(s string) string    { return tone(s, colorMuted) }
 func Success(s string) string { return tone(s, colorSuccess) }
 func Warning(s string) string { return tone(s, colorWarning) }
 func tone(s string, color lipgloss.TerminalColor) string {
-	if _, off := os.LookupEnv(noColorEnv); off {
+	if _, off := os.LookupEnv(constant.ClientNoColorEnv); off {
 		return s
 	}
 	return lipgloss.NewStyle().Foreground(color).Render(s)

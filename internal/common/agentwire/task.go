@@ -88,11 +88,11 @@ func (in TaskInput) Valid() bool {
 
 func ValidTaskID(s string) bool {
 	id, err := uuid.Parse(s)
-	return err == nil && len(s) == uuidLength && id.Version() == randomUUIDVersion && id.Variant() == uuid.RFC4122
+	return err == nil && len(s) == constant.AgentUUIDLength && id.Version() == constant.AgentRandomUUIDVersion && id.Variant() == uuid.RFC4122
 }
 
 func ValidBefore(s string) bool {
-	return !strings.ContainsAny(s, pathSeparators) && strings.TrimSpace(s) != "" &&
+	return !strings.ContainsAny(s, constant.AgentPathSeparators) && strings.TrimSpace(s) != "" &&
 		utf8.ValidString(s) && strings.IndexFunc(s, unicode.IsControl) < 0
 }
 
@@ -111,17 +111,17 @@ func (in TaskInput) validUserEvent() bool {
 }
 
 func ValidPrompt(s string) bool {
-	return len(s) <= maxTextBytes && utf8.ValidString(s) && strings.TrimSpace(s) != ""
+	return len(s) <= constant.AgentMaxTextBytes && utf8.ValidString(s) && strings.TrimSpace(s) != ""
 }
 
 func ValidTitle(title string) bool {
 	trimmed := strings.TrimSpace(title)
-	return trimmed != "" && utf8.ValidString(title) && utf8.RuneCountInString(trimmed) <= maxTitleRunes &&
+	return trimmed != "" && utf8.ValidString(title) && utf8.RuneCountInString(trimmed) <= constant.AgentMaxTitleRunes &&
 		strings.IndexFunc(title, unicode.IsControl) < 0
 }
 
 func ValidID(id string) bool {
-	if len(id) != digestLength {
+	if len(id) != constant.AgentDigestLength {
 		return false
 	}
 	for _, r := range id {
@@ -152,7 +152,7 @@ type TaskResult struct {
 
 func (r *PollInput) UnmarshalJSON(data []byte) error {
 	type body PollInput
-	return decodeStrict(data, (*body)(r), fieldCapacity)
+	return decodeStrict(data, (*body)(r), constant.AgentFieldCapacity)
 }
 
 type CatalogQuery struct {
@@ -209,7 +209,7 @@ func decodeFields[T any](data []byte, dst *T, numbers ...string) (map[string]son
 func hasEmpty(values ...sonic.NoCopyRawMessage) bool {
 	for _, value := range values {
 		switch string(value) {
-		case jsonNull, jsonEmptyString:
+		case constant.NullJSONLiteral, constant.AgentJSONEmptyString:
 			return true
 		}
 	}

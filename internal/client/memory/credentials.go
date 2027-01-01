@@ -7,6 +7,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/api"
 	"github.com/hcd233/aris-maas/internal/client/config"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	"github.com/hcd233/aris-maas/internal/common/memoryview"
 	"github.com/hcd233/aris-maas/internal/dto"
@@ -14,18 +15,18 @@ import (
 
 func ResolveClient(ctx context.Context, cfg config.Config, hc *http.Client) (*api.Client, memoryview.Identity, error) {
 	var zero memoryview.Identity
-	if cfg.Host == emptyText || cfg.APIKey == emptyText {
-		return nil, zero, Failure(notConfigured)
+	if cfg.Host == constant.EmptyString || cfg.APIKey == constant.EmptyString {
+		return nil, zero, Failure(constant.MemoryNotConfigured)
 	}
 	client := api.New(cfg.Host, cfg.APIKey, hc)
 	main, e := client.MemoryIdentity(ctx, &dto.MemoryIdentityReq{})
 	if e != nil {
 		return nil, zero, e
 	}
-	if main.UserID == missingUserID {
+	if main.UserID == constant.MemoryMissingUserID {
 		return nil, zero, ierr.ErrUnauthorized
 	}
-	if cfg.MemoryAPIKey == emptyText {
+	if cfg.MemoryAPIKey == constant.EmptyString {
 		return client, main.Identity, nil
 	}
 	client = api.New(cfg.Host, cfg.MemoryAPIKey, hc)
@@ -34,7 +35,7 @@ func ResolveClient(ctx context.Context, cfg config.Config, hc *http.Client) (*ap
 		return nil, zero, e
 	}
 	if other.UserID != main.UserID {
-		return nil, zero, Failure(accountMismatch)
+		return nil, zero, Failure(constant.MemoryAccountMismatch)
 	}
 	return client, other.Identity, nil
 }

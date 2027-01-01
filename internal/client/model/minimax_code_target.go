@@ -22,15 +22,15 @@ import (
 // MiniMaxCodeTarget 将所选模型合并到 MiniMax Code 的 BYOK 供应商，不切换默认模型。
 type MiniMaxCodeTarget struct{}
 
-func (MiniMaxCodeTarget) Key() string   { return clientModelTargetMiniMaxCode }
-func (MiniMaxCodeTarget) Label() string { return clientModelLabelMiniMaxCode }
+func (MiniMaxCodeTarget) Key() string   { return constant.ClientModelTargetMiniMaxCode }
+func (MiniMaxCodeTarget) Label() string { return constant.ClientModelLabelMiniMaxCode }
 func (MiniMaxCodeTarget) ConfigPaths(home string) []string {
 	dir := cmp.Or(
-		strings.TrimSpace(os.Getenv(clientModelMiniMaxDataEnv)),
-		strings.TrimSpace(os.Getenv(clientModelMavisDataEnv)),
-		filepath.Join(home, clientModelMiniMaxDir),
+		strings.TrimSpace(os.Getenv(constant.ClientModelMiniMaxDataEnv)),
+		strings.TrimSpace(os.Getenv(constant.ClientModelMavisDataEnv)),
+		filepath.Join(home, constant.ClientModelMiniMaxDir),
 	)
-	return []string{filepath.Join(dir, clientModelMiniMaxConfig)}
+	return []string{filepath.Join(dir, constant.ClientModelMiniMaxConfig)}
 }
 
 type miniMaxConfig struct {
@@ -76,14 +76,14 @@ func (b *batch) prepareMiniMaxCode() error {
 	}
 	var cfg miniMaxConfig
 	if err := root.Decode(&cfg); err != nil {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgInvalidMiniMaxProvider))
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgInvalidMiniMaxProvider))
 	}
 	baseURL := b.conn.baseURL(b.protocol)
 	id := b.conn.ID
 	previous := cfg.Providers[id]
 	provider := miniMaxProvider{
-		Name:    cmp.Or(previous.Name, clientModelLabelArisMaaS),
-		Kind:    clientModelMiniMaxCustomKind,
+		Name:    cmp.Or(previous.Name, constant.ClientModelLabelArisMaaS),
+		Kind:    constant.ClientModelMiniMaxCustomKind,
 		Enabled: true,
 		API:     b.protocol,
 		Models:  make(map[string]miniMaxModel, len(models)),
@@ -95,19 +95,19 @@ func (b *batch) prepareMiniMaxCode() error {
 	}
 	var patch yaml.Node
 	if err := patch.Encode(miniMaxConfig{Providers: map[string]miniMaxProvider{id: provider}}); err != nil {
-		return ierr.New(ierr.ErrInternal, i18n.T(msgEncodeMiniMaxProvider))
+		return ierr.New(ierr.ErrInternal, i18n.T(constant.ModelMsgEncodeMiniMaxProvider))
 	}
 	if err := mergeMiniMaxFields(root, &patch); err != nil {
 		return err
 	}
 	var buf bytes.Buffer
 	encoder := yaml.NewEncoder(&buf)
-	encoder.SetIndent(len(clientModelYAMLIndent))
+	encoder.SetIndent(len(constant.ClientModelYAMLIndent))
 	if err := encoder.Encode(root); err != nil {
-		return ierr.New(ierr.ErrInternal, i18n.T(msgEncodeMiniMaxConfig))
+		return ierr.New(ierr.ErrInternal, i18n.T(constant.ModelMsgEncodeMiniMaxConfig))
 	}
 	if err := encoder.Close(); err != nil {
-		return ierr.New(ierr.ErrInternal, i18n.T(msgCloseMiniMaxEncoder))
+		return ierr.New(ierr.ErrInternal, i18n.T(constant.ModelMsgCloseMiniMaxEncoder))
 	}
 	return b.add(buf.Bytes())
 }
@@ -115,7 +115,7 @@ func (b *batch) prepareMiniMaxCode() error {
 func readMiniMaxConfig(path string) (*yaml.Node, error) {
 	data, err := os.ReadFile(filepath.Clean(path))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgReadMiniMaxConfig))
+		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ModelMsgReadMiniMaxConfig))
 	}
 	var doc yaml.Node
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
@@ -124,14 +124,14 @@ func readMiniMaxConfig(path string) (*yaml.Node, error) {
 		return &yaml.Node{Kind: yaml.MappingNode}, nil
 	}
 	if err != nil || !errors.Is(decoder.Decode(&yaml.Node{}), io.EOF) {
-		return nil, ierr.New(ierr.ErrValidation, i18n.T(msgSingleMiniMaxDocument))
+		return nil, ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgSingleMiniMaxDocument))
 	}
-	return doc.Content[firstIndex], nil
+	return doc.Content[constant.ClientFirstIndex], nil
 }
 
 func newMiniMaxModel(m api.ClientModel, name string) miniMaxModel {
 	caps := m.Capabilities
-	if len(caps) == emptyLength {
+	if len(caps) == constant.ClientEmptyLength {
 		caps = defaultCapabilities()
 	}
 	entry := miniMaxModel{
@@ -143,8 +143,8 @@ func newMiniMaxModel(m api.ClientModel, name string) miniMaxModel {
 		},
 		Modalities: modalitiesSpec{Input: caps, Output: defaultCapabilities()},
 		Attachment: slices.ContainsFunc(caps, func(c string) bool { return c != enum.InputModalityText }),
-		Source:     clientModelMiniMaxManual,
-		Reasoning:  len(m.ReasoningEfforts) > emptyLength,
+		Source:     constant.ClientModelMiniMaxManual,
+		Reasoning:  len(m.ReasoningEfforts) > constant.ClientEmptyLength,
 	}
 	entry.Thinking.EffortOptions = m.ReasoningEfforts
 	return entry
@@ -153,30 +153,30 @@ func newMiniMaxModel(m api.ClientModel, name string) miniMaxModel {
 // 只覆盖补丁中出现的叶子，保留其他设置、模型、字段顺序和注释。
 func mergeMiniMaxFields(dst, patch *yaml.Node) error {
 	if dst.Kind != yaml.MappingNode {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgMiniMaxMapping))
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgMiniMaxMapping))
 	}
-	fields := make(map[string]*yaml.Node, len(dst.Content)/yamlPairSize)
-	for i := firstIndex; i < len(dst.Content); i += yamlPairSize {
+	fields := make(map[string]*yaml.Node, len(dst.Content)/constant.ClientModelYAMLPairSize)
+	for i := constant.ClientFirstIndex; i < len(dst.Content); i += constant.ClientModelYAMLPairSize {
 		key := dst.Content[i]
 		// 别名键的 Value 是锚点名，不是解码后的键，可能把补丁写到另一个供应商。
 		if key.Kind != yaml.ScalarNode {
-			return ierr.New(ierr.ErrValidation, i18n.T(msgMiniMaxScalarKeys))
+			return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgMiniMaxScalarKeys))
 		}
-		if key.ShortTag() == clientModelYAMLMergeTag {
-			return ierr.New(ierr.ErrValidation, i18n.T(msgMiniMaxInherited))
+		if key.ShortTag() == constant.ClientModelYAMLMergeTag {
+			return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgMiniMaxInherited))
 		}
-		fields[key.Value] = dst.Content[i+yamlValueOffset]
+		fields[key.Value] = dst.Content[i+constant.ClientModelYAMLValueOffset]
 	}
-	for i := firstIndex; i < len(patch.Content); i += yamlPairSize {
-		key, value := patch.Content[i], patch.Content[i+yamlValueOffset]
+	for i := constant.ClientFirstIndex; i < len(patch.Content); i += constant.ClientModelYAMLPairSize {
+		key, value := patch.Content[i], patch.Content[i+constant.ClientModelYAMLValueOffset]
 		current := fields[key.Value]
 		if current == nil {
 			dst.Content = append(dst.Content, key, value)
 			continue
 		}
 		// 修改被其他配置引用的锚点会把新凭据同步到无关供应商。
-		if current.Anchor != emptyText || current.Kind == yaml.AliasNode {
-			return ierr.New(ierr.ErrValidation, i18n.T(msgMiniMaxShared))
+		if current.Anchor != constant.EmptyString || current.Kind == yaml.AliasNode {
+			return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgMiniMaxShared))
 		}
 		if value.Kind == yaml.MappingNode {
 			if err := mergeMiniMaxFields(current, value); err != nil {
@@ -185,7 +185,7 @@ func mergeMiniMaxFields(dst, patch *yaml.Node) error {
 			continue
 		}
 		if slices.ContainsFunc(current.Content, hasYAMLAnchor) {
-			return ierr.New(ierr.ErrValidation, i18n.T(msgMiniMaxAnchored))
+			return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgMiniMaxAnchored))
 		}
 		value.HeadComment = current.HeadComment
 		value.LineComment = current.LineComment
@@ -197,5 +197,5 @@ func mergeMiniMaxFields(dst, patch *yaml.Node) error {
 
 // 整个列表替换时，元素上的锚点也可能被未选中的模型引用。
 func hasYAMLAnchor(node *yaml.Node) bool {
-	return node.Anchor != emptyText || slices.ContainsFunc(node.Content, hasYAMLAnchor)
+	return node.Anchor != constant.EmptyString || slices.ContainsFunc(node.Content, hasYAMLAnchor)
 }

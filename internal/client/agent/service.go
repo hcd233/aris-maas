@@ -18,7 +18,7 @@ func trustedPathDirs(raw string) []string {
 	seen := map[string]bool{}
 	dirs := []string{}
 	for dir := range strings.SplitSeq(raw, string(os.PathListSeparator)) {
-		if dir == emptyField || !filepath.IsAbs(dir) || seen[dir] {
+		if dir == constant.EmptyString || !filepath.IsAbs(dir) || seen[dir] {
 			continue
 		}
 		seen[dir] = true
@@ -60,5 +60,5 @@ func writeServiceFile(path string, content []byte) error {
 	if existing, err := os.ReadFile(path); err == nil && bytes.Equal(existing, content) { //nolint:gosec // 固定服务目录下的私有单元文件
 		return nil
 	}
-	return atomicfile.Write(path, content, privateFileMode)
+	return atomicfile.Write(path, content, constant.ClientPrivateFileMode)
 }
