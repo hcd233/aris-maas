@@ -128,15 +128,20 @@ jobs:
           ./test/e2e/read_cache/... ./test/e2e/session_list_pagination/...
           ./test/e2e/endpoint_fallback/... ./test/e2e/playground_attribution/...
 
-      - name: Test Harness queries on PostgreSQL
+      - name: Test Harness queries and session previews on PostgreSQL
         env:
           ARIS_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
           PGPASSWORD: harness-ci
         shell: bash
         run: |
           test -n "$ARIS_TEST_POSTGRES_PORT"
-          go test -count=1 -v -run '^TestDashboardHarnessAggregation$' ./test/e2e/dashboard_harness/ |
-            awk '{ print } /^--- PASS: TestDashboardHarnessAggregation / { ok=1 } END { exit !ok }'
+          go test -count=1 -v ./test/e2e/dashboard_harness/ |
+            awk '
+              { print }
+              /^--- PASS: TestDashboardHarnessAggregation / { harness=1 }
+              /^--- PASS: TestSessionSummaryPreviews / { summary=1 }
+              END { exit !harness || !summary }
+            '
 
       - name: Test Memory API and cross-device CLI on PostgreSQL
         env:
