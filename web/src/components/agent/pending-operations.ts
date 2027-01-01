@@ -246,6 +246,11 @@ export function createPendingOperations(userId: number, effects: PendingEffects)
   }
 
   return {
+    get managing() {
+      return [...submissions.values()].some(
+        ({ action }) => action === "rename" || action === "archive",
+      );
+    },
     get size() {
       return operations.size;
     },

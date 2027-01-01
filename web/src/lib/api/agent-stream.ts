@@ -97,7 +97,7 @@ function validMessage(value: unknown): value is AgentMessage {
   );
 }
 
-function isAgentEvent(value: unknown, taskId: string): value is AgentEvent {
+export function isAgentEvent(value: unknown, taskId: string): value is AgentEvent {
   if (
     !record(value) ||
     value.taskId !== taskId ||

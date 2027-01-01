@@ -125,6 +125,13 @@ export function canSubmit(
     );
   }
   const current = sameTarget(selection, input);
+  const live = view.transcript?.live;
+  if (
+    current &&
+    input.action !== "history" &&
+    (live?.disconnected || live?.state === "running" || live?.state === "unknown")
+  )
+    return false;
   const issue = rowIssue(view, input);
   if ((current && view.busy) || issue === "verifying" || issue === "inspect") return false;
   if (

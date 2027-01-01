@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -20,6 +21,20 @@ import (
 )
 
 type adapter struct{ binary string }
+
+func (a *adapter) SessionRoot() string { return sessionRoot() }
+
+func sessionRoot() string {
+	root := os.Getenv(constant.AgentCodexHome)
+	if root == constant.EmptyString {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return constant.EmptyString
+		}
+		root = filepath.Join(home, constant.AgentCodexDir)
+	}
+	return filepath.Join(root, constant.AgentCodexSessions)
+}
 
 func New(binary string) native.Adapter { return &adapter{binary: binary} }
 
@@ -41,6 +56,7 @@ func (r *rpc) writable() bool {
 }
 
 type thread struct {
+	Path        string                 `json:"path"`
 	ID          string                 `json:"id"`
 	CWD         string                 `json:"cwd"`
 	Name        string                 `json:"name"`
@@ -75,6 +91,10 @@ func (t thread) canWrite(provider string) error {
 }
 
 func (a *adapter) Scan(ctx context.Context, cwd string) (native.Snapshot, error) {
+	return a.ScanKnown(ctx, cwd, native.Snapshot{})
+}
+
+func (a *adapter) ScanKnown(ctx context.Context, cwd string, prior native.Snapshot) (native.Snapshot, error) {
 	if a.binary == constant.EmptyString {
 		return native.Snapshot{Status: enum.AgentStatusMissing}, nil
 	}
@@ -92,28 +112,14 @@ func (a *adapter) Scan(ctx context.Context, cwd string) (native.Snapshot, error)
 		snapshot.Capabilities = append(snapshot.Capabilities,
 			enum.AgentActionCreate, enum.AgentActionSend, enum.AgentActionRename, enum.AgentActionArchive)
 	}
-	err = r.list(ctx, constant.EmptyString, func(t thread) {
-		if !t.visible() {
-			return
-		}
-		if strings.TrimSpace(t.ID) == constant.EmptyString || !filepath.IsAbs(t.CWD) || t.UpdatedAt <= constant.CodexEpochSeconds {
-			snapshot.Skipped++
-			return
-		}
-		capabilities := []string{enum.AgentActionHistory}
-		if !write && t.HistoryMode != constant.CodexPaginated {
-			capabilities = []string{}
-		}
-		if write && t.canWrite(r.provider) == nil {
-			capabilities = append(capabilities, enum.AgentActionSend, enum.AgentActionRename, enum.AgentActionArchive)
-		}
-		snapshot.Sessions = append(snapshot.Sessions, native.Session{
-			ID: t.ID, CWD: t.CWD, Title: t.Name, UpdatedAt: time.Unix(t.UpdatedAt, constant.CodexNoNanoseconds).UTC(),
-			Busy: t.Status.Type == constant.CodexThreadActive, Capabilities: capabilities,
-		})
-	})
+	err = r.list(ctx, constant.EmptyString, func(t thread) { t.addTo(&snapshot, write, r.provider) })
 	if err != nil || snapshot.Skipped > constant.ClientEmptyList && len(snapshot.Sessions) == constant.ClientEmptyList {
 		return native.Snapshot{Status: enum.AgentStatusDegraded, Skipped: snapshot.Skipped}, err
+	}
+	sameBinary := prior.Binary == a.binary && prior.Version == r.version
+	if sameBinary && slices.Equal(prior.Capabilities, snapshot.Capabilities) {
+		snapshot.Models, snapshot.ModelSelection = prior.Models, prior.ModelSelection
+		return snapshot, nil
 	}
 	supported, err := r.probeTurns(ctx, snapshot.Sessions)
 	if err != nil {
@@ -135,6 +141,27 @@ func (a *adapter) Scan(ctx context.Context, cwd string) (native.Snapshot, error)
 		snapshot.Models = models
 	}
 	return snapshot, nil
+}
+
+func (t thread) addTo(snapshot *native.Snapshot, write bool, provider string) {
+	if !t.visible() {
+		return
+	}
+	if strings.TrimSpace(t.ID) == constant.EmptyString || !filepath.IsAbs(t.CWD) || t.UpdatedAt <= constant.CodexEpochSeconds {
+		snapshot.Skipped++
+		return
+	}
+	capabilities := []string{enum.AgentActionHistory}
+	if !write && t.HistoryMode != constant.CodexPaginated {
+		capabilities = []string{}
+	}
+	if write && t.canWrite(provider) == nil {
+		capabilities = append(capabilities, enum.AgentActionSend, enum.AgentActionRename, enum.AgentActionArchive)
+	}
+	snapshot.Sessions = append(snapshot.Sessions, native.Session{
+		ID: t.ID, CWD: t.CWD, Title: t.Name, UpdatedAt: time.Unix(t.UpdatedAt, constant.CodexNoNanoseconds).UTC(),
+		Busy: t.Status.Type == constant.CodexThreadActive, Capabilities: capabilities,
+	})
 }
 
 func requiresTurns(action string) bool {
@@ -230,7 +257,13 @@ func (r *rpc) active(ctx context.Context, target native.Target, action string) e
 	if count != constant.CodexUniqueThread {
 		return native.ErrTargetChanged
 	}
-	return r.verify(current, target, action)
+	if err := r.verify(current, target, action); err != nil {
+		return err
+	}
+	if action == enum.AgentActionHistory || current.Path == constant.EmptyString {
+		return nil
+	}
+	return r.checkExternalTurn(ctx, current)
 }
 
 func (a *adapter) Run(ctx context.Context, target native.Target, in wire.TaskInput, emit func(wire.Event) error) error {

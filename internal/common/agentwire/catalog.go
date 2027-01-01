@@ -8,6 +8,7 @@ import (
 )
 
 type RegisterInput struct {
+	Distro          string `json:"-"`
 	BootID          string `json:"bootId"`
 	Name            string `json:"name"`
 	OS              string `json:"os"`
@@ -78,6 +79,7 @@ type MachineList struct {
 }
 
 type Machine struct {
+	Distro          string        `json:"distro,omitempty"`
 	MachineID       string        `json:"machineId"`
 	Name            string        `json:"name"`
 	OS              string        `json:"os"`

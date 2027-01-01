@@ -145,6 +145,25 @@ local function targetError(h,w,s,action,input)
     end
 end
 
+-- 清单先切换再通知。归档后即使同一 ID 重现，也不能取回旧观察窗口。
+local function liveChange(reset, changedTarget)
+    local readers = prefix..'live:readers'
+    local removed = false
+    for _,member in ipairs(redis.call('ZRANGE',readers,0,-1)) do
+        local machine,h,w,s = member:match('^([^:]+):([^:]+):([^:]+):([^:]+):')
+        if machine == id then
+            local suffix = target(h,w,s)
+            if reset or suffix == changedTarget or targetError(h,w,s,'history') then
+                redis.call('ZREM',readers,member)
+                redis.call('DEL',prefix..'live:data:'..suffix)
+                removed = true
+            end
+        end
+    end
+    if removed or reset then redis.call('PUBLISH',prefix..'live:watch:'..id,'1') end
+    redis.call('PUBLISH',prefix..'live:catalog','1')
+end
+
 local function summary(r)
     local v = redis.call('HMGET',taskKey(r),'action','machineId','harness','workspaceId','sessionId',
         'state','lastSeq','createdAt','updatedAt','reason')
@@ -196,6 +215,10 @@ local function finish(r,state,reason)
     redis.call('HDEL',t,'input','boundTitle','userMessageId','inheritedModel','inheritedEffort')
     removeActive(r)
     retain(r,false)
+    -- 页面重开可能在等待上一页仍占用目标的 history。释放后立即核对最新生成。
+    if redis.call('HGET',t,'action') == 'history' or state ~= 'succeeded' then
+        redis.call('PUBLISH',prefix..'live:catalog','1')
+    end
 end
 
 local function failTask(r,reason)

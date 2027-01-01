@@ -85,7 +85,7 @@ function fixture() {
     before: null,
     machines: [
       machine,
-      { ...machine, name: longName, machineId: "5".repeat(64) },
+      { ...machine, name: longName, machineId: "5".repeat(64), os:"linux",distro:"ubuntu",version:"v0.180.0-alpha.5.1" },
       { ...machine, name: "Offline", machineId: "6".repeat(64), online: false },
     ],
     sessions,
@@ -204,6 +204,7 @@ async function open(
       return route.fulfill({ path: path.join(root, file) });
     }
     const key = url.pathname.split("/v1/").pop();
+    if (key === "agent/live/stream") return route.fulfill({status:404,body:""}); // 旧版服务回退；真实流由 TestAgentBrowserLive 验证。
     if (key === "user/current" && data.user) return route.fulfill(await data.user(req));
     if (key === "user/current")
       return route.fulfill({
@@ -1061,6 +1062,9 @@ test("agent connections layout", async (t) => {
     await search.waitFor();
     assert.ok(!(await search.evaluate((el) => el === document.activeElement)));
     const long = page.locator("[data-choice]").filter({ hasText: longName });
+    assert.match(await long.innerText(),/Ubuntu.*Aris Agent v0.180.0-alpha.5.1/s);
+    assert.equal(await long.getByRole("img",{name:"Ubuntu"}).count(),1);
+    await shot(page,"device-versions");
     assert.ok(
       await long.evaluate((el) => el.offsetHeight > 44 && el.scrollWidth <= el.clientWidth + 1),
     );

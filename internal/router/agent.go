@@ -51,7 +51,13 @@ func initAgentCLIRouter(group huma.API, h handler.AgentHandler) {
 			Tags: []string{constant.TagClient}, Security: []map[string][]string{{constant.SecuritySchemeAPIKey: {}}},
 			RejectUnknownQueryParameters: true,
 		}
-		if path == constant.AgentReportRoutePath || path == constant.AgentEventRoutePath {
+		if path == constant.AgentRegisterRoutePath {
+			op.Middlewares = huma.Middlewares{func(ctx huma.Context, next func(huma.Context)) {
+				ctx.SetHeader(constant.AgentLiveHeader, constant.AgentLiveEnabled)
+				next(ctx)
+			}}
+		}
+		if path == constant.AgentReportRoutePath || path == constant.AgentEventRoutePath || path == constant.AgentLivePublishRoute {
 			// Huma 读满 MaxBodyBytes 即拒绝，多读一字节以允许恰好达到上限。
 			op.MaxBodyBytes = constant.AgentMaxPageBytes + 1
 			if path == constant.AgentEventRoutePath {
@@ -66,6 +72,8 @@ func initAgentCLIRouter(group huma.API, h handler.AgentHandler) {
 	huma.Register(group, operation("pollAgent", constant.AgentPollRoutePath), h.HandlePoll)
 	huma.Register(group, operation("appendAgentEvents", constant.AgentEventRoutePath), h.HandleEvent)
 	huma.Register(group, operation("offlineAgent", constant.AgentOfflineRoutePath), h.HandleOffline)
+	huma.Register(group, operation("watchAgentSessions", constant.AgentLiveWatchRoute), h.HandleWatch)
+	huma.Register(group, operation("publishAgentWindow", constant.AgentLivePublishRoute), h.HandleLive)
 }
 
 func initAgentWebRouter(group huma.API, h handler.AgentHandler) {
@@ -84,4 +92,7 @@ func initAgentWebRouter(group huma.API, h handler.AgentHandler) {
 	stream := operation(http.MethodGet, "streamAgentTask", constant.AgentTaskStreamRoutePath)
 	stream.Responses = sseResponses("Agent task events as SSE. Resume after the last applied sequence with the after query parameter.")
 	huma.Register(group, stream, h.HandleStream)
+	live := operation(http.MethodGet, "streamAgentLive", constant.AgentLiveStreamRoute)
+	live.Responses = sseResponses("Agent catalog changes and selected native session windows.")
+	huma.Register(group, live, h.HandleLiveStream)
 }

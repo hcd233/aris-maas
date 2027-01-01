@@ -1,5 +1,6 @@
 import type {
   AgentEvent,
+  AgentLiveWindow,
   AgentMessage,
   AgentMessageBody,
   AgentPart,
@@ -15,6 +16,9 @@ type HistoryEvent = Extract<AgentEvent, { type: "history" }>;
 type Tool = Pick<Extract<AgentEvent, { type: "tool" }>, "name" | "phase">;
 
 export interface TranscriptState {
+  live?: Pick<AgentLiveWindow, "watchId" | "seq" | "state" | "activeMessageIds"> & {
+    disconnected?: boolean;
+  };
   taskId: string;
   target: Omit<AgentTarget, "sessionId"> & { sessionId: string | null };
   lastAppliedSeq: number;

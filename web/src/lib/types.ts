@@ -737,6 +737,7 @@ export interface AgentMachine {
   machineId: string;
   name: string;
   os: string;
+  distro?: string;
   arch: string;
   version: string;
   protocolVersion?: number;
@@ -814,6 +815,19 @@ export type AgentMessage = AgentMessageBody & {
   role: "user" | "assistant";
   createdAt: string;
 };
+
+export interface AgentLiveWindow {
+  historyRequired?: true;
+  type: "window";
+  target: AgentTarget;
+  watchId: string;
+  seq: number;
+  state: "running" | "idle" | "failed" | "interrupted" | "unknown";
+  before: string | null;
+  messages: AgentMessage[];
+  activeMessageIds: string[];
+}
+export type AgentLiveFrame = AgentLiveWindow | { type: "ready" | "catalog" | "unavailable" };
 
 export type AgentEvent = { taskId: string; seq: number } & (
   | { type: "bound"; sessionId: string; title?: string }

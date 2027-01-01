@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 
 // 只对已由 API 成功处理的请求注入一次断链。原生进程的两次等待将 3、4、5 分开提交。
 type agentFaults struct {
+	delayPiReport atomic.Bool
 	mu            sync.Mutex
 	first, second chan struct{}
 	confirmed     chan struct{}
@@ -60,6 +62,16 @@ func (f *agentFaults) wait(r *http.Request) {
 	}
 }
 
+// 模拟 Pi 的新文件已可见，但清单回执晚于一次定向补读。
+func (f *agentFaults) delayReport(r *http.Request, raw []byte) {
+	if bytes.Contains(raw, []byte(`"harness":"pi"`)) && f.delayPiReport.CompareAndSwap(true, false) {
+		select {
+		case <-time.After(1300 * time.Millisecond):
+		case <-r.Context().Done():
+		}
+	}
+}
+
 func (s *agentStack) handler(t *testing.T) http.Handler {
 	t.Helper()
 	a, err := url.Parse(s.a.url)
@@ -90,6 +102,8 @@ func (s *agentStack) handler(t *testing.T) http.Handler {
 			switch path {
 			case webAgentPath + "/task":
 				name = "submitResponse"
+			case cliAgentPath + "/report":
+				s.delayReport(r, raw)
 			case cliAgentPath + "/poll":
 				dst, name = b, "pollResponse"
 			case cliAgentPath + "/event":

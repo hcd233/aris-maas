@@ -52,8 +52,17 @@ export function messagePrefix({
   ids,
   history,
   user,
-}: Pick<TranscriptState, "ids" | "history" | "user">) {
-  const messages = history.map((m, i) => toMessage(ids.history[i], m.role, m, m.createdAt, true));
+  live,
+}: Pick<TranscriptState, "ids" | "history" | "user" | "live">) {
+  const messages = history.map((m, i) =>
+    toMessage(
+      ids.history[i],
+      m.role,
+      m,
+      m.createdAt,
+      !live?.activeMessageIds.includes(m.messageId),
+    ),
+  );
   if (user) messages.push(toMessage(ids.user, "user", user, user.createdAt ?? "", false));
   return messages;
 }

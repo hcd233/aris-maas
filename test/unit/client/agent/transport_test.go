@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -34,6 +35,21 @@ const (
 	transportPoll = "1206f674-2c72-450a-a174-64d5c1745889"
 	transportTask = "ed2341cf-1f19-457c-a8e9-e53e6eaf3376"
 )
+
+func TestAgentDistro(t *testing.T) {
+	t.Parallel()
+	for value, want := range map[string]string{
+		"ID=ubuntu\n": "ubuntu", "ID=\"debian\"\n": "debian", "ID='opensuse-leap'\n": "opensuse",
+		"ID_LIKE=ubuntu\n": "", "ID=local\n": "", "ID=$(id)\n": "", "": "",
+	} {
+		if got := api.ParseAgentDistro(strings.NewReader(value)); got != want {
+			t.Errorf("%q: got %q, want %q", value, got, want)
+		}
+	}
+	if runtime.GOOS != "linux" && api.AgentDistro() != "" {
+		t.Error("非 Linux 不应读取发行版")
+	}
+}
 
 //nolint:paralleltest // 超时用例在虚拟时钟中短暂替换默认 HTTP 传输。
 func TestAgentTransport(t *testing.T) {

@@ -1898,6 +1898,7 @@ export type LoginResp = {
 export type Machine = {
   activeTasks: Array<TaskSummary> | null;
   arch: string;
+  distro?: string;
   harnesses: Array<Harness> | null;
   lastSeenAt: string;
   machineId: string;
@@ -4329,6 +4330,36 @@ export type GetAgentCatalogResponses = {
 };
 
 export type GetAgentCatalogResponse = GetAgentCatalogResponses[keyof GetAgentCatalogResponses];
+
+export type StreamAgentLiveData = {
+  body?: never;
+  path?: never;
+  query?: {
+    machineId?: string;
+    harness?: string;
+    workspaceId?: string;
+    sessionId?: string;
+  };
+  url: "/api/web/v1/agent/live/stream";
+};
+
+export type StreamAgentLiveErrors = {
+  /**
+   * Error
+   */
+  default: BizHttpError;
+};
+
+export type StreamAgentLiveError = StreamAgentLiveErrors[keyof StreamAgentLiveErrors];
+
+export type StreamAgentLiveResponses = {
+  /**
+   * Agent catalog changes and selected native session windows.
+   */
+  200: string;
+};
+
+export type StreamAgentLiveResponse = StreamAgentLiveResponses[keyof StreamAgentLiveResponses];
 
 export type ListAgentMachinesData = {
   body?: never;
