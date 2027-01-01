@@ -1,6 +1,7 @@
 package agentwire
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -49,10 +50,32 @@ type TaskInput struct {
 	FollowNative bool   `json:"followNative,omitempty"`
 }
 
+// Harnesses 定义协议和 Redis 的稳定顺序，不代表设备已安装或已授权这些工具。
+func Harnesses() []string {
+	return []string{
+		enum.AgentHarnessCodex, enum.AgentHarnessPi, enum.AgentHarnessDSH,
+		enum.AgentHarnessMiniMaxCode, enum.AgentHarnessQoderCN,
+	}
+}
+
+func ValidHarness(name string) bool { return slices.Contains(Harnesses(), name) }
+
+// ResumeOnly 的工具只允许原生会话读取和文本续写，不接收模型覆盖或宿主命令。
+func ResumeOnly(name string) bool {
+	return name != enum.AgentHarnessCodex && name != enum.AgentHarnessPi && ValidHarness(name)
+}
+
+func (in TaskInput) validHarness() bool {
+	if !ResumeOnly(in.Harness) {
+		return ValidHarness(in.Harness)
+	}
+	allowed := in.Action == enum.AgentActionHistory || in.Action == enum.AgentActionSend
+	return allowed && in.ModelKey == "" && !in.FollowNative && !strings.HasPrefix(strings.TrimSpace(in.Text), "/")
+}
+
 // Valid 对提交端与本机执行端使用同一动作字段白名单，目标权限和租约另行检查。
 func (in TaskInput) Valid() bool {
-	isKnown := in.Harness == enum.AgentHarnessCodex || in.Harness == enum.AgentHarnessPi
-	if !isKnown || !ValidTaskID(in.TaskID) || !ValidID(in.MachineID) || !ValidID(in.WorkspaceID) {
+	if !in.validHarness() || !ValidTaskID(in.TaskID) || !ValidID(in.MachineID) || !ValidID(in.WorkspaceID) {
 		return false
 	}
 	if in.Title != "" && !ValidTitle(in.Title) {

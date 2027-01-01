@@ -22,6 +22,7 @@ var (
 
 // Target 绑定执行时必须复核的本机句柄。创建会话时不带原生 ID 或文件。
 type Target struct {
+	GrantID      string      `json:"-"`
 	Adapter      Adapter     `json:"-"`
 	MachineID    string      `json:"-"`
 	Harness      string      `json:"-"`
@@ -50,6 +51,14 @@ func WorkspaceID(harness, canonicalCWD string) string {
 	return tupleID(harness, canonicalCWD)
 }
 
+// WorkspaceKey 将独立授权的账号和配置世代纳入目标，不改变旧工具的键。
+func (t Target) WorkspaceKey() string {
+	if t.GrantID != constant.EmptyString {
+		return tupleID(t.Harness, t.GrantID, t.CWD)
+	}
+	return WorkspaceID(t.Harness, t.CWD)
+}
+
 // SessionID 用于扫描、bound 和 done，避免因标题或重启改变会话身份。
 func SessionID(harness, workspaceID, nativeID string) string {
 	return tupleID(harness, workspaceID, nativeID)
@@ -70,7 +79,7 @@ func (t Target) Check(in wire.TaskInput) error {
 	if !in.Valid() {
 		return ErrUnsupported
 	}
-	if in.MachineID != t.MachineID || in.Harness != t.Harness || in.WorkspaceID != WorkspaceID(t.Harness, t.CWD) {
+	if in.MachineID != t.MachineID || in.Harness != t.Harness || in.WorkspaceID != t.WorkspaceKey() {
 		return ErrTargetChanged
 	}
 	if !t.matchesSelection(in) {
@@ -89,13 +98,26 @@ func (t Target) Check(in wire.TaskInput) error {
 	if !slices.Contains(t.Capabilities, in.Action) {
 		return ErrUnsupported
 	}
-	if !t.sameDirectory(in.Action) || !sameFile(t.Binary, t.BinaryInfo, true) {
+	if !t.sameDirectory(in.Action) || !t.validHost() {
 		return ErrTargetChanged
 	}
 	if t.Harness == enum.AgentHarnessPi && t.NativeID != constant.EmptyString && !t.CheckFile() {
 		return ErrTargetChanged
 	}
 	return nil
+}
+
+func (t Target) validHost() bool {
+	if wire.ResumeOnly(t.Harness) {
+		adapter, ok := t.Adapter.(GrantedAdapter)
+		if !ok || t.GrantID == constant.EmptyString || adapter.GrantID() != t.GrantID || t.DirInfo == nil {
+			return false
+		}
+		if t.Binary == constant.EmptyString {
+			return true
+		}
+	}
+	return sameFile(t.Binary, t.BinaryInfo, true)
 }
 
 // CheckFile 只接受读取会话头部时的同一个普通文件。

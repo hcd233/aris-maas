@@ -1,5 +1,12 @@
 if op ~= 'machine' and op ~= 'page' and revoked() then return {'denied'} end
 
+-- 清掉可见指针和旧授权；修订号和同批次的防重放水位保持单调。
+local function withdraw(h)
+    local catalog = get(h..'catalog')
+    if catalog ~= '' then redis.call('UNLINK',catalog) end
+    redis.call('HDEL',m,h..'catalog',h..'catalogBoot',h..'summary',h..'status',h..'grant',h..'contentKey',h..'content')
+end
+
 if op == 'register' then
     local b, key = ARGV[3], ARGV[4]
     if boot == '' then
@@ -17,7 +24,9 @@ if op == 'register' then
         settle(true)
         if boot ~= '' then redis.call('HSET',m,'retired:'..boot,1) end
         redis.call('HSET',m,'boot',b,'key',key,'info',ARGV[5],'protocolVersion',ARGV[6],'offline',0)
-        for _,h in ipairs({'codex:', 'pi:'}) do
+        for _,name in ipairs(harnesses) do
+            local h = name..':'
+            if separateGrant(h) then withdraw(h) end
             redis.call('HDEL',m,h..'generation',h..'committed',h..'digest')
             if get(h..'status') ~= '' then redis.call('HSET',m,h..'status','degraded',h..'stale',1) end
         end
@@ -34,12 +43,16 @@ end
 
 if op == 'machine' then
     settle(false)
-    -- 离线只返回登记信息，保留两组 Harness 摘要和状态的空占位。
-    if not online then return {'ok',get('info'),get('seen'),'false','','','',''} end
-    local out = {'ok',get('info'),get('seen'),tostring(online),
-        get('codex:summary'),catalogStatus('codex:'),get('pi:summary'),catalogStatus('pi:')}
+    local out = {'ok',get('info'),get('seen'),tostring(online)}
+    for _,name in ipairs(harnesses) do
+        local h = name..':'
+        local show = online and (not separateGrant(h) or catalogVisible(h))
+        table.insert(out,show and get(h..'summary') or '')
+        table.insert(out,show and catalogStatus(h) or '')
+    end
+    if not online then return out end
     for _,r in ipairs(redis.call('ZRANGE',active,0,-1)) do
-        table.insert(out,summary(r))
+        if readable(r) then table.insert(out,summary(r)) end
     end
     return out
 end
@@ -58,6 +71,12 @@ end
 local b,key,h,rev,gen = ARGV[3],ARGV[4],ARGV[5]..':',ARGV[6],ARGV[7]
 if boot ~= b or not online then return {'conflict'} end
 if get('key') ~= key then return {'denied'} end
+-- 注册可能经过不了解扩展工具的旧副本。在本批次第一次暂存前重置旧授权和代次。
+if separateGrant(h) and op == 'stage' and get(h..'reportBoot') ~= boot then
+    withdraw(h)
+    redis.call('HDEL',m,h..'generation',h..'committed',h..'digest')
+    redis.call('HSET',m,h..'reportBoot',boot)
+end
 local current = get(h..'revision')
 if rev ~= (current == '' and '0' or current) then return {'conflict'} end
 local stage = KEYS[3]
@@ -127,10 +146,24 @@ if status == 'ready' then
     redis.call('HSET',m,h..'catalog',KEYS[4],h..'catalogBoot',boot,h..'summary',summary,
         h..'contentKey',KEYS[4],h..'content',redis.call('HGET',stage,'content') or '')
     redis.call('HDEL',m,h..'stale')
+    -- 首次发布的随机目录键充当授权批次；普通重扫和写后更新不换批。
+    if separateGrant(h) then redis.call('HSETNX',m,h..'grant',KEYS[4]) end
+elseif separateGrant(h) then
+    withdraw(h)
 elseif get(h..'catalog') == '' then
     redis.call('HSET',m,h..'summary',summary)
 end
 redis.call('HSET',m,h..'status',status,h..'committed',gen,h..'digest',digest)
+if separateGrant(h) then
+    -- active 同时包含排队和已交付的任务，最多 16 项。撤权立即释放锁，使旧 pollId 无法续租。
+    for _,r in ipairs(redis.call('ZRANGE',active,0,-1)) do
+        local item = redis.call('HMGET',taskKey(r),'harness','state','workspaceId','sessionId','action','input')
+        if item[1] == ARGV[5] and (not readable(r) or
+            (item[2] == 'queued' and targetError(item[1],item[3],item[4],item[5],item[6]))) then
+            failTask(r,'target_changed')
+        end
+    end
+end
 if notify then liveChange(false) end
 redis.call('UNLINK',stage)
 return {'committed'}

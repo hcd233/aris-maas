@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/hcd233/aris-maas/internal/client/agent/native"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 	"github.com/hcd233/aris-maas/internal/common/constant"
 )
@@ -48,6 +49,15 @@ func (r *Runner) newLease(stop context.CancelCauseFunc, deadline time.Time) *lea
 		}
 	})
 	return l
+}
+
+// 本机撤权立即取消原生执行和未确认事件，不等待服务端续租。release 总会取消 ctx。
+func (l *lease) watchGrant(ctx context.Context, revoked <-chan struct{}) {
+	select {
+	case <-ctx.Done():
+	case <-revoked:
+		l.stop(native.ErrTargetChanged)
+	}
 }
 
 // 排空时服务端续租和本机任务进展分别计时，任一截止都必须停止任务。

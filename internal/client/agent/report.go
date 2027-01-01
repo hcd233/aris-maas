@@ -26,7 +26,24 @@ func (c *Catalog) Run(ctx context.Context) error {
 		group.Go(func() error { return c.observe(ctx) })
 	}
 	for name, tool := range c.tools {
-		if c.input.Client != nil {
+		if tool.granted != nil {
+			group.Go(func() error {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-tool.granted.Revoked():
+					c.mu.Lock()
+					defer c.mu.Unlock()
+					tool.invalidate()
+					tool.isRevoked = true
+					// 可能恰好处于写后等待；先按最后确认的修订撤下，冲突才等下次轮询。
+					tool.waitPoll = constant.AgentNoPendingPoll
+					c.revokeUnavailable(tool, nil, enum.AgentStatusMissing)
+					tool.requestScan()
+					return nil
+				}
+			})
+		} else if c.input.Client != nil {
 			ready := make(chan struct{})
 			group.Go(func() error { return c.watchTool(ctx, name, tool, ready) })
 			select {
@@ -191,6 +208,11 @@ func (c *Catalog) revokeUnavailable(tool *toolCatalog, idx *localIndex, status s
 	if idx == nil {
 		// 工具不可用立即撤销本机执行能力，无需等待网络确认。
 		summary := tool.summary
+		if tool.granted != nil {
+			summary = wire.Harness{Harness: summary.Harness}
+			tool.targets = nil
+			tool.confirmed = constant.EmptyString
+		}
 		summary.Status = status
 		summary.Capabilities = []string{}
 		c.updateSummary(tool, summary)
@@ -245,7 +267,13 @@ func (c *Catalog) scan(
 	writing map[string]native.Target,
 	changed bool,
 ) (*localIndex, []wire.ReportInput, int) {
-	adapter := c.input.Discover(header.Harness)
+	tool := c.tools[header.Harness]
+	var adapter native.Adapter
+	if tool.granted == nil {
+		adapter = c.input.Discover(header.Harness)
+	} else if tool.granted.GrantID() == tool.grantID {
+		adapter = tool.granted
+	}
 	if adapter == nil {
 		header.Status = enum.AgentStatusMissing
 		return nil, []wire.ReportInput{header}, constant.AgentNoSkipped
@@ -253,7 +281,6 @@ func (c *Catalog) scan(
 	cwd, start := c.startDir()
 	var snapshot native.Snapshot
 	var err error
-	tool := c.tools[header.Harness]
 	cached := tool.previous
 	var same bool
 	if changed && tool.binary != nil {
@@ -266,7 +293,9 @@ func (c *Catalog) scan(
 	cxScanner, cxOK := adapter.(interface {
 		ScanKnown(context.Context, string, native.Snapshot) (native.Snapshot, error)
 	})
-	if same && piOK {
+	if tool.granted != nil {
+		snapshot, err = adapter.Scan(ctx, constant.EmptyString)
+	} else if same && piOK {
 		snapshot, err = piScanner.RefreshFiles(ctx, cached, &tool.files, writing)
 	} else if same && cxOK {
 		snapshot, err = cxScanner.ScanKnown(ctx, cwd, cached)
@@ -281,7 +310,8 @@ func (c *Catalog) scan(
 	} else {
 		snapshot, err = adapter.Scan(ctx, cwd)
 	}
-	if err == nil && snapshot.Status == enum.AgentStatusMissing {
+	lostGrant := tool.granted != nil && tool.granted.GrantID() != tool.grantID
+	if lostGrant || err == nil && snapshot.Status == enum.AgentStatusMissing {
 		header.Status = enum.AgentStatusMissing
 		return nil, []wire.ReportInput{header}, constant.AgentNoSkipped
 	}
@@ -290,7 +320,7 @@ func (c *Catalog) scan(
 		report:  header,
 		writing: writing,
 		base: native.Target{
-			Harness: header.Harness, MachineID: c.input.Registration.MachineID, Adapter: adapter,
+			Harness: header.Harness, MachineID: c.input.Registration.MachineID, Adapter: adapter, GrantID: tool.grantID,
 			CWD: c.input.CWD, DirInfo: start,
 		},
 	}
@@ -315,6 +345,9 @@ func (c *Catalog) publish(
 	for i := constant.AgentFirstPart; i < len(pages); {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if tool.granted != nil && pages[i].Status == enum.AgentStatusReady && tool.granted.GrantID() != tool.grantID {
+			return native.ErrTargetChanged
 		}
 		result, err := c.input.Report(ctx, pages[i])
 		if api.IsAgentRetryable(err) {

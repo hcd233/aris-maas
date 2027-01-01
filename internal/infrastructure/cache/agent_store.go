@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -14,7 +15,6 @@ import (
 	"github.com/hcd233/aris-maas/internal/application/agentconnection/query"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 	"github.com/hcd233/aris-maas/internal/common/constant"
-	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	"github.com/redis/go-redis/v9"
 )
@@ -24,7 +24,7 @@ var catalogLua string
 
 var catalogScript = newAgentScript(catalogLua)
 
-// 只在装载脚本时注入编译期数字，所有入口与客户端沿用同一组协议边界。
+// 只注入编译期常量，脚本和 Go 按同一白名单顺序交换版本、摘要和状态。
 func newAgentScript(body string) *redis.Script {
 	limits := fmt.Sprintf(
 		constant.AgentCacheLuaLimits,
@@ -32,6 +32,7 @@ func newAgentScript(body string) *redis.Script {
 		constant.AgentMaxRunning,
 		constant.AgentStageTTL/time.Second,
 		constant.AgentMaxMachines,
+		strings.Join(wire.Harnesses(), constant.AgentCacheHarnessSeparator),
 	)
 	return redis.NewScript(limits + expireLua + body)
 }
@@ -127,10 +128,10 @@ func agentClock(out []string) (time.Time, map[string]int64, error) {
 		return time.Time{}, nil, ierr.ErrInternal
 	}
 	revisions := map[string]int64{}
-	for i, h := range []string{enum.AgentHarnessCodex, enum.AgentHarnessPi} {
+	for i, h := range wire.Harnesses() {
 		var rev int64
-		if out[i+2] != "" {
-			rev, err = strconv.ParseInt(out[i+2], constant.DecimalBase, constant.AgentCacheIntBits)
+		if value := out[i+constant.AgentCacheClockHeader]; value != "" {
+			rev, err = strconv.ParseInt(value, constant.DecimalBase, constant.AgentCacheIntBits)
 			if err != nil {
 				return time.Time{}, nil, ierr.ErrInternal
 			}
@@ -201,7 +202,8 @@ func appendMachines(list *wire.MachineList, cmds []*redis.Cmd) error {
 		}
 		m.LastSeenAt = time.UnixMilli(seen).UTC()
 		m.Online = out[3] == constant.AgentCacheTrue
-		for i := 4; i < constant.AgentCacheMachineFields; i += 2 {
+		taskStart := constant.AgentCacheMachineHeader + 2*len(wire.Harnesses())
+		for i := constant.AgentCacheMachineHeader; i < taskStart; i += 2 {
 			if out[i] == "" {
 				continue
 			}
@@ -212,7 +214,7 @@ func appendMachines(list *wire.MachineList, cmds []*redis.Cmd) error {
 			h.Status = out[i+1]
 			m.Harnesses = append(m.Harnesses, h)
 		}
-		for _, data := range out[constant.AgentCacheMachineFields:] {
+		for _, data := range out[taskStart:] {
 			task, err := taskSummary(data)
 			if err != nil {
 				return err

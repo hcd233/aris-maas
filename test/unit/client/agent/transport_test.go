@@ -36,6 +36,35 @@ const (
 	transportTask = "ed2341cf-1f19-457c-a8e9-e53e6eaf3376"
 )
 
+func TestNativeWatch(t *testing.T) {
+	t.Parallel()
+	id := strings.Repeat("a", 64)
+	for _, second := range []string{"dsh", "minimax-code", "qoder-cn", "codex", "unknown"} {
+		t.Run(second, func(t *testing.T) {
+			t.Parallel()
+			target := wire.Target{MachineID: id, Harness: "codex", WorkspaceID: id, SessionID: id}
+			first := wire.WatchTarget{Target: target, WatchID: transportPoll, RemainingMs: 1000}
+			other := first
+			other.Target.Harness, other.WatchID = second, transportTask
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				out := wire.WatchResult{Version: id, Targets: []wire.WatchTarget{first, other}}
+				if err := sonic.ConfigDefault.NewEncoder(w).Encode(out); err != nil {
+					t.Error(err)
+				}
+			}))
+			defer server.Close()
+			out, err := transportClient(t, server.URL).Watch(t.Context(), wire.WatchInput{BootID: transportBoot})
+			if second == "codex" || second == "unknown" {
+				if !errors.Is(err, ierr.ErrProxyResponse) {
+					t.Fatal("未拒绝重复目标或未知来源", err)
+				}
+			} else if err != nil || len(out.Targets) != 2 {
+				t.Fatal("不同工具的同 ID 目标不能阻塞整批", err)
+			}
+		})
+	}
+}
+
 func TestAgentDistro(t *testing.T) {
 	t.Parallel()
 	for value, want := range map[string]string{

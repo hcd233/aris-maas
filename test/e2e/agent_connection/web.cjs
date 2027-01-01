@@ -463,6 +463,84 @@ test("选模和长工具结果适应触屏及键盘", async (t) => {
   }
 });
 
+test("接续工具只显示授权的原会话，刷新不发送消息", async (t) => {
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  for (const [harness, name, locale, width] of [
+    ["dsh", "DSH Web", "zh", 390],
+    ["minimax-code", "MiniMax Code", "en", 1280],
+    ["qoder-cn", "Qoder CN", "ja", 768],
+  ]) {
+    await t.test(name, async (t) => {
+      const data = fixture();
+      data.machine.protocolVersion = 2;
+      const tool = { ...data.machine.harnesses[0], harness, catalogId: harness, capabilities: ["history", "send"] };
+      data.machine.harnesses = [tool, { ...tool, harness: "unknown-private" }];
+      data.sessions.splice(2);
+      data.sessions[0].capabilities = ["history"];
+      data.sessions[1].capabilities = ["history", "send"];
+      data.sessions[1].title = title;
+      const page = await open(t, browser, data, { locale, width });
+      await choose(page, "device", "MacBook Pro");
+      await trigger(page, "harness").click();
+      const tools = page.locator('[data-panel="harness"] [data-choice]');
+      await tools.filter({ hasText: name }).waitFor();
+      assert.equal(await tools.count(), 1);
+      await tools.click();
+      await closePanel(page);
+      await trigger(page, "session").click();
+      const rows = page.locator('[data-panel="session"] [data-session-row]');
+      await rows.first().waitFor();
+      assert.equal(await rows.count(), 2);
+      assert.equal(await rows.locator('button:not([data-choice])').count(), 0);
+      assert.equal(await page.locator('[data-panel="session"] button:has(.lucide-plus)').count(), 0);
+      assert.notEqual(await rows.first().innerText(), await rows.last().innerText());
+      await page.locator(`[data-session-row="${target.sessionId}"] [data-choice]`).click();
+      await closePanel(page);
+      await page.getByText(messages[0].text, { exact: true }).first().waitFor();
+      assert.equal(await page.locator('textarea').isDisabled(), true);
+      assert.equal(await page.locator('button:has(.lucide-arrow-up)').count(), 0);
+      assert.deepEqual(await current(page), { ...target, harness, taskId: null });
+      await page.reload();
+      await page.getByText(messages[0].text, { exact: true }).first().waitFor();
+      assert.deepEqual(data.posts.map((p) => [p.action, p.harness, p.sessionId]), [
+        ["history", harness, target.sessionId], ["history", harness, target.sessionId],
+      ]);
+      await trigger(page, "session").click();
+      await page.locator(`[data-session-row="${second}"] [data-choice]`).click();
+      await closePanel(page);
+      await page.locator('textarea:enabled').waitFor();
+      await page.locator('textarea').fill("/reset");
+      await page.locator('textarea').press("Enter");
+      assert.equal(data.posts.length, 3);
+      assert.equal(data.posts.at(-1).sessionId, second);
+      const respond = data.respond;
+      const answer = "这是第二条同名会话的回复";
+      data.respond = (key, req, url) => {
+        if (key !== "agent/task/stream") return respond(key, req, url);
+        const id = url.searchParams.get("id");
+        const input = data.posts.find((p) => p.taskId === id);
+        const events = input.action === "send" ? [
+          { type: "user", messageId: "u2", text: input.text, createdAt: time },
+          { type: "delta", messageId: "a2", text: answer },
+        ] : [{ type: "history", messages: [messages[1], { ...messages[0], text: "继续" },
+          { ...messages[3], text: answer }], before: null }];
+        events.push({ type: "done", sessionId: second });
+        return { contentType: "text/event-stream", body: events.map((e, i) => sseEvent(e, id, i + 1)).join("") };
+      };
+      await page.locator("textarea").fill("继续");
+      await page.locator("textarea").press("Enter");
+      await page.locator(transcript).nth(2).filter({ hasText: answer }).waitFor();
+      await page.reload();
+      await page.locator(transcript).nth(2).filter({ hasText: answer }).waitFor();
+      const sends = data.posts.filter((p) => p.action === "send");
+      assert.equal(sends.length, 1);
+      assert.deepEqual(sends[0], { ...target, harness, sessionId: second, action: "send", text: "继续", taskId: sends[0].taskId });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    });
+  }
+});
+
 test("agent connections layout", async (t) => {
   assert.ok(
     existsSync(path.join(root, routePath, "index.html")),

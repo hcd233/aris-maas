@@ -9,7 +9,8 @@ import {
   scopeSelection,
   sessionName,
 } from "./catalog";
-import { emptySelection } from "./selection";
+import { emptySelection, selectionIds } from "./selection";
+import { buildTask, canSend, harnessNames } from "./actions";
 import { createTranscript } from "./transcript";
 import { createAgentSession, type AgentSessionView } from "./use-agent-session";
 
@@ -81,6 +82,78 @@ function sample(): AgentSessionView {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe("原生会话接续", () => {
+  it("同目录同名且短 ID 相同时显示可区分的目标，不改原始标题", () => {
+    const view = sample();
+    view.machines[0].protocolVersion = 2;
+    view.machines[0].harnesses[0].harness = "dsh";
+    view.selection = { ...selection, harness: "dsh" };
+    const original = view.catalog!.sessions[1];
+    view.catalog!.sessions = ["01234567a", "01234567b"].map((sessionId) => ({
+      ...original,
+      sessionId,
+    }));
+    const rows = groupSessions(view, "review")[0].rows;
+    expect(rows.map((row) => row.session?.title)).toEqual(["Review change", "Review change"]);
+    expect(rows[0].title).not.toBe(rows[1].title);
+    expect(rows[0].selection.sessionId).not.toBe(rows[1].selection.sessionId);
+  });
+  it.each([
+    ["dsh", "DSH Web"],
+    ["minimax-code", "MiniMax Code"],
+    ["qoder-cn", "Qoder CN"],
+  ] as const)("%s 只允许当前已有会话的历史与文本，不信任额外能力", (harness, label) => {
+    const view = sample();
+    const machine = view.machines[0];
+    machine.protocolVersion = 2;
+    const summary = machine.harnesses[0];
+    summary.harness = harness;
+    view.selection = { ...selection, harness };
+    const input = { ...send, harness };
+    expect(harnessNames[harness]).toBe(label);
+    expect(selectionIds(view.selection)).toEqual(view.selection);
+    expect(scopeSelection(selection, machine, harness)?.harness).toBe(harness);
+    expect(canSubmit(view, input)).toBe(true);
+    expect(buildTask(view.selection, { action: "send", text: send.text }, send.taskId)).toEqual(
+      input,
+    );
+    expect(groupSessions(view, "").some((g) => g.canCreate)).toBe(false);
+    expect(canSubmit(view, { ...view.selection, action: "archive" })).toBe(false);
+    expect(() => buildTask(view.selection, { action: "rename", title: "new" }, "id")).toThrow();
+    expect(() =>
+      buildTask(view.selection, { action: "send", text: "x" }, "id", { followNative: true }),
+    ).toThrow();
+    expect(canSend({ ...view, draft: "  /reset" })).toBe(false);
+    expect(canSubmit(view, { ...input, text: "  /reset" })).toBe(false);
+    const session = view.catalog!.sessions[1];
+    session.capabilities = ["history"];
+    expect(canSend(view)).toBe(false);
+    expect(canSubmit(view, { ...history, harness })).toBe(true);
+    session.capabilities = ["send"];
+    expect(canSend(view)).toBe(false);
+    expect(
+      groupSessions(view, "")
+        .flatMap((g) => g.rows)
+        .some((r) => r.selection.workspaceId === "w1"),
+    ).toBe(false);
+    session.capabilities = ["history", "send"];
+    summary.capabilities = ["send"];
+    expect(canSend(view)).toBe(false);
+    expect(scopeSelection(selection, machine, harness)).toBeNull();
+    summary.capabilities = ["history", "send"];
+    machine.protocolVersion = 1;
+    expect(scopeSelection(selection, machine, harness)).toBeNull();
+  });
+
+  it.each(["constructor", "__proto__", "other", "qodercn"])("不接受未登记的 %s", (id) => {
+    const machine = sample().machines[0];
+    const harness = id as AgentMachine["harnesses"][number]["harness"];
+    machine.harnesses[0].harness = harness;
+    expect(scopeSelection(selection, machine, harness)).toBeNull();
+    expect(selectionIds({ ...selection, harness })).toBe(emptySelection);
+  });
 });
 
 describe("agent catalog", () => {

@@ -157,7 +157,7 @@ func (f *runnerCase) startWithEvent(
 		t.Fatalf("启动配置来源不匹配 %v", err)
 	}
 	catalog := agent.NewCatalog(agent.CatalogInput{
-		BootID: f.BootID, Registration: f.Registration, CWD: f.cwd,
+		BootID: f.BootID, Registration: f.Registration, CWD: f.cwd, Granted: f.granted,
 		Discover: func(name string) native.Adapter {
 			return runnerAdapter{
 				catalogAdapter: f.tools[name], onTarget: f.onTarget,
@@ -173,6 +173,10 @@ func (f *runnerCase) startWithEvent(
 			}
 		},
 		Report: func(_ context.Context, in wire.ReportInput) (wire.ReportResult, error) {
+			if f.granted[in.Harness] != nil {
+				a := f.tools[in.Harness]
+				a.pages = append(a.pages, in)
+			}
 			return wire.ReportResult{Generation: in.Generation, NextPart: in.Part + 1, Committed: true}, nil
 		},
 	})

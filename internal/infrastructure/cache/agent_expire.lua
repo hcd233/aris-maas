@@ -21,8 +21,15 @@ local function revoked()
     return redis.call('EXISTS',KEYS[#KEYS]) == 1
 end
 
+-- 只有原有两种工具沿用设备授权。其余工具必须有本批次单独发布的读取权限。
+local function separateGrant(h)
+    return h ~= 'codex:' and h ~= 'pi:'
+end
+
 -- 旧副本换批清除 committed 并降级，但不写 stale。只有本批次完整发布过的目录才可降级查看。
 local function catalogVisible(h)
+    if separateGrant(h) and (get(h..'catalogBoot') ~= boot or get(h..'grant') == ''
+        or redis.call('EXISTS',prefix..'revoked:'..get('key')) == 1) then return false end
     if get(h..'stale') == '1' or get(h..'committed') == '' then return false end
     local catalog = get(h..'catalog')
     if catalog == '' or redis.call('EXISTS',catalog) == 0 then return false end
@@ -46,7 +53,9 @@ local function heartbeat()
     redis.call('EXPIRE',m,ttl)
     redis.call('ZADD',machines,now,id)
     redis.call('EXPIRE',machines,ttl)
-    for _,h in ipairs({'codex:', 'pi:'}) do
+    local out = {'ok',tostring(now)}
+    for _,name in ipairs(harnesses) do
+        local h = name..':'
         -- 旧副本会写 ready 却未清除新批次的 stale。降级一次，让周期轮询触发完整重报。
         if get(h..'status') == 'ready' and get(h..'stale') == '1' then
             redis.call('HSET',m,h..'status','degraded')
@@ -54,8 +63,9 @@ local function heartbeat()
         end
         local catalog = get(h..'catalog')
         if catalog ~= '' then redis.call('EXPIRE',catalog,ttl) end
+        table.insert(out,get(h..'revision'))
     end
-    return {'ok',tostring(now),get('codex:revision'),get('pi:revision')}
+    return out
 end
 
 local function taskKey(r)
@@ -64,15 +74,6 @@ end
 
 local function target(h,w,s)
     return id..':'..h..':'..w..':'..s
-end
-
--- 归档时移走整个会话索引。即使旧流尚未清空、同 ID 的原生会话重新出现，也不能再读旧正文。
-local function readable(r)
-    local v = redis.call('HMGET',taskKey(r),'machineId','action','harness','workspaceId','sessionId','state','revoked')
-    if v[1] ~= id or v[7] then return false end
-    if v[5] == '' or (v[2] == 'archive' and v[6] == 'succeeded') then return true end
-    local index = prefix..'sessionTasks:'..target(v[3],v[4],v[5])
-    return (tonumber(redis.call('ZSCORE',index,r)) or 0) > now
 end
 
 -- task 和 stream 到期时已无法从原键读取尺寸，另存各任务占用及到期时间。
@@ -143,6 +144,20 @@ local function targetError(h,w,s,action,input)
         -- 仅返回由旧格式续聊继承的选择，不能把它当成主动设置。
         return nil,key,effort
     end
+end
+
+-- 归档时移走整个会话索引。即使旧流尚未清空、同 ID 的原生会话重新出现，也不能再读旧正文。
+local function readable(r)
+    local v = redis.call('HMGET',taskKey(r),'machineId','action','harness','workspaceId','sessionId','state','revoked','grant','boot')
+    if v[1] ~= id or v[7] then return false end
+    local h = v[3]..':'
+    if separateGrant(h) and (v[9] ~= boot or not v[8] or v[8] ~= get(h..'grant')
+        or targetError(v[3],v[4],v[5],'history')) then
+        return false
+    end
+    if v[5] == '' or (v[2] == 'archive' and v[6] == 'succeeded') then return true end
+    local index = prefix..'sessionTasks:'..target(v[3],v[4],v[5])
+    return (tonumber(redis.call('ZSCORE',index,r)) or 0) > now
 end
 
 -- 清单先切换再通知。归档后即使同一 ID 重现，也不能取回旧观察窗口。

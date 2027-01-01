@@ -33,12 +33,15 @@ func ValidateRegister(actor port.Actor, in wire.RegisterInput) error {
 	return nil
 }
 
-func validCapabilities(actions []string, session bool) bool {
+func validCapabilities(actions []string, session, resumeOnly bool) bool {
 	if actions == nil {
 		return false
 	}
 	seen := map[string]bool{}
 	for _, action := range actions {
+		if resumeOnly && action != enum.AgentActionHistory && action != enum.AgentActionSend {
+			return false
+		}
 		if seen[action] {
 			return false
 		}
@@ -53,20 +56,25 @@ func validCapabilities(actions []string, session bool) bool {
 			return false
 		}
 	}
-	return true
+	return !resumeOnly || seen[enum.AgentActionHistory]
 }
 
 func ValidateReport(actor port.Actor, in wire.ReportInput) error {
 	if err := ValidateDevice(actor, in.BootID); err != nil {
 		return err
 	}
-	if in.Harness != enum.AgentHarnessCodex && in.Harness != enum.AgentHarnessPi {
+	if !wire.ValidHarness(in.Harness) {
 		return ierr.ErrBadRequest
 	}
 	if in.Generation <= 0 || in.BaseRevision < 0 || in.Part < 0 || in.Part >= in.Parts || in.Parts > constant.AgentMaxParts {
 		return ierr.ErrBadRequest
 	}
-	if in.Workspaces == nil || in.Sessions == nil || !validCapabilities(in.Capabilities, false) {
+	resumeOnly := wire.ResumeOnly(in.Harness)
+	if resumeOnly && (in.ModelSelection || in.Status != enum.AgentStatusReady && len(in.Capabilities) > 0) {
+		return ierr.ErrBadRequest
+	}
+	requireRead := resumeOnly && in.Status == enum.AgentStatusReady
+	if in.Workspaces == nil || in.Sessions == nil || !validCapabilities(in.Capabilities, false, requireRead) {
 		return ierr.ErrBadRequest
 	}
 	if !in.ModelSelection && len(in.Models) != 0 {
@@ -81,6 +89,10 @@ func ValidateReport(actor port.Actor, in wire.ReportInput) error {
 	default:
 		return ierr.ErrBadRequest
 	}
+	return validateMembers(in, resumeOnly)
+}
+
+func validateMembers(in wire.ReportInput, resumeOnly bool) error {
 	seen := make(map[string]bool, len(in.Models))
 	for _, model := range in.Models {
 		if seen[model.Key] || !model.Valid() {
@@ -94,8 +106,11 @@ func ValidateReport(actor port.Actor, in wire.ReportInput) error {
 		}
 	}
 	for _, s := range in.Sessions {
+		if resumeOnly && (s.ModelKey != "" || s.FollowNative || s.NativeEffort) {
+			return ierr.ErrBadRequest
+		}
 		if !wire.ValidID(s.WorkspaceID) || !wire.ValidID(s.SessionID) || s.UpdatedAt.IsZero() ||
-			strings.TrimSpace(s.Title) == "" || !validCapabilities(s.Capabilities, true) ||
+			strings.TrimSpace(s.Title) == "" || !validCapabilities(s.Capabilities, true, resumeOnly) ||
 			!wire.ValidSelection(s.ModelKey, s.Effort, s.FollowNative) {
 			return ierr.ErrBadRequest
 		}

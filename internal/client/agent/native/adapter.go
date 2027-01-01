@@ -16,6 +16,15 @@ type Adapter interface {
 	Run(ctx context.Context, target Target, in wire.TaskInput, emit func(wire.Event) error) error
 }
 
+// GrantedAdapter 由设备本机显式授权。GrantID 绑定宿主账号/配置和授权批次，失效时为空。
+// Run 必须在宿主受理时复核同一身份并排他写入，不能依赖扫描时的空闲状态。
+type GrantedAdapter interface {
+	Adapter
+	GrantID() string
+	// 授权失效时先使 GrantID 返回空串，再关闭固定的通知通道；重新授权需新批次。
+	Revoked() <-chan struct{}
+}
+
 // Snapshot 只在本机使用。扫描中断返回错误，候选记录全部损坏用 degraded，缺少工具用 missing。
 type Snapshot struct {
 	Status         string

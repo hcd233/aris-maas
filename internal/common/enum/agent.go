@@ -48,8 +48,11 @@ const (
 )
 
 const (
-	AgentHarnessCodex = "codex"
-	AgentHarnessPi    = "pi"
+	AgentHarnessCodex       = "codex"
+	AgentHarnessPi          = "pi"
+	AgentHarnessDSH         = "dsh"
+	AgentHarnessMiniMaxCode = "minimax-code"
+	AgentHarnessQoderCN     = "qoder-cn"
 )
 
 const (

@@ -363,7 +363,7 @@ func (r *Runner) execute(ctx context.Context, in wire.TaskInput, l *lease, busy 
 }
 
 func (r *Runner) taskEvent(entry LogEntry) {
-	if entry.Tool != enum.AgentHarnessCodex && entry.Tool != enum.AgentHarnessPi {
+	if !wire.ValidHarness(entry.Tool) {
 		return
 	}
 	if !validLogAction(entry.Action) {
@@ -410,6 +410,12 @@ func (r *Runner) runNative(ctx context.Context, target native.Target, in wire.Ta
 		}
 		r.mu.Unlock()
 		return nil
+	}
+	if granted, ok := target.Adapter.(native.GrantedAdapter); ok {
+		if err := target.Check(in); err != nil {
+			return err
+		}
+		go l.watchGrant(ctx, granted.Revoked())
 	}
 	err := target.Adapter.Run(
 		ctx,

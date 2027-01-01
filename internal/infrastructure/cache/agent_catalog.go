@@ -50,7 +50,7 @@ func (s *AgentStore) Report(ctx context.Context, a port.Actor, in wire.ReportInp
 		Part: in.Part, Parts: in.Parts, Workspaces: in.Workspaces, Sessions: in.Sessions,
 		ModelSelection: in.ModelSelection, Models: in.Models,
 	}
-	requiresV2 := in.ModelSelection || in.Models != nil || slices.ContainsFunc(in.Sessions, func(item wire.Session) bool {
+	requiresV2 := wire.ResumeOnly(in.Harness) || in.ModelSelection || in.Models != nil || slices.ContainsFunc(in.Sessions, func(item wire.Session) bool {
 		return item.ModelKey != "" || item.FollowNative
 	})
 	body, err := sonic.MarshalString(page)

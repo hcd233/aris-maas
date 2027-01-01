@@ -39,8 +39,16 @@ type Status struct {
 	SyncFailed     bool       `json:"syncFailed,omitzero"` // 至少一个工具的清单上报尚未恢复。
 	Codex          ToolStatus `json:"codex"`
 	Pi             ToolStatus `json:"pi"`
-	Host           string     `json:"-"`
-	Name           string     `json:"-"`
+	ResumeTools
+	Host string `json:"-"`
+	Name string `json:"-"`
+}
+
+// ResumeTools 只在本机已启用对应适配器时输出，不改变旧设备的状态结构。
+type ResumeTools struct {
+	DSH         ToolStatus `json:"dsh,omitzero"`
+	MiniMaxCode ToolStatus `json:"minimax-code,omitzero"`
+	QoderCN     ToolStatus `json:"qoder-cn,omitzero"`
 }
 
 type ToolStatus struct {

@@ -13,6 +13,7 @@ import { MachineIcon, systemName } from "./machine-icon";
 import type { AgentSelection } from "@/lib/types";
 import { cn, formatInteger } from "@/lib/utils";
 import {
+  availableHarness,
   groupSessions,
   machineChoices,
   scopeSelection,
@@ -446,11 +447,23 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
         key={selection.machineId}
         label={selection.harness ? harnessNames[selection.harness] : undefined}
         icon={
-          selection.harness && <ProviderIcon protocol={selection.harness} size={15} decorative />
+          selection.harness && (
+            <ProviderIcon
+              protocol={selection.harness === "dsh" ? "deepseek" : selection.harness}
+              size={15}
+              decorative
+            />
+          )
         }
       >
         {(query) => {
-          const tools = machine?.harnesses.filter((h) => h.harness.includes(query)) ?? [];
+          const tools =
+            machine?.harnesses.filter(
+              (h) =>
+                availableHarness(machine, h) &&
+                (h.harness.includes(query) ||
+                  harnessNames[h.harness].toLowerCase().includes(query)),
+            ) ?? [];
           if (!machine || !tools.length)
             return query ? (
               <Notice>{t("agent.no_match")}</Notice>
@@ -468,7 +481,13 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
               label={harnessNames[tool.harness]}
               detail={tool.status === "ready" ? tool.version : undefined}
               active={tool.harness === selection.harness}
-              icon={<ProviderIcon protocol={tool.harness} size={16} decorative />}
+              icon={
+                <ProviderIcon
+                  protocol={tool.harness === "dsh" ? "deepseek" : tool.harness}
+                  size={16}
+                  decorative
+                />
+              }
               onPick={() => pick(scopeSelection(selection, machine, tool.harness))}
               suffix={
                 tool.status === "ready"

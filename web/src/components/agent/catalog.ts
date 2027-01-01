@@ -13,14 +13,28 @@ import type {
   AgentWorkspace,
 } from "@/lib/types";
 import { isGeneration, isRunning } from "./recovery";
-import { emptySelection, sameTarget, targetKey } from "./selection";
+import { emptySelection, isHarness, resumeOnly, sameTarget, targetKey } from "./selection";
 import type { AgentSessionView } from "./use-agent-session";
 
 export type AgentCatalog = Omit<AgentCatalogPage, "part" | "parts">;
 
+export function availableHarness(machine: AgentMachine, tool: AgentHarnessSummary) {
+  return (
+    isHarness(tool.harness) &&
+    (!resumeOnly(tool.harness) ||
+      (machine.protocolVersion === 2 &&
+        tool.status === "ready" &&
+        !!tool.catalogId &&
+        tool.parts > 0 &&
+        tool.capabilities?.includes("history")))
+  );
+}
+
 export function selectedMachine(machines: AgentMachine[], selection: AgentSelection) {
   const machine = machines.find((m) => m.machineId === selection.machineId);
-  const harness = machine?.harnesses.find((h) => h.harness === selection.harness);
+  const harness = machine?.harnesses.find(
+    (h) => h.harness === selection.harness && availableHarness(machine, h),
+  );
   return { machine, harness };
 }
 
@@ -54,13 +68,18 @@ export async function loadCatalog(
       catalog.models.push(model);
     }
     catalog.workspaces.push(...page.workspaces);
-    catalog.sessions.push(...page.sessions);
+    if (resumeOnly(harness)) {
+      if (page.modelSelection) throw new Error("Unexpected native model selection");
+      catalog.sessions.push(...page.sessions.filter((s) => s.capabilities?.includes("history")));
+    } else catalog.sessions.push(...page.sessions);
   }
   return catalog;
 }
 
 function readyMachine(view: AgentSessionView, action: AgentAction) {
   const { machine, harness } = selectedMachine(view.machines, view.selection);
+  if (resumeOnly(view.selection.harness) && action !== "history" && action !== "send")
+    return undefined;
   return machine?.online &&
     harness?.status === "ready" &&
     view.catalogStatus === "ready" &&
@@ -104,6 +123,13 @@ export function canSubmit(
 
   if (input.action === "create" || input.action === "send") {
     if (view.modelIssue || (catalog.modelSelection && !catalog.models?.length)) return false;
+    if (
+      resumeOnly(input.harness) &&
+      (view.modelChoice ||
+        catalog.modelSelection ||
+        ("text" in input && input.text.trimStart().startsWith("/")))
+    )
+      return false;
     // 提交时再核对一次，避免已打开的控件用过期选择、或省略设置绕过确认。
     if (
       "text" in input &&
@@ -159,6 +185,7 @@ export function canSubmit(
     (s) => s.workspaceId === input.workspaceId && s.sessionId === input.sessionId,
   );
   if (!session?.capabilities?.includes(input.action)) return false;
+  if (resumeOnly(input.harness) && !session.capabilities.includes("history")) return false;
   return input.action === "history" || (workspace.available && !session.busy);
 }
 
@@ -171,7 +198,8 @@ export function scopeSelection(
   const { machineId } = machine;
   if (
     harness &&
-    (machineId !== current.machineId || !machine.harnesses.some((h) => h.harness === harness))
+    (machineId !== current.machineId ||
+      !machine.harnesses.some((h) => h.harness === harness && availableHarness(machine, h)))
   )
     return null;
   if (machineId === current.machineId && (!harness || harness === current.harness)) return current;
@@ -255,6 +283,7 @@ export function groupSessions(
   const scope = { machineId: machine.machineId, harness: harness.harness };
   const rows = new Map<string, CatalogRow>();
   for (const session of catalog?.sessions ?? []) {
+    if (resumeOnly(scope.harness) && !session.capabilities?.includes("history")) continue;
     const { workspaceId, sessionId, title, updatedAt } = session;
     const next = { ...scope, workspaceId, sessionId, taskId: null };
     rows.set(targetKey(next), { selection: next, session, title, updated: Date.parse(updatedAt) });
@@ -288,7 +317,7 @@ export function groupSessions(
     const key = targetKey(next);
     if (isCurrent) current = key;
     const row = rows.get(key);
-    if (!row && !isGeneration(task)) continue;
+    if (!row && (resumeOnly(scope.harness) || !isGeneration(task))) continue;
     rows.set(key, {
       ...row,
       selection: next,
@@ -297,6 +326,7 @@ export function groupSessions(
     });
   }
   if (
+    !resumeOnly(scope.harness) &&
     selection.taskId &&
     selection.workspaceId &&
     !rows.has(current) &&
@@ -345,6 +375,16 @@ export function groupSessions(
     (g) => !term || g.rows.length || g.workspace?.path.toLowerCase().includes(term),
   );
   for (const group of visible) {
+    if (resumeOnly(scope.harness)) {
+      const names = duplicates(group.rows.map((row) => row.title ?? ""));
+      const prefixes = duplicates(group.rows.map((row) => rowId(row).slice(0, 8)));
+      for (const row of group.rows) {
+        if (!row.title || !names.has(row.title)) continue;
+        const id = rowId(row);
+        const short = id.slice(0, 8);
+        row.title = `${prefixes.has(short) ? id : short} · ${row.title}`;
+      }
+    }
     group.rows.sort((a, b) => b.updated - a.updated || rowId(a).localeCompare(rowId(b)));
   }
   return visible.sort(

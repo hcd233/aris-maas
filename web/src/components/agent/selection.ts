@@ -1,5 +1,18 @@
 import { agentPendingKeys, agentPendingPrefix, agentSelectionKey } from "@/lib/agent-selection";
-import type { AgentSelection, AgentTarget } from "@/lib/types";
+import {
+  AGENT_HARNESS_NAMES,
+  type AgentHarness,
+  type AgentSelection,
+  type AgentTarget,
+} from "@/lib/types";
+
+export function isHarness(name: unknown): name is AgentHarness {
+  return typeof name === "string" && Object.hasOwn(AGENT_HARNESS_NAMES, name);
+}
+
+export function resumeOnly(name: AgentHarness | null) {
+  return name !== null && name !== "codex" && name !== "pi";
+}
 
 export const emptySelection: AgentSelection = {
   machineId: null,
@@ -17,7 +30,8 @@ export function selectionIds(value: AgentSelection): AgentSelection {
   const { machineId, harness, workspaceId, sessionId, taskId } = value;
   if (
     !isId(machineId) ||
-    (harness !== null && harness !== "codex" && harness !== "pi") ||
+    (harness !== null && !isHarness(harness)) ||
+    (resumeOnly(harness) && workspaceId !== null && sessionId === null) ||
     (workspaceId !== null && (!harness || !isId(workspaceId))) ||
     (sessionId !== null && (!workspaceId || !isId(sessionId))) ||
     (taskId !== null && (!workspaceId || !isId(taskId)))

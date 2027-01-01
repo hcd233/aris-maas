@@ -128,6 +128,10 @@ func (c *Catalog) reconcile(ctx context.Context, workers *sync.WaitGroup, runnin
 	next := map[string]*observation{}
 	for _, watch := range out.Targets {
 		target := watch.Target
+		// 版本表并非本机授权；未启用的宿主不能被远端拉起观察进程。
+		if tool := c.tools[target.Harness]; tool == nil || tool.granted != nil {
+			continue
+		}
 		// 长轮询在 Redis 读取前等待的时间不消耗新读者的租期。
 		waited := min(max(out.WaitedMs, constant.AgentUnsetTimestamp), time.Since(sent).Milliseconds())
 		remaining := time.Until(sent.Add(time.Duration(watch.RemainingMs+waited) * time.Millisecond))

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Ellipsis, Pencil, Trash2, X } from "lucide-react";
 import { RequestTrace } from "@/components/request-trace";
 import { showErrorToast } from "@/lib/api-error-handler";
-import { targetKey } from "./selection";
+import { resumeOnly, targetKey } from "./selection";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { TruncatedText } from "@/components/truncated-text";
 import { Button } from "@/components/ui/button";
@@ -228,7 +228,7 @@ export function SessionRow({
         </TruncatedText>
         <span className="shrink-0 text-[11px] text-muted-foreground">{suffix}</span>
       </Button>
-      {session && (
+      {session && !resumeOnly(selection.harness) && (
         <DropdownMenu modal={false} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger
             disabled={disabled}

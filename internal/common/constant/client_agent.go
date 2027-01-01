@@ -148,17 +148,20 @@ const (
 	AgentLastColumnOffset = 1
 	AgentDropControl      = -1
 
-	AgentSeparator    = " · "
-	AgentPanelName    = "Aris Agent"
-	AgentPIDLabel     = "PID"
-	AgentPIDFormat    = "%d (%s)"
-	AgentCodexName    = "Codex"
-	AgentPiName       = "Pi"
-	AgentStartHint    = "aris agent start"
-	AgentStatusHint   = "aris agent status"
-	AgentStopHint     = "aris agent stop"
-	AgentLogsHint     = "aris agent logs"
-	AgentWarningsHint = AgentLogsHint + " --level warn --tail 20"
+	AgentSeparator       = " · "
+	AgentPanelName       = "Aris Agent"
+	AgentPIDLabel        = "PID"
+	AgentPIDFormat       = "%d (%s)"
+	AgentCodexName       = "Codex"
+	AgentPiName          = "Pi"
+	AgentDSHName         = "DSH Web"
+	AgentMiniMaxCodeName = "MiniMax Code"
+	AgentQoderCNName     = "Qoder CN"
+	AgentStartHint       = "aris agent start"
+	AgentStatusHint      = "aris agent status"
+	AgentStopHint        = "aris agent stop"
+	AgentLogsHint        = "aris agent logs"
+	AgentWarningsHint    = AgentLogsHint + " --level warn --tail 20"
 )
 
 const (

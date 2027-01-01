@@ -99,9 +99,10 @@ func (*catalogAdapter) Run(context.Context, native.Target, wire.TaskInput, func(
 
 type catalogCase struct {
 	catalogData
-	cwd    string
-	tools  map[string]*catalogAdapter
-	events *agent.EventLog
+	cwd     string
+	tools   map[string]*catalogAdapter
+	granted map[string]native.GrantedAdapter
+	events  *agent.EventLog
 }
 
 func newCatalogCase(t *testing.T) *catalogCase {
@@ -150,6 +151,7 @@ func (f *catalogCase) run(t *testing.T) *agent.Catalog {
 	t.Helper()
 	c := agent.NewCatalog(agent.CatalogInput{
 		CWD: f.cwd, BootID: f.BootID, Registration: f.Registration, Events: f.events,
+		Granted:  f.granted,
 		Discover: func(name string) native.Adapter { return f.tools[name] },
 		Report: func(ctx context.Context, in wire.ReportInput) (wire.ReportResult, error) {
 			a := f.tools[in.Harness]

@@ -17,7 +17,7 @@ import { buildTask, canSend, harnessNames, isSubmitKey, tooLong } from "./action
 import { canCompose, selectedMachine, targetChanged } from "./catalog";
 import { DestinationBar } from "./destination-bar";
 import { AgentModelPicker } from "./model-picker";
-import { targetKey } from "./selection";
+import { resumeOnly, targetKey } from "./selection";
 import type { AgentSessionView } from "./use-agent-session";
 
 function TaskNotice({ view }: { view: AgentSessionView }) {
@@ -55,6 +55,8 @@ function TaskNotice({ view }: { view: AgentSessionView }) {
       formatRelativeTime(machine.lastSeenAt, locale),
     );
     if (reason) message = t("agent.reason_" + reason) + " " + message;
+  } else if (resumeOnly(selection.harness) && reason === "unsupported") {
+    message = t("agent.resume_unsupported");
   } else if (reason) {
     message = t("agent.reason_" + reason);
   } else if (view.modelIssue && catalogStatus === "ready" && !view.busy) {
@@ -68,6 +70,13 @@ function TaskNotice({ view }: { view: AgentSessionView }) {
     message = t("agent.workspace_unavailable");
   } else if (session?.busy || view.transcript?.live?.state === "running") {
     message = t("agent.reason_busy");
+  } else if (
+    resumeOnly(selection.harness) &&
+    session &&
+    !view.busy &&
+    (!session.capabilities.includes("send") || !harness?.capabilities?.includes("send"))
+  ) {
+    message = t("agent.resume_readonly");
   } else if ((status === "readonly" && !canCompose(view)) || status === "offline") {
     message = t("agent.readonly");
   } else if (
@@ -106,6 +115,8 @@ export function AgentComposer({ view }: { view: AgentSessionView }): ReactElemen
   const composing = useRef(false);
   const action = selection.sessionId ? "send" : "create";
   const disabled = !selection.workspaceId || !machine?.online || (!view.busy && !canCompose(view));
+  const resume = resumeOnly(selection.harness);
+  const command = resume && draft.trimStart().startsWith("/");
   const overLimit = tooLong(draft);
   const sendable = canSend(view);
   const placeholder = !selection.machineId
@@ -188,9 +199,9 @@ export function AgentComposer({ view }: { view: AgentSessionView }): ReactElemen
             </div>
           );
         })}
-      {overLimit && (
+      {(overLimit || command) && (
         <p role="alert" className="pb-2 text-center text-xs text-destructive">
-          {t("agent.message_limit")}
+          {t(overLimit ? "agent.message_limit" : "agent.text_only")}
         </p>
       )}
       <DestinationBar view={view} />
@@ -201,7 +212,7 @@ export function AgentComposer({ view }: { view: AgentSessionView }): ReactElemen
           disabled={disabled}
           autoComplete="off"
           aria-label={t("agent.message")}
-          aria-invalid={overLimit}
+          aria-invalid={overLimit || command}
           placeholder={placeholder}
           className="max-h-40 min-h-12 px-4 pt-3 pb-1 text-[15px] leading-[1.6] pointer-coarse:text-base"
           onCompositionStart={() => {
@@ -229,17 +240,19 @@ export function AgentComposer({ view }: { view: AgentSessionView }): ReactElemen
               </>
             )}
           </div>
-          <AgentModelPicker key={targetKey(selection)} view={view} />
-          <InputGroupButton
-            size="icon-sm"
-            variant="default"
-            aria-label={t("agent.send")}
-            disabled={!sendable}
-            className="shrink-0 rounded-full"
-            onClick={send}
-          >
-            <ArrowUp aria-hidden />
-          </InputGroupButton>
+          {!resume && <AgentModelPicker key={targetKey(selection)} view={view} />}
+          {(!resume || !disabled) && (
+            <InputGroupButton
+              size="icon-sm"
+              variant="default"
+              aria-label={t("agent.send")}
+              disabled={!sendable}
+              className="shrink-0 rounded-full"
+              onClick={send}
+            >
+              <ArrowUp aria-hidden />
+            </InputGroupButton>
+          )}
         </InputGroupAddon>
       </InputGroup>
     </>

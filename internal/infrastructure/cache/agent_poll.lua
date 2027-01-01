@@ -37,7 +37,8 @@ settle(false)
 if not online then liveChange(true) end
 local out = heartbeat()
 -- 领取耗时与队列余量仅用于服务端观测。重试相同回执不重复记账。
-out[5],out[6],out[7] = '','',''
+local taskIndex = #out+1
+out[taskIndex],out[taskIndex+1],out[taskIndex+2] = '','',''
 local confirmed = {}
 local function confirm(r)
     local deadline = tonumber(redis.call('ZSCORE',active,r))
@@ -85,8 +86,8 @@ if not retry then
                 delivered = r
                 redis.call('ZREM',queue,r)
                 redis.call('HSET',t,'state','running','poll',poll,'updatedAt',now)
-                out[6] = tostring(math.max(0,now-(tonumber(v[8]) or now)))
-                out[7] = tostring(redis.call('ZCARD',queue))
+                out[taskIndex+1] = tostring(math.max(0,now-(tonumber(v[8]) or now)))
+                out[taskIndex+2] = tostring(redis.call('ZCARD',queue))
                 break
             end
         end
@@ -97,13 +98,13 @@ end
 
 if delivered ~= '' and redis.call('HGET',taskKey(delivered),'poll') == poll and confirm(delivered) then
     local v = redis.call('HMGET',taskKey(delivered),'input','inheritedModel','inheritedEffort')
-    out[5] = v[1]
+    out[taskIndex] = v[1]
     if v[2] then
         -- 同一 pollId 重试仍交付首次领取的值，不重新解释已改变的清单。
         local task = cjson.decode(v[1])
         task.modelKey = v[2]
         if v[3] ~= '' then task.effort = v[3] end
-        out[5] = cjson.encode(task)
+        out[taskIndex] = cjson.encode(task)
     end
 end
 return out

@@ -6,7 +6,6 @@ import (
 
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 	"github.com/hcd233/aris-maas/internal/common/constant"
-	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 func (c *AgentClient) Watch(ctx context.Context, in wire.WatchInput) (wire.WatchResult, error) {
@@ -14,22 +13,23 @@ func (c *AgentClient) Watch(ctx context.Context, in wire.WatchInput) (wire.Watch
 		if !wire.ValidID(out.Version) || out.Targets == nil || len(out.Targets) > constant.AgentLiveReaders {
 			return false
 		}
-		seen := map[string]bool{}
+		seen := map[wire.Target]bool{}
+		watches := map[string]bool{}
 		for _, row := range out.Targets {
 			t := row.Target
-			if seen[t.SessionID] || !wire.ValidTaskID(row.WatchID) || !wire.ValidID(t.MachineID) {
+			if seen[t] || watches[row.WatchID] || !wire.ValidTaskID(row.WatchID) || !wire.ValidID(t.MachineID) {
 				return false
 			}
 			if !wire.ValidID(t.WorkspaceID) || !wire.ValidID(t.SessionID) {
 				return false
 			}
-			if t.Harness != enum.AgentHarnessCodex && t.Harness != enum.AgentHarnessPi {
+			if !wire.ValidHarness(t.Harness) {
 				return false
 			}
 			if row.RemainingMs <= constant.AgentUnsetTimestamp || row.RemainingMs > (constant.AgentOfflineSeconds*time.Second).Milliseconds() || row.LastSeq < constant.AgentUnsetTimestamp || row.LastSeq >= constant.AgentLiveMaxSeq {
 				return false
 			}
-			seen[t.SessionID] = true
+			seen[t], watches[row.WatchID] = true, true
 		}
 		return true
 	})

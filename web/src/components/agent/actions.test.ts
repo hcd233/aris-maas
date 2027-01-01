@@ -105,10 +105,34 @@ function open(withHistory = false) {
     list.mockResolvedValue([{ ...machine, harnesses: [{ ...machine.harnesses[0], catalogId }] }]);
     page.mockResolvedValue({ ...catalog, catalogId, sessions });
   }
-  return { view: store.getSnapshot, select, post, poll, stream, list, publish };
+  return { view: store.getSnapshot, select, post, poll, stream, list, publish, machine, catalog };
 }
 
 describe("agent actions", () => {
+  it.each(["工具撤下", "会话撤下"])("%s 后停止展示旧历史且不自动重发", async (event) => {
+    const { view, select, post, machine, catalog, publish, stream } = open(true);
+    machine.protocolVersion = 2;
+    machine.harnesses[0].harness = "dsh";
+    stream.mockImplementation(async function* (taskId) {
+      yield {
+        type: "history",
+        taskId,
+        seq: 1,
+        before: null,
+        messages: [{ messageId: "a", createdAt: now, role: "user", text: "old" }],
+      };
+      yield { type: "done", taskId, seq: 2, sessionId: "s" };
+    });
+    await select({ ...current, harness: "dsh", taskId: null });
+    expect(view().transcript?.ids.history).toHaveLength(1);
+    if (event === "工具撤下") machine.harnesses = [];
+    else publish("new", [catalog.sessions[1]]);
+    await view().refresh();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(view().selection.sessionId).toBeNull();
+    expect(view().transcript).toBeNull();
+    expect(post.mock.calls.map(([input]) => input.action)).toEqual(["history"]);
+  });
   it.each(["target_changed", "history_changed"] as const)(
     "其他行 %s 后旧清单不能再写，切换设备不串行，新清单复核后再开放",
     async (reason) => {

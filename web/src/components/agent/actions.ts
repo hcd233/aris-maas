@@ -1,8 +1,9 @@
 import type { AgentModelChoice, AgentSelection, AgentTaskInput } from "@/lib/types";
 import { canSubmit } from "./catalog";
+import { isHarness, resumeOnly } from "./selection";
 import type { AgentSessionView } from "./use-agent-session";
 
-export const harnessNames = { codex: "Codex", pi: "Pi" };
+export { AGENT_HARNESS_NAMES as harnessNames } from "@/lib/types";
 
 export type ActionIntent =
   | { action: "create"; text: string; title?: string }
@@ -39,6 +40,7 @@ export function canSend(view: AgentSessionView) {
     !view.busy &&
     !!draft.trim() &&
     !tooLong(draft) &&
+    !(resumeOnly(selection.harness) && draft.trimStart().startsWith("/")) &&
     canSubmit(view, { ...selection, action: selection.sessionId ? "send" : "create" })
   );
 }
@@ -51,7 +53,14 @@ export function buildTask(
 ): AgentTaskInput {
   const { machineId, harness, workspaceId, sessionId } = target;
   const { action } = intent;
-  if (!machineId || !harness || !workspaceId || !taskId) throw new Error("Invalid agent target");
+  if (!machineId || !isHarness(harness) || !workspaceId || !taskId)
+    throw new Error("Invalid agent target");
+  if (
+    resumeOnly(harness) &&
+    action !== "history" &&
+    (action !== "send" || choice || intent.text.trimStart().startsWith("/"))
+  )
+    throw new Error("Unsupported native action");
   const base = { machineId, harness, workspaceId, taskId };
   if ("text" in intent && (!intent.text.trim() || tooLong(intent.text)))
     throw new Error("Invalid agent message");

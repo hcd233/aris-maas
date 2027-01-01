@@ -20,7 +20,7 @@ import { ConnectEmpty } from "./connect-help";
 import { useSessionTitle } from "./destination-bar";
 import { LiveReading } from "./live-detail";
 import { messagePrefix, toMessages } from "./messages";
-import { targetKey } from "./selection";
+import { resumeOnly, targetKey } from "./selection";
 import type { AgentSessionView } from "./use-agent-session";
 
 function emptyLabel({ selection, status, catalogStatus, machines, transcript }: AgentSessionView) {
@@ -31,6 +31,7 @@ function emptyLabel({ selection, status, catalogStatus, machines, transcript }: 
   if (transcript?.reason) return "agent.reason_" + transcript.reason;
   if (selection.sessionId) return "session_detail.no_messages";
   if (selection.workspaceId) return "agent.first_message";
+  if (resumeOnly(selection.harness)) return "agent.choose_existing";
   return selection.harness ? "agent.choose_session" : "agent.choose_device";
 }
 

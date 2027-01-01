@@ -521,13 +521,13 @@ func systemReason(err error) string {
 	}
 }
 
-var harnesses = map[string]func(string) native.Adapter{
+var cliHarnesses = map[string]func(string) native.Adapter{
 	enum.AgentHarnessCodex: codex.New,
 	enum.AgentHarnessPi:    func(path string) native.Adapter { return pi.New(path, constant.EmptyString) },
 }
 
 func discover(name string) native.Adapter {
-	build := harnesses[name]
+	build := cliHarnesses[name]
 	if build == nil {
 		return nil
 	}
@@ -596,6 +596,9 @@ func (d *daemon) report(ctx context.Context, in wire.ReportInput) (wire.ReportRe
 }
 
 func toolStatus(tool *toolCatalog) ToolStatus {
+	if tool == nil {
+		return ToolStatus{}
+	}
 	summary := tool.summary
 	return ToolStatus{
 		Status: summary.Status, Workspaces: summary.WorkspaceCount,
@@ -609,9 +612,18 @@ func (d *daemon) snapshot(runner *Runner) Status {
 	d.mu.Unlock()
 	catalog := runner.input.Catalog
 	catalog.mu.Lock()
-	codexTool, piTool := catalog.tools[enum.AgentHarnessCodex], catalog.tools[enum.AgentHarnessPi]
-	status.Codex, status.Pi = toolStatus(codexTool), toolStatus(piTool)
-	status.SyncFailed = codexTool.hasSyncFailure || piTool.hasSyncFailure
+	status.Codex = toolStatus(catalog.tools[enum.AgentHarnessCodex])
+	status.Pi = toolStatus(catalog.tools[enum.AgentHarnessPi])
+	status.DSH = toolStatus(catalog.tools[enum.AgentHarnessDSH])
+	status.MiniMaxCode = toolStatus(catalog.tools[enum.AgentHarnessMiniMaxCode])
+	status.QoderCN = toolStatus(catalog.tools[enum.AgentHarnessQoderCN])
+	status.SyncFailed = false
+	for _, tool := range catalog.tools {
+		if tool.hasSyncFailure {
+			status.SyncFailed = true
+			break
+		}
+	}
 	catalog.mu.Unlock()
 	status.Active = runner.Active()
 	status.LastIssue = runner.LastIssue()

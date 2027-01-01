@@ -15,7 +15,7 @@ import (
 )
 
 func (c *Catalog) watchTool(ctx context.Context, name string, tool *toolCatalog, ready chan struct{}) error {
-	provider, ok := harnesses[name](constant.EmptyString).(interface{ SessionRoot() string })
+	provider, ok := cliHarnesses[name](constant.EmptyString).(interface{ SessionRoot() string })
 	if !ok {
 		close(ready)
 		return nil

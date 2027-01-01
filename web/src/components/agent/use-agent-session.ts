@@ -39,6 +39,7 @@ import {
   asTarget,
   emptySelection,
   readSelection,
+  resumeOnly,
   sameTarget,
   saveSelection,
   selectionIds,
@@ -527,6 +528,13 @@ export function createAgentSession(userId: number) {
     update({ catalog, catalogStatus: "ready", rowIssues, reason });
   }
 
+  // 设备仍在线但授权目标已撤下：终止旧读者，不把旧正文或草稿带到下一个身份。
+  function clearWithdrawn(machines: AgentMachine[]) {
+    drafts.discard(view.selection);
+    update({ machines });
+    changeSelection({ ...emptySelection, machineId: view.selection.machineId });
+  }
+
   async function refreshMachines(signal: AbortSignal) {
     for (let attempt = 0; ; attempt++) {
       const machines = await api.listAgentMachines(signal);
@@ -547,6 +555,10 @@ export function createAgentSession(userId: number) {
             ? { ...view.transcript, live: undefined }
             : view.transcript,
         });
+        return;
+      }
+      if (resumeOnly(view.selection.harness) && !harness) {
+        clearWithdrawn(machines);
         return;
       }
       if (!machine || !harness?.catalogId || !harness.parts) {
@@ -570,6 +582,14 @@ export function createAgentSession(userId: number) {
       try {
         const catalog = await loadCatalog(machine.machineId, harness, signal);
         signal.throwIfAborted();
+        if (
+          resumeOnly(harness.harness) &&
+          view.selection.sessionId &&
+          !catalogSession(view.selection, catalog)
+        ) {
+          clearWithdrawn(machines);
+          return;
+        }
         publishCatalog(catalog);
         return;
       } catch (error) {

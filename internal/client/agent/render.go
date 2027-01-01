@@ -3,6 +3,7 @@ package agent
 import (
 	"fmt"
 	"io"
+	"iter"
 	"os"
 	"strconv"
 	"strings"
@@ -130,11 +131,10 @@ func (r Renderer) Start(s Status) string {
 		return r.Status(s)
 	}
 	tools := []string{}
-	if s.Codex.Status != enum.AgentStatusMissing {
-		tools = append(tools, constant.AgentCodexName)
-	}
-	if s.Pi.Status != enum.AgentStatusMissing {
-		tools = append(tools, constant.AgentPiName)
+	for name, tool := range s.tools() {
+		if tool.Status != enum.AgentStatusMissing {
+			tools = append(tools, name)
+		}
 	}
 	summary := i18n.T(constant.AgentMsgNoTools)
 	if len(tools) != constant.ClientEmptyList {
@@ -201,7 +201,10 @@ func (r Renderer) Status(s Status) string {
 			lines = append(lines, r.tone(warning, ui.Warning))
 		}
 	}
-	issue := !s.Connected || len(warnings) > constant.ClientEmptyList || toolWarning(s.Codex) || toolWarning(s.Pi)
+	issue := !s.Connected || len(warnings) > constant.ClientEmptyList
+	for _, tool := range s.tools() {
+		issue = issue || toolWarning(tool)
+	}
 	return r.lines(append(lines, constant.EmptyString, r.logsHint(issue))...)
 }
 
@@ -265,6 +268,23 @@ func (r Renderer) toolState(tool ToolStatus) string {
 	}
 }
 
+func (s Status) tools() iter.Seq2[string, ToolStatus] {
+	return func(yield func(string, ToolStatus) bool) {
+		if !yield(constant.AgentCodexName, s.Codex) || !yield(constant.AgentPiName, s.Pi) {
+			return
+		}
+		if s.DSH != (ToolStatus{}) && !yield(constant.AgentDSHName, s.DSH) {
+			return
+		}
+		if s.MiniMaxCode != (ToolStatus{}) && !yield(constant.AgentMiniMaxCodeName, s.MiniMaxCode) {
+			return
+		}
+		if s.QoderCN != (ToolStatus{}) {
+			yield(constant.AgentQoderCNName, s.QoderCN)
+		}
+	}
+}
+
 func (r Renderer) tools(s Status) string {
 	status := i18n.T(constant.AgentMsgState)
 	dirs := i18n.T(constant.AgentMsgWorkspaces)
@@ -277,7 +297,14 @@ func (r Renderer) tools(s Status) string {
 				{sessions, strconv.Itoa(tool.Sessions)}, {skipped, strconv.Itoa(tool.Skipped)},
 			})
 		}
-		return r.lines(block(constant.AgentCodexName, s.Codex), constant.EmptyString, block(constant.AgentPiName, s.Pi))
+		blocks := []string{}
+		for name, tool := range s.tools() {
+			if len(blocks) > constant.ClientEmptyList {
+				blocks = append(blocks, constant.EmptyString)
+			}
+			blocks = append(blocks, block(name, tool))
+		}
+		return r.lines(blocks...)
 	}
 	row := func(name string, tool ToolStatus) []string {
 		return []string{
@@ -285,10 +312,11 @@ func (r Renderer) tools(s Status) string {
 			strconv.Itoa(tool.Workspaces), strconv.Itoa(tool.Sessions), strconv.Itoa(tool.Skipped),
 		}
 	}
-	return r.columns(constant.AgentFirstToolCount, [][]string{
-		{i18n.T(constant.AgentMsgName), status, dirs, sessions, skipped},
-		row(constant.AgentCodexName, s.Codex), row(constant.AgentPiName, s.Pi),
-	})
+	rows := [][]string{{i18n.T(constant.AgentMsgName), status, dirs, sessions, skipped}}
+	for name, tool := range s.tools() {
+		rows = append(rows, row(name, tool))
+	}
+	return r.columns(constant.AgentFirstToolCount, rows)
 }
 
 // 文本左对齐，计数右对齐；启动目录这样的行末自由文本不撑开前面的列。
@@ -352,11 +380,10 @@ func toolWarning(tool ToolStatus) bool {
 
 func statusWarnings(s Status) []string {
 	warnings := []string{}
-	if s.Codex.Skipped > constant.AgentNoSkipped {
-		warnings = append(warnings, fmt.Sprintf(i18n.T(constant.AgentMsgSkippedNotice), constant.AgentCodexName, s.Codex.Skipped))
-	}
-	if s.Pi.Skipped > constant.AgentNoSkipped {
-		warnings = append(warnings, fmt.Sprintf(i18n.T(constant.AgentMsgSkippedNotice), constant.AgentPiName, s.Pi.Skipped))
+	for name, tool := range s.tools() {
+		if tool.Skipped > constant.AgentNoSkipped {
+			warnings = append(warnings, fmt.Sprintf(i18n.T(constant.AgentMsgSkippedNotice), name, tool.Skipped))
+		}
 	}
 	if s.SyncFailed {
 		warnings = append(warnings, i18n.T(constant.AgentMsgSyncNotice))

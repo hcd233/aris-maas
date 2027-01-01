@@ -28,6 +28,7 @@ type CatalogInput struct {
 	CWD          string
 	Registration wire.RegisterResult
 	Discover     func(harness string) native.Adapter
+	Granted      map[string]native.GrantedAdapter // 仅接受本机装配的适配器，不能来自远端或自动发现。
 	Report       func(context.Context, wire.ReportInput) (wire.ReportResult, error)
 }
 
@@ -46,6 +47,9 @@ type catalogTask struct {
 }
 
 type toolCatalog struct {
+	granted        native.GrantedAdapter
+	isRevoked      bool
+	grantID        string
 	changes        chan struct{}
 	observers      map[string]chan struct{}
 	previous       native.Snapshot
@@ -75,9 +79,22 @@ func NewCatalog(in CatalogInput) *Catalog {
 			c.start = info
 		}
 	}
-	for name := range harnesses {
+	for _, name := range wire.Harnesses() {
 		revision, ok := in.Registration.CatalogRevisions[name]
+		var granted native.GrantedAdapter
+		var grantID string
+		if wire.ResumeOnly(name) {
+			granted = in.Granted[name]
+			if granted == nil || !ok || revision < constant.AgentMinRevision || granted.Revoked() == nil {
+				continue
+			}
+			grantID = granted.GrantID()
+			if grantID == constant.EmptyString {
+				continue
+			}
+		}
 		tool := &toolCatalog{
+			granted: granted, grantID: grantID,
 			summary: wire.Harness{Harness: name},
 			changes: make(chan struct{}, constant.AgentWakeBuffer), observers: map[string]chan struct{}{},
 			revision: revision,
@@ -240,6 +257,9 @@ func (c *Catalog) Finish(in wire.TaskInput) {
 		return
 	}
 	delete(tool.active, key)
+	if tool.isRevoked {
+		return
+	}
 	if in.Action != enum.AgentActionHistory {
 		tool.invalidate()
 		tool.waitPoll = c.poll + constant.AgentPollStep
@@ -277,6 +297,9 @@ func (c *Catalog) ApplyPoll(token uint64, revisions map[string]int64) {
 		return
 	}
 	for name, tool := range c.tools {
+		if tool.granted != nil {
+			continue
+		}
 		if rev, ok := revisions[name]; !ok || rev < constant.AgentMinRevision || rev < tool.revision {
 			// 版本表整批拒收，只标记本次回执本应解除等待的工具。
 			for _, waiting := range c.tools {
@@ -288,7 +311,14 @@ func (c *Catalog) ApplyPoll(token uint64, revisions map[string]int64) {
 		}
 	}
 	for name, tool := range c.tools {
-		rev := revisions[name]
+		rev, ok := revisions[name]
+		// 混部旧副本缺少扩展工具的版本时，仅暂停该工具，不影响 Codex 和 Pi。
+		if tool.granted != nil && (!ok || rev < tool.revision) {
+			tool.invalidate()
+			tool.waitPoll = token + constant.AgentPollStep
+			c.revokeUnavailable(tool, nil, enum.AgentStatusDegraded)
+			continue
+		}
 		if token < tool.waitPoll || tool.waitPoll == constant.AgentNoPendingPoll && tool.revision == rev {
 			continue
 		}
@@ -327,7 +357,7 @@ func (idx *localIndex) workspace(path string) string {
 			}
 		}
 	}
-	id := native.WorkspaceID(target.Harness, target.CWD)
+	id := target.WorkspaceKey()
 	idx.dirs[path] = id
 	if _, ok := idx.targets[id]; ok {
 		return id
@@ -356,8 +386,11 @@ func (idx *localIndex) session(s native.Session) bool {
 	target.RecordedCWD = s.CWD
 	_, writing := idx.writing[id]
 	if writing {
-		// 写入中的元数据可能只更新了一半，不能据此授予任何能力。
-		s.Busy, s.Capabilities = true, nil
+		// 写入时禁用写权限；独立授权工具必须保留已经复核的读取权限，否则撤下整份清单。
+		s.Busy = true
+		if target.GrantID == constant.EmptyString {
+			s.Capabilities = nil
+		}
 		s.ModelKey, s.Effort = constant.EmptyString, constant.EmptyString
 	}
 	target.Busy = s.Busy
@@ -373,6 +406,12 @@ func (idx *localIndex) session(s native.Session) bool {
 		}
 		return action == enum.AgentActionHistory || !target.Busy && target.DirInfo != nil
 	})
+	if target.GrantID != constant.EmptyString {
+		if target.DirInfo == nil || !slices.Contains(target.Capabilities, enum.AgentActionHistory) {
+			return false
+		}
+		s.ModelKey, s.Effort = constant.EmptyString, constant.EmptyString
+	}
 	idx.targets[id] = target
 	title := strings.TrimSpace(s.Title)
 	if !wire.ValidTitle(title) {
@@ -405,7 +444,10 @@ func (idx *localIndex) indexModels(snapshot native.Snapshot) {
 	}
 }
 
-func (idx *localIndex) build(ctx context.Context, snapshot native.Snapshot) bool {
+func (idx *localIndex) setBinary(snapshot native.Snapshot) bool {
+	if snapshot.Binary == constant.EmptyString && idx.base.GrantID != constant.EmptyString {
+		return true
+	}
 	if !filepath.IsAbs(snapshot.Binary) {
 		return false
 	}
@@ -417,23 +459,37 @@ func (idx *localIndex) build(ctx context.Context, snapshot native.Snapshot) bool
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&constant.ClientExecutableBits == constant.ClientNoPermissions {
 		return false
 	}
+	idx.base.Binary, idx.base.BinaryInfo = binary, info
+	return true
+}
+
+func (idx *localIndex) build(ctx context.Context, snapshot native.Snapshot) bool {
+	if !idx.setBinary(snapshot) {
+		return false
+	}
 	actions := []string{
 		enum.AgentActionCreate, enum.AgentActionHistory, enum.AgentActionSend, enum.AgentActionRename, enum.AgentActionArchive,
 	}
-	idx.indexModels(snapshot)
+	if idx.base.GrantID != constant.EmptyString {
+		if !slices.Contains(snapshot.Capabilities, enum.AgentActionHistory) {
+			return false
+		}
+		actions = []string{enum.AgentActionHistory, enum.AgentActionSend}
+	} else {
+		idx.indexModels(snapshot)
+	}
 	idx.report.Capabilities = lo.Filter(actions, func(action string, _ int) bool {
 		if idx.models != nil && len(idx.models) == constant.ClientEmptyList && (action == enum.AgentActionCreate || action == enum.AgentActionSend) {
 			return false
 		}
 		return slices.Contains(snapshot.Capabilities, action)
 	})
-	idx.base.Binary = binary
-	idx.base.BinaryInfo = info
 	idx.base.Capabilities = idx.report.Capabilities
 	idx.report.Version = snapshot.Version
 	idx.targets = map[string]native.Target{}
 	idx.dirs = map[string]string{}
-	if idx.workspace(idx.base.CWD) == constant.EmptyString {
+	// 启动目录不是额外授权的目录；仅从已授权会话派生其工作区。
+	if idx.base.GrantID == constant.EmptyString && idx.workspace(idx.base.CWD) == constant.EmptyString {
 		return false
 	}
 	for _, s := range snapshot.Sessions {

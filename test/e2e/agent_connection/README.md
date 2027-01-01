@@ -2,6 +2,20 @@
 
 本目录验证协议 v2 下的本机原生会话、v1 兼容和在线读取边界。所有自动化用例都使用合成数据。浏览器持测试账号的 JWT，设备凭据和 API Key 只交给临时 CLI。无需登录 OAuth、配置模型密钥或准备个人会话。
 
+## 三种候选接续工具的准入记录（2027-01-02）
+
+本轮在 `d2321615` 之上验证协议兼容，**不代表已支持原生续聊**。当前可执行环境与工作区内没有可用于以下实验的已授权隔离入口；未下载发行包、未启动第二个共享宿主、未触碰日常对话。诊断只针对当前执行环境，不断言系统未安装这些应用。
+
+| 原端 | 本轮核对 | 尚缺的证据 |
+| --- | --- | --- |
+| DSH Web | 当前 PATH 无 `dsh`；[官方 Web 启动说明](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/master/packages/bundle/web-app/README.md)要求使用进程令牌。设计稿中的旧版独立探针没有产生模型请求。 | 匹配版本的受支持授权、隔离 Web 首轮、排他 `session.prompt`、关联终态和原端回显。 |
+| MiniMax Code 桌面端 | 当前 PATH 无独立 `mcode`；[Headless](https://code.minimax.cn/docs/cli/automation.md) 需匹配会话模式，[Mini App](https://code.minimax.cn/docs/miniapp/reference/agent-api.md) 的用户会话读取与自有会话执行分权。 | 隔离桌面配置中按账号、目录、ID 枚举及回放，验证精确续跑、桌面互斥和回显，不借用当前登录用户。 |
+| Qoder CN 桌面工作台 | 未取得可隔离的工作台授权入口。[工作台任务](https://docs.qoder.cn/qoder/task-management.md)和 [CLI 会话](https://docs.qoder.cn/cli/sessions.md)不能据文档推定为同一目标。 | 工作台正式第三方读写入口，或厂商确认的一一映射、任务回执和撤销实验。 |
+
+通过条件：按[设计验收清单](../../../docs/superpowers/specs/2027-01-02-native-harness-connections-design.md)为每端记录实测版本、授权方式与执行入口。两个同名会话使用不同首轮标记；续聊只能有一次本机模拟模型请求，包含选中会话首轮，刷新和冷启后仍是原目录、同 ID、两轮，另一会话未变。断线、撤权、并发和结果不明时不得重发。未通过的端不得加入守护进程注册表。
+
+`TestNativeCatalog`、`TestNativeWithdrawal`、`TestNativeGrantBoundaries` 使用真实控制面与隔离 miniredis，`web.cjs` 的接续用例使用静态导出页与受控 API；设备测试仅注入合成授权适配器。它们均不代替上述原端验收。
+
 ## 复跑
 
 从仓库根目录执行。需要 Go、SQLite 所需的 CGO 工具链、可执行的临时目录、POSIX sh 和 Python 3 标准库。Go 用例在进程内启动隔离的 miniredis，无需安装或启动 Redis 服务。
