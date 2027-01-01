@@ -228,6 +228,12 @@ test("管理员实况：无事件保留空图、显示具体接口路由、占�
     // 连接中、空快照到达后均保持空图表；无全屏按钮
     await panel.getByText("api-01", { exact: true }).waitFor();
     await canvas.waitFor({ state: "visible" });
+    for (const label of ["10s", "30s", "60s"]) {
+      assert.equal(await panel.getByRole("radio", { name: label, exact: true }).count(), 1, label);
+    }
+    await panel.getByRole("radio", { name: "60s", exact: true }).click();
+    await panel.getByRole("radio", { name: "60s", exact: true, checked: true }).waitFor();
+    await panel.getByRole("radio", { name: "10s", exact: true }).click();
     assert.equal(await panel.getByText(/正在监听/).count(), 0);
     assert.equal(await panel.getByRole("button", { name: "切换全屏" }).count(), 0);
 

@@ -39,7 +39,7 @@ const batch = {
     { type: "pulse", taskId: "T2", atMs: 165 },
   ],
 };
-const heartbeat = { type: "heartbeat", seq: 2, atMs: 10200, dropped: 3 };
+const heartbeat = { type: "heartbeat", seq: 2, atMs: 60_200, dropped: 3 };
 
 function stream(...frames: unknown[]) {
   const bytes = new TextEncoder().encode(frames.map((f) => JSON.stringify(f) + "\n").join(""));
@@ -183,6 +183,25 @@ it("回放定位到最近的已标注片段内，计数区分就绪、等待和�
   expect(rows.at(-1)?.step.taskId).toBe("T6");
   expect(activityCounts(rows, true)).toEqual({ activeCount: 2, waitingCount: 1 });
 });
+it("实况历史覆盖 60s 时间窗口，暂停回看仍保留窗口内已结束的轨道", async () => {
+  const ended = {
+    type: "batch",
+    seq: 1,
+    atMs: 200,
+    dropped: 3,
+    events: [{ type: "end", taskId: "T1", outcome: "ok", atMs: 200 }],
+  };
+  const [, , kept, expired] = await collect(
+    snapshot,
+    ended,
+    { type: "heartbeat", seq: 2, atMs: 60_199, dropped: 3 },
+    { type: "heartbeat", seq: 3, atMs: 60_201, dropped: 3 },
+  );
+  expect(kept.lanes.has("T1")).toBe(true);
+  expect(visibleLanes(kept, 60_199, 60_000)).toMatchObject([{ id: "T1", state: "ok" }]);
+  expect(expired.lanes.has("T1")).toBe(false);
+});
+
 it("有界实况历史只淘汰已结束的轨道，超限明确提示", async () => {
   const tasks = Array.from({ length: 1024 }, (_, i) => ({
     taskId: "T" + i,

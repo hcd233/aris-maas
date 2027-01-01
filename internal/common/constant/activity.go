@@ -40,7 +40,7 @@ const (
 
 const (
 	ActivityBatchInterval     = 100 * time.Millisecond
-	ActivityHistoryWindow     = 10 * time.Second
+	ActivityHistoryWindow     = 60 * time.Second
 	ActivityHeartbeatInterval = 5 * time.Second
 	ActivityMaxSubscribers    = 8
 	ActivityMaxEvents         = 2048
