@@ -1,7 +1,6 @@
 package codex
 
 import (
-	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -105,7 +104,7 @@ func (i item) parts(scope, cwd string, starting bool) []wire.Part {
 		p.Input, p.Output = nonEmpty(i.Command), i.Output
 	case constant.CodexMcpToolCall, constant.CodexDynamicToolCall:
 		p.Name = i.Tool
-		p.Input, p.Redacted = arguments(i.Arguments)
+		p.Input, p.Redacted = native.ToolArguments(i.Arguments)
 		if p.Phase != enum.AgentToolStarted {
 			i.setToolOutput(&p)
 		}
@@ -120,20 +119,13 @@ func (i item) parts(scope, cwd string, starting bool) []wire.Part {
 	case constant.CodexCollabToolCall:
 		p.Name = i.Tool
 	case constant.CodexImageView:
-		name := filepath.Base(strings.ReplaceAll(i.Path, constant.CodexWindowsSeparator, constant.ClientPathSeparator))
-		if filepath.IsLocal(name) && name != constant.CodexCurrentDirectory && !native.HasBinaryDetail(i.Path) {
-			p.Input = &name
-		}
+		p.Input = nonEmpty(i.Path)
 	default:
 		// 未知工具只接受明确的调用标记和状态，不能从任意系统记录猜测工具或投影参数。
 		if !strings.HasSuffix(i.Type, constant.CodexToolCallSuffix) || !knownToolStatus(i.Status) {
 			return nil
 		}
 		p.Name = i.Tool
-	}
-	// 原生聚合结果和本机缓冲后补齐的结果遵守同一限制。
-	if p.Output != nil && native.HasBinaryDetail(*p.Output) {
-		p.Output, p.Redacted = nil, true
 	}
 	// 不让不合法的原生名称使整页历史不可读。
 	safe, err := native.SafePart(p)
@@ -212,20 +204,19 @@ func (i item) setToolOutput(p *wire.Part) {
 	texts := []string{}
 	for _, block := range content {
 		isText := block.Type == constant.CodexTextType || i.Type == constant.CodexDynamicToolCall && block.Type == constant.CodexInputText
-		// 不可见块可能包含凭据前缀，后续无标记的尾片也不能单独公开。
-		if !isText || block.hidden() || native.HasBinaryDetail(block.Text) {
+		// 原生隐藏标记后的片段仍不作为独立结果。
+		if block.hidden() {
 			p.Redacted = true
 			break
 		}
-		texts = append(texts, block.Text)
+		if isText {
+			texts = append(texts, block.Text)
+		}
 	}
 	if len(texts) == constant.ClientEmptyList {
 		return
 	}
-	value, hidden, cut := native.SafeDetailBlocks(texts)
-	p.Output = &value
-	p.Redacted = p.Redacted || hidden
-	p.Truncated = p.Truncated || cut
+	p.Output = new(strings.Join(texts, constant.CodexDetailSeparator))
 }
 
 func (i item) fileDetails(cwd string) (input, output *string) {
@@ -251,9 +242,9 @@ func (i item) fileDetails(cwd string) (input, output *string) {
 		}
 		switch kind.Type {
 		case constant.CodexChangeAdd, constant.CodexChangeDelete, constant.CodexChangeUpdate:
-			paths = append(paths, kind.Type+constant.CodexChangeSeparator+filepath.Clean(path))
-			if change.Diff != constant.EmptyString && !native.HasBinaryDetail(change.Diff) {
-				diffs = append(diffs, strings.ReplaceAll(change.Diff, cwd+constant.ClientPathSeparator, constant.EmptyString))
+			paths = append(paths, kind.Type+constant.CodexChangeSeparator+change.Path)
+			if change.Diff != constant.EmptyString {
+				diffs = append(diffs, change.Diff)
 			}
 		}
 	}
@@ -273,10 +264,8 @@ func (i item) searchInput() *string {
 	} else {
 		parts = append(parts, i.Action.Queries...)
 	}
-	if i.Action.Type == constant.CodexOpenPage || i.Action.Type == constant.CodexFindInPage {
-		if u, err := url.Parse(i.Action.URL); err == nil && u.Host != constant.EmptyString && (u.Scheme == constant.CodexSchemeHTTP || u.Scheme == constant.CodexSchemeHTTPS) {
-			parts = append(parts, u.Host+u.EscapedPath())
-		}
+	if (i.Action.Type == constant.CodexOpenPage || i.Action.Type == constant.CodexFindInPage) && i.Action.URL != constant.EmptyString {
+		parts = append(parts, i.Action.URL)
 	}
 	if i.Action.Pattern != constant.EmptyString {
 		parts = append(parts, i.Action.Pattern)

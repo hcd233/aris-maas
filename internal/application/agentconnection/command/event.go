@@ -45,7 +45,11 @@ func ValidateEvent(actor port.Actor, in wire.EventInput) error {
 			reasoningBytes[key] = size
 		}
 	}
-	if raw, err := sonic.Marshal(in); err != nil || len(raw) > constant.AgentMaxPageBytes {
+	limit := constant.AgentMaxPageBytes
+	if len(in.Events) == 1 {
+		limit = in.Events[0].BatchLimit()
+	}
+	if raw, err := sonic.Marshal(in); err != nil || len(raw) > limit {
 		return ierr.ErrBadRequest
 	}
 	return nil
@@ -135,7 +139,7 @@ func validToolName(name string) bool {
 }
 
 func validDetail(s *string) bool {
-	return s == nil || len(*s) <= constant.AgentMaxDetailBytes && utf8.ValidString(*s)
+	return s == nil || utf8.ValidString(*s)
 }
 
 func validPart(p wire.Part, op string) bool {
@@ -202,6 +206,9 @@ func validHistory(e wire.Event) bool {
 			return false
 		}
 		seen[m.MessageID] = true
+	}
+	if len(e.Messages) == 1 {
+		return true // 单条超长消息由整批事件上限约束。
 	}
 	raw, err := sonic.Marshal(e)
 	return err == nil && len(raw) <= constant.AgentMaxHistoryBytes

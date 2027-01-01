@@ -45,13 +45,15 @@ PR 的 `go-lint` 运行本包所有非浏览器用例，逐项核对 HTTP、清�
 | [web.cjs](web.cjs) | Playwright 操作导出页面，本机提供受控 API 响应。覆盖六种宽度、三种语言、两套主题、菜单、滚动、跨断点阅读和双标签页下的账号切换及同账号凭据更新。 |
 | [TestAgentResumeAcrossReplicas](resume_test.go) | 两个独立 Fiber 实例各用独立的测试 SQLite，共享一个仅监听回环的 miniredis。实际构建并运行 `aris`，由 [native.py](fixtures/native.py) 在隔离 HOME 内模拟 Codex app-server 与 Pi RPC。故意丢弃提交、领取及第 4 条事件的成功回执，分别及组合验证跨实例续读和原生调用次数。另测归档时仍有读者、同名目标、换批次、撤销密钥、下线和存储故障。 |
 | [TestAgentBrowserResume](browser_test.go) 与 [browser.cjs](browser.cjs) | 在上面的双实例环境中提供同源 `/web/agent/connections/`。浏览器向 A 提交，向 B 查询和读流。用管道控制 CLI 和受控工具，逐项比对请求、页面、守护进程状态、两种工具的调用记录和文件。 |
-| [TestAgentModelRoundTrip](models_test.go) | 两种工具先明确返回不支持枚举，再切换隔离 HOME 中的模型夹具。新建时同时丢三类成功回执；续聊在两次同名工具开始后断流，比对跨实例续读、完整回放和原生历史。执行进程撤回 high 时返回 `target_changed`，不发起第四次推理。检查 API、日志及 CLI 状态无合成敏感标记。 |
+| [TestAgentModelRoundTrip](models_test.go) | 两种工具先明确返回不支持枚举，再切换隔离 HOME 中的模型夹具。新建时同时丢三类成功回执；续聊在两次同名工具开始后断流，比对跨实例续读、完整回放和原生历史。执行进程撤回 high 时返回 `target_changed`，不发起第四次推理。检查原生隐藏内容不进入 API，日志及 CLI 状态未记录敏感内容。 |
 | [TestAgentBrowserModels](browser_test.go) | 真实导出页选 A/low 新建，切 B/high 续聊；检查实时工具、公开思考、离线本地展开和刷新零内容请求。过回放期后上线只读原生历史，再次发送沿用 B/high。两种工具各三次实际调用，始终落在同一原生会话。 |
 
 ### 模型与有序消息
 
 - 复用[请求语料](fixtures/requests/models.json)和[原生消息](fixtures/parts.json)。Codex 的 `turn/start` 使用原生模型标识而非目录 ID，第二轮改派到 C 只影响展示。Pi 的同名同 ID 模型分别属于 `stub` 和 `other`，以 `prompt` 时的实际模型和 `thinkingLevel` 核对。测试不修改全局设置。
-- 第二轮依次出现正文、Codex 公开摘要或 Pi 公开思考、两次 `read`。第二次先完成，输入和结果分别留在 `first.txt`、`second.txt` 的原位置。合成内部推理、签名、配置、工具私有字段不应进入展示。独立页面测试另在 320、390、768、1280 宽度覆盖中英日、明暗主题、触屏、键盘、搜索重置及长模型名和长工具输出。
+- 第二轮依次出现正文、Codex 公开摘要或 Pi 公开思考、两次 `read`。第二次先完成，输入和结果分别留在 `first.txt`、`second.txt` 的原位置。第一份输入中的 `VISIBLE_TOOL_TOKEN` 应按原文显示。原生内部推理、签名、配置和私有结果对象不进入展示。独立页面测试另在 320、390、768、1280 宽度覆盖中英日、明暗主题、触屏、键盘、搜索重置及长模型名和长工具输出。
+
+- HTTP 用例逐字核对超过 1 MiB 的历史和实时工具快照，同时检查日志中没有工具原文。浏览器用例验证 25,000 行输出仍然完整，触顶只发一次请求，短页自动补读，前插后保持阅读位置。补读失败时，长页可再次触顶，短页可点“重试”。
 
 ### 断网、关页和停机
 

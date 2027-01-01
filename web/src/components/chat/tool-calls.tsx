@@ -17,6 +17,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
+import { shouldHighlight } from "@/lib/highlighter";
 import { useT } from "@/lib/i18n";
 import type { AgentDisplayPart, UnifiedToolCall } from "@/lib/types";
 import { lookupToolResult, type ToolResultInfo } from "./content-extract";
@@ -171,9 +172,10 @@ function AgentToolDetail({ tool, field }: { tool: AgentTool; field: "input" | "o
   const value = tool[field];
   if (value) {
     // 只对容器 JSON 做排版；普通输出（包括 HTML）始终作为代码文本。
-    const payload = /^\s*[[{]/.test(value)
-      ? formatToolPayload(value, { lossless: true })
-      : { code: value, language: "" };
+    const payload =
+      shouldHighlight(value) && /^\s*[[{]/.test(value)
+        ? formatToolPayload(value, { lossless: true })
+        : { code: value, language: "" };
     return (
       <HighlightedCode
         {...payload}

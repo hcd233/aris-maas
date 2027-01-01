@@ -30,7 +30,7 @@
   "agent.notRunning": "本机 Agent 未运行，无需停止。",
   "agent.noticeAccess": "可查看本机 Codex、Pi 的工作目录、模型和会话标题。",
   "agent.noticeActions": "可发起任务、重命名或归档会话。",
-  "agent.noticeContent": "可读取对话、公开思考和工具输入输出。",
+  "agent.noticeContent": "可读取对话、公开思考和工具输入输出原文，其中的密钥等敏感信息也会显示。",
   "agent.noticePermissions": "任务可使用工具已有的权限读取或修改本机文件。",
   "agent.noticeReplay": "服务端保留任务内容，供设备在线时短期回放。",
   "agent.noticeTarget": "连接地址",

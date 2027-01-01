@@ -48,37 +48,22 @@ func SafePart(p wire.Part) (wire.Part, error) {
 		}
 		out.CallID, out.Name, out.Phase = p.CallID, p.Name, p.Phase
 		out.Redacted, out.Truncated = p.Redacted, p.Truncated
-		out.Input = projectDetail(p.Input, &out)
-		if p.Phase != enum.AgentToolStarted {
-			out.Output = projectDetail(p.Output, &out)
+		if p.Input != nil {
+			if !utf8.ValidString(*p.Input) {
+				return wire.Part{}, ErrNative
+			}
+			out.Input = new(*p.Input)
+		}
+		if p.Phase != enum.AgentToolStarted && p.Output != nil {
+			if !utf8.ValidString(*p.Output) {
+				return wire.Part{}, ErrNative
+			}
+			out.Output = new(*p.Output)
 		}
 	default:
 		return wire.Part{}, ErrNative
 	}
 	return out, nil
-}
-
-// OmitDetail 在页或任务额度不足时保留块的位置、状态和身份，不再传输可选详情。
-func OmitDetail(p wire.Part) wire.Part {
-	switch p.Type {
-	case enum.AgentPartTool:
-		if p.Input != nil || p.Output != nil {
-			p.Input, p.Output, p.Truncated = nil, nil, true
-		}
-	case enum.AgentPartReasoning:
-		p.Text, p.Truncated = constant.NativeOmittedText, true
-	}
-	return p
-}
-
-func projectDetail(value *string, p *wire.Part) *string {
-	if value == nil {
-		return nil
-	}
-	text, hidden, cut := SafeDetail(*value)
-	p.Redacted = p.Redacted || hidden
-	p.Truncated = p.Truncated || cut
-	return &text
 }
 
 // EmitPart 仅正文可增量发送。思考和工具须在确认可见且内容完整后 put；工具更新携带完整快照。

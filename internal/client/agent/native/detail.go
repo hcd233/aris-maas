@@ -20,7 +20,7 @@ var (
 	redactedJSON = sonic.NoCopyRawMessage(constant.NativeRedactedJSONText)
 )
 
-// SafeDetail 只接受完整的可见参数、文本结果或公开思考。禁止对增量逐片调用再拼接。
+// SafeDetail 用于公开思考和模型名，不能用于需要保留原文的工具输入输出。
 func SafeDetail(value string) (text string, redacted, truncated bool) {
 	if len(value) > constant.AgentMaxLine || !utf8.ValidString(value) {
 		return constant.AgentRedactedText, true, len(value) > constant.AgentMaxLine

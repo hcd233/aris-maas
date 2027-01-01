@@ -3,6 +3,7 @@ package agent_test
 import (
 	"errors"
 	"io"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -157,8 +158,8 @@ func codexProjection(t *testing.T) {
 		t.Fatal("改派不得重发、替换偏好或记录其他线程和轮次", routes)
 	}
 	raw, err := sonic.MarshalString(f.events)
-	if err != nil || strings.Contains(raw, "PRIVATE") || strings.Contains(raw, f.target.CWD) {
-		t.Fatal("公开事件含隐藏字段、跨轮内容、秘密或工作区绝对路径", err)
+	if err != nil || strings.Contains(raw, "PRIVATE") {
+		t.Fatal("公开事件含隐藏字段、跨轮内容或原生内部对象", err)
 	}
 	history := f.events[0].Messages
 	if len(history) != 2 || history[0].Text != "提交原文" || history[1].Role != "assistant" || len(history[1].Parts) != 12 {
@@ -216,12 +217,12 @@ func checkCodexParts(t *testing.T, parts []wire.Part) {
 	}
 	ids := map[string]bool{}
 	for i, want := range []struct{ name, phase, input, output string }{
-		{"commandExecution", "finished", "echo first", "first result"},
+		{"commandExecution", "finished", "echo first --token VALUE", "first result"},
 		{"commandExecution", "failed", "echo second", "second result"},
 		{"lookup", "finished", "safe term", "found"},
-		{"fileChange", "finished", "src/a.go", "visible diff"},
+		{"fileChange", "finished", "src/a.go", "+ visible diff\n+ token=VALUE"},
 		{"read", "failed", "safe file", "dynamic result"},
-		{"webSearch", "finished", "query term", ""},
+		{"webSearch", "finished", "query term\nhttps://site.test/a?token=VALUE", ""},
 		{"spawnAgent", "finished", "", ""},
 		{"imageView", "finished", "photo.png", ""},
 	} {
@@ -236,8 +237,9 @@ func checkCodexParts(t *testing.T, parts []wire.Part) {
 			t.Fatal("工具输入或结果错配", i, p)
 		}
 	}
-	if !parts[3].Redacted || !parts[5].Redacted || !strings.Contains(*parts[6].Input, "update") ||
-		!strings.Contains(*parts[8].Input, "openPage") || parts[9].Input != nil || *parts[10].Input != "photo.png" {
+	if parts[3].Redacted || parts[3].Truncated || *parts[5].Input != `{"query":"safe term","nested":{"password":"VALUE"}}` ||
+		!strings.Contains(*parts[6].Input, "update") || !strings.Contains(*parts[8].Input, "openPage") ||
+		parts[9].Input != nil || *parts[10].Input != "/images/photo.png" {
 		t.Fatal("工具展示字段或脱敏标记不符")
 	}
 }
@@ -268,7 +270,7 @@ func TestCodexModelsAndPartsToolInputs(t *testing.T) {
 	f.calls(t)
 	raw, err := sonic.MarshalString(f.events)
 	if err != nil || strings.Contains(raw, "PRIVATE") {
-		t.Error("工具的隐藏内容、配置、环境或跨片凭据被上传", err)
+		t.Error("工具的隐藏内容、内部元数据或未确认片段被上传", err)
 	}
 	if len(f.events) != 11 || len(f.events[0].Messages) != 2 {
 		t.Fatal("工具重复或遗漏")
@@ -277,10 +279,13 @@ func TestCodexModelsAndPartsToolInputs(t *testing.T) {
 	for _, parts := range [][]wire.Part{live, f.events[0].Messages[1].Parts} {
 		if len(parts) != 5 || parts[0].Input == nil || !strings.Contains(*parts[0].Input, "note") ||
 			parts[0].Phase != "failed" || parts[0].Output == nil || *parts[0].Output != "visible error" {
-			t.Error("MCP 开始帧参数、失败状态或文本结果未保留")
+			t.Fatal("MCP 开始帧参数、失败状态或文本结果未保留")
 		}
-		if parts[1].Input == nil || !strings.Contains(*parts[1].Input, "visible") ||
-			parts[2].Output == nil || !strings.Contains(*parts[2].Output, "public [REDACTED]") {
+		const want = `{"name":"note","env":{"HOME":"VALUE"},"metadata":[{"details":"VALUE"}],` +
+			`"n":9007199254740993,"literal":"\u0061"}`
+		if *parts[0].Input != want || parts[1].Input == nil ||
+			!strings.Contains(*parts[1].Input, `"headers":{"x":"VALUE"}`) || parts[2].Output == nil ||
+			*parts[2].Output != "public Bearer VALUE" || parts[2].Redacted {
 			t.Error("工具合法参数或安全命令输出缺失")
 		}
 		if parts[3].Output == nil || *parts[3].Output != "visible text" || parts[4].Phase != "started" {
@@ -297,14 +302,49 @@ func TestCodexDetailBoundaries(t *testing.T) {
 	}
 	f.check(t, "history done")
 	raw, err := sonic.MarshalString(f.events)
-	if err != nil || strings.Contains(raw, "PRIVATE") || strings.Contains(raw, f.target.CWD) || strings.Contains(raw, "private.txt") {
-		t.Error("公开记录残留跨段凭据、隐藏文件、图片或绝对路径", err)
+	if err != nil || strings.Contains(raw, "PRIVATE") || strings.Contains(raw, "private.txt") {
+		t.Error("公开记录残留原始推理、隐藏文件或未知对象", err)
 	}
 	if !strings.Contains(raw, "public_name") {
 		t.Error("具有可确认名称和状态的未知工具应只保留名称和状态")
 	}
-	if !strings.Contains(raw, "ordinary.jpg") || !strings.Contains(raw, "normal.txt") || strings.Count(raw, "visible") != 2 {
+	if !strings.Contains(raw, `C:\\images\\ordinary.jpg`) || !strings.Contains(raw, "--- "+f.target.CWD+"/normal.txt") ||
+		!strings.Contains(raw, "VALUE_TAIL") || strings.Count(raw, "visible") != 2 {
 		t.Fatal("合法文件名、差异或文本丢失")
+	}
+}
+
+func TestCodexLongCommand(t *testing.T) {
+	t.Parallel()
+	steps := "thread/list#active thread/resume thread/turns/list#prefix "
+	f := newCodexCase(t, "send", steps+"turn/start#prefix thread/turns/list#prefix")
+	root, err := os.OpenRoot(f.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	frames, err := root.ReadFile("frames")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := "show --token VALUE " + strings.Repeat("长命令", 3000)
+	output := "Bearer VALUE " + strings.Repeat("结果", 4000) + "END"
+	raw := strings.NewReplacer(
+		"show redacted", input,
+		"public Bearer PRIVATE_LATE", output,
+	).Replace(string(frames))
+	if err := root.WriteFile("frames", []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.run(t, false); err != nil {
+		t.Fatal(err)
+	}
+	live := codexLiveParts(t, f.events[2:len(f.events)-1])
+	for _, parts := range [][]wire.Part{f.events[0].Messages[1].Parts, live} {
+		p := parts[1]
+		if p.Input == nil || *p.Input != input || p.Output == nil || *p.Output != output || p.Redacted || p.Truncated {
+			t.Error("长命令与结果应在历史和实时补齐时完整保留")
+		}
 	}
 }
 
@@ -324,7 +364,7 @@ func TestCodexModelProvider(t *testing.T) {
 	}
 }
 
-func TestCodexProtectedToolOutput(t *testing.T) {
+func TestCodexVisibleToolOutput(t *testing.T) {
 	t.Parallel()
 	steps := "thread/list#active thread/resume thread/turns/list#protected "
 	f := newCodexCase(t, "send", steps+"turn/start#protected thread/turns/list#protected")
@@ -340,23 +380,15 @@ func TestCodexProtectedToolOutput(t *testing.T) {
 		if len(parts) != 6 {
 			t.Fatal("应保留所有工具状态", len(parts))
 		}
-		for _, p := range parts[:3] {
-			if !p.Redacted || p.Output == nil || !strings.Contains(*p.Output, "[REDACTED]") {
-				t.Error("MCP 或动态工具的跨块凭据未脱敏", p.Name)
+		want := []string{
+			"public Bea\nrer PRIVATE_MCP", "public Bea\nrer PRIVATE_DYN", "public Bearer\nPRIVATE_SEP",
+			"line one\nline two", "data:image/png;base64,QUJDRA==", "data:image/png;base64,QUJDRA==",
+		}
+		for i, p := range parts {
+			if p.Redacted || p.Truncated || p.Output == nil || *p.Output != want[i] {
+				t.Errorf("第 %d 个工具的可见文本不完整", i)
 			}
 		}
-		if parts[3].Output == nil || *parts[3].Output != "line one\nline two" {
-			t.Error("安全文本仍应按换行分段")
-		}
-		for _, p := range parts[4:] {
-			if p.Output != nil || p.Input == nil || p.Phase != "finished" || !p.Redacted {
-				t.Error("二进制命令结果应省略而不影响安全输入和状态")
-			}
-		}
-	}
-	raw, err := sonic.MarshalString(f.events)
-	if err != nil || strings.Contains(raw, "PRIVATE_") || strings.Contains(raw, "QUJDRA==") {
-		t.Fatal("历史或实时帧泄露跨块凭据或图片", err)
 	}
 }
 
@@ -376,14 +408,13 @@ func TestCodexJoinedDetails(t *testing.T) {
 		if len(parts) < 6 {
 			t.Fatal("工具或公开摘要被吞掉")
 		}
-		for _, p := range parts[:3] {
-			if !p.Redacted || p.Output == nil || !strings.Contains(*p.Output, "[REDACTED]") {
-				t.Error("标识前有其他字母的多段凭据未拦截", p.Name)
-			}
+		want := []string{
+			"report\nBea\nrer PRIVATE_MCP", "text\nbA\nsIc PRIVATE_DYNAMIC", "prefix\nBea\nrer\nPRIVATE_SEPARATE",
+			"data:image/png;\x1b[31mbase64,QUJDRA==\x1b[0m", "data:image/png;\x1b[31mbase64,QUJDRA==\x1b[0m",
 		}
-		for _, p := range parts[3:5] {
-			if p.Output != nil || !p.Redacted || p.Input == nil || p.Phase != "finished" {
-				t.Error("ANSI 规范化后的二进制结果未省略", p.Name)
+		for i, p := range parts[:5] {
+			if p.Redacted || p.Truncated || p.Output == nil || *p.Output != want[i] {
+				t.Errorf("工具 %d 的跨块文本或控制符被改写", i)
 			}
 		}
 		if len(parts) != 6 || !parts[5].Summary || !strings.Contains(parts[5].Text, "[REDACTED]") {
@@ -391,8 +422,8 @@ func TestCodexJoinedDetails(t *testing.T) {
 		}
 	}
 	raw, err := sonic.MarshalString(f.events)
-	if err != nil || strings.Contains(raw, "PRIVATE_") || strings.Contains(raw, "QUJDRA==") {
-		t.Fatal("中间或最终事件泄露凭据或图片", err)
+	if err != nil || strings.Contains(raw, "PRIVATE_SUMMARY") {
+		t.Fatal("工具展示规则不应影响思考摘要", err)
 	}
 }
 
@@ -406,24 +437,28 @@ func TestCodexUnsafeDetails(t *testing.T) {
 	f.calls(t)
 	for n, event := range f.events {
 		raw, err := sonic.MarshalString(event)
-		if err != nil || strings.Contains(raw, "PRIVATE_") || strings.Contains(raw, "QUJDRA==") {
+		if err != nil || strings.Contains(raw, "PRIVATE_SINGLE") || strings.Contains(raw, "PRIVATE_SPLIT") ||
+			strings.Contains(raw, "PRIVATE_MCP") {
 			t.Errorf("第 %d 帧包含不应公开的详情", n)
 		}
 	}
 	live := codexLiveParts(t, f.events[2:len(f.events)-1])
 	for _, parts := range [][]wire.Part{f.events[0].Messages[1].Parts, live} {
-		if len(parts) != 6 || !parts[0].Redacted || parts[0].Output == nil || *parts[0].Output != "clean" ||
+		if len(parts) != 6 || parts[0].Redacted || parts[0].Input == nil ||
+			*parts[0].Input != "printf 'data:image/png;base64,QUJDRA=='" || parts[0].Output == nil || *parts[0].Output != "clean" ||
 			!parts[1].Summary || !parts[2].Summary || !parts[3].Redacted || parts[3].Output == nil ||
 			*parts[3].Output != "safe" || parts[3].Input == nil || !strings.Contains(*parts[3].Input, "keep") ||
-			!parts[4].Redacted || !parts[5].Redacted {
+			parts[4].Output == nil || !strings.Contains(*parts[4].Output, "PRIVATE_DYNAMIC") ||
+			parts[5].Input == nil || !strings.Contains(*parts[5].Input, "PRIVATE_SEARCH") {
 			t.Fatal("应保留安全前缀、相邻参数和工具状态，截断隐藏块及后续尾片")
 		}
 		var args map[string]sonic.NoCopyRawMessage
 		if err := sonic.UnmarshalString(*parts[3].Input, &args); err != nil {
 			t.Fatal(err)
 		}
-		if len(args) != 2 || string(args["mixed"]) != `["visible",{"count":2},true,null,"ok"]` {
-			t.Error("只应移除含分段图片、凭据或内部字段的参数，安全混合数组应保持原结构")
+		if len(args) != 8 || string(args["mixed"]) != `["visible",{"count":2},true,null,"ok"]` ||
+			!strings.Contains(string(args["nested"]), "PRIVATE_AUTH") {
+			t.Error("工具参数应保留原始混合数组与多段文本")
 		}
 	}
 }
@@ -470,8 +505,9 @@ func TestCodexPersistedCommand(t *testing.T) {
 			results[p.CallID] = *p.Output
 		}
 	}
-	if len(calls) != 2 || len(results) != 2 || results[calls[0]] != "AB" || results[calls[1]] != "public [REDACTED]" {
-		t.Fatal("增量代替了完整结果，或回读结果未正确脱敏")
+	if len(calls) != 2 || len(results) != 2 || results[calls[0]] != "AB" ||
+		results[calls[1]] != "public Bearer PRIVATE_LATE" {
+		t.Fatal("增量代替了完整结果或回读结果被改写")
 	}
 }
 
@@ -540,8 +576,8 @@ func checkCodexMixed(t *testing.T, events []wire.Event, legacy bool) {
 		t.Fatal("补齐必须用原工具身份和状态全量替换")
 	}
 	if saved.Input == nil || *saved.Input != "show first" || saved.Output == nil ||
-		*saved.Output != "补齐结果 [REDACTED]" || !saved.Redacted {
-		t.Fatal("补齐遗漏输入、可见输出或脱敏标记")
+		*saved.Output != "补齐结果 Bearer PRIVATE_LATE" || saved.Redacted || saved.Truncated {
+		t.Fatal("补齐时遗漏或改写了可见输入输出")
 	}
 	if p := events[6].Part; p == nil || p.CallID == saved.CallID || p.Output == nil || *p.Output != "已有结果" {
 		t.Fatal("同名工具的已有结果不应被覆盖或重发")

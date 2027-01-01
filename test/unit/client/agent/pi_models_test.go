@@ -154,7 +154,7 @@ func piNoLeaks(t *testing.T, events []wire.Event) {
 	t.Helper()
 	raw, err := sonic.Marshal(events)
 	if err != nil || strings.Contains(string(raw), "FORBIDDEN") || strings.Contains(string(raw), "private-") {
-		t.Fatal("发出了内部字段、原生调用标识、图片或跨片凭据", err)
+		t.Fatal("发出了内部字段、原生调用标识、图片或未公开块", err)
 	}
 }
 
@@ -215,7 +215,10 @@ func piOrderedParts(t *testing.T) {
 		if a.CallID == "" || a.CallID == b.CallID || a.Name != "read" || b.Name != "read" ||
 			a.Phase != "finished" || b.Phase != "failed" || a.Input == nil || b.Input == nil ||
 			!strings.Contains(*a.Input, `"path":"a"`) || !strings.Contains(*b.Input, `"path":"b"`) ||
-			a.Output == nil || *a.Output != "AB\n另行" || !b.Redacted {
+			!strings.Contains(*a.Input, `"token":"VALUE"`) || !strings.Contains(*a.Input, `"details":"VALUE"`) ||
+			!strings.Contains(*a.Input, `"thinkingSignature":"VALUE"`) || !strings.Contains(*b.Input, `"PI":"VALUE"`) ||
+			a.Output == nil || *a.Output != "AB\n另行\nda\x1b[31mta:image/png;base64,VALUE" ||
+			b.Output == nil || *b.Output != "xBe\nar\ner \nVALUE" {
 			t.Fatal("同名工具倒序完成时丢失输入、结果或状态", parts)
 		}
 		if first != nil && !reflect.DeepEqual(first, parts) {
@@ -241,7 +244,8 @@ func piReplay(t *testing.T, f *piCase) {
 	piNoLeaks(t, f.events)
 	messages := f.events[0].Messages
 	if len(messages) != 5 || len(messages[3].Parts) != 6 || messages[3].Parts[2].Output == nil ||
-		*messages[3].Parts[2].Output != "AB\n另行" || messages[3].Parts[4].Phase != "failed" {
+		*messages[3].Parts[2].Output != "AB\n另行\nda\x1b[31mta:image/png;base64,VALUE" ||
+		messages[3].Parts[4].Phase != "failed" {
 		t.Fatal("历史没有将同一分支的工具结果归回助手消息", messages)
 	}
 	if err := f.run(t, false); err != nil || !reflect.DeepEqual(messages, f.events[0].Messages) {
@@ -278,18 +282,26 @@ func TestPiDetailBoundaries(t *testing.T) {
 	if len(messages) != 4 || len(messages[2].Parts) != 3 || len(messages[3].Parts) == 0 {
 		t.Fatal("工具调用丢失或混入孤立结果")
 	}
-	for _, part := range slices.Concat(messages[2].Parts, messages[3].Parts) {
-		if part.Input != nil && strings.Contains(*part.Input, "FORBIDDEN") {
-			t.Error("嵌套参数或隐藏参数泄露")
+	parts := messages[2].Parts
+	if parts[1].Input != nil || !parts[1].Redacted || parts[2].Input == nil ||
+		!strings.Contains(*parts[2].Input, "FORBIDDEN") {
+		t.Error("应区分原生隐藏的参数和包含 JSON 文本的可见参数")
+	}
+	want := []string{"{\"to\nken\":\"FORBIDDEN\"}", "data:image/png;base64,\nFORBIDDEN", "{\"de\ntails\":\"FORBIDDEN\"}"}
+	for i, part := range parts {
+		if part.Output == nil || *part.Output != want[i] {
+			t.Errorf("第 %d 个工具的分段结果丢失", i)
 		}
-		if part.Output != nil && strings.Contains(*part.Output, "FORBIDDEN") {
-			t.Error("分片后遗留了凭据、图片或内部 JSON")
-		}
+	}
+	for _, part := range messages[3].Parts {
 		if strings.Contains(part.Text, "FORBIDDEN") {
 			t.Error("思考块残留内部字段")
 		}
 	}
-	a := messages[2].Parts[0]
+	a := parts[0]
+	if a.Input == nil || !strings.Contains(*a.Input, `"argv":["xBe","are","r FORBIDDEN"]`) {
+		t.Error("分段命令行参数丢失")
+	}
 	b := messages[3].Parts[len(messages[3].Parts)-1]
 	if a.CallID == b.CallID || a.Input == nil || !strings.Contains(*a.Input, "valid") || b.Output == nil || *b.Output != "good" {
 		t.Fatal("不能因排除私有内容丢弃安全相邻参数或跨轮错配同名调用")
@@ -319,12 +331,11 @@ func TestPiToolDisclosure(t *testing.T) {
 			!strings.Contains(*parts[0].Input, "limit") || parts[2].Output == nil || *parts[2].Output != "ok" {
 			t.Fatal("正常结果、失败状态或可公开输入丢失")
 		}
-		data, err := sonic.Marshal(f.events)
-		if err != nil || strings.Contains(string(data), "FORBIDDEN") || strings.Contains(string(data), "Received arguments") {
-			t.Errorf("live=%v: 工具校验错误回显了内部参数", live)
-		}
-		if strings.Contains(string(data), "REVG") || strings.Contains(string(data), "QUJD") {
-			t.Errorf("live=%v: 完整 data URI 标记后的图片分片泄露", live)
+		if !strings.Contains(*parts[0].Input, `"headers":{"X-Foo":"FORBIDDEN"}`) ||
+			parts[0].Output == nil || !strings.Contains(*parts[0].Output, "Received arguments:") ||
+			parts[1].Output == nil || *parts[1].Output != "data:image/png;base64,QUJD\nREVG" ||
+			parts[3].Output == nil || !strings.Contains(*parts[3].Output, "Recei\nved arguments:") {
+			t.Errorf("live=%v: 可见参数、报错或多块输出丢失", live)
 		}
 	}
 }
@@ -579,17 +590,22 @@ func TestPiNormalizedDetails(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, marker := range []string{"FORBIDDEN-ANSI", "REVG", "FORBIDDEN-IMG", "FORBIDDEN-JOIN", "FORBIDDEN-TAIL", "FORBIDDEN-OBJ"} {
+		for _, marker := range []string{"REVG", "FORBIDDEN-IMG", "FORBIDDEN-TAIL"} {
 			if strings.Contains(string(data), marker) {
-				t.Errorf("live=%v: 归一化或移除隐藏块后仍输出 %s", live, marker)
+				t.Errorf("live=%v: 隐藏块的后续片段泄露 %s", live, marker)
 			}
 		}
 		if len(parts) < 7 || parts[6].Output == nil || *parts[6].Output != "普通内容\n仍可读" {
 			t.Fatal("漏掉正常多块工具结果")
 		}
 		for i, p := range parts[:6] {
-			if p.Phase != "failed" || !p.Redacted || p.Input == nil {
-				t.Errorf("live=%v: 工具 %d 未保留失败状态、输入及省略标记", live, i)
+			if p.Phase != "failed" || p.Input == nil {
+				t.Errorf("live=%v: 工具 %d 未保留失败状态或输入", live, i)
+			}
+		}
+		for i, marker := range map[int]string{0: "arguments\x1b[0m:", 3: "argu\x1b[\n0mments:", 5: "\x1b[0m{"} {
+			if p := parts[i]; p.Output == nil || !strings.Contains(*p.Output, marker) || p.Redacted {
+				t.Errorf("live=%v: 工具 %d 未保留完整可见结果", live, i)
 			}
 		}
 	}

@@ -395,12 +395,61 @@ func TestAgentMachineProtocolVersion(t *testing.T) {
 	}
 }
 
+func checkLargeToolEvents(t *testing.T) {
+	a := newAgentHTTP(t, agentRedis(t))
+	page := catalogFixture(t)
+	page.BaseRevision = 0
+	reg := wire.RegisterInput{BootID: page.BootID, Name: "demo", OS: "darwin", Arch: "arm64", Version: "1", ProtocolVersion: 2}
+	task := sendFixture(t)
+	task.MachineID = agentSuccess[wire.RegisterResult](t, a.cli(t, "/register", agentJSON(t, reg))).MachineID
+	agentSuccess[wire.ReportResult](t, a.cli(t, "/report", agentJSON(t, page)))
+	agentSuccess[wire.TaskResult](t, a.web(t, "/task", agentJSON(t, task)))
+	poll := wire.PollInput{BootID: reg.BootID, PollID: uuid.NewString(), Capacity: 1, ActiveTaskIDs: []string{}}
+	got := agentSuccess[wire.PollResult](t, a.cli(t, "/poll", agentJSON(t, poll)))
+	if got.Task == nil || *got.Task != task {
+		t.Fatal("未领取到目标会话的任务")
+	}
+
+	// 两个方向都携带合成标记，由外层访问日志断言检查。
+	tool := wire.Part{
+		Type: "tool", ID: "cmd", Name: "commandExecution", CallID: "c1", Phase: "finished",
+		Input:  new("echo --token secret-input " + strings.Repeat("参数", 4096)),
+		Output: new("Authorization: Bearer secret-output\n" + strings.Repeat("长文本\n", 110000) + "末尾"),
+	}
+	in := eventFixture(t)
+	events := in.Events
+	m := &events[0].Messages[0]
+	m.Role, m.Text, m.Parts = "assistant", "", []wire.Part{tool}
+	tool.CallID = "c2"
+	events[2] = wire.Event{Seq: 3, Type: "part", Op: "put", MessageID: "a1", Part: &tool}
+	// 超过普通批次上限时只能单独发送，拒收后原序号仍可重试。
+	in.Events = events[:2]
+	agentRejected(t, a.cli(t, "/event", agentJSON(t, in)), http.StatusOK, 10006)
+	for i, event := range events {
+		in.Events = events[i : i+1]
+		ack := agentSuccess[wire.EventResult](t, a.cli(t, "/event", agentJSON(t, in)))
+		if ack.AckSeq != event.Seq {
+			t.Fatalf("第 %d 条事件未确认", event.Seq)
+		}
+	}
+	replay := readEvents(t, a.web(t, "/task/stream?id="+task.TaskID, nil), 0)
+	if len(replay) != len(events) {
+		t.Fatalf("回放只有 %d 条事件", len(replay))
+	}
+	for _, i := range []int{0, 2} {
+		if !bytes.Equal(agentJSON(t, replay[i].Event), agentJSON(t, events[i])) {
+			t.Fatalf("%s 工具详情未原样回放", events[i].Type)
+		}
+	}
+}
+
 //nolint:paralleltest // 临时替换全局日志以捕获真实请求；子测试按同一台机器的操作顺序执行。
 func TestAgentHTTP(t *testing.T) {
 	core, logs := observer.New(zap.InfoLevel)
 	original := *logger.Logger()
 	*logger.Logger() = *zap.New(core)
 	t.Cleanup(func() { *logger.Logger() = original })
+	t.Run("长工具输入输出逐字回放且不写入日志", checkLargeToolEvents)
 	client := agentRedis(t)
 	a := newAgentHTTP(t, client)
 	raw, err := os.ReadFile("fixtures/requests/register.json")
@@ -452,7 +501,11 @@ func TestAgentHTTP(t *testing.T) {
 	invalid := agentJSON(t, map[string]string{"model": "secret-model", "text": "secret-message", "userId": "1"})
 	t.Run("拒绝超限原始正文、缺失字段、错误密钥及敏感字段", func(t *testing.T) {
 		for path, input := range map[string][]byte{"/report": agentJSON(t, page), "/event": agentJSON(t, events)} {
-			input = append(input, bytes.Repeat([]byte{' '}, (256<<10)+1-len(input))...)
+			limit := 256 << 10
+			if path == "/event" {
+				limit = 8 << 20
+			}
+			input = append(input, bytes.Repeat([]byte{' '}, limit+1-len(input))...)
 			agentRejected(t, a.cli(t, path, input), 200, 10006)
 		}
 		for _, key := range []string{"part", "baseRevision", "capacity"} {

@@ -3,7 +3,6 @@ package native
 import (
 	"math"
 	"slices"
-	"sort"
 	"unicode/utf8"
 
 	"github.com/bytedance/sonic"
@@ -52,7 +51,8 @@ func History(in wire.TaskInput, branch string, messages []wire.Message) (wire.Ev
 		if len(data) > space && len(page.Messages) > constant.NativeEmptyPage {
 			break
 		}
-		if len(data) > space && !shorten(&m, space) {
+		// 首条消息超出常规分页目标时独占一页，按任务回放额度完整交付。
+		if len(data)+len(header)+constant.AgentEventReserve+constant.AgentTerminalReserve > constant.AgentMaxTaskBytes {
 			return wire.Event{}, ErrOutputLimit
 		}
 		page.Messages = append(page.Messages, m)
@@ -96,56 +96,6 @@ func projectMessage(m *wire.Message) bool {
 		m.Parts[i] = part
 	}
 	return true
-}
-
-func fits(m wire.Message, space int) bool {
-	data, err := sonic.Marshal(m)
-	return err == nil && len(data) <= space
-}
-
-// 只有首条消息就超过整页时才截断。优先保留正文和工具身份，按实际转义后的大小确定正文上限。
-func shorten(m *wire.Message, space int) bool {
-	for i, p := range m.Parts {
-		m.Parts[i] = OmitDetail(p)
-	}
-	if fits(*m, space) {
-		return true
-	}
-	text, parts := m.Text, slices.Clone(m.Parts)
-	limitText := func(limit int) {
-		if text != constant.EmptyString {
-			m.Text = prefix(text, limit) + constant.NativeTruncated
-		}
-		for i, p := range parts {
-			if p.Type == enum.AgentPartText && len(p.Text) > limit+len(constant.NativeTruncated) {
-				p.Text = prefix(p.Text, limit) + constant.NativeTruncated
-			}
-			m.Parts[i] = p
-		}
-	}
-	limitText(constant.ClientNoBytes)
-	if fits(*m, space) {
-		n := sort.Search(space+constant.NativePrefixSearchStep, func(limit int) bool {
-			limitText(limit)
-			return !fits(*m, space)
-		})
-		limitText(n - constant.NativePrefixSearchStep)
-		return fits(*m, space)
-	}
-	// 即使没有详情，数千个工具的元数据也可能超过整页。保留有序前缀，显式说明省略。
-	marker := wire.Part{ID: tupleID(m.MessageID, constant.NativeTruncated), Type: enum.AgentPartText, Text: constant.NativeTruncated}
-	raw, err := sonic.Marshal(marker)
-	if err != nil {
-		return false
-	}
-	minimal := m.Parts
-	n := sort.Search(len(minimal), func(i int) bool {
-		m.Parts = minimal[:i+constant.NativeNextIndex]
-		return !fits(*m, space-len(raw)-constant.NativeMessageSeparatorBytes)
-	})
-	m.Parts = minimal[:n]
-	m.Parts = append(m.Parts, marker)
-	return fits(*m, space)
 }
 
 func prefix(text string, n int) string {

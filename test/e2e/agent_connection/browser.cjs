@@ -571,6 +571,7 @@ async function checkParts(page, harness) {
     await io.waitFor();
     const detail = await io.innerText();
     assert.ok(detail.includes(label) && detail.includes(i ? "第二份结果" : "第一份结果"));
+    assert.equal(detail.includes("VISIBLE_TOOL_TOKEN"), i === 0);
     assert.doesNotMatch(await root.textContent(), /PRIVATE|FORBIDDEN|原始推理|放弃的分支/);
     await tools.nth(i).click();
     await io.waitFor({ state: "hidden" });

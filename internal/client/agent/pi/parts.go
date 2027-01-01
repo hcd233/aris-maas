@@ -80,7 +80,7 @@ func (b block) part(index int) (wire.Part, bool) {
 		}
 		p.Type, p.Phase, p.Name = enum.AgentPartTool, enum.AgentToolStarted, b.Name
 		p.CallID = native.VisibleID(b.ID)
-		p.Input, p.Redacted = arguments(b.Arguments)
+		p.Input, p.Redacted = native.ToolArguments(b.Arguments)
 	default:
 		return p, false
 	}
@@ -207,7 +207,7 @@ func (b resultBlock) valid() bool {
 type outcome struct {
 	call, name, phase string
 	output            *string
-	redacted, cut     bool
+	redacted          bool
 	hasContent        bool
 	malformed         bool
 }
@@ -241,11 +241,11 @@ func (m message) outcome() *outcome {
 			out.malformed = true
 			return out
 		}
-		// 不跨越不可见块拼接，也不能把后面的无标记尾片作为独立结果重新发布。
-		if b.Type == constant.PiImageKind || b.Hidden || b.Redacted {
+		// 跳过非文本块。原生隐藏标记后的片段仍不作为独立结果。
+		if b.Hidden || b.Redacted {
 			out.redacted = true
 		}
-		if !out.redacted {
+		if !out.redacted && b.Type == constant.PiTextKind {
 			texts = append(texts, *b.Text)
 		}
 	}
@@ -253,41 +253,9 @@ func (m message) outcome() *outcome {
 	if len(blocks) == constant.ClientEmptyList && !out.redacted {
 		out.output = new(string)
 	} else if len(texts) != constant.ClientEmptyList {
-		out.setOutput(texts)
+		out.output = new(strings.Join(texts, constant.NativeDetailSeparator))
 	}
 	return out
-}
-
-// Pi 校验失败会在错误正文中重新序列化原始参数，不能只清洗 toolCall.arguments。
-var argumentEcho = regexp.MustCompile(constant.PiArgumentEchoExpression)
-
-func (out *outcome) setOutput(texts []string) {
-	flat := strings.Join(texts, constant.EmptyString)
-	if argumentEcho.MatchString(flat) || slices.ContainsFunc(texts, fragment) {
-		out.redacted = true
-		return
-	}
-	// URI 标记可能跨块，后续块也可能全是没有标记的载荷。只保留已知安全前缀。
-	if native.HasBinaryDetail(flat) {
-		out.redacted = true
-		i := slices.IndexFunc(texts, native.HasBinaryDetail)
-		if i <= constant.AgentFirstPart {
-			return
-		}
-		texts = texts[:i]
-	}
-	if slices.ContainsFunc(texts, func(text string) bool { return privateText(text, constant.AgentArgumentRoot) }) {
-		out.redacted = true
-		return
-	}
-	text, hidden, cut := native.SafeDetailBlocks(texts)
-	out.redacted, out.cut = out.redacted || hidden, cut
-	// 规范化可能去掉插在回显标记或 JSON 之前的 ANSI 和控制符，按实际发布值再判一次。
-	if hidden && cut || privateText(text, constant.AgentArgumentRoot) {
-		out.redacted = true
-		return
-	}
-	out.output = &text
 }
 
 // 隐藏、重号或无法安全关联的调用不构成完整工具批次。
@@ -344,7 +312,7 @@ func (c *contents) apply(result *outcome) int {
 		c.explicit[i] = true
 	}
 	unchanged := !result.hasContent || sameDetail(p.Output, result.output)
-	if p.Phase == result.phase && unchanged && (!result.redacted || p.Redacted) && (!result.cut || p.Truncated) {
+	if p.Phase == result.phase && unchanged && (!result.redacted || p.Redacted) {
 		return constant.PiMissingPart
 	}
 	p.Phase = result.phase
@@ -352,38 +320,14 @@ func (c *contents) apply(result *outcome) int {
 		p.Output = result.output
 	}
 	p.Redacted = p.Redacted || result.redacted
-	p.Truncated = p.Truncated || result.cut
 	return i
 }
 
-var internalField = regexp.MustCompile(constant.PiInternalFieldExpression)
-
-// 仅投影完整参数对象，含内部对象的参数整体省略。认证信息由 SafePart 统一处理。
-func arguments(raw sonic.NoCopyRawMessage) (*string, bool) {
-	if len(raw) == constant.ClientNoBytes || string(raw) == constant.NullJSONLiteral {
-		return nil, false
-	}
-	var fields map[string]sonic.NoCopyRawMessage
-	if sonic.Unmarshal(raw, &fields) != nil || fields == nil {
-		return nil, true
-	}
-	var hidden bool
-	for key, value := range fields {
-		if strings.EqualFold(key, constant.PiHiddenField) || strings.EqualFold(key, constant.PiRedactedField) {
-			return nil, true
-		}
-		if internalField.MatchString(key) || native.HasBinaryDetail(key) || privateValue(value, constant.AgentArgumentRoot) {
-			delete(fields, key)
-			hidden = true
-		}
-	}
-	data, err := sonic.ConfigStd.Marshal(fields)
-	if err != nil {
-		return nil, true
-	}
-	text := string(data)
-	return &text, hidden
-}
+// 思考块沿用独立的可见性判断。
+var (
+	internalField = regexp.MustCompile(constant.PiInternalFieldExpression)
+	argumentEcho  = regexp.MustCompile(constant.PiArgumentEchoExpression)
+)
 
 // 不能只删去一个未闭合对象，否则后续块可能只剩敏感值。
 func fragment(text string) bool {

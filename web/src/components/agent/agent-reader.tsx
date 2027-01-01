@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { PAGE_TITLE_CLASS } from "@/components/page-header";
 import { QuestionMenu, QuestionRail } from "@/components/session-detail/session-questions";
 import { SessionTranscript } from "@/components/session-detail/session-transcript";
@@ -64,7 +64,8 @@ function firstVisible(root: HTMLElement): ReadingAnchor | null {
   let end = items.length;
   while (start < end) {
     const mid = Math.floor((start + end) / 2);
-    if (items[mid].getBoundingClientRect().bottom <= top) start = mid + 1;
+    // 刚插入的上一条可能只露出底边，估高变化时仍以正在读的消息定位。
+    if (items[mid].getBoundingClientRect().bottom <= top + 8) start = mid + 1;
     else end = mid;
   }
   const item = items[start];
@@ -89,7 +90,7 @@ function restorePosition(root: HTMLElement, anchor: ReadingAnchor | null) {
 }
 
 function Conversation({ view }: { view: AgentSessionView }) {
-  const { transcript, selection, status } = view;
+  const { transcript, selection, status, submit } = view;
   const t = useT();
   const title = useSessionTitle(view);
   const endText = useEndText(view);
@@ -97,6 +98,8 @@ function Conversation({ view }: { view: AgentSessionView }) {
   const rootRef = useRef<HTMLDivElement>(null);
   // null 表示跟随底部。用消息 ID 和相对偏移跨越移动布局重建，避免保留旧 DOM。
   const anchor = useRef<ReadingAnchor | null>(null);
+  const requested = useRef<string | null>(null);
+  const [retry, setRetry] = useState<AgentSelection>();
   const scope = targetKey(selection);
   const [selected, setSelected] = useState<{ selection: AgentSelection; messageIndex: number }>();
   const jump = selected?.selection === selection ? selected : undefined;
@@ -128,7 +131,29 @@ function Conversation({ view }: { view: AgentSessionView }) {
   // 保留页标题与选择栏，只有切换目标才重置阅读位置。
   useLayoutEffect(() => {
     anchor.current = null;
+    requested.current = null;
   }, [scope]);
+
+  const before = transcript?.before;
+  const earlier = before && transcript.terminal && transcript.taskId !== selection.taskId;
+  const canLoad = earlier && canSubmit(view, { ...selection, action: "history", before });
+  const loadEarlier = useCallback(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    // 每次触顶只请求同一游标一次。失败后离开顶部再回来可重试。
+    if (root.scrollTop > 1) {
+      requested.current = null;
+      return;
+    }
+    if (!canLoad || requested.current === before) return;
+    requested.current = before;
+    const input = buildTask(selection, { action: "history", before }, crypto.randomUUID());
+    setRetry(undefined);
+    void submit(input).catch(() => {
+      // 短页无法滚离顶部再触发，只有这种情况才额外提供重试。
+      if (root.scrollHeight - root.clientHeight <= 1) setRetry(selection);
+    });
+  }, [before, canLoad, selection, submit]);
 
   // 只跟随本页的消息区。正文换行、图片和输入框增高都可能改变可滚动距离。
   useLayoutEffect(() => {
@@ -136,11 +161,16 @@ function Conversation({ view }: { view: AgentSessionView }) {
     if (!root) return;
     restorePosition(root, anchor.current);
     const onScroll = () => {
-      const atEnd = root.scrollHeight - root.clientHeight - root.scrollTop <= 8;
+      // 前插后原位置可能仍距底部只有几像素，宽容差会把校准滚动误判为回到底部。
+      const atEnd = root.scrollHeight - root.clientHeight - root.scrollTop <= 1;
       anchor.current = atEnd ? null : firstVisible(root);
+      loadEarlier();
     };
-    // 消息区重建时屏外条目先按估高占位，浏览器完成排版后要按真实高度校准。
-    const observer = new ResizeObserver(() => restorePosition(root, anchor.current));
+    // 排版后按真实高度校准。历史不足一屏时没有滚动事件，直接补到能滚动为止。
+    const observer = new ResizeObserver(() => {
+      restorePosition(root, anchor.current);
+      loadEarlier();
+    });
     observer.observe(root);
     if (root.firstElementChild) observer.observe(root.firstElementChild);
     root.addEventListener("scroll", onScroll, { passive: true });
@@ -148,7 +178,7 @@ function Conversation({ view }: { view: AgentSessionView }) {
       root.removeEventListener("scroll", onScroll);
       observer.disconnect();
     };
-  }, [mobile]);
+  }, [mobile, loadEarlier]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -162,17 +192,6 @@ function Conversation({ view }: { view: AgentSessionView }) {
     anchor.current = { index: jump.messageIndex, offset: 24 };
     restorePosition(root, anchor.current)?.focus({ preventScroll: true });
   }, [jump]);
-
-  const before = transcript?.before;
-  const earlier = before && transcript.terminal && transcript.taskId !== selection.taskId;
-  const canLoad = earlier && canSubmit(view, { ...selection, action: "history", before });
-  function loadEarlier() {
-    if (!canLoad) return;
-    if (rootRef.current) anchor.current = firstVisible(rootRef.current);
-    const input = buildTask(selection, { action: "history", before }, crypto.randomUUID());
-    // 保留原窗口，失败与重连提示由输入区统一显示。
-    void view.submit(input).catch(() => {});
-  }
 
   const loading = !messages.length && view.busy;
   const header = (
@@ -225,18 +244,24 @@ function Conversation({ view }: { view: AgentSessionView }) {
             lastPageEmpty={false}
             onLoadMore={loadEarlier}
             beforeMessages={
-              earlier && (
-                <div className="flex justify-center">
+              earlier && status === "history" ? (
+                <LoadingStatus className="pointer-events-none absolute inset-x-0 top-1 text-xs" />
+              ) : (
+                canLoad &&
+                retry === selection &&
+                status === "error" && (
                   <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!canLoad}
-                    onClick={loadEarlier}
+                    variant="ghost"
+                    size="xs"
+                    className="absolute top-0 left-1/2 -translate-x-1/2"
+                    onClick={() => {
+                      requested.current = null;
+                      loadEarlier();
+                    }}
                   >
-                    {t("session_detail.load_previous")}
+                    {t("common.retry")}
                   </Button>
-                </div>
+                )
               )
             }
             targetIndex={jump?.messageIndex}

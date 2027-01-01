@@ -252,16 +252,46 @@ describe("agent wire v2", () => {
     await expect(read()).rejects.toThrow("Invalid agent event");
   });
 
-  it("按 UTF-8 字节限制每个思考块与工具输入输出，不在错误中带入详情", async () => {
+  it("工具原文跨越旧字段、历史和批次上限，实时和回读内容一致", async () => {
+    const detail = {
+      ...tool,
+      input: "--token visible " + "参数".repeat(4000),
+      output: "Authorization: Bearer visible\n" + "界\n".repeat(90_000) + "末尾",
+    };
+    const events = [
+      { ...history, messages: [{ ...message, parts: [detail] }] },
+      { ...part, part: detail },
+    ].map((e, i) => ({ ...e, seq: i + 1, taskId: "r01" }));
+    fetchMock.mockResolvedValueOnce(stream(events.map(frame).join("")));
+    await expect(read()).resolves.toEqual(events);
+  });
+
+  it("单个工具快照的 SSE data 接受 8 MiB，超一字节拒绝", async () => {
+    const event = { ...part, seq: 1, taskId: "r01", part: { ...tool, output: "原文" } };
+    const line = JSON.stringify(event);
+    const padded = line + " ".repeat(8 * 1024 * 1024 - encoder.encode(line).length);
+    fetchMock
+      .mockResolvedValueOnce(stream(`data: ${padded}\n\n`))
+      .mockResolvedValueOnce(stream(`data: ${padded} \n\n`));
+    await expect(read()).resolves.toEqual([event]);
+    await expect(read()).rejects.toThrow("Agent event exceeds byte limit");
+  });
+
+  it("拒绝非法工具文本、过长思考或超出常规页容量的多条历史", async () => {
     const text = "中".repeat(5500);
-    for (const value of [
-      { ...tool, input: text },
-      { ...tool, output: text },
-      { id: "r", type: "reasoning", text },
+    for (const event of [
+      { ...part, part: { ...tool, input: "\ud800" } },
+      { ...part, part: { ...tool, output: "\udfff" } },
+      { ...part, part: { id: "r", type: "reasoning", text } },
+      {
+        ...history,
+        messages: [
+          message,
+          { messageId: "b", role: "assistant", createdAt: time, text: text.repeat(9) },
+        ],
+      },
     ]) {
-      fetchMock.mockResolvedValueOnce(
-        stream(frame({ ...part, taskId: "r01", seq: 1, part: value })),
-      );
+      fetchMock.mockResolvedValueOnce(stream(frame({ ...event, taskId: "r01", seq: 1 })));
       await expect(read()).rejects.toThrow(/^Invalid agent event$/);
     }
   });
@@ -390,7 +420,7 @@ describe("agent transport", () => {
     expect(body.locked).toBe(false);
   });
 
-  it("单个 SSE 事件的 data 按 UTF-8 字节计算，接受 256 KiB，超一字节拒绝", async () => {
+  it("普通增量的 SSE data 按 UTF-8 字节计算，接受 256 KiB，超一字节拒绝", async () => {
     const line = JSON.stringify(delta);
     const padded = line + " ".repeat(256 * 1024 - encoder.encode(line).length);
     fetchMock
@@ -469,7 +499,7 @@ describe("agent transport", () => {
   it.each([
     ["非法 JSON", encoder.encode("data: {\n\n")],
     ["非法 UTF-8", Uint8Array.of(0xff, 10)],
-    ["超过 256 KiB 的未结束行", encoder.encode("data: " + "中".repeat(90_000))],
+    ["超过 8 MiB 的未结束行", encoder.encode("data: " + "x".repeat(8 * 1024 * 1024 + 1))],
   ] as const)("拒绝%s", async (_, bytes) => {
     const { body, cancel } = openStream(bytes);
     await expect(read()).rejects.toThrow();

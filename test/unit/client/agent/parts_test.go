@@ -130,12 +130,12 @@ func TestAgentDetailReplay(t *testing.T) {
 	input := `{"command":"` + strings.Repeat("界", 6000) + `"}`
 	p := wire.Part{ID: "part", CallID: "call", Type: "tool", Name: "run", Phase: "started", Input: &input}
 	projected, err := native.SafePart(p)
-	if err != nil || !projected.Truncated || projected.Input == nil || !strings.Contains(*projected.Input, "command") {
-		t.Fatal("完整可见 JSON 应按 UTF-8 限长")
+	if err != nil || projected.Truncated || projected.Input == nil || *projected.Input != input || projected.Input == &input {
+		t.Fatal("完整可见 JSON 应保持原文并独立保存")
 	}
 	again, err := native.SafePart(projected)
 	if err != nil || again.Redacted || again.Input == nil || *again.Input != *projected.Input {
-		t.Fatal("队列二次投影误将截断后的安全 JSON 当成不完整凭据")
+		t.Fatal("队列二次投影改变了工具参数")
 	}
 	if native.SafeModelName("Basic") != "Basic" {
 		t.Fatal("独立的模型名不是认证头")
@@ -221,8 +221,8 @@ func TestAgentManyToolsHistory(t *testing.T) {
 		t.Fatal("极端工具数量不应导致无进展")
 	}
 	parts := page.Messages[0].Parts
-	if !strings.Contains(parts[len(parts)-1].Text, "截断") || parts[0].Type != "tool" {
-		t.Fatal("工具元数据超限需保留前缀并说明截断")
+	if len(parts) != len(m.Parts) || parts[len(parts)-1].ID != "2499" {
+		t.Fatal("单页应完整保留全部工具及其顺序")
 	}
 	checkCLIEvents(t, []wire.Event{page})
 }
@@ -249,9 +249,14 @@ func TestAgentPartHistory(t *testing.T) {
 	}
 	data, err := sonic.Marshal(page)
 	got := page.Messages[0].Parts
-	if err != nil || len(data) > 128<<10 || strings.Contains(string(data), "PRIVATE_CANARY") ||
-		len(got) != len(parts) || got[0].Text != parts[0].Text || !got[1].Truncated {
-		t.Fatal("优先缩短详情而非正文，且不改变块顺序")
+	if err != nil || len(data) <= 256<<10 || len(got) != len(parts) || got[0].Text != parts[0].Text {
+		t.Fatal("超长消息必须独占一页，保留正文和全部工具")
+	}
+	for i, p := range got[1:] {
+		if p.ID != parts[i+1].ID || p.Truncated || p.Redacted || p.Input == nil || *p.Input != input ||
+			p.Output == nil || *p.Output != result {
+			t.Fatalf("第 %d 个工具调用的详情或顺序发生变化", i)
+		}
 	}
 	in.Before = *page.Before
 	older, err := native.History(in, "branch", msgs)
@@ -259,9 +264,8 @@ func TestAgentPartHistory(t *testing.T) {
 		t.Fatal("仅包含工具的前页丢失或游标无进展", err)
 	}
 	p := older.Messages[0].Parts[0]
-	if !p.Redacted || !p.Truncated || p.Input == nil || strings.Contains(*p.Input, "PRIVATE_CANARY") ||
-		p.Output == nil || len(*p.Output) > 16384 || !utf8.ValidString(*p.Output) || *tool.Input != input {
-		t.Fatal("工具详情未单独清洗、限长，或原始消息被修改")
+	if p.Redacted || p.Truncated || p.Input == nil || *p.Input != input || p.Output == nil || *p.Output != result {
+		t.Fatal("前一页应同样保留疑似凭据和 16 KiB 以上的结果")
 	}
 	in.Before = ""
 	msgs[1].Parts = []wire.Part{{ID: "body", Type: "text", Text: strings.Repeat("🤝\x01", 80000)}}
@@ -270,10 +274,8 @@ func TestAgentPartHistory(t *testing.T) {
 		huge.Messages[0].MessageID != page.Messages[0].MessageID || len(huge.Messages[0].Parts) != 1 {
 		t.Fatal("超长正文导致身份或游标变化", err)
 	}
-	data, err = sonic.Marshal(huge)
-	text := huge.Messages[0].Parts[0].Text
-	if err != nil || len(data) > 128<<10 || !utf8.ValidString(text) || !strings.Contains(text, "截断") {
-		t.Fatal("正文未按转义后的 UTF-8 长度截断")
+	if huge.Messages[0].Parts[0].Text != msgs[1].Parts[0].Text {
+		t.Fatal("包含控制字符的长正文未完整保留")
 	}
 	for _, e := range []wire.Event{page, older, huge} {
 		checkCLIEvents(t, []wire.Event{e})

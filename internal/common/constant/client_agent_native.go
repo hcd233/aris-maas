@@ -7,7 +7,6 @@ const (
 	NativeEmptyPage    = 0
 
 	NativeMessageSeparatorBytes = 1
-	NativePrefixSearchStep      = 1
 )
 
 const (
@@ -19,9 +18,7 @@ const (
 	NativeJSONPreview    = "JSON: "
 	NativeOscPrefix      = "\x1b]"
 	NativeLineWhitespace = "\n\t"
-	NativeOmittedText    = "[详情过长，已省略]"
-
-	NativeTruncated = "\n[历史消息过长，已截断]"
+	NativeJSONTrue       = "true"
 )
 
 const (

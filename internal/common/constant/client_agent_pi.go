@@ -59,8 +59,6 @@ const (
 
 	PiMaxArgDepth = 32
 
-	PiHiddenField    = "hidden"
-	PiRedactedField  = "redacted"
 	PiSessionHeader  = "session"
 	PiSessionInfo    = "session_info"
 	PiSessionMessage = "message"

@@ -2893,6 +2893,33 @@ describe("agent recovery", () => {
     expect(net.post).toHaveBeenCalledTimes(1);
   });
 
+  it("补读失败后重试成功，清除该页错误", async () => {
+    net.page.mockResolvedValue(native);
+    net.stream.mockImplementation(async function* (taskId) {
+      if (taskId === "failed-page") {
+        yield { taskId, type: "error", seq: 1, reason: "native_error" };
+        return;
+      }
+      const older = taskId === "retry";
+      yield {
+        taskId,
+        type: "history",
+        seq: 1,
+        before: older ? null : "cursor",
+        messages: [{ messageId: older ? "h1" : "h2", text: "提问", role: "user", createdAt: time }],
+      };
+      yield { taskId, type: "done", seq: 2, sessionId: "s1" };
+    });
+    const { view } = open({ ...target, taskId: null });
+    await tick();
+    const page = { ...target, action: "history", before: "cursor" } as const;
+    await expect(view().submit({ ...page, taskId: "failed-page" })).rejects.toThrow("native_error");
+    expect(view().reason).toBe("native_error");
+    await view().submit({ ...page, taskId: "retry" });
+    expect(view().reason).toBeNull();
+    expect(view().transcript?.history.map((m) => m.messageId)).toEqual(["h1", "h2"]);
+  });
+
   it("重连翻页沿用原先的 before，保留当前窗口，不在本地持久化游标", async () => {
     net.page.mockResolvedValue(native);
     net.stream.mockImplementation(async function* (taskId) {

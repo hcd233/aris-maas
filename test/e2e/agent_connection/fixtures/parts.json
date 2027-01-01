@@ -4,7 +4,7 @@
     { "type": "reasoning", "id": "thought", "summary": ["公开思考"], "content": ["PRIVATE"], "signature": "PRIVATE" },
     {
       "type": "mcpToolCall", "id": "one", "tool": "read", "status": "completed",
-      "arguments": { "path": "first.txt", "headers": { "token": "PRIVATE" } },
+      "arguments": { "path": "first.txt", "headers": { "token": "VISIBLE_TOOL_TOKEN" } },
       "result": { "content": [{ "type": "text", "text": "第一份结果" }], "structuredContent": { "raw": "PRIVATE" } }
     },
     {
@@ -22,7 +22,7 @@
         { "type": "text", "text": "读取文件" },
         { "type": "thinking", "thinking": "公开思考", "thinkingSignature": "FORBIDDEN" },
         { "type": "thinking", "thinking": "FORBIDDEN", "redacted": true },
-        { "type": "toolCall", "id": "one", "name": "read", "arguments": { "path": "first.txt", "headers": { "token": "FORBIDDEN" } } },
+        { "type": "toolCall", "id": "one", "name": "read", "arguments": { "path": "first.txt", "headers": { "token": "VISIBLE_TOOL_TOKEN" } } },
         { "type": "toolCall", "id": "two", "name": "read", "arguments": { "path": "second.txt" } }
       ]
     },

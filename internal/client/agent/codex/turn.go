@@ -191,7 +191,7 @@ func (s *stream) delta(method string, p progress, out *output) error {
 		}
 		return s.buffer(out.summaries[p.SummaryIndex], p.Delta)
 	case method == constant.CodexCommandDelta && out.kind == constant.CodexCommandExecution:
-		// 增量不保证完整，也可能含跨帧凭据。只记其存在和预算，不用它重建命令结果。
+		// 增量不保证完整。只记其存在和预算，命令结果以完整快照为准。
 		out.hasCommandDelta = true
 		return s.account(len(p.Delta))
 	}
@@ -237,7 +237,7 @@ func (s *stream) begin(i item) error {
 	// 未完成时只发送名称和状态。保留已确认输入，以便完成帧省略该字段时补回。
 	out.tool = &parts[constant.AgentFirstPart]
 	start := parts[constant.AgentFirstPart]
-	start.Input, start.Redacted, start.Truncated = nil, false, false
+	start.Input, start.Redacted = nil, false
 	return s.put(out, start)
 }
 
@@ -330,7 +330,6 @@ func (out *output) matchTool(p *wire.Part) bool {
 	if p.Input == nil || completedBefore && prior.Input != nil {
 		p.Input = prior.Input
 		p.Redacted = p.Redacted || prior.Redacted
-		p.Truncated = p.Truncated || prior.Truncated
 	}
 	out.tool = nil
 	if p.Output == nil {

@@ -66,7 +66,8 @@ func TestAgentRunner(t *testing.T) {
 		"认证失败不得继续执行":    runnerAuth,
 		"断网背压中止并记录上限":   runnerPressure,
 		"按实际编码限制大小和条数":  runnerBatches,
-		"工具快照独立且脱敏":     runnerToolSnapshot,
+		"大工具快照单独上报":     runnerLargeTool,
+		"工具快照独立且保留原文":   runnerToolSnapshot,
 		"任务总量预留失败终态":    runnerOutputBudget,
 		"选模撤回不得启动推理":    runnerModelRejected,
 		"读历史不能回送改派":     runnerNoHistoryRoute,
@@ -792,8 +793,8 @@ func runnerHistory(t *testing.T) {
 	}
 	data, err := sonic.Marshal(batch.Events[0])
 	s := batch.Events[0].Messages[0].Text
-	if err != nil || len(data) > 131072 || !utf8.ValidString(s) || !strings.Contains(s, "截断") {
-		t.Fatal("实际历史编码超限或截断无提示")
+	if err != nil || len(data) > 256<<10 || s != msgs[50].Text {
+		t.Fatal("大消息独占一页，原文应保持不变")
 	}
 	f.acks <- eventReply{out: wire.EventResult{AckSeq: 2, State: "succeeded"}}
 }
@@ -1083,6 +1084,40 @@ func runnerModelRejected(t *testing.T) {
 	f.acks <- eventReply{out: wire.EventResult{AckSeq: 1, State: "failed"}}
 }
 
+func runnerLargeTool(t *testing.T) {
+	t.Helper()
+	f := newRunnerCase(t)
+	output := "token=visible " + strings.Repeat("界\n", 300000)
+	enqueued := make(chan error, 1)
+	f.run = func(_ context.Context, in wire.TaskInput, emit func(wire.Event) error) error {
+		p := wire.Part{Type: "tool", ID: "part", CallID: "id", Name: "read", Phase: "finished", Output: &output}
+		if err := emit(wire.Event{Type: "part", MessageID: "m", Op: "put", Part: &p}); err != nil {
+			return err
+		}
+		err := emit(wire.Event{Type: "done", SessionID: in.SessionID})
+		enqueued <- err
+		return err
+	}
+	f.start(t)
+	in := f.task("codex")
+	<-f.polls
+	f.respond(&in, in.TaskID)
+	batch := <-f.batches
+	if len(batch.Events) != 1 || batch.Events[0].Part == nil || batch.Events[0].Part.Output == nil ||
+		*batch.Events[0].Part.Output != output {
+		t.Fatal("大工具快照丢失、被改写或未独占一批")
+	}
+	if err := <-enqueued; err != nil {
+		t.Fatal("大工具快照仍在上传时，终态应能入队", err)
+	}
+	f.acks <- eventReply{out: wire.EventResult{AckSeq: 1, State: "running"}}
+	final := <-f.batches
+	if len(final.Events) != 1 || final.Events[0].Type != "done" || final.Events[0].Seq != 2 {
+		t.Fatal("大工具快照后的终态顺序错误")
+	}
+	f.acks <- eventReply{out: wire.EventResult{AckSeq: 2, State: "succeeded"}}
+}
+
 func runnerToolSnapshot(t *testing.T) {
 	t.Helper()
 	f := newRunnerCase(t)
@@ -1109,13 +1144,13 @@ func runnerToolSnapshot(t *testing.T) {
 	<-f.polls
 	f.respond(&in, in.TaskID)
 	batch := <-f.batches
-	raw, err := sonic.Marshal(batch)
-	if err != nil || len(batch.Events) != 5 || strings.Contains(string(raw), "PRIVATE_CANARY") {
-		t.Error("队列泄露可变输入或未清洗的改派名")
+	if len(batch.Events) != 5 || batch.Events[4].RoutedModel != "" {
+		t.Error("队列丢失快照或未清洗改派名")
 	} else {
 		for i, id := range []string{"a", "b", "b", "a"} {
 			p := batch.Events[i].Part
-			if p == nil || !p.Redacted || p.CallID != id || p.ID != "part-"+id || (p.Phase == "started") != (i < 2) {
+			if p == nil || p.Redacted || p.Input == nil || *p.Input != "--token PRIVATE_CANARY" ||
+				p.CallID != id || p.ID != "part-"+id || (p.Phase == "started") != (i < 2) {
 				t.Error("同名工具的独立快照被覆盖或重排")
 			}
 		}
@@ -1161,19 +1196,12 @@ func TestAgentDetailBudget(t *testing.T) {
 				}
 			}
 			last := batch.Events[len(batch.Events)-1]
-			if last.Type == "error" {
-				t.Fatalf("可省略的转义详情不应终止任务: %s", last.Reason)
-			}
-			if last.Type == "done" {
+			if last.Type == "error" || last.Type == "done" {
 				break
 			}
 		}
-		if total > 8<<20 || len(tail) != 3 || tail[0].Seq != 257 || tail[1].Text != "继续" || tail[2].Seq != 259 {
-			t.Fatal("省略详情后应连续发送正文与成功终态且不超额")
-		}
-		p := tail[0].Part
-		if p == nil || p.CallID != "call" || p.Phase != "finished" || !p.Truncated || p.Input != nil || p.Output != nil {
-			t.Fatal("仅应省略工具详情，保留工具身份与状态")
+		if total > 8<<20 || len(tail) != 1 || tail[0].Seq != 257 || tail[0].Reason != "output_limit" {
+			t.Fatal("超出任务回放额度时必须显式报错，不能清空工具详情后声称成功")
 		}
 	})
 }

@@ -103,11 +103,10 @@ const (
 	AgentFlushDelay    = 50 * time.Millisecond
 
 	AgentOutboxLimit = 1 << 20
-	// 每项至少包含序号、类型和分隔符。只预分配指针槽，背压由实际编码字节控制。
+	// 每项至少包含序号、类型和分隔符。只预分配指针槽，普通事件按实际编码字节控制背压。
 	AgentOutboxSlots = AgentOutboxLimit / len(`{"seq":1,"type":""},`)
 
-	AgentMaxTaskBytes  = 8 << 20
-	AgentDetailReserve = 64 << 10
+	AgentMaxTaskBytes = 8 << 20
 	// 含 120 字符改派名的失败终态单独预留空间。
 	AgentTerminalReserve  = 1024
 	AgentBackpressure     = 2 * time.Second

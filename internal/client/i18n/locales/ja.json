@@ -30,7 +30,7 @@
   "agent.notRunning": "Agent は実行されていません。停止するインスタンスはありません。",
   "agent.noticeAccess": "Codex と Pi の作業ディレクトリ、モデル、セッションのタイトルを閲覧できます。",
   "agent.noticeActions": "タスクを開始し、セッションの名前を変更したりアーカイブしたりできます。",
-  "agent.noticeContent": "会話、公開された推論、ツールの入出力を閲覧できます。",
+  "agent.noticeContent": "会話、公開された推論、ツールの入出力の原文を閲覧できます。含まれる秘密鍵などもそのまま表示されます。",
   "agent.noticePermissions": "ツールの権限に応じて、タスクがローカルファイルを読み取ったり変更したりできます。",
   "agent.noticeReplay": "オンラインでの再生用にタスクの内容をサーバーに短期間保存します。",
   "agent.noticeTarget": "サーバー",

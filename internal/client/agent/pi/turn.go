@@ -216,7 +216,7 @@ func (t *turn) startTool(f frame) error {
 	if p.Input != nil || p.Redacted || p.Phase != enum.AgentToolStarted {
 		return nil
 	}
-	p.Input, p.Redacted = arguments(f.Args)
+	p.Input, p.Redacted = native.ToolArguments(f.Args)
 	safe, err := native.SafePart(p)
 	if err != nil {
 		return err
@@ -351,7 +351,6 @@ func (t *turn) fillTools(saved []node) error {
 			live := out.body.parts[j]
 			part := body.visible(out.id, j)
 			part.Redacted = part.Redacted || live.Redacted
-			part.Truncated = part.Truncated || live.Truncated
 			if err := native.EmitPart(out.id, enum.AgentOpPut, part, t.emit); err != nil {
 				return err
 			}

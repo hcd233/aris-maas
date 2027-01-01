@@ -283,8 +283,10 @@ func TestAgentV2Event(t *testing.T) {
 	tool.Phase = "finished"
 	large := strings.Repeat("x", 16*1024+1)
 	tool.Input = &large
-	check(e, false)
+	check(e, true)
 	tool.Input, tool.Output = nil, &large
+	check(e, true)
+	tool.Output = new("\xff")
 	check(e, false)
 	tool.Output = nil
 	line, err = sonic.MarshalString(e)

@@ -110,8 +110,8 @@ func TestAgentProtocolRejected(t *testing.T) {
 		lang string
 		want []string
 	}{
-		{"zh", []string{"在线", "工具输入输出", "公开思考", "短期回放", "升级", "服务端", "v2"}},
-		{"en", []string{"online", "tool inputs and outputs", "visible reasoning", "replay", "upgrade", "server", "v2"}},
+		{"zh", []string{"在线", "工具输入输出", "原文", "公开思考", "短期回放", "升级", "服务端", "v2"}},
+		{"en", []string{"online", "tool inputs and outputs", "unmasked", "visible reasoning", "replay", "upgrade", "server", "v2"}},
 	} {
 		attempts.Store(0)
 		cmd := exec.CommandContext(t.Context(), binary, "agent", "start") //nolint:gosec // 仅执行本次构建的临时客户端。

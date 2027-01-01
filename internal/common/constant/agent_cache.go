@@ -36,7 +36,7 @@ const (
 	AgentCachePatch         = "patch"
 	AgentCachePrune         = "prune"
 	AgentCacheLimited       = "limited"
-	AgentCacheReplayBytes   = 8 * 1024 * 1024
+	AgentCacheReplayBytes   = AgentMaxTaskBytes
 
 	AgentCacheBudgetBytes   = 64 * 1024 * 1024
 	AgentCacheFallbackTitle = "新会话"

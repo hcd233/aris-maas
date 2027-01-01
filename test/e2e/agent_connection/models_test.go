@@ -269,6 +269,9 @@ func checkTool(t *testing.T, p wire.Part, i int) {
 	if p.Input == nil || !strings.Contains(*p.Input, []string{"first.txt", "second.txt"}[i]) {
 		t.Fatal("工具输入错误", i)
 	}
+	if i == 0 && (!strings.Contains(*p.Input, "VISIBLE_TOOL_TOKEN") || p.Redacted || p.Truncated) {
+		t.Fatal("原生可见工具参数被过滤或截断")
+	}
 	if p.Output == nil || *p.Output != []string{"第一份结果", "第二份结果"}[i] {
 		t.Fatal("工具结果错误", i)
 	}

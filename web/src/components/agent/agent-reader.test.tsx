@@ -118,6 +118,12 @@ describe("agent reader", () => {
     expect(html).toContain("Actual C");
   });
 
+  it("长工具文本保留换行和末尾，展开时不会为每行创建节点", () => {
+    const output = "token=visible\n" + "带换行的工具输出\n".repeat(25_000) + "末尾";
+    const html = reader([{ ...tool, output }]);
+    expect(html.includes(output)).toBe(true);
+  });
+
   it("工具输入输出保留超范围数值、重复键和原始转义", () => {
     const html = reader([
       {
@@ -146,5 +152,39 @@ describe("agent reader", () => {
     expect(hidden).toContain("Truncated");
     expect(hidden).toContain("Omitted");
     expect(hidden).not.toContain("Empty output");
+  });
+
+  it("有更早历史时无需按钮，读取中的提示位于首条消息上方", () => {
+    const taskId = "page";
+    const initial = createTranscript({ ...selection, taskId, action: "history" });
+    const page = applyEvent(initial, {
+      taskId,
+      seq: 1,
+      type: "history",
+      before: "earlier",
+      messages: [
+        {
+          messageId: "first",
+          role: "user",
+          text: "First message",
+          createdAt: "2026-12-24T00:00:00Z",
+        },
+      ],
+    });
+    const view = {
+      ...createAgentSession(1).getSnapshot(),
+      selection,
+      transcript: applyEvent(page, { taskId, seq: 2, type: "done", sessionId: "s" }),
+    };
+    const render = (status: "idle" | "history") =>
+      renderToStaticMarkup(
+        <I18nProvider>
+          <ThemeProvider>
+            <AgentReader view={{ ...view, status, busy: status === "history" }} />
+          </ThemeProvider>
+        </I18nProvider>,
+      );
+    expect(render("idle")).not.toContain("Load earlier messages");
+    expect(render("history")).toMatch(/role="status".*First message/s);
   });
 });

@@ -93,25 +93,16 @@ func (o *Outbox) enqueue(event wire.Event) error {
 		remaining -= constant.AgentTerminalReserve
 	}
 	// 回放按包含 taskId 的帧计量。批次使用同一保守上界，额外预留一个分隔符。
-	limit := min(remaining, constant.AgentMaxPageBytes-constant.AgentEventReserve-constant.AgentEventSeparatorBytes)
-	encode := func() ([]byte, error) {
-		return (wire.StreamEvent{TaskID: o.input.TaskID, Event: event}).MarshalJSON()
-	}
-	raw, err := encode()
-	// JSON 转义后即使仍有 64 KiB 也可能放不下两份详情，先尝试只保留工具状态或思考占位。
-	hasDetail := event.Part != nil && event.Part.Type != enum.AgentPartText
-	if err == nil && hasDetail && (remaining < constant.AgentDetailReserve || len(raw) > limit) {
-		p := native.OmitDetail(*event.Part)
-		event.Part = &p
-		raw, err = encode()
-	}
+	limit := min(remaining, event.BatchLimit()-constant.AgentEventReserve-constant.AgentEventSeparatorBytes)
+	raw, err := (wire.StreamEvent{TaskID: o.input.TaskID, Event: event}).MarshalJSON()
 	if err != nil {
 		return native.ErrNative
 	}
 	if len(raw) > limit {
 		return native.ErrOutputLimit
 	}
-	n := len(raw) + constant.AgentEventSeparatorBytes
+	// 超大快照独占一批，按一批占队列额度，留出后续事件的空间。回放仍按原始字节计量。
+	n := min(len(raw)+constant.AgentEventSeparatorBytes, constant.AgentMaxPageBytes-constant.AgentEventReserve)
 	ctx, cancel := context.WithTimeout(o.ctx, constant.AgentBackpressure)
 	defer cancel()
 	if err := o.budget.Acquire(ctx, int64(n)); err != nil {
@@ -173,14 +164,14 @@ func (o *Outbox) batch(first *queuedEvent) (eventBatch, *queuedEvent) {
 			// close 只在适配器返回后发生。已有 done 时不会再走到这里。
 			first = &queuedEvent{event: o.failure, size: constant.AgentTerminalReserve}
 		}
-		if size+first.size > constant.AgentMaxPageBytes {
+		if len(b.input.Events) > constant.ClientEmptyList && size+first.size > constant.AgentMaxPageBytes {
 			return b, first
 		}
 		size += first.size
 		b.input.Events = append(b.input.Events, first.event)
 		b.sizes = append(b.sizes, first.size)
 		b.terminal = isTerminal(first.event)
-		if b.terminal || len(b.input.Events) == constant.AgentMaxEventCount {
+		if b.terminal || size >= constant.AgentMaxPageBytes || len(b.input.Events) == constant.AgentMaxEventCount {
 			return b, nil
 		}
 		select {

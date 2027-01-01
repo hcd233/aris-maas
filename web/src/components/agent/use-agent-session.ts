@@ -149,6 +149,8 @@ export function createAgentSession(userId: number) {
     refreshMachines: afterAction,
   });
   let reader = new SessionReader();
+  // 仅清除当前历史窗口自己的补读错误，保留之前生成失败的原因。
+  let failedPageFor: string | undefined;
   let notify: (() => void) | undefined;
   let version: number | null = null;
   let restored = false;
@@ -811,13 +813,19 @@ export function createAgentSession(userId: number) {
     if (history && !result.reason) {
       if (target && !result.prepend) setRowIssue(target);
       // 仍正常回读，但实时 ID 与原生 ID 不可互推。读者收起后再整页替换。
-      const reason = !view.transcript || targetChanged(view) ? null : view.reason;
+      const reason =
+        !view.transcript || targetChanged(view) || view.transcript.taskId === failedPageFor
+          ? null
+          : view.reason;
       if (reading && reading.taskId === view.transcript?.taskId) {
         reading.history = result;
         update({ reason });
       } else update({ transcript: result, reason });
     }
-    if (generation || (reason && !view.reason)) update({ reason });
+    if (generation || (reason && !view.reason)) {
+      failedPageFor = result.prepend ? view.transcript?.taskId : undefined;
+      update({ reason });
+    }
     if (!generation && !history) return result;
     let synced = await afterAction();
     signal.throwIfAborted();

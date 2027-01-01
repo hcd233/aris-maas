@@ -170,6 +170,9 @@ func TestAgentAppend(t *testing.T) {
 		oversized := events[0]
 		oversized.Messages = slices.Clone(oversized.Messages)
 		oversized.Messages[0].Text = strings.Repeat("x", 128*1024)
+		oversized.Messages = append(oversized.Messages, wire.Message{
+			MessageID: "h2", Role: "assistant", Text: "reply", CreatedAt: oversized.Messages[0].CreatedAt,
+		})
 		numerous := events[0]
 		numerous.Messages = make([]wire.Message, 51)
 		for i := range numerous.Messages {

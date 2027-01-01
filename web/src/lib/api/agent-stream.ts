@@ -2,8 +2,9 @@ import { AGENT_TASK_REASONS, type AgentEvent, type AgentMessage, type AgentPart 
 import { readSSEData } from "../sse";
 import { only, record, validID, validModelName, validTime, validTitle } from "./agent-wire";
 
-// 一条回放记录不会超过 CLI 整批事件的编码上限。
-const maxDataBytes = 256 * 1024;
+// 单条超长历史或工具快照可独占一个批次，仍受任务回放总量约束。
+const maxDataBytes = 8 * 1024 * 1024;
+const batchBytes = 256 * 1024;
 
 const encoder = new TextEncoder();
 
@@ -21,6 +22,10 @@ function validTool({ name, phase }: Record<string, unknown>) {
     /^[a-zA-Z0-9_.-]{1,128}$/.test(name) &&
     (phase === "started" || phase === "finished" || phase === "failed")
   );
+}
+
+function validToolText(value: unknown) {
+  return value === undefined || value === "" || validText(value);
 }
 
 export function validDetail(value: unknown) {
@@ -62,8 +67,8 @@ function validPart(value: unknown): value is AgentPart {
         validID(value.callId) &&
         validTool(value) &&
         (value.phase !== "started" || value.output === undefined) &&
-        validDetail(value.input) &&
-        validDetail(value.output) &&
+        validToolText(value.input) &&
+        validToolText(value.output) &&
         optionalFlag(value.truncated) &&
         optionalFlag(value.redacted)
       );
@@ -112,9 +117,10 @@ function isAgentEvent(value: unknown, taskId: string): value is AgentEvent {
         messages.length <= 50 &&
         messages.every(validMessage) &&
         new Set(messages.map((m) => m.messageId)).size === messages.length &&
-        encoder.encode(JSON.stringify({ type: value.type, seq: value.seq, messages, before }))
-          .length <=
-          128 * 1024
+        (messages.length === 1 ||
+          encoder.encode(JSON.stringify({ type: value.type, seq: value.seq, messages, before }))
+            .length <=
+            128 * 1024)
       );
     }
     case "user":
@@ -168,6 +174,11 @@ function parseEvent(data: string, taskId: string): AgentEvent {
     throw new Error("Invalid agent event JSON");
   }
   if (!isAgentEvent(value, taskId)) throw new Error("Invalid agent event");
+  const standalone =
+    (value.type === "history" && value.messages.length === 1) ||
+    (value.type === "part" && value.part.type === "tool");
+  if (!standalone && encoder.encode(data).length > batchBytes)
+    throw new Error("Agent event exceeds byte limit");
   return value;
 }
 

@@ -30,7 +30,7 @@
   "agent.notRunning": "The Agent is not running. Nothing to stop.",
   "agent.noticeAccess": "View Codex and Pi working directories, models and session titles.",
   "agent.noticeActions": "Start tasks, rename sessions and archive them.",
-  "agent.noticeContent": "Read chats, visible reasoning and tool inputs and outputs.",
+  "agent.noticeContent": "Read chats, visible reasoning and unmasked tool inputs and outputs, including any secrets they contain.",
   "agent.noticePermissions": "Tool permissions let tasks read or modify local files.",
   "agent.noticeReplay": "The server keeps task content for short-term online replay.",
   "agent.noticeTarget": "Server",

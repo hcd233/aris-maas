@@ -243,6 +243,16 @@ async function shot(page, name) {
 const current = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), storageKey);
 const trigger = (page, name) => page.locator('[data-level="' + name + '"]');
 const closePanel = (page) => page.locator("[data-panel]").waitFor({ state: "hidden" });
+async function scrollTo(root, top) {
+  await root.evaluate(
+    (el, top) =>
+      new Promise((resolve) => {
+        el.addEventListener("scroll", () => resolve(), { once: true });
+        el.scrollTop = top;
+      }),
+    top,
+  );
+}
 async function choose(page, name, label) {
   await trigger(page, name).click();
   await page
@@ -406,9 +416,13 @@ test("选模和长工具结果适应触屏及键盘", async (t) => {
         key: provider, name: longName, provider, efforts: ["low", "medium", "high"], defaultEffort: "medium",
       }));
       Object.assign(data.sessions[0], { modelKey: "east", effort: "low" });
-      const output = "长输出".repeat(1000);
-      const tool = { id: "result", type: "tool", name: "read", callId: "one", phase: "finished", output };
-      data.history = [messages[0], { messageId: "reply", role: "assistant", createdAt: time, parts: [tool] }];
+      const output = "token=visible " + "一行很长的工具输出\n".repeat(25_000) + "末尾";
+      const input = "echo --token visible " + "长参数".repeat(3_000);
+      const tool = {
+        id: "result", type: "tool", name: "commandExecution", callId: "one", phase: "finished",
+        input, output,
+      };
+      data.history = [{ messageId: "reply", role: "assistant", createdAt: time, parts: [tool] }];
       const page = await open(t, browser, data, { width, locale, theme, selection: { ...target, taskId: null } });
       const use = (el) => width < 768 ? el.tap() : el.click();
       const model = trigger(page, "model");
@@ -436,10 +450,11 @@ test("选模和长工具结果适应触屏及键盘", async (t) => {
       await page.keyboard.press("Escape");
       await closePanel(page);
       assert.match(await model.getAttribute("aria-label"), /west · medium$/);
-      await use(page.locator(scrollRoot).getByText("read", { exact: true }));
+      await use(page.locator(scrollRoot).getByText(tool.name, { exact: true }));
       const detail = page.locator("[data-slot=tool-io]:visible");
       await detail.waitFor();
-      assert.ok((await detail.textContent()).includes(output));
+      const text = await detail.textContent();
+      assert.ok(text.includes(input) && text.includes(output));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       assert.deepEqual(data.posts.map((p) => p.action), ["history"]);
       assert.deepEqual(await current(page), { ...target, taskId: null });
@@ -551,7 +566,99 @@ test("agent connections layout", async (t) => {
     assert.equal(await page.locator("header h2").textContent(), "Pi 工作区");
     assert.match(await page.locator("[data-slot=message-header]").innerText(), /Pi\s*·/);
   });
-  await t.test("前插消息保留阅读位置和提问定位", async (t) => {
+  await t.test("消息不足一屏时自动补读历史，游标耗尽后停止", async (t) => {
+    const data = fixture();
+    data.history = messages.slice(2);
+    data.older = messages.slice(0, 2);
+    data.before = "earlier";
+    const page = await open(t, browser, data, {
+      width: 390,
+      selection: { ...target, taskId: null },
+    });
+    await page.locator(transcript).nth(3).waitFor();
+    await page.getByText("已是最新消息", { exact: true }).waitFor();
+    assert.deepEqual(data.posts.map((input) => input.before), [undefined, "earlier"]);
+  });
+  for (const short of [true, false]) {
+    await t.test(
+      short ? "短页补读失败可手动重试" : "触顶失败保留当前窗口，离开再回到顶部才重试",
+      async (t) => {
+        const data = fixture();
+        data.history = Array.from({ length: short ? 1 : 12 }, (_, i) => ({
+          ...messages[i % 4],
+          messageId: "old" + i,
+        }));
+        data.older = [messages[0]];
+        data.before = "earlier";
+        const respond = data.respond;
+        data.respond = (key, req, url) => {
+          const result = respond(key, req, url);
+          if (key === "agent/task/stream" && data.posts.length === 2)
+            return {
+              contentType: "text/event-stream",
+              body: sseEvent({ type: "error", reason: "native_error" }, url.searchParams.get("id"), 1),
+            };
+          return result;
+        };
+        const page = await open(t, browser, data, {
+          width: short ? 390 : 1440,
+          selection: { ...target, taskId: null },
+        });
+        const root = page.locator(scrollRoot);
+        if (!short) {
+          await page.getByText("已是最新消息", { exact: true }).waitFor();
+          await root.evaluate((el) => (el.scrollTop = 0));
+        }
+        await page
+          .locator("footer")
+          .getByText(/本机工具执行失败/)
+          .waitFor();
+        await root.evaluate((el) => el.dispatchEvent(new Event("scroll")));
+        assert.equal(await page.locator(transcript).count(), data.history.length);
+        assert.equal(data.posts.length, 2);
+        const retry = root.getByRole("button", { name: "重试" });
+        if (short) await retry.tap();
+        else {
+          assert.equal(await retry.count(), 0);
+          await scrollTo(root, 100);
+          await root.evaluate((el) => (el.scrollTop = 0));
+        }
+        await page.locator(transcript).nth(data.history.length).waitFor();
+        await page
+          .locator("footer")
+          .getByText(/本机工具执行失败/)
+          .waitFor({ state: "hidden" });
+        assert.deepEqual(
+          data.posts.map((input) => input.before),
+          [undefined, "earlier", "earlier"],
+        );
+      },
+    );
+  }
+  await t.test("向上滚动几像素也能在前插后保持原消息位置", async (t) => {
+    const data = fixture();
+    data.history = Array.from({ length: 10 }, (_, i) => ({
+      ...messages[i % 4],
+      messageId: "old" + i,
+    }));
+    data.older = messages;
+    data.before = "earlier";
+    const page = await open(t, browser, data, { selection: { ...target, taskId: null } });
+    const root = page.locator(scrollRoot);
+    await page.getByText("已是最新消息", { exact: true }).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const overflow = await root.evaluate((el) => el.scrollHeight - el.clientHeight);
+    await page.setViewportSize({ width: 1440, height: 900 + overflow - 4 });
+    await page.waitForFunction((s) => document.querySelector(s).scrollTop === 4, scrollRoot);
+    const first = page.locator(transcript).first();
+    const y = (await first.boundingBox()).y + 4;
+    await root.evaluate((el) => (el.scrollTop = 0));
+    await page.locator(transcript).nth(13).waitFor();
+    // 等待前插消息从预估高度切换到实际布局，覆盖校准引起的滚动事件。
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok(Math.abs((await page.locator(transcript).nth(4).boundingBox()).y - y) <= 1);
+  });
+  await t.test("滚到顶部只请求一次，前插消息保留阅读位置和提问定位", async (t) => {
     const data = fixture();
     const gate = Promise.withResolvers();
     const respond = data.respond;
@@ -580,24 +687,21 @@ test("agent connections layout", async (t) => {
       const el = document.querySelector(selector);
       return el.scrollTop > 1000 && el.scrollHeight - el.scrollTop - el.clientHeight <= 1;
     }, scrollRoot);
+    assert.equal(data.posts.length, 1);
     await root.evaluate((el) => (el.scrollTop = 0));
     const item = page.locator(transcript).first();
     const original = await item.getAttribute("data-message-index");
     assert.ok(original);
-    await page.getByRole("button", { name: "加载更早的消息" }).click();
+    await root.locator('[role="status"]').first().waitFor();
+    assert.equal(await page.getByRole("button", { name: "加载更早的消息" }).count(), 0);
+    await root.evaluate((el) => el.dispatchEvent(new Event("scroll")));
     // 用户在等待上一页时仍可继续向下阅读，以响应到达前的位置为准。
-    await root.evaluate(
-      (el) =>
-        new Promise((resolve) => {
-          el.addEventListener("scroll", () => resolve(), { once: true });
-          el.scrollTop = 60;
-        }),
-    );
+    await scrollTo(root, 60);
     const y = (await item.boundingBox()).y;
     gate.resolve();
     await page.locator(transcript).nth(45).waitFor();
     const first = page.locator('[data-message-index="' + original + '"]');
-    assert.equal(data.posts.at(-1).before, "earlier");
+    assert.deepEqual(data.posts.map((input) => input.before), [undefined, "earlier"]);
     await page.waitForFunction(
       ({ id, y }) =>
         Math.abs(

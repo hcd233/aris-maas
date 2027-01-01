@@ -31,7 +31,7 @@ interface HighlightedCodeProps {
 
 /**
  * shadcn Code Block + shiki 的项目组合：按需加载语言、逐行高亮（流式时只分词新行），
- * 超大内容（> MAX_HIGHLIGHT_CHARS）与未收录语言退化为纯文本行。
+ * 超长内容直接渲染为纯文本，仅在需要行号时由 CodeBlockContent 拆行。
  */
 export function HighlightedCode({
   code,
@@ -45,7 +45,8 @@ export function HighlightedCode({
   wrap,
 }: HighlightedCodeProps) {
   const t = useT();
-  const lines = useHighlightedCode(code, shouldHighlight(code) ? language : "");
+  const highlight = shouldHighlight(code);
+  const lines = useHighlightedCode(highlight ? code : "", highlight ? language : "");
   const copy = (
     <CodeBlockActions>
       <CodeBlockCopyButton value={copyValue} ariaLabel={t("markdown.copy_code_aria")} />
@@ -63,9 +64,7 @@ export function HighlightedCode({
         copy
       )}
       <CodeBlockContent lineNumbers={lineNumbers} wrap={wrap} className={cn(className)}>
-        {lines.map((line, i) => (
-          <CodeBlockLine key={i}>{line}</CodeBlockLine>
-        ))}
+        {highlight ? lines.map((line, i) => <CodeBlockLine key={i}>{line}</CodeBlockLine>) : code}
       </CodeBlockContent>
     </CodeBlock>
   );

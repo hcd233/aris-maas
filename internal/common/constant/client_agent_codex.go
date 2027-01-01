@@ -105,29 +105,21 @@ const (
 	CodexInputText   = "inputText"
 	CodexEffortOrder = "none minimal low medium high xhigh max"
 
-	CodexSucceeded        = "succeeded"
-	CodexDeclined         = "declined"
-	CodexCanceled         = "canceled"
-	CodexChangeAdd        = "add"
-	CodexChangeDelete     = "delete"
-	CodexChangeUpdate     = "update"
-	CodexSearch           = "search"
-	CodexOpenPage         = "openPage"
-	CodexFindInPage       = "findInPage"
-	CodexMaxArgumentDepth = 32
-	CodexSchemeHTTP       = "http"
-	CodexSchemeHTTPS      = "https"
+	CodexSucceeded    = "succeeded"
+	CodexDeclined     = "declined"
+	CodexCanceled     = "canceled"
+	CodexChangeAdd    = "add"
+	CodexChangeDelete = "delete"
+	CodexChangeUpdate = "update"
+	CodexSearch       = "search"
+	CodexOpenPage     = "openPage"
+	CodexFindInPage   = "findInPage"
 )
 
 const (
 	CodexLastMessageOffset = 1
-	CodexMinJoinedArgs     = 2
 	CodexExitSuccess       = 0
 	CodexCurrentDirectory  = "."
-	CodexWindowsSeparator  = `\`
 	CodexChangeSeparator   = " "
 	CodexDetailSeparator   = "\n"
 )
-
-const CodexInternalFieldExpression = `(?i)^(?:_?meta|details|env(?:ironment)?|config(?:uration)?|headers?|` +
-	`image(?:url)?|data|blob|binary|base64|signature|encrypted[_-]?content|raw[_-]?reasoning|moderation|hidden|redacted)$`

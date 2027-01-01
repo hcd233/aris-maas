@@ -39,6 +39,15 @@ type Event struct {
 	RoutedModel string     `json:"routedModel,omitempty"`
 }
 
+// BatchLimit 只允许不可拆分的单条历史或工具快照独占一个大批次。
+func (e Event) BatchLimit() int {
+	if e.Type == enum.AgentEventHistory && len(e.Messages) == 1 ||
+		e.Type == enum.AgentEventPart && e.Part != nil && e.Part.Type == enum.AgentPartTool {
+		return constant.AgentMaxTaskBytes
+	}
+	return constant.AgentMaxPageBytes
+}
+
 type Message struct {
 	MessageID string    `json:"messageId"`
 	Role      string    `json:"role"`

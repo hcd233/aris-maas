@@ -523,8 +523,8 @@ func nativeHistory(t *testing.T) {
 	}
 	page.Seq = math.MaxInt64
 	raw, err := sonic.Marshal(page)
-	if err != nil || len(raw) < 120*1024 || len(raw) > 128*1024 || !utf8.Valid(raw) || !strings.Contains(page.Messages[0].Text, "截断") {
-		t.Fatal("历史字节或截断标记不符")
+	if err != nil || !utf8.Valid(raw) || page.Messages[0].Text != long {
+		t.Fatal("长历史应完整保留原文")
 	}
 	var out strings.Builder
 	err = native.EmitDelta("message", long, func(e wire.Event) error {

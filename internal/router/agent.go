@@ -36,7 +36,8 @@ func newAgentGroup(parent huma.API) *huma.Group {
 func agentPageLimit(ctx huma.Context, next func(huma.Context)) {
 	// 必须限制解码前的实际字节，包括空白。压缩请求还需限制解压后的 JSON。
 	f := humafiber.Unwrap(ctx)
-	if len(f.BodyRaw()) > constant.AgentMaxPageBytes || len(f.Body()) > constant.AgentMaxPageBytes {
+	limit := ctx.Operation().MaxBodyBytes
+	if int64(len(f.BodyRaw())) >= limit || int64(len(f.Body())) >= limit {
 		lo.Must0(response.WriteErrorHTTPResponse(ctx, fiber.StatusOK, ierr.ErrBadRequest.BizError().Localize(i18n.FromCtx(ctx.Context()))))
 		return
 	}
@@ -51,6 +52,11 @@ func initAgentCLIRouter(group huma.API, h handler.AgentHandler) {
 			RejectUnknownQueryParameters: true,
 		}
 		if path == constant.AgentReportRoutePath || path == constant.AgentEventRoutePath {
+			// Huma 读满 MaxBodyBytes 即拒绝，多读一字节以允许恰好达到上限。
+			op.MaxBodyBytes = constant.AgentMaxPageBytes + 1
+			if path == constant.AgentEventRoutePath {
+				op.MaxBodyBytes = constant.AgentMaxTaskBytes + 1
+			}
 			op.Middlewares = huma.Middlewares{agentPageLimit}
 		}
 		return op
