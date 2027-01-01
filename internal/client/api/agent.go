@@ -30,8 +30,8 @@ func (c *AgentClient) Register(ctx context.Context, in wire.RegisterInput) (wire
 		constant.ArisClientAgentRegisterPath,
 		in,
 		func(out wire.RegisterResult) bool {
-			hasIdentity := out.MachineID != emptyField && !out.ServerTime.IsZero()
-			hasIntervals := out.HeartbeatSeconds >= minIntervalSeconds && out.OfflineSeconds >= minIntervalSeconds
+			hasIdentity := out.MachineID != constant.EmptyString && !out.ServerTime.IsZero()
+			hasIntervals := out.HeartbeatSeconds >= constant.ClientAPIMinIntervalSeconds && out.OfflineSeconds >= constant.ClientAPIMinIntervalSeconds
 			return hasIdentity && hasIntervals && out.CatalogRevisions != nil
 		},
 	)
@@ -63,8 +63,8 @@ func (c *AgentClient) Poll(ctx context.Context, in wire.PollInput) (wire.PollRes
 				return false
 			}
 			if task := out.Task; task != nil {
-				hasTarget := task.MachineID != emptyField && task.Harness != emptyField && task.WorkspaceID != emptyField
-				return hasTarget && task.TaskID != emptyField && task.Action != emptyField
+				hasTarget := task.MachineID != constant.EmptyString && task.Harness != constant.EmptyString && task.WorkspaceID != constant.EmptyString
+				return hasTarget && task.TaskID != constant.EmptyString && task.Action != constant.EmptyString
 			}
 			return true
 		},
@@ -92,7 +92,7 @@ func (c *AgentClient) Event(ctx context.Context, in wire.EventInput) (EventRecei
 	if err != nil {
 		return EventReceipt{}, withAgentTrace(err, traceID)
 	}
-	if out.AckSeq < firstAckSeq || out.State == emptyField {
+	if out.AckSeq < constant.ClientAPIFirstAckSeq || out.State == constant.EmptyString {
 		return EventReceipt{}, withAgentTrace(ierr.ErrProxyResponse, traceID)
 	}
 	return EventReceipt{EventResult: out, traceID: traceID}, nil

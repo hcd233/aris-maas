@@ -234,6 +234,34 @@ it("实况优先显示正在等待的任务和已交接祖先，翻页不漏行"
   expect(new Set([...first.rows, ...second.rows].map((row) => row.id)).size).toBe(14);
 });
 
+it("回放回跳使目标从第二页排到第一页时，显示和选中同一个协程", () => {
+  const tape = traceRecording({
+    pod: "api-1",
+    bootId: "b",
+    captureId: "C",
+    truncated: false,
+    durationUs: 200,
+    segments: [
+      ...Array.from({ length: 12 }, (_, i) => ({
+        goId: String(i + 1),
+        state: "running",
+        taskId: "T" + (i + 1),
+        startUs: 0,
+        endUs: 200,
+      })),
+      { goId: "13", state: "running", taskId: "T13", startUs: 50, endUs: 100 },
+      { goId: "13", state: "waiting", startUs: 100, endUs: 200 },
+    ],
+  });
+  const second = activityPage(visibleLanes(tape, 0.15, 1), "", 1, 12, true);
+  expect(second.rows[0].id).toBe("g13");
+  const jumped = activityPage(visibleLanes(tape, 0.099, 1), "g13", 1, 12, true);
+  expect(jumped.selected.id).toBe("g13");
+  expect(jumped.rows).toContain(jumped.selected);
+  expect(jumped.group.has("g13")).toBe(true);
+  expect(jumped.current).toBe(0);
+});
+
 it("回放优先显示业务 G，只有未标注区间才能看到最近一项工作的独立标识", () => {
   const tape = traceRecording({
     pod: "api-1",

@@ -142,6 +142,40 @@ func TestNonClientMagicPaths(t *testing.T) { //nolint:paralleltest // t.Chdir ä¿
 	check(filepath.Dir(abs), true)
 }
 
+func TestLocalConstModulePaths(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		path   string
+		reject bool
+	}{
+		{"internal/application/memory/usecase/consts.go", true},
+		{"cmd/demo/consts.go", true},
+		{"internal/common/constant/nested/value.go", true},
+		{"internal/common/enum/nested/state.go", true},
+		{"internal/common/constant/value.go", false},
+		{"internal/common/enum/state.go", false},
+		{"pkg/demo/consts.go", false},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			writeModule(t, root)
+			writeFixtureFile(t, root, fixtureFile{Path: tc.path, Content: "package demo\nconst created = \"created\"\n"})
+			file := filepath.Join(root, tc.path)
+			for _, arg := range []string{root, filepath.Dir(file), file} {
+				got := lintconv.Run([]string{arg}).Diagnostics
+				if !tc.reject && len(got) == 0 {
+					continue
+				}
+				if !tc.reject || len(got) != 1 || got[0].Rule != "style.local_const" ||
+					got[0].Path != tc.path || got[0].Severity != enum.SeverityError {
+					t.Errorf("Run(%q) = %+v, want rejection = %v", arg, got, tc.reject)
+				}
+			}
+		})
+	}
+}
+
 func TestRunTestFileLocations(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ path, rule string }{

@@ -81,7 +81,7 @@ func (p *traceReplay) emit(s dto.RuntimeTraceSegment) {
 	if s.GoID == "" || s.StartUs >= s.EndUs {
 		return
 	}
-	if len(p.rsp.Segments)+len(p.unmarked) >= traceMaxSegments {
+	if len(p.rsp.Segments)+len(p.unmarked) >= constant.RuntimeTraceMaxSegments {
 		p.rsp.Truncated = true
 		if s.TaskID == "" || len(p.unmarked) == 0 {
 			return
@@ -109,7 +109,7 @@ func (p *traceReplay) transition(t trace.StateTransition) {
 		return
 	}
 	if s.GoID == "" {
-		if len(p.open) >= traceMaxSegments {
+		if len(p.open) >= constant.RuntimeTraceMaxSegments {
 			p.rsp.Truncated = true
 			return
 		}
@@ -129,28 +129,28 @@ func (p *traceReplay) transition(t trace.StateTransition) {
 func traceState(state trace.GoState, reason string) (stateName, waitingFor string) {
 	switch state {
 	case trace.GoRunning:
-		return traceRunning, ""
+		return constant.RuntimeTraceRunning, ""
 	case trace.GoRunnable:
-		return traceRunnable, ""
+		return constant.RuntimeTraceRunnable, ""
 	case trace.GoSyscall:
-		return traceSyscall, ""
+		return constant.RuntimeTraceSyscall, ""
 	case trace.GoWaiting:
-		return traceWaiting, waitReason(reason)
+		return constant.RuntimeTraceWaiting, waitReason(reason)
 	default:
-		return traceUnknown, ""
+		return constant.RuntimeTraceUnknown, ""
 	}
 }
 
 func waitReason(reason string) string {
 	switch reason {
-	case waitNetwork, waitSleep, waitSelect:
+	case constant.RuntimeWaitNetwork, constant.RuntimeWaitSleep, constant.RuntimeWaitSelect:
 		return reason
-	case waitSync, traceCond:
-		return waitSync
-	case traceSend, traceReceive:
-		return waitChannel
-	case traceGCMark, traceGCSweep, traceGCEnd, traceGCWeak:
-		return waitGC
+	case constant.RuntimeWaitSync, constant.RuntimeTraceCond:
+		return constant.RuntimeWaitSync
+	case constant.RuntimeTraceSend, constant.RuntimeTraceReceive:
+		return constant.RuntimeWaitChannel
+	case constant.RuntimeTraceGCMark, constant.RuntimeTraceGCSweep, constant.RuntimeTraceGCEnd, constant.RuntimeTraceGCWeak:
+		return constant.RuntimeWaitGC
 	default:
 		return ""
 	}

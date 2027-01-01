@@ -1,5 +1,7 @@
 package constant
 
+import "time"
+
 // 实况与调度录制共用的业务词表。仅在真实的业务边界发出这些值。
 const (
 	RuntimeTraceActivity           = "aris.activity"
@@ -34,4 +36,22 @@ const (
 	ActivityOutcomeCanceled        = "canceled"
 	ActivityOutcomeRejected        = "rejected"
 	ActivityOutcomeHandedOff       = "handed_off"
+)
+
+const (
+	ActivityBatchInterval     = 100 * time.Millisecond
+	ActivityHistoryWindow     = 10 * time.Second
+	ActivityHeartbeatInterval = 5 * time.Second
+	ActivityMaxSubscribers    = 8
+	ActivityMaxEvents         = 2048
+	ActivityMaxTasks          = 1024
+	ActivityEventStart        = "start"
+	ActivityEventPhase        = "phase"
+	ActivityEventPulse        = "pulse"
+	ActivityEventEnd          = "end"
+	ActivityEventRoute        = "route"
+	ActivityMaxRouteLen       = 160
+	ActivityFrameSnapshot     = "snapshot"
+	ActivityFrameBatch        = "batch"
+	ActivityFrameHeartbeat    = "heartbeat"
 )

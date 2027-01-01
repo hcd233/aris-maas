@@ -15,7 +15,7 @@ var version = constant.ArisClientDevVersion
 func newVersionCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   constant.ArisClientCommandVersion,
-		Short: i18n.T(msgVersionShort),
+		Short: i18n.T(constant.CLIMsgVersionShort),
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return printVersion(cmd)
@@ -32,6 +32,6 @@ func printVersion(cmd *cobra.Command) error {
 	if jsonMode(cmd) {
 		return ui.JSONEncoder(out).Encode(versionReport{Version: version})
 	}
-	_, err := fmt.Fprintf(out, versionFormat, version)
+	_, err := fmt.Fprintf(out, constant.CLIVersionFormat, version)
 	return err
 }

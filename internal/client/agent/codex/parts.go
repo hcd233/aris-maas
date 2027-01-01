@@ -9,6 +9,7 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-maas/internal/client/agent/native"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
@@ -77,55 +78,55 @@ type item struct {
 }
 
 func (i visibility) hidden() bool {
-	return i.Hidden || i.Redacted || i.Moderation != nil && i.Moderation.Display.Mode != show
+	return i.Hidden || i.Redacted || i.Moderation != nil && i.Moderation.Display.Mode != constant.CodexShow
 }
 
 func (i item) parts(scope, cwd string, starting bool) []wire.Part {
-	if i.hidden() || strings.TrimSpace(i.ID) == emptyField {
+	if i.hidden() || strings.TrimSpace(i.ID) == constant.EmptyString {
 		return nil
 	}
 	id := native.VisibleID(scope, i.ID)
 	switch i.Type {
-	case agentMessage:
-		if strings.TrimSpace(i.Text) == emptyField {
+	case constant.CodexAgentMessage:
+		if strings.TrimSpace(i.Text) == constant.EmptyString {
 			return nil
 		}
 		return []wire.Part{{Type: enum.AgentPartText, ID: id, Text: i.Text}}
-	case reasoning:
+	case constant.CodexReasoning:
 		return summaryParts(id, i.Summary)
 	}
 	p := wire.Part{Type: enum.AgentPartTool, ID: id, CallID: native.VisibleID(id, enum.AgentPartTool), Name: i.Type}
 	p.Phase = i.phase(starting)
 	switch i.Type {
-	case commandExecution:
-		if i.Command == emptyField && i.Status == emptyField && i.Output == nil {
+	case constant.CodexCommandExecution:
+		if i.Command == constant.EmptyString && i.Status == constant.EmptyString && i.Output == nil {
 			return nil
 		}
 		p.Input, p.Output = nonEmpty(i.Command), i.Output
-	case mcpToolCall, dynamicToolCall:
+	case constant.CodexMcpToolCall, constant.CodexDynamicToolCall:
 		p.Name = i.Tool
 		p.Input, p.Redacted = arguments(i.Arguments)
-		if p.Phase != toolStarted {
+		if p.Phase != enum.AgentToolStarted {
 			i.setToolOutput(&p)
 		}
-	case fileChange:
+	case constant.CodexFileChange:
 		p.Input, p.Output = i.fileDetails(cwd)
-	case webSearch:
+	case constant.CodexWebSearch:
 		p.Input = i.searchInput()
 		var text string
-		if len(i.Result) != noBytes && i.Result[firstByte] == '"' && sonic.Unmarshal(i.Result, &text) == nil {
+		if len(i.Result) != constant.ClientNoBytes && i.Result[constant.ClientFirstByte] == '"' && sonic.Unmarshal(i.Result, &text) == nil {
 			p.Output = &text
 		}
-	case collabToolCall:
+	case constant.CodexCollabToolCall:
 		p.Name = i.Tool
-	case imageView:
-		name := filepath.Base(strings.ReplaceAll(i.Path, windowsSeparator, pathSeparator))
-		if filepath.IsLocal(name) && name != currentDirectory && !native.HasBinaryDetail(i.Path) {
+	case constant.CodexImageView:
+		name := filepath.Base(strings.ReplaceAll(i.Path, constant.CodexWindowsSeparator, constant.ClientPathSeparator))
+		if filepath.IsLocal(name) && name != constant.CodexCurrentDirectory && !native.HasBinaryDetail(i.Path) {
 			p.Input = &name
 		}
 	default:
 		// 未知工具只接受明确的调用标记和状态，不能从任意系统记录猜测工具或投影参数。
-		if !strings.HasSuffix(i.Type, toolCallSuffix) || !knownToolStatus(i.Status) {
+		if !strings.HasSuffix(i.Type, constant.CodexToolCallSuffix) || !knownToolStatus(i.Status) {
 			return nil
 		}
 		p.Name = i.Tool
@@ -144,14 +145,14 @@ func (i item) parts(scope, cwd string, starting bool) []wire.Part {
 
 func summaryParts(id string, sections []string) []wire.Part {
 	// 分段边界可能位于凭据中间。仅在合并后识别到敏感内容时，使用整体清洗后的摘要。
-	if len(sections) > singlePart {
+	if len(sections) > constant.AgentSinglePart {
 		if text, hidden, cut := native.SafeDetailBlocks(sections); hidden {
 			return []wire.Part{{ID: id, Type: enum.AgentPartReasoning, Text: text, Summary: true, Truncated: cut}}
 		}
 	}
 	parts := []wire.Part{}
 	for n, summary := range sections {
-		if strings.TrimSpace(summary) != emptyField {
+		if strings.TrimSpace(summary) != constant.EmptyString {
 			parts = append(parts, wire.Part{
 				Type: enum.AgentPartReasoning, ID: native.VisibleID(id, strconv.Itoa(n)), Text: summary, Summary: true,
 			})
@@ -162,32 +163,35 @@ func summaryParts(id string, sections []string) []wire.Part {
 
 func knownToolStatus(status string) bool {
 	switch status {
-	case inProgress, completed, succeeded, toolFailed, interrupted, declined, canceled:
+	case constant.CodexInProgress, constant.CodexCompleted,
+		constant.CodexSucceeded, enum.AgentToolFailed,
+		constant.CodexInterrupted, constant.CodexDeclined,
+		constant.CodexCanceled:
 		return true
 	}
 	return false
 }
 
 func (i item) phase(starting bool) string {
-	if starting || i.Status == inProgress {
-		return toolStarted
+	if starting || i.Status == constant.CodexInProgress {
+		return enum.AgentToolStarted
 	}
-	failure := i.Success != nil && !*i.Success || i.ExitCode != nil && *i.ExitCode != exitSuccess
-	if failure || len(i.Error) > noBytes && string(i.Error) != jsonNull {
-		return toolFailed
+	failure := i.Success != nil && !*i.Success || i.ExitCode != nil && *i.ExitCode != constant.CodexExitSuccess
+	if failure || len(i.Error) > constant.ClientNoBytes && string(i.Error) != constant.NullJSONLiteral {
+		return enum.AgentToolFailed
 	}
 	switch i.Status {
-	case completed, succeeded, emptyField:
-		return toolFinished
-	case toolFailed, interrupted, declined, canceled:
-		return toolFailed
+	case constant.CodexCompleted, constant.CodexSucceeded, constant.EmptyString:
+		return enum.AgentToolFinished
+	case enum.AgentToolFailed, constant.CodexInterrupted, constant.CodexDeclined, constant.CodexCanceled:
+		return enum.AgentToolFailed
 	default:
-		return toolStarted
+		return enum.AgentToolStarted
 	}
 }
 
 func nonEmpty(value string) *string {
-	if value == emptyField {
+	if value == constant.EmptyString {
 		return nil
 	}
 	return &value
@@ -195,19 +199,19 @@ func nonEmpty(value string) *string {
 
 func (i item) setToolOutput(p *wire.Part) {
 	content := i.ContentItems
-	if i.Type == mcpToolCall {
+	if i.Type == constant.CodexMcpToolCall {
 		var result toolResult
 		if sonic.Unmarshal(i.Result, &result) != nil || result.hidden() {
 			return
 		}
 		if result.IsError {
-			p.Phase = toolFailed
+			p.Phase = enum.AgentToolFailed
 		}
 		content = result.Content
 	}
 	texts := []string{}
 	for _, block := range content {
-		isText := block.Type == textType || i.Type == dynamicToolCall && block.Type == inputText
+		isText := block.Type == constant.CodexTextType || i.Type == constant.CodexDynamicToolCall && block.Type == constant.CodexInputText
 		// 不可见块可能包含凭据前缀，后续无标记的尾片也不能单独公开。
 		if !isText || block.hidden() || native.HasBinaryDetail(block.Text) {
 			p.Redacted = true
@@ -215,7 +219,7 @@ func (i item) setToolOutput(p *wire.Part) {
 		}
 		texts = append(texts, block.Text)
 	}
-	if len(texts) == emptyList {
+	if len(texts) == constant.ClientEmptyList {
 		return
 	}
 	value, hidden, cut := native.SafeDetailBlocks(texts)
@@ -238,7 +242,7 @@ func (i item) fileDetails(cwd string) (input, output *string) {
 			}
 			path = rel
 		}
-		if !filepath.IsLocal(path) || filepath.Clean(path) == currentDirectory {
+		if !filepath.IsLocal(path) || filepath.Clean(path) == constant.CodexCurrentDirectory {
 			continue
 		}
 		var kind changeKind
@@ -246,36 +250,36 @@ func (i item) fileDetails(cwd string) (input, output *string) {
 			continue
 		}
 		switch kind.Type {
-		case changeAdd, changeDelete, changeUpdate:
-			paths = append(paths, kind.Type+changeSeparator+filepath.Clean(path))
-			if change.Diff != emptyField && !native.HasBinaryDetail(change.Diff) {
-				diffs = append(diffs, strings.ReplaceAll(change.Diff, cwd+pathSeparator, emptyField))
+		case constant.CodexChangeAdd, constant.CodexChangeDelete, constant.CodexChangeUpdate:
+			paths = append(paths, kind.Type+constant.CodexChangeSeparator+filepath.Clean(path))
+			if change.Diff != constant.EmptyString && !native.HasBinaryDetail(change.Diff) {
+				diffs = append(diffs, strings.ReplaceAll(change.Diff, cwd+constant.ClientPathSeparator, constant.EmptyString))
 			}
 		}
 	}
-	return nonEmpty(strings.Join(paths, detailSeparator)), nonEmpty(strings.Join(diffs, detailSeparator))
+	return nonEmpty(strings.Join(paths, constant.CodexDetailSeparator)), nonEmpty(strings.Join(diffs, constant.CodexDetailSeparator))
 }
 
 func (i item) searchInput() *string {
 	parts := []string{}
 	switch i.Action.Type {
-	case search, openPage, findInPage:
+	case constant.CodexSearch, constant.CodexOpenPage, constant.CodexFindInPage:
 		parts = append(parts, i.Action.Type)
 	}
-	if i.Query != emptyField {
+	if i.Query != constant.EmptyString {
 		parts = append(parts, i.Query)
-	} else if i.Action.Query != emptyField {
+	} else if i.Action.Query != constant.EmptyString {
 		parts = append(parts, i.Action.Query)
 	} else {
 		parts = append(parts, i.Action.Queries...)
 	}
-	if i.Action.Type == openPage || i.Action.Type == findInPage {
-		if u, err := url.Parse(i.Action.URL); err == nil && u.Host != emptyField && (u.Scheme == schemeHTTP || u.Scheme == schemeHTTPS) {
+	if i.Action.Type == constant.CodexOpenPage || i.Action.Type == constant.CodexFindInPage {
+		if u, err := url.Parse(i.Action.URL); err == nil && u.Host != constant.EmptyString && (u.Scheme == constant.CodexSchemeHTTP || u.Scheme == constant.CodexSchemeHTTPS) {
 			parts = append(parts, u.Host+u.EscapedPath())
 		}
 	}
-	if i.Action.Pattern != emptyField {
+	if i.Action.Pattern != constant.EmptyString {
 		parts = append(parts, i.Action.Pattern)
 	}
-	return nonEmpty(strings.Join(parts, detailSeparator))
+	return nonEmpty(strings.Join(parts, constant.CodexDetailSeparator))
 }

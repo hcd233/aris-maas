@@ -50,8 +50,8 @@ func RunExport(ctx context.Context, opts ExportOptions) error {
 	store := clientconfig.NewStore(paths)
 	// 读不到或缺字段都按未初始化处理
 	cfg, loadErr := store.Load(ctx)
-	if loadErr != nil || cfg.Host == emptyText || cfg.APIKey == emptyText {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgNeedInit))
+	if loadErr != nil || cfg.Host == constant.EmptyString || cfg.APIKey == constant.EmptyString {
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgNeedInit))
 	}
 	host := cfg.Host
 
@@ -65,24 +65,24 @@ func RunExport(ctx context.Context, opts ExportOptions) error {
 	var ttyOut io.Writer
 	if opts.Interactive {
 		var cleanup func()
-		ttyIn, ttyOut, cleanup, err = ui.TerminalIO(in, i18n.T(msgNonInteractive))
+		ttyIn, ttyOut, cleanup, err = ui.TerminalIO(in, i18n.T(constant.ModelMsgNonInteractive))
 		if err != nil {
 			return err
 		}
 		defer cleanup()
-		err = ui.RunWithSpinner(ctx, ttyIn, ttyOut, i18n.T(msgFetching), fetch)
+		err = ui.RunWithSpinner(ctx, ttyIn, ttyOut, i18n.T(constant.ModelMsgFetching), fetch)
 	} else {
 		err = fetch(ctx)
 	}
 	if err != nil {
 		return err
 	}
-	if len(models) == emptyLength {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgEmptyModels))
+	if len(models) == constant.ClientEmptyLength {
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgEmptyModels))
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgResolveHome))
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ModelMsgResolveHome))
 	}
 	var plan ExportPlan
 	if opts.Interactive {
@@ -94,15 +94,15 @@ func RunExport(ctx context.Context, opts ExportOptions) error {
 			tea.WithOutput(ttyOut),
 		)
 		if _, err := program.Run(); err != nil {
-			return ierr.New(ierr.ErrInternal, i18n.T(msgRunWizard))
+			return ierr.New(ierr.ErrInternal, i18n.T(constant.ModelMsgRunWizard))
 		}
 		var approved bool
 		plan, approved = wizard.Result()
 		if !approved {
-			return ierr.New(ierr.ErrValidation, i18n.T(msgExportCanceled))
+			return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgExportCanceled))
 		}
 		target = wizard.targets[wizard.target]
-		ui.PrintLines(out, fmt.Sprintf(i18n.T(msgWritingFormat), target.Label()))
+		ui.PrintLines(out, fmt.Sprintf(i18n.T(constant.ModelMsgWritingFormat), target.Label()))
 	} else {
 		plan, err = opts.plan(target, home, host, models)
 		if err != nil {
@@ -125,21 +125,21 @@ func RunExport(ctx context.Context, opts ExportOptions) error {
 }
 
 func (plan ExportPlan) showSummary(out io.Writer, target Target, backups []string) {
-	lines := []string{fmt.Sprintf(i18n.T(msgDoneFormat), target.Label(), len(plan.Models))}
+	lines := []string{fmt.Sprintf(i18n.T(constant.ModelMsgDoneFormat), target.Label(), len(plan.Models))}
 	for _, c := range plan.Connections {
 		protocol := c.Changes(plan.Models, plan.Protocol).Protocol
-		if c.ID != emptyText && c.key != clientModelTargetClaudeCode {
-			lines = append(lines, i18n.T(msgProviderPrefix)+plain(c.ID))
+		if c.ID != constant.EmptyString && c.key != constant.ClientModelTargetClaudeCode {
+			lines = append(lines, i18n.T(constant.ModelMsgProviderPrefix)+plain(c.ID))
 		}
-		lines = append(lines, i18n.T(msgProtocolPrefix)+protocolName(protocol))
-		if u, err := url.Parse(c.baseURL(protocol)); err == nil && u.Host != emptyText {
+		lines = append(lines, i18n.T(constant.ModelMsgProtocolPrefix)+protocolName(protocol))
+		if u, err := url.Parse(c.baseURL(protocol)); err == nil && u.Host != constant.EmptyString {
 			base := u.Scheme + constant.URLSchemeSeparator + u.Host + u.EscapedPath()
-			lines = append(lines, i18n.T(msgBaseURLPrefix)+plain(base))
+			lines = append(lines, i18n.T(constant.ModelMsgBaseURLPrefix)+plain(base))
 		}
-		lines = append(lines, i18n.T(msgConfigPrefix)+plain(c.Path))
+		lines = append(lines, i18n.T(constant.ModelMsgConfigPrefix)+plain(c.Path))
 	}
 	for _, path := range backups {
-		lines = append(lines, i18n.T(msgBackupPrefix)+plain(path))
+		lines = append(lines, i18n.T(constant.ModelMsgBackupPrefix)+plain(path))
 	}
 	ui.PrintLines(out, ui.SummaryPanel(lines...))
 }

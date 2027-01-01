@@ -18,35 +18,35 @@ import (
 
 func (o *ExportOptions) resolveTarget() (Target, error) {
 	if o.Interactive {
-		selected := o.Target != emptyText || o.Protocol != unsetProtocol || len(o.Models)+len(o.Providers) != emptyLength
+		selected := o.Target != constant.EmptyString || o.Protocol != constant.ClientModelUnsetProtocol || len(o.Models)+len(o.Providers) != constant.ClientEmptyLength
 		if selected || o.Yes || o.DryRun {
-			return nil, ierr.New(ierr.ErrValidation, i18n.T(msgExportConflict))
+			return nil, ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgExportConflict))
 		}
 		return nil, nil
 	}
-	if o.Target == emptyText || len(o.Models) == emptyLength {
-		return nil, ierr.New(ierr.ErrValidation, i18n.T(msgExportRequired))
+	if o.Target == constant.EmptyString || len(o.Models) == constant.ClientEmptyLength {
+		return nil, ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgExportRequired))
 	}
 	target, found := lo.Find(Targets(), func(t Target) bool { return t.Key() == o.Target })
 	if !found {
-		return nil, ierr.New(ierr.ErrValidation, i18n.T(msgUnknownTarget))
+		return nil, ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgUnknownTarget))
 	}
-	if o.Protocol != unsetProtocol && !slices.Contains((Connection{key: o.Target}).protocols(), o.Protocol) {
-		return nil, ierr.New(ierr.ErrValidation, i18n.T(msgUnsupportedProtocol))
+	if o.Protocol != constant.ClientModelUnsetProtocol && !slices.Contains((Connection{key: o.Target}).protocols(), o.Protocol) {
+		return nil, ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgUnsupportedProtocol))
 	}
 	// 这两个工具只写默认模型或固定档位，不能把超出的模型也报告为已导出。
 	o.Models = lo.Uniq(o.Models)
 	var limit int
 	switch o.Target {
-	case clientModelTargetCodex:
-		limit = singleChoice
-	case clientModelTargetClaudeCode:
+	case constant.ClientModelTargetCodex:
+		limit = constant.ClientModelSingleChoice
+	case constant.ClientModelTargetClaudeCode:
 		limit = len(constant.ClaudeTierOrder)
 	}
-	if limit > emptyLength && len(o.Models) > limit {
+	if limit > constant.ClientEmptyLength && len(o.Models) > limit {
 		return nil, ierr.Newf(
 			ierr.ErrValidation,
-			i18n.T(msgExportCapacity),
+			i18n.T(constant.ModelMsgExportCapacity),
 			target.Label(),
 			limit,
 		)
@@ -63,9 +63,9 @@ func (o ExportOptions) plan(target Target, home, host string, models []api.Clien
 	plan := ExportPlan{Protocol: o.Protocol}
 	for _, alias := range o.Models {
 		m, ok := byAlias[alias]
-		if !ok || alias == emptyText {
+		if !ok || alias == constant.EmptyString {
 			aliases := strings.Join(slices.Sorted(maps.Keys(byAlias)), constant.CommaSpaceSeparator)
-			return ExportPlan{}, ierr.Newf(ierr.ErrValidation, i18n.T(msgExportUnknownAlias), ui.Code(aliases))
+			return ExportPlan{}, ierr.Newf(ierr.ErrValidation, i18n.T(constant.ModelMsgExportUnknownAlias), ui.Code(aliases))
 		}
 		plan.Models = append(plan.Models, m)
 	}
@@ -76,28 +76,30 @@ func (o ExportOptions) plan(target Target, home, host string, models []api.Clien
 	var matched int
 	for _, group := range connectionGroups(choices) {
 		c, explicit := lo.Find(group, func(c Connection) bool {
-			return slices.Contains(o.Providers, c.Path+providerSeparator+c.ID)
+			return slices.Contains(o.Providers, c.Path+constant.ClientModelProviderSeparator+c.ID)
 		})
 		switch {
 		case explicit:
 			matched++
-		case len(group) == singleChoice && !group[firstIndex].requiresChoice:
-			c = group[firstIndex]
+		case len(group) == constant.ClientModelSingleChoice && !group[constant.ClientFirstIndex].requiresChoice:
+			c = group[constant.ClientFirstIndex]
 		default:
-			options := lo.Map(group, func(c Connection, _ int) string { return ui.Code(c.Path + providerSeparator + c.ID) })
+			options := lo.Map(group, func(c Connection, _ int) string {
+				return ui.Code(c.Path + constant.ClientModelProviderSeparator + c.ID)
+			})
 			return ExportPlan{}, ierr.Newf(
 				ierr.ErrValidation,
-				i18n.T(msgExportChooseProvider),
+				i18n.T(constant.ModelMsgExportChooseProvider),
 				strings.Join(options, constant.CommaSpaceSeparator),
 			)
 		}
 		if !o.DryRun && !o.Yes && c.Changes(plan.Models, plan.Protocol).NeedsReview() {
-			return ExportPlan{}, ierr.New(ierr.ErrValidation, i18n.T(msgExportReview))
+			return ExportPlan{}, ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgExportReview))
 		}
 		plan.Connections = append(plan.Connections, c)
 	}
 	if matched != len(o.Providers) {
-		return ExportPlan{}, ierr.New(ierr.ErrValidation, i18n.T(msgExportUnknownProvider))
+		return ExportPlan{}, ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgExportUnknownProvider))
 	}
 	return plan, nil
 }
@@ -128,10 +130,10 @@ func (o ExportOptions) writeResult(out io.Writer, plan ExportPlan, backups []str
 	for _, c := range plan.Connections {
 		change := c.Changes(plan.Models, plan.Protocol)
 		entry := exportConnection{Path: c.Path, Protocol: change.Protocol, Affected: change.Affected, Removed: change.Removed}
-		if c.key == clientModelTargetDSH {
+		if c.key == constant.ClientModelTargetDSH {
 			entry.CredentialsPath = dshCredentialsPath(c.Path)
 		}
-		if c.key != clientModelTargetClaudeCode {
+		if c.key != constant.ClientModelTargetClaudeCode {
 			entry.Provider = c.ID
 		}
 		if change.switched {
@@ -142,40 +144,40 @@ func (o ExportOptions) writeResult(out io.Writer, plan ExportPlan, backups []str
 	if o.JSON {
 		return ui.JSONEncoder(out).Encode(result)
 	}
-	title := i18n.T(msgExportSuccess)
+	title := i18n.T(constant.ModelMsgExportSuccess)
 	if o.DryRun {
-		title = i18n.T(msgExportPreview)
+		title = i18n.T(constant.ModelMsgExportPreview)
 	}
 	lines := []string{
-		exportHeading + title + space + ui.Code(result.Target),
-		emptyText,
-		exportItem + i18n.T(msgColumnModel) + space + ui.Code(strings.Join(result.Models, constant.CommaSpaceSeparator)),
+		constant.ClientModelExportHeading + title + constant.ClientSpace + ui.Code(result.Target),
+		constant.EmptyString,
+		constant.ClientModelExportItem + i18n.T(constant.ModelMsgColumnModel) + constant.ClientSpace + ui.Code(strings.Join(result.Models, constant.CommaSpaceSeparator)),
 	}
 	for _, c := range result.Connections {
-		lines = append(lines, exportItem+i18n.T(msgConfigPrefix)+ui.Code(c.Path))
-		if c.CredentialsPath != emptyText {
-			lines = append(lines, exportItem+i18n.T(msgConfigPrefix)+ui.Code(c.CredentialsPath))
+		lines = append(lines, constant.ClientModelExportItem+i18n.T(constant.ModelMsgConfigPrefix)+ui.Code(c.Path))
+		if c.CredentialsPath != constant.EmptyString {
+			lines = append(lines, constant.ClientModelExportItem+i18n.T(constant.ModelMsgConfigPrefix)+ui.Code(c.CredentialsPath))
 		}
-		if c.Provider != emptyText {
-			lines = append(lines, exportItem+i18n.T(msgProviderPrefix)+ui.Code(c.Provider))
+		if c.Provider != constant.EmptyString {
+			lines = append(lines, constant.ClientModelExportItem+i18n.T(constant.ModelMsgProviderPrefix)+ui.Code(c.Provider))
 		}
 		protocol := ui.Code(c.Protocol)
-		if c.Previous != emptyText {
-			protocol = ui.Code(c.Previous) + protocolArrow + protocol
+		if c.Previous != constant.EmptyString {
+			protocol = ui.Code(c.Previous) + constant.ClientModelProtocolArrow + protocol
 		}
-		lines = append(lines, exportItem+i18n.T(msgProtocolPrefix)+protocol)
-		if len(c.Affected) != emptyLength {
+		lines = append(lines, constant.ClientModelExportItem+i18n.T(constant.ModelMsgProtocolPrefix)+protocol)
+		if len(c.Affected) != constant.ClientEmptyLength {
 			affected := strings.Join(c.Affected, constant.CommaSpaceSeparator)
-			lines = append(lines, exportItem+i18n.T(msgExportAffected)+ui.Code(affected))
+			lines = append(lines, constant.ClientModelExportItem+i18n.T(constant.ModelMsgExportAffected)+ui.Code(affected))
 		}
-		if len(c.Removed) != emptyLength {
+		if len(c.Removed) != constant.ClientEmptyLength {
 			removed := strings.Join(c.Removed, constant.CommaSpaceSeparator)
-			lines = append(lines, exportItem+i18n.T(msgExportRemoved)+ui.Code(removed))
+			lines = append(lines, constant.ClientModelExportItem+i18n.T(constant.ModelMsgExportRemoved)+ui.Code(removed))
 		}
 	}
 	for _, path := range backups {
-		lines = append(lines, exportItem+i18n.T(msgBackupPrefix)+ui.Code(path))
+		lines = append(lines, constant.ClientModelExportItem+i18n.T(constant.ModelMsgBackupPrefix)+ui.Code(path))
 	}
-	_, err := fmt.Fprintln(out, strings.Join(lines, clientModelLF))
+	_, err := fmt.Fprintln(out, strings.Join(lines, constant.NewlineLF))
 	return err
 }

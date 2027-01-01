@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/bytedance/sonic"
+	"github.com/pelletier/go-toml/v2"
 
 	"github.com/hcd233/aris-maas/internal/client/model"
 )
@@ -65,6 +66,127 @@ func TestClaudeCodeWrite_MergesExistingEnv(t *testing.T) {
 	s := string(data)
 	if !strings.Contains(s, `"allow"`) || !strings.Contains(s, "aris.example.com") {
 		t.Fatalf("existing settings must be preserved with env merged:\n%s", s)
+	}
+}
+
+func TestCodexWritePreservesProjectTables(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "config.toml")
+	const old = `["model_providers".'aris-mass'] # obsolete
+name = 'Old'
+notes = """
+[profiles.fake]
+model = "obsolete"
+"""
+`
+	const project = `[projects."/Users/test/demo [1]"] # keep
+trust_level = "trusted"
+instructions = '''
+[model_providers.aris-proxy]
+model = "keep"
+'''
+
+[[tools.'custom/path']]
+enabled = true`
+	putConfig(t, path, old+project)
+	if err := (model.CodexTarget{}).Write(path, gateway, "test-key", fixtureModels[:1]); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(data), project) || strings.Contains(string(data), "obsolete") {
+		t.Fatalf("provider rewrite damaged adjacent tables: %v\n%s", err, data)
+	}
+}
+
+func TestCodexWritePreservesEscapedModel(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "config.toml")
+	putConfig(t, path, `model = 'team\model' # local
+[memories]
+generate_memories = true`)
+	if err := (model.CodexTarget{}).Write(path, gateway, "test-key", fixtureModels[:1]); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Memories struct {
+			ExtractModel string `toml:"extract_model"`
+		} `toml:"memories"`
+	}
+	if err := toml.Unmarshal(data, &cfg); err != nil || cfg.Memories.ExtractModel != `team\model` {
+		t.Fatalf("invalid exported memory model: %v\n%s", err, data)
+	}
+}
+
+func TestCodexWriteMigratesQuotedProfileValues(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "config.toml")
+	putConfig(t, path, `[model_providers."aris-mass"]
+name = "Old"
+[profiles.work]
+model_provider = """aris-mass""" # keep
+[profiles.local]
+"model_provider" = "aris-\u0070roxy" # escaped
+[profiles.remote]
+model_provider = """
+aris-mass""" # multiline
+notes = "aris-mass"`)
+	if err := (model.CodexTarget{}).Write(path, gateway, "test-key", fixtureModels[:1]); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Profiles map[string]struct {
+			Provider string `toml:"model_provider"`
+		}
+	}
+	if err := toml.Unmarshal(data, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"work", "local", "remote"} {
+		if cfg.Profiles[name].Provider != "aris-maas" {
+			t.Fatalf("profile %s still refers to an old provider:\n%s", name, data)
+		}
+	}
+	for _, want := range []string{"# keep", "# escaped", "# multiline", `notes = "aris-mass"`} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("lost %q in profile migration:\n%s", want, data)
+		}
+	}
+}
+
+func TestCodexWriteRejectsConflictingInlineProvider(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "config.toml")
+	const inline = `model_providers = { "aris-maas" = { name = "Mine" } }`
+	putConfig(t, path, inline)
+	if err := (model.CodexTarget{}).Write(path, gateway, "test-key", fixtureModels[:1]); err == nil {
+		t.Fatal("export must not reopen an inline provider table")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != inline {
+		t.Fatal("conflicting inline provider should remain unchanged")
+	}
+}
+
+func TestCodexWriteRejectsBrokenTable(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "config.toml")
+	const broken = `[model_providers.'aris-mass']
+name = 'Old'
+[projects."/Users/test/demo]
+trust_level = "trusted"`
+	putConfig(t, path, broken)
+	if err := (model.CodexTarget{}).Write(path, gateway, "test-key", fixtureModels[:1]); err == nil {
+		t.Fatal("expected malformed TOML to abort export")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != broken {
+		t.Fatal("malformed configuration should remain unchanged")
 	}
 }
 

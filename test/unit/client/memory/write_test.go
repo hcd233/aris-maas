@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-maas/internal/client/config"
 	m "github.com/hcd233/aris-maas/internal/client/memory"
 )
@@ -173,6 +174,32 @@ func TestMemoryConfirmation(t *testing.T) {
 		t.Fatal("duplicate")
 	}
 
+	// 每次都先制造一次已提交但输出失败的发布，然后改动单个字段。
+	for _, change := range []func(*m.WriteOptions){
+		func(next *m.WriteOptions) { next.Kind = "experience" },
+		func(next *m.WriteOptions) { next.Text += "-B" },
+		func(next *m.WriteOptions) { next.Title += "-B" },
+		func(next *m.WriteOptions) { next.Description += "-B" },
+	} {
+		reader, broken := io.Pipe()
+		if err := reader.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.ExecuteWrite(t.Context(), o, nil, broken); !errors.Is(err, io.ErrClosedPipe) {
+			t.Fatal(err)
+		}
+		count := writes.Load()
+		next := o
+		change(&next)
+		var out bytes.Buffer
+		err := m.ExecuteWrite(t.Context(), next, nil, &out)
+		msg := m.Message(err, true, "")
+		if err == nil || !strings.Contains(msg, "pending_request_mismatch") || !strings.Contains(msg, "m9") ||
+			strings.Contains(msg, "SECRET") || out.Len() != 0 || writes.Load() != count {
+			t.Fatalf("different request: %v, %s, stdout %q", err, msg, out.String())
+		}
+	}
+
 	t.Run("publish and recovered receipt both fail to reach stdout", func(t *testing.T) {
 		priorWrites, priorLookups := writes.Load(), lookups.Load()
 		reader, broken := io.Pipe()
@@ -181,14 +208,32 @@ func TestMemoryConfirmation(t *testing.T) {
 		}
 		defer broken.Close()
 		for attempt := range 2 {
-			err := m.ExecuteWrite(t.Context(), o, nil, broken)
+			retry := o
+			retry.Title = strings.Repeat(" ", attempt) + o.Title
+			err := m.ExecuteWrite(t.Context(), retry, nil, broken)
 			if !errors.Is(err, io.ErrClosedPipe) || m.Message(err, true, "") != "{\n  \"reason\": \"output_failed\"\n}" {
 				t.Fatalf("attempt %d: got %v, want closed pipe", attempt, err)
 			}
 		}
+		// 并发遗留了另一个排序更靠前的未决请求，恢复时应优先选择内容匹配的那一笔。
+		other := m.Pending{
+			Host: srv.URL, UserID: 1, Project: "demo", Operation: "memory",
+			RequestID: "00000000-0000-0000-0000-000000000001", ContentDigest: "other",
+		}
+		data, err := sonic.Marshal(other)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(paths.Root, "memory-"+other.RequestID+".pending")
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
 		var out bytes.Buffer
 		if err := m.ExecuteWrite(t.Context(), o, nil, &out); err != nil || !strings.Contains(out.String(), "m9") {
 			t.Fatalf("retry: %v, output %q", err, out.String())
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatalf("other pending request was lost: %v", err)
 		}
 		posts, gets := writes.Load()-priorWrites, lookups.Load()-priorLookups
 		if posts != 1 || gets != 2 {

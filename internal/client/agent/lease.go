@@ -26,10 +26,10 @@ func leaseDeadline(sent time.Time, leases []wire.Lease, id string) time.Time {
 			continue
 		}
 		maxLease := (constant.AgentOfflineSeconds * time.Second).Milliseconds()
-		if !deadline.IsZero() || v.RemainingMs <= expiredLease || v.RemainingMs > maxLease {
+		if !deadline.IsZero() || v.RemainingMs <= constant.AgentExpiredLease || v.RemainingMs > maxLease {
 			return time.Time{}
 		}
-		deadline = sent.Add(time.Duration(v.RemainingMs)*time.Millisecond - leaseMargin)
+		deadline = sent.Add(time.Duration(v.RemainingMs)*time.Millisecond - constant.AgentLeaseMargin)
 	}
 	return deadline
 }
@@ -37,13 +37,13 @@ func leaseDeadline(sent time.Time, leases []wire.Lease, id string) time.Time {
 func (r *Runner) newLease(stop context.CancelCauseFunc, deadline time.Time) *lease {
 	l := &lease{stop: stop, deadline: deadline, released: make(chan struct{})}
 	if r.draining {
-		l.idleDeadline = time.Now().Add(drainIdleTimeout)
+		l.idleDeadline = time.Now().Add(constant.AgentDrainIdleTimeout)
 	}
 	l.timer = time.AfterFunc(time.Until(l.expiresAt()), func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		// Reset 可能与上一轮已经排队的回调重叠。
-		if time.Until(l.expiresAt()) <= expiredLease {
+		if time.Until(l.expiresAt()) <= constant.AgentExpiredLease {
 			l.expire()
 		}
 	})
@@ -64,7 +64,7 @@ func (l *lease) progress() {
 		l.expire()
 		return
 	}
-	l.idleDeadline = now.Add(drainIdleTimeout)
+	l.idleDeadline = now.Add(constant.AgentDrainIdleTimeout)
 	l.timer.Reset(time.Until(l.expiresAt()))
 }
 

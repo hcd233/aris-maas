@@ -25,7 +25,7 @@ type Paths struct {
 func DefaultPaths() (Paths, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return Paths{}, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgResolveHome))
+		return Paths{}, ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ConfigMsgResolveHome))
 	}
 	return Paths{Root: filepath.Join(home, constant.ArisClientRootDirName)}, nil
 }
@@ -37,7 +37,7 @@ func (p Paths) ConfigFile() string {
 
 // legacyConfigFile 返回旧版配置文件路径 ~/.aris/trace/config.json。
 func (p Paths) legacyConfigFile() string {
-	return filepath.Join(p.Root, arisClientLegacyConfigDirName, constant.ArisClientConfigFileName)
+	return filepath.Join(p.Root, constant.ArisClientLegacyConfigDirName, constant.ArisClientConfigFileName)
 }
 
 // Config 客户端配置。
@@ -71,11 +71,11 @@ func (s *store) Load(ctx context.Context) (Config, error) {
 // LoadWithSource 同时返回实际读取的文件名，供驻留进程识别配置回退和切换。
 func LoadWithSource(ctx context.Context, paths Paths) (Config, string, error) {
 	if err := ctx.Err(); err != nil {
-		return Config{}, noConfigSource, err
+		return Config{}, constant.ClientConfigNoConfigSource, err
 	}
 
 	primary, primaryErr := os.ReadFile(paths.ConfigFile())
-	if primaryErr == nil && len(bytes.TrimSpace(primary)) > emptyConfigBytes {
+	if primaryErr == nil && len(bytes.TrimSpace(primary)) > constant.ClientConfigEmptyConfigBytes {
 		config, err := decodeConfig(primary)
 		if err == nil {
 			return config, paths.ConfigFile(), nil
@@ -85,21 +85,21 @@ func LoadWithSource(ctx context.Context, paths Paths) (Config, string, error) {
 		if legacyErr == nil && legacy != nil {
 			return *legacy, paths.legacyConfigFile(), nil
 		}
-		return Config{}, noConfigSource, err
+		return Config{}, constant.ClientConfigNoConfigSource, err
 	}
 	if primaryErr != nil && !errors.Is(primaryErr, os.ErrNotExist) {
-		return Config{}, noConfigSource, ierr.Wrap(ierr.ErrInternal, primaryErr, i18n.T(msgReadConfig))
+		return Config{}, constant.ClientConfigNoConfigSource, ierr.Wrap(ierr.ErrInternal, primaryErr, i18n.T(constant.ConfigMsgReadConfig))
 	}
 
 	// 新文件缺失或为空：回退 legacy
 	legacy, err := paths.loadLegacy()
 	if err != nil {
-		return Config{}, noConfigSource, err
+		return Config{}, constant.ClientConfigNoConfigSource, err
 	}
 	if legacy != nil {
 		return *legacy, paths.legacyConfigFile(), nil
 	}
-	return Config{}, noConfigSource, nil
+	return Config{}, constant.ClientConfigNoConfigSource, nil
 }
 
 // loadLegacy 读取旧版 ~/.aris/trace/config.json；不存在返回 (nil, nil)。
@@ -109,7 +109,7 @@ func (p Paths) loadLegacy() (*Config, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgReadLegacy))
+		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ConfigMsgReadLegacy))
 	}
 	config, err := decodeConfig(data)
 	if err != nil {
@@ -122,7 +122,7 @@ func (p Paths) loadLegacy() (*Config, error) {
 func decodeConfig(data []byte) (Config, error) {
 	var config Config
 	if err := sonic.Unmarshal(data, &config); err != nil {
-		return Config{}, ierr.New(ierr.ErrDTOUnmarshal, i18n.T(msgDecodeClientConfig))
+		return Config{}, ierr.New(ierr.ErrDTOUnmarshal, i18n.T(constant.ConfigMsgDecodeClientConfig))
 	}
 	return config, nil
 }
@@ -134,18 +134,18 @@ func (s *store) Save(ctx context.Context, config Config) error {
 	}
 	data, err := sonic.Marshal(config)
 	if err != nil {
-		return ierr.New(ierr.ErrDTOMarshal, i18n.T(msgEncodeConfig))
+		return ierr.New(ierr.ErrDTOMarshal, i18n.T(constant.ConfigMsgEncodeConfig))
 	}
 	return writePrivateFile(s.paths.ConfigFile(), data)
 }
 
 func writePrivateFile(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, privateDirectoryMode); err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgCreateDirectory))
+	if err := os.MkdirAll(dir, constant.ClientPrivateDirMode); err != nil {
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ConfigMsgCreateDirectory))
 	}
-	if err := os.Chmod(dir, privateDirectoryMode); err != nil {
-		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgSecureDirectory))
+	if err := os.Chmod(dir, constant.ClientPrivateDirMode); err != nil {
+		return ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ConfigMsgSecureDirectory))
 	}
-	return atomicfile.Write(path, data, privateFileMode)
+	return atomicfile.Write(path, data, constant.ClientPrivateFileMode)
 }

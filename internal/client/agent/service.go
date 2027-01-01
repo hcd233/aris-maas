@@ -18,7 +18,7 @@ func trustedPathDirs(raw string) []string {
 	seen := map[string]bool{}
 	dirs := []string{}
 	for dir := range strings.SplitSeq(raw, string(os.PathListSeparator)) {
-		if dir == emptyField || !filepath.IsAbs(dir) || seen[dir] {
+		if dir == constant.EmptyString || !filepath.IsAbs(dir) || seen[dir] {
 			continue
 		}
 		seen[dir] = true
@@ -37,11 +37,11 @@ func installService(exe string, pathDirs []string) error {
 
 // activateService 仅在真实用户目录下调用系统服务管理器，避免测试临时 HOME 影响真实服务。
 func activateService(ctx context.Context, paths config.Paths) (bool, error) {
-	home, err := os.UserHomeDir()
+	home, err := accountHome()
 	if err != nil {
 		return false, err
 	}
-	if paths.Root != filepath.Join(home, constant.ArisClientRootDirName) {
+	if !filepath.IsAbs(home) || paths.Root != filepath.Join(home, constant.ArisClientRootDirName) {
 		return false, nil
 	}
 	return activatePlatformService(ctx, home)
@@ -60,5 +60,5 @@ func writeServiceFile(path string, content []byte) error {
 	if existing, err := os.ReadFile(path); err == nil && bytes.Equal(existing, content) { //nolint:gosec // 固定服务目录下的私有单元文件
 		return nil
 	}
-	return atomicfile.Write(path, content, privateFileMode)
+	return atomicfile.Write(path, content, constant.ClientPrivateFileMode)
 }

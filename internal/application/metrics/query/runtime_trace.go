@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	"github.com/hcd233/aris-maas/internal/dto"
 )
@@ -32,7 +33,7 @@ func (b *traceBuffer) Write(p []byte) (int, error) {
 	if b.truncated {
 		return len(p), nil
 	}
-	if len(p) > traceMaxBytes-len(b.raw) {
+	if len(p) > constant.RuntimeTraceMaxBytes-len(b.raw) {
 		b.truncated = true
 		close(b.full)
 		return len(p), nil
@@ -55,13 +56,13 @@ func (b *traceBuffer) start(requestID string) error {
 	if now.Before(captures.next) {
 		return ierr.New(ierr.ErrTooManyRequests, "trace cooldown")
 	}
-	b.raw = make([]byte, 0, traceMaxBytes)
+	b.raw = make([]byte, 0, constant.RuntimeTraceMaxBytes)
 	b.full = make(chan struct{})
 	if err := trace.Start(b); err != nil {
 		return ierr.Wrap(ierr.ErrResourceLocked, err, "start trace")
 	}
 	captures.active = true
-	captures.requests[requestID] = now.Add(traceRequestTTL)
+	captures.requests[requestID] = now.Add(constant.RuntimeTraceRequestTTL)
 	return nil
 }
 
@@ -71,7 +72,7 @@ func (h *runtimeMetricsHandler) CaptureRuntimeTrace(
 	durationMs int,
 	requestID string,
 ) (*dto.RuntimeTraceCaptureRsp, error) {
-	invalidDuration := durationMs < traceMinDurationMs || durationMs > traceMaxDurationMs
+	invalidDuration := durationMs < constant.RuntimeTraceMinDurationMs || durationMs > constant.RuntimeTraceMaxDurationMs
 	if invalidDuration || requestID == "" {
 		return nil, ierr.New(ierr.ErrBadRequest, "invalid trace request")
 	}
@@ -84,7 +85,7 @@ func (h *runtimeMetricsHandler) CaptureRuntimeTrace(
 	}
 	defer func() {
 		captures.Lock()
-		captures.next = time.Now().Add(traceCooldown)
+		captures.next = time.Now().Add(constant.RuntimeTraceCooldown)
 		captures.active = false
 		captures.Unlock()
 	}()

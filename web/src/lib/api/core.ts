@@ -94,6 +94,25 @@ export function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === "AbortError";
 }
 
+/** 已握手的流仍可能在读取或解码时失败，沿用响应追踪号，主动取消保持原语义。 */
+export async function* decodeResponseStream<T>(
+  response: Response,
+  signal: AbortSignal,
+  decode: (body: ReadableStream<Uint8Array>) => AsyncIterable<T>,
+  onOpen?: (traceId?: string) => void,
+) {
+  const traceId = responseTraceId(response);
+  if (!response.body) throw new ApiError(500, "", traceId);
+  onOpen?.(traceId);
+  try {
+    yield* decode(response.body);
+  } catch (err) {
+    signal.throwIfAborted();
+    if (!traceId || isAbortError(err)) throw err;
+    throw new ApiError(response.status, "", traceId);
+  }
+}
+
 // 该异常只代表管理端会话握手失败，不能用上游返回的裸状态码代替。
 class SessionUnauthorized extends ApiError {
   constructor(traceId?: string) {

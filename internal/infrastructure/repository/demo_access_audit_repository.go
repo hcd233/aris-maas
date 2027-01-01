@@ -49,9 +49,9 @@ var demoAuditPageSpec = auditPageSpec{
 		constant.DemoAccessAuditFilterFieldAction: {SQLColumn: constant.FieldAction},
 		constant.DemoAccessAuditFilterFieldModule: {SQLColumn: constant.FieldModule},
 	},
-	filterErrMsg: demoAuditFilterErrMsg,
-	countErrMsg:  demoAuditCountErrMsg,
-	findErrMsg:   demoAuditFindErrMsg,
+	filterErrMsg: constant.DemoAuditFilterErrMsg,
+	countErrMsg:  constant.DemoAuditCountErrMsg,
+	findErrMsg:   constant.DemoAuditFindErrMsg,
 }
 
 // List 分页列出 Demo 访问审计记录

@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/hcd233/aris-maas/internal/client/config"
 	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -47,20 +48,20 @@ func isRestartableRunError(err error) bool {
 // Run 在前台运行守护进程，供 launchd / systemd 直接监督。
 // 显式停止与不可恢复错误返回 nil（exit 0），避免监督者反复重启；可恢复故障返回错误（exit 1）。
 func Run(ctx context.Context, version string) error {
-	needsStart := os.Getenv(restartWorkerEnv) != emptyField
+	needsStart := os.Getenv(constant.AgentRestartWorkerEnv) != constant.EmptyString
 	defer func() {
 		if needsStart {
-			_, _ = fmt.Fprintln(os.Stderr, i18n.T(msgManualStart))
+			_, _ = fmt.Fprintln(os.Stderr, i18n.T(constant.AgentMsgManualStart))
 		}
 	}()
 	paths, err := config.DefaultPaths()
 	if err != nil {
 		return err
 	}
-	dirPath := filepath.Join(paths.Root, agentDirName)
-	if !needsStart && readAutostart(dirPath) == emptyField {
+	dirPath := filepath.Join(paths.Root, constant.AgentDirName)
+	if !needsStart && readAutostart(dirPath) == constant.EmptyString {
 		// 已显式停止（无标记）时静默退出；遗留空标记则需要用户重新确认。
-		_, err := os.Lstat(filepath.Join(dirPath, autostartFileName))
+		_, err := os.Lstat(filepath.Join(dirPath, constant.AgentAutostartFileName))
 		needsStart = err == nil
 		return nil
 	}

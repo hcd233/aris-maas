@@ -103,6 +103,7 @@
   "memory.discard": "Discard changes",
   "memory.changedField": "Changed",
   "memory.before": "Before",
+  "memory.raw": "View source",
   "memory.after": "After",
   "memory.draft": "Your draft",
   "memory.latest": "Current content",

@@ -14,7 +14,7 @@
 | `errors_join` / `errors_is` | 业务错误的创建与包装统一走 `internal/common/ierr`；禁止 `errors.New` / `fmt.Errorf`。`errors.Is` 仅用于判定标准库或第三方 sentinel |
 | `json_omitzero` 等 `encoding/json` 相关 | 全项目统一 `github.com/bytedance/sonic`；禁止 `encoding/json` |
 | `http_servemux_patterns` | HTTP 层是 fiber v3 + huma，不使用标准库 `ServeMux`；路由规范见下文 |
-| 各类局部常量/字面量改写 | 业务包禁止导出常量：跨包共享的放 `internal/common/constant/` 或 `internal/common/enum/`，只在本包使用的写成未导出常量就近定义 |
+| 各类局部常量/字面量改写 | `internal/` 和 `cmd/` 的生产代码仅允许在 `internal/common/constant/` 和 `internal/common/enum/` 中声明常量，包括未导出常量和函数内常量 |
 
 其余指南（`min_max`、`range_over_int`、`slices_*`、`maps_*`、`sync_once_value`、`sync_waitgroup_go`、`testing_t_context`、`testing_b_loop`、`cmp_or`、`atomic_types`、`time_since` 等）无冲突，应直接采纳；`.golangci.yml` 已启用 `modernize` linter 作为兜底拦截（测试目录放宽）。
 
@@ -37,7 +37,7 @@
 - 文档注释首句写行为与约束，不写 `@author` / `@update` / `@param` / `@return` / `@receiver` 模板（`lint conv` 的 `style.doc_tag` 拒绝）；作者与时间看 git，参数的非显然语义（如「可为 nil」）用 `//   - name：说明` 列表补充。
 - 业务包禁止建 `common.go` 工具堆场；导出公共 helper 放 `internal/util/` 或 `internal/common/`。
 - Redis key、存储路径、ID 格式、Data URL 模板等字符串模板放 `internal/common/constant/string.go`。
-- 业务包禁止定义导出 `const`（`lint conv` 的 `style.local_const` 强制）；跨包共享常量放 `internal/common/constant/`、`internal/common/enum/`，只在本包使用的常量写成未导出常量放本包 `consts.go`。字面量仍须命名为常量，`magic_*` 规则不变。
+- `lint conv` 的 `style.local_const` 检查 `internal/` 和 `cmd/` 下所有非测试 Go 文件。普通常量统一放在 `internal/common/constant/`，枚举放在 `internal/common/enum/`。其他包禁止声明 `const`，包括包级未导出常量、分组常量和函数内常量。`magic_*` 字面量规则保持不变。
 - HTTP 状态码使用 `fiber.StatusXxx`，禁止裸数字。
 - DTO 时间字段用 `time.Time`；禁止 Service 层提前格式化为字符串。
 - DTO 包禁止导入 `internal/infrastructure/database/model`；需要数据库字段时将具体字段作为参数传入。

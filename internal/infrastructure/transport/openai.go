@@ -74,17 +74,26 @@ func (p *openAIProxy) ReadChatCompletionStream(ctx context.Context, stream io.Re
 	defer func() { _ = stream.Close() }() //nolint:errcheck // ensure stream closed on return
 
 	agg := proxyutil.NewChatCompletionStreamAggregator()
-	reader := bufio.NewReader(stream)
+	source := &io.LimitedReader{R: stream}
+	reader := bufio.NewReader(source)
 	for {
-		chunk, done, err := readChatEvent(reader)
+		chunk, done, err := readChatEvent(reader, source)
 		// 错误帧仅聚合其中的用量，不向下游透传错误正文。
 		agg.Add(chunk)
-		if done || errors.Is(err, io.EOF) {
-			return finishChatStream(agg.Completion(), done)
-		}
-		if err != nil {
-			log.Warn("[OpenAIProxy] Read upstream sse error", logger.ErrorFields(err)...)
-			return agg.Completion(), &model.UpstreamConnectionError{Cause: err}
+		if done || err != nil {
+			completion := agg.Completion()
+			if done || errors.Is(err, io.EOF) {
+				completion, err = finishChatStream(completion, done)
+			} else {
+				log.Warn("[OpenAIProxy] Read upstream sse error", logger.ErrorFields(err)...)
+				err = &model.UpstreamConnectionError{Cause: err}
+			}
+			// HTTP 读取成功也可能发生协议截断或解码错误。下游写入失败不会进入此分支。
+			if body, ok := stream.(*leaseBoundBody); ok && ctx.Err() == nil &&
+				!errors.Is(err, context.Canceled) && IsCircuitError(err) {
+				body.lease.Fail()
+			}
+			return completion, err
 		}
 		if err := onChunk(chunk); err != nil {
 			log.Warn("[OpenAIProxy] OnChunk callback error", logger.ErrorFields(err)...)
@@ -93,34 +102,59 @@ func (p *openAIProxy) ReadChatCompletionStream(ctx context.Context, stream io.Re
 	}
 }
 
-// readChatEvent 在事件边界合并 data，避免 event: error 出现在 data 后时提前转发正文。
-func readChatEvent(reader *bufio.Reader) (chunk *dto.OpenAIChatCompletionChunk, done bool, err error) {
-	var payload strings.Builder
+// readChatLine 用固定大小的分片检查剩余额度，避免等待换行时无限扩容。
+func readChatLine(reader *bufio.Reader, source *io.LimitedReader) ([]byte, error) {
+	var line []byte
+	var keep bool
 	for {
-		raw, err := reader.ReadString('\n')
+		part, err := reader.ReadSlice('\n')
+		if source.N == 0 && reader.Buffered() == 0 {
+			return nil, ierr.New(ierr.ErrProxyRequest, "upstream chat event too large")
+		}
+		if len(line) == 0 {
+			if !errors.Is(err, bufio.ErrBufferFull) {
+				return part, err
+			}
+			// 注释和未知字段只需首段识别，后续分片只计入额度。
+			field, _, _ := bytes.Cut(part, []byte(":"))
+			keep = string(field) == constant.SSEDataField || string(field) == constant.SSEEventField
+			line = bytes.Clone(part)
+		} else if keep {
+			line = append(line, part...)
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return line, err
+		}
+	}
+}
+
+// readChatEvent 在事件边界合并 data，避免 event: error 出现在 data 后时提前转发正文。
+func readChatEvent(reader *bufio.Reader, source *io.LimitedReader) (chunk *dto.OpenAIChatCompletionChunk, done bool, err error) {
+	var payload strings.Builder
+	// 只多读一个字节判断超限。扣除上一事件预读的内容，避免 ReadSlice 在超限后继续等换行。
+	source.N = constant.MaxUpstreamResponseBytes + 1 - int64(reader.Buffered())
+	for {
+		raw, err := readChatLine(reader, source)
 		if err != nil && !errors.Is(err, io.EOF) {
 			return nil, false, err
 		}
-		line := strings.TrimRight(raw, constant.NewlineCRLF)
-		field, data, _ := strings.Cut(line, ":")
-		switch field {
+		line := bytes.TrimRight(raw, constant.NewlineCRLF)
+		field, data, _ := bytes.Cut(line, []byte(":"))
+		switch string(field) {
 		case constant.SSEEventField:
-			if strings.TrimSpace(data) == constant.SSEErrorEvent {
+			if string(bytes.TrimSpace(data)) == constant.SSEErrorEvent {
 				usage := readChatErrorUsage(reader, &payload)
 				return &dto.OpenAIChatCompletionChunk{Usage: usage}, false, ierr.New(ierr.ErrProxyRequest, "upstream chat error event")
 			}
 		case constant.SSEDataField:
 			// 标记本身即为终态，不能等空行或上游关闭长连接。
-			if payload.Len() == 0 && strings.TrimSpace(data) == constant.SSEDoneSignal {
+			if payload.Len() == 0 && string(bytes.TrimSpace(data)) == constant.SSEDoneSignal {
 				return nil, true, nil
 			}
-			if int64(payload.Len()+len(data)) > constant.MaxUpstreamResponseBytes {
-				return nil, false, ierr.New(ierr.ErrProxyRequest, "upstream chat event too large")
-			}
-			payload.WriteString(data)
+			payload.Write(data)
 			payload.WriteByte('\n')
 		}
-		if line == "" || err != nil {
+		if len(line) == 0 || err != nil {
 			if body := strings.TrimSpace(payload.String()); body != "" {
 				chunk, decodeErr := decodeChatChunk(body)
 				return chunk, false, decodeErr
@@ -129,6 +163,7 @@ func readChatEvent(reader *bufio.Reader) (chunk *dto.OpenAIChatCompletionChunk, 
 				return nil, false, err
 			}
 			payload.Reset()
+			source.N = constant.MaxUpstreamResponseBytes + 1 - int64(reader.Buffered())
 		}
 	}
 }
@@ -241,8 +276,9 @@ func (p *openAIProxy) doUpstreamRequest(ctx context.Context, ep vo.UpstreamEndpo
 		return resp, err
 	}
 	// 响应头已到达；成功与否延迟到 body 消费完成时判定上报
-	resp.Body = p.guard.BindLease(resp.Body, lease, true)
+	// 租约放在最外层，供 Chat 流解析器在 Close 前上报协议截断。
 	resp.Body = newDrainCancelBody(resp.Body, cancelDrain)
+	resp.Body = p.guard.BindLease(resp.Body, lease, true)
 	return resp, nil
 }
 

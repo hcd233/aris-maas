@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/samber/mo"
 )
 
@@ -20,17 +21,17 @@ func requiredQueryField(key, value string) mo.Option[queryField] {
 
 // optionalTextQueryField 仅在 value 非空时生成 query 字段。
 func optionalTextQueryField(key, value string) mo.Option[queryField] {
-	return mo.TupleToOption(queryField{key: key, value: value}, value != emptyField)
+	return mo.TupleToOption(queryField{key: key, value: value}, value != constant.EmptyString)
 }
 
 // requiredIntQueryField 生成必定写入的整数 query 字段，零值同样写入。
 func requiredIntQueryField(key string, value int64) mo.Option[queryField] {
-	return mo.Some(queryField{key: key, value: strconv.FormatInt(value, decimalBase)})
+	return mo.Some(queryField{key: key, value: strconv.FormatInt(value, constant.DecimalBase)})
 }
 
 // optionalIntQueryField 仅在 value 非零时生成整数 query 字段。
 func optionalIntQueryField(key string, value int64) mo.Option[queryField] {
-	return mo.TupleToOption(queryField{key: key, value: strconv.FormatInt(value, decimalBase)}, value != unsetQueryValue)
+	return mo.TupleToOption(queryField{key: key, value: strconv.FormatInt(value, constant.DecimalBase)}, value != constant.ClientAPIUnsetQueryValue)
 }
 
 // buildQueryFields 汇总所有存在的 query 字段；空结果返回非 nil 空 Values。

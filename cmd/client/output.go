@@ -8,18 +8,19 @@ import (
 	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"github.com/hcd233/aris-maas/internal/client/memory"
 	"github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
 
 func jsonMode(cmd *cobra.Command) bool {
-	enabled, err := cmd.Root().PersistentFlags().GetBool(jsonFlag)
+	enabled, err := cmd.Root().PersistentFlags().GetBool(constant.CLIJSONFlag)
 	return err == nil && enabled
 }
 
 func interactiveMode(cmd *cobra.Command) bool {
-	enabled, err := cmd.Root().PersistentFlags().GetBool(interactiveFlag)
+	enabled, err := cmd.Root().PersistentFlags().GetBool(constant.CLIInteractiveFlag)
 	return err == nil && enabled
 }
 
@@ -37,9 +38,9 @@ func validateModes(cmd *cobra.Command) error {
 		return nil
 	}
 	if memoryCommand(cmd) {
-		return memory.Failure(conflictingInput)
+		return memory.Failure(constant.MemoryConflictingInput)
 	}
-	return ierr.New(ierr.ErrValidation, i18n.T(msgModeConflict))
+	return ierr.New(ierr.ErrValidation, i18n.T(constant.CLIMsgModeConflict))
 }
 
 type commandHelp struct {
@@ -74,17 +75,17 @@ func printHelp(cmd *cobra.Command) error {
 		Command:     cmd.CommandPath(),
 		Description: cmp.Or(cmd.Long, cmd.Short),
 		Usage:       cmd.UseLine(),
-		Examples:    strings.Split(cmd.Example, exampleSeparator),
+		Examples:    strings.Split(cmd.Example, constant.CLIExampleSeparator),
 	}
 	if cmd.HasAvailableSubCommands() {
-		info.Usage += i18n.T(msgCommandSuffix)
+		info.Usage += i18n.T(constant.CLIMsgCommandSuffix)
 		for _, sub := range cmd.Commands() {
-			if sub.IsAvailableCommand() || sub.Name() == helpCommand {
+			if sub.IsAvailableCommand() || sub.Name() == constant.CLIHelpCommand {
 				info.Commands = append(info.Commands, subcommandHelp{Name: sub.Name(), Description: sub.Short})
 			}
 		}
 	} else {
-		info.Usage += i18n.T(msgFlagsSuffix)
+		info.Usage += i18n.T(constant.CLIMsgFlagsSuffix)
 	}
 	out := cmd.OutOrStdout()
 	if jsonMode(cmd) {
@@ -98,16 +99,16 @@ func printHelp(cmd *cobra.Command) error {
 		return ui.JSONEncoder(out).Encode(info)
 	}
 	var doc strings.Builder
-	fmt.Fprintf(&doc, helpTitle, info.Command, info.Description)
-	fmt.Fprintf(&doc, helpSection, i18n.T(msgUsageLabel), info.Usage)
-	fmt.Fprintf(&doc, helpSection, i18n.T(msgExamplesLabel), strings.Join(info.Examples, lineBreak))
-	if len(info.Commands) > noArguments {
-		fmt.Fprintf(&doc, helpHeading, i18n.T(msgCommandsLabel))
+	fmt.Fprintf(&doc, constant.CLIHelpTitle, info.Command, info.Description)
+	fmt.Fprintf(&doc, constant.CLIHelpSection, i18n.T(constant.CLIMsgUsageLabel), info.Usage)
+	fmt.Fprintf(&doc, constant.CLIHelpSection, i18n.T(constant.CLIMsgExamplesLabel), strings.Join(info.Examples, constant.NewlineLF))
+	if len(info.Commands) > constant.CLINoArguments {
+		fmt.Fprintf(&doc, constant.CLIHelpHeading, i18n.T(constant.CLIMsgCommandsLabel))
 		for _, sub := range info.Commands {
-			fmt.Fprintf(&doc, helpItem, sub.Name, sub.Description)
+			fmt.Fprintf(&doc, constant.CLIHelpItem, sub.Name, sub.Description)
 		}
 	}
-	fmt.Fprintf(&doc, helpSection, i18n.T(msgFlagsLabel), strings.TrimRight(cmd.Flags().FlagUsages(), helpWhitespace))
+	fmt.Fprintf(&doc, constant.CLIHelpSection, i18n.T(constant.CLIMsgFlagsLabel), strings.TrimRight(cmd.Flags().FlagUsages(), constant.CLIHelpWhitespace))
 	_, err := fmt.Fprint(out, doc.String())
 	return err
 }
@@ -124,23 +125,23 @@ func completionScript(cmd *cobra.Command, _ []string) error {
 	if jsonMode(cmd) {
 		out = &script
 	}
-	noDesc, err := cmd.Flags().GetBool(noDescriptionsFlag)
+	noDesc, err := cmd.Flags().GetBool(constant.CLINoDescriptionsFlag)
 	if err != nil {
 		return err
 	}
 	root := cmd.Root()
 	switch cmd.Name() {
-	case bashShell:
+	case constant.CLIBashShell:
 		err = root.GenBashCompletionV2(out, !noDesc)
-	case zshShell:
+	case constant.CLIZshShell:
 		if noDesc {
 			err = root.GenZshCompletionNoDesc(out)
 		} else {
 			err = root.GenZshCompletion(out)
 		}
-	case fishShell:
+	case constant.CLIFishShell:
 		err = root.GenFishCompletion(out, !noDesc)
-	case powerShell:
+	case constant.CLIPowerShell:
 		if noDesc {
 			err = root.GenPowerShellCompletion(out)
 		} else {

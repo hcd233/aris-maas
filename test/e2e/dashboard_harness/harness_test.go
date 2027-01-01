@@ -88,6 +88,11 @@ func TestDashboardHarnessAggregation(t *testing.T) {
 	if rows := read([]uint{16}, "v1"); len(rows) != 1 || rows[0].Segments != 2 || rows[0].CountMismatchBatches != 1 {
 		t.Errorf("a new question must end the previous batch: %+v", rows)
 	}
+	// 旧会话的提问索引可能包含工具回执上下文，预览时仍应排除。
+	previews, err := repository.NewSessionReadRepository(tx, nil).FindQuestionPreviews(t.Context(), []uint{1, 4, 10})
+	if err != nil || len(previews) != 1 || previews[0].ID != 1 {
+		t.Fatalf("question previews = %+v, err = %v", previews, err)
+	}
 	// 同一条消息跨会话复用，软删或缺失的消息使整条会话失效。连续提问不跨会话。
 	if err := tx.Exec("UPDATE pg_temp.messages SET deleted_at = 1 WHERE id = 6").Error; err != nil {
 		t.Fatal(err)

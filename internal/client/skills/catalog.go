@@ -23,13 +23,14 @@ import (
 	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"github.com/hcd233/aris-maas/internal/client/ui"
 	"github.com/hcd233/aris-maas/internal/client/update"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 //go:embed catalog/aris-*/SKILL.md
 var bundled embed.FS
 
-var validName = regexp.MustCompile(namePattern)
+var validName = regexp.MustCompile(constant.SkillNamePattern)
 
 type skill struct {
 	Name        string `json:"name" yaml:"name"`
@@ -45,7 +46,7 @@ type catalog struct {
 func load(ctx context.Context, requested, build string) (catalog, error) {
 	c := catalog{Version: build}
 	var err error
-	if requested == bundledVersion {
+	if requested == constant.SkillBundledVersion {
 		err = c.loadBundled()
 	} else {
 		data, tag, downloadErr := update.DownloadSkills(ctx, requested)
@@ -55,7 +56,7 @@ func load(ctx context.Context, requested, build string) (catalog, error) {
 		c.Version = tag
 		err = c.loadRelease(data)
 	}
-	if err != nil || len(c.Skills) == none {
+	if err != nil || len(c.Skills) == constant.SkillNone {
 		return catalog{}, invalidPackage()
 	}
 	slices.SortFunc(c.Skills, func(a, b skill) int { return cmp.Compare(a.Name, b.Name) })
@@ -66,11 +67,11 @@ func load(ctx context.Context, requested, build string) (catalog, error) {
 }
 
 func invalidPackage() error {
-	return ierr.New(ierr.ErrValidation, i18n.T(msgBadPackage))
+	return ierr.New(ierr.ErrValidation, i18n.T(constant.SkillsMsgBadPackage))
 }
 
 func (c *catalog) loadBundled() error {
-	paths, err := fs.Glob(bundled, bundlePattern)
+	paths, err := fs.Glob(bundled, constant.SkillBundlePattern)
 	if err != nil {
 		return err
 	}
@@ -79,7 +80,7 @@ func (c *catalog) loadBundled() error {
 		if err != nil {
 			return err
 		}
-		if err := c.add(strings.TrimPrefix(file, bundlePrefix), data); err != nil {
+		if err := c.add(strings.TrimPrefix(file, constant.SkillBundlePrefix), data); err != nil {
 			return err
 		}
 	}
@@ -92,8 +93,8 @@ func (c *catalog) loadRelease(data []byte) error {
 		return err
 	}
 	// 先限制整个解压流（包括 tar 扩展头）并读到 gzip 末尾，确保 CRC 也通过。
-	raw, readErr := io.ReadAll(io.LimitReader(gz, maxExpanded+probeByte))
-	if err := gz.Close(); err != nil || readErr != nil || len(raw) > maxExpanded {
+	raw, readErr := io.ReadAll(io.LimitReader(gz, constant.SkillMaxExpanded+constant.SkillProbeByte))
+	if err := gz.Close(); err != nil || readErr != nil || len(raw) > constant.SkillMaxExpanded {
 		return invalidPackage()
 	}
 	tr := tar.NewReader(bytes.NewReader(raw))
@@ -102,7 +103,7 @@ func (c *catalog) loadRelease(data []byte) error {
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
-		if err != nil || h.Typeflag != tar.TypeReg || h.Size > maxDocument {
+		if err != nil || h.Typeflag != tar.TypeReg || h.Size > constant.SkillMaxDocument {
 			return invalidPackage()
 		}
 		doc, err := io.ReadAll(tr)
@@ -116,21 +117,21 @@ func (c *catalog) loadRelease(data []byte) error {
 }
 
 func (c *catalog) add(file string, data []byte) error {
-	name, leaf, ok := strings.Cut(file, separator)
-	if !ok || leaf != skillFile || len(name) > maxName || !validName.MatchString(name) || !utf8.Valid(data) || len(data) > maxDocument {
+	name, leaf, ok := strings.Cut(file, constant.SkillSeparator)
+	if !ok || leaf != constant.SkillFile || len(name) > constant.SkillMaxName || !validName.MatchString(name) || !utf8.Valid(data) || len(data) > constant.SkillMaxDocument {
 		return invalidPackage()
 	}
 	if slices.ContainsFunc(c.Skills, func(s skill) bool { return s.Name == name }) {
 		return invalidPackage()
 	}
-	doc, ok := bytes.CutPrefix(data, []byte(headerStart))
-	header, body, closed := bytes.Cut(doc, []byte(headerEnd))
-	if !ok || !closed || len(bytes.TrimSpace(body)) == none {
+	doc, ok := bytes.CutPrefix(data, []byte(constant.SkillHeaderStart))
+	header, body, closed := bytes.Cut(doc, []byte(constant.SkillHeaderEnd))
+	if !ok || !closed || len(bytes.TrimSpace(body)) == constant.SkillNone {
 		return invalidPackage()
 	}
 	var s skill
-	if err := yaml.Unmarshal(header, &s); err != nil || s.Name != name || strings.TrimSpace(s.Description) == empty ||
-		len(s.Description) > maxDescription || strings.IndexFunc(s.Description, unicode.IsControl) >= none {
+	if err := yaml.Unmarshal(header, &s); err != nil || s.Name != name || strings.TrimSpace(s.Description) == constant.EmptyString ||
+		len(s.Description) > constant.SkillMaxDescription || strings.IndexFunc(s.Description, unicode.IsControl) >= constant.SkillNone {
 		return invalidPackage()
 	}
 	s.data = data
@@ -148,23 +149,23 @@ func List(ctx context.Context, out io.Writer, requested, build string, json bool
 		return ui.JSONEncoder(out).Encode(c)
 	}
 	var doc strings.Builder
-	fmt.Fprintln(&doc, heading+packageLabel+c.Version+lineBreak)
+	fmt.Fprintln(&doc, constant.SkillHeading+constant.SkillPackageLabel+c.Version+constant.NewlineLF)
 	for _, s := range c.Skills {
-		fmt.Fprintln(&doc, itemPrefix+ui.Code(s.Name)+gap+s.description(requested))
+		fmt.Fprintln(&doc, constant.SkillItemPrefix+ui.Code(s.Name)+constant.ClientGap+s.description(requested))
 	}
-	fmt.Fprintln(&doc, lineBreak+section+i18n.T(msgAgents)+lineBreak)
-	_, err = fmt.Fprintln(out, doc.String()+strings.Join(c.Agents, commaSpace))
+	fmt.Fprintln(&doc, constant.NewlineLF+constant.SkillSection+i18n.T(constant.SkillsMsgAgents)+constant.NewlineLF)
+	_, err = fmt.Fprintln(out, doc.String()+strings.Join(c.Agents, constant.CommaSpaceSeparator))
 	return err
 }
 
 // 随包发布的技能可本地化，远端归档中的说明按原文展示。
 func (s skill) description(requested string) string {
-	if requested == bundledVersion {
+	if requested == constant.SkillBundledVersion {
 		switch s.Name {
-		case cliSkill:
-			return i18n.T(msgCLI)
-		case memorySkill:
-			return i18n.T(msgMemory)
+		case constant.SkillCLISkill:
+			return i18n.T(constant.SkillsMsgCLI)
+		case constant.SkillMemorySkill:
+			return i18n.T(constant.SkillsMsgMemory)
 		}
 	}
 	return s.Description

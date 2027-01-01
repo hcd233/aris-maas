@@ -8,21 +8,22 @@ import (
 	"github.com/hcd233/aris-maas/internal/client/agent"
 	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	"github.com/spf13/cobra"
 )
 
 func newAgentCommand() *cobra.Command {
-	cmd := &cobra.Command{Use: agentCommand, Short: i18n.T(msgAgentShort), Example: agentExample}
+	cmd := &cobra.Command{Use: constant.CLIAgentCommand, Short: i18n.T(constant.CLIMsgAgentShort), Example: constant.CLIAgentExample}
 	status := &cobra.Command{
-		Use: statusCommand, Short: i18n.T(msgAgentStatus), Example: agentExample,
+		Use: constant.CLIStatusCommand, Short: i18n.T(constant.CLIMsgAgentStatus), Example: constant.CLIAgentExample,
 		Args: cobra.NoArgs, RunE: showAgentStatus,
 	}
 	cmd.AddCommand(
-		&cobra.Command{Use: startCommand, Short: i18n.T(msgAgentStart), Args: cobra.NoArgs, RunE: startAgent},
-		&cobra.Command{Use: restartCommand, Short: i18n.T(msgAgentRestart), Args: cobra.NoArgs, RunE: startAgent},
+		&cobra.Command{Use: constant.CLIStartCommand, Short: i18n.T(constant.CLIMsgAgentStart), Args: cobra.NoArgs, RunE: startAgent},
+		&cobra.Command{Use: constant.CLIRestartCommand, Short: i18n.T(constant.CLIMsgAgentRestart), Args: cobra.NoArgs, RunE: startAgent},
 		status,
-		&cobra.Command{Use: stopCommand, Short: i18n.T(msgAgentStop), Args: cobra.NoArgs, RunE: stopAgent},
+		&cobra.Command{Use: constant.CLIStopCommand, Short: i18n.T(constant.CLIMsgAgentStop), Args: cobra.NoArgs, RunE: stopAgent},
 		newAgentLogsCommand(),
 	)
 	return cmd
@@ -31,7 +32,7 @@ func newAgentCommand() *cobra.Command {
 func startAgent(cmd *cobra.Command, _ []string) error {
 	cwd, err := os.Getwd()
 	if err != nil {
-		return ierr.New(ierr.ErrInternal, i18n.T(msgAgentDirectory))
+		return ierr.New(ierr.ErrInternal, i18n.T(constant.CLIMsgAgentDirectory))
 	}
 	out := cmd.OutOrStdout()
 	view := agentRenderer(cmd, out)
@@ -40,7 +41,7 @@ func startAgent(cmd *cobra.Command, _ []string) error {
 		notice = cmd.ErrOrStderr()
 	}
 	start := agent.StartWithNotice
-	if cmd.Name() == restartCommand {
+	if cmd.Name() == constant.CLIRestartCommand {
 		start = agent.RestartWithNotice
 	}
 	status, err := start(
@@ -90,14 +91,14 @@ func agentRenderer(cmd *cobra.Command, out io.Writer) agent.Renderer {
 }
 
 func newAgentReport(status agent.Status) agentReport {
-	state := agentRunning
+	state := constant.CLIAgentRunning
 	switch {
 	case status.StartPending:
-		state = agentRegistering
-	case status.BootID == emptyOption:
-		state = agentStopped
-	case status.PID == pendingPID:
-		state = agentRegistering
+		state = constant.CLIAgentRegistering
+	case status.BootID == constant.CLIEmptyOption:
+		state = constant.CLIAgentStopped
+	case status.PID == constant.CLIPendingPID:
+		state = constant.CLIAgentRegistering
 	}
 	return agentReport{StartPending: status.StartPending, Restarted: status.Restarted,
 		State: state, Connected: status.Connected, Active: status.Active,

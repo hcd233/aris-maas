@@ -21,7 +21,7 @@ func ValidateEvent(actor port.Actor, in wire.EventInput) error {
 	if !wire.ValidTaskID(in.TaskID) {
 		return ierr.ErrBadRequest
 	}
-	if len(in.Events) == 0 || len(in.Events) > maxEventCount {
+	if len(in.Events) == 0 || len(in.Events) > constant.AgentMaxEventCount {
 		return ierr.ErrBadRequest
 	}
 	type partKey struct{ messageID, partID string }
@@ -39,7 +39,7 @@ func ValidateEvent(actor port.Actor, in wire.EventInput) error {
 			if e.Op == enum.AgentOpAppend {
 				size += reasoningBytes[key]
 			}
-			if size > maxDetailBytes {
+			if size > constant.AgentMaxDetailBytes {
 				return ierr.ErrBadRequest
 			}
 			reasoningBytes[key] = size
@@ -113,7 +113,7 @@ func validTextEvent(e wire.Event) bool {
 }
 
 func validToolEvent(e wire.Event) bool {
-	validPhase := e.Phase == phaseStarted || e.Phase == phaseFinished || e.Phase == phaseFailed
+	validPhase := e.Phase == enum.AgentToolStarted || e.Phase == enum.AgentToolFinished || e.Phase == enum.AgentToolFailed
 	return validPhase && validEventID(e.ToolID) && validToolName(e.Name)
 }
 
@@ -122,7 +122,7 @@ func validEventID(id string) bool {
 }
 
 func validToolName(name string) bool {
-	if name == "" || len(name) > maxToolNameBytes {
+	if name == "" || len(name) > constant.AgentMaxToolNameBytes {
 		return false
 	}
 	for _, r := range name {
@@ -135,7 +135,7 @@ func validToolName(name string) bool {
 }
 
 func validDetail(s *string) bool {
-	return s == nil || len(*s) <= maxDetailBytes && utf8.ValidString(*s)
+	return s == nil || len(*s) <= constant.AgentMaxDetailBytes && utf8.ValidString(*s)
 }
 
 func validPart(p wire.Part, op string) bool {
@@ -146,8 +146,8 @@ func validPart(p wire.Part, op string) bool {
 		if op != enum.AgentOpPut || p.Text != "" || p.Summary || !validEventID(p.CallID) || !validToolName(p.Name) {
 			return false
 		}
-		finished := p.Phase == phaseFinished || p.Phase == phaseFailed
-		if !finished && (p.Phase != phaseStarted || p.Output != nil) {
+		finished := p.Phase == enum.AgentToolFinished || p.Phase == enum.AgentToolFailed
+		if !finished && (p.Phase != enum.AgentToolStarted || p.Output != nil) {
 			return false
 		}
 		return validDetail(p.Input) && validDetail(p.Output)
@@ -160,7 +160,7 @@ func validPart(p wire.Part, op string) bool {
 	case enum.AgentPartText:
 		return !p.Summary && !p.Truncated
 	case enum.AgentPartReasoning:
-		return len(p.Text) <= maxDetailBytes
+		return len(p.Text) <= constant.AgentMaxDetailBytes
 	default:
 		return false
 	}
@@ -175,7 +175,7 @@ func validMessage(m wire.Message) bool {
 	}
 	seen := make(map[string]bool, len(m.Parts))
 	for _, part := range m.Parts {
-		if m.Role == roleUser && part.Type != enum.AgentPartText {
+		if m.Role == enum.RoleUser && part.Type != enum.AgentPartText {
 			return false
 		}
 		if seen[part.ID] || !validPart(part, enum.AgentOpPut) {
@@ -187,7 +187,7 @@ func validMessage(m wire.Message) bool {
 }
 
 func validHistory(e wire.Event) bool {
-	if e.Messages == nil || len(e.Messages) > maxHistoryCount {
+	if e.Messages == nil || len(e.Messages) > constant.AgentMaxHistoryCount {
 		return false
 	}
 	if e.Before != nil && !wire.ValidBefore(*e.Before) {
@@ -195,7 +195,7 @@ func validHistory(e wire.Event) bool {
 	}
 	seen := map[string]bool{}
 	for i, m := range e.Messages {
-		if m.Role != roleUser && m.Role != roleAssistant || !validEventID(m.MessageID) || seen[m.MessageID] {
+		if m.Role != enum.RoleUser && m.Role != enum.RoleAssistant || !validEventID(m.MessageID) || seen[m.MessageID] {
 			return false
 		}
 		if !validMessage(m) || m.CreatedAt.IsZero() || i > 0 && m.CreatedAt.Before(e.Messages[i-1].CreatedAt) {
@@ -204,5 +204,5 @@ func validHistory(e wire.Event) bool {
 		seen[m.MessageID] = true
 	}
 	raw, err := sonic.Marshal(e)
-	return err == nil && len(raw) <= maxHistoryBytes
+	return err == nil && len(raw) <= constant.AgentMaxHistoryBytes
 }

@@ -71,6 +71,10 @@ func TestMemoryRoutes(t *testing.T) {
 	if p.Version == 0 || strings.Contains(body, "项目描述") {
 		t.Fatal(body)
 	}
+	lookup := "/memory/creation?type=project&project=%20demo%20&requestId=216aa087-b597-4fbe-8032-4d9e4ef19614"
+	if res := call(t, app, key, "GET", lookup, ""); !strings.Contains(res, `"state":"created"`) {
+		t.Fatal(res)
+	}
 	if res := call(t, app, key, "GET", "/project?name=demo", ""); !strings.Contains(res, "项目描述") {
 		t.Fatal(res)
 	}

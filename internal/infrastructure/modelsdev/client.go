@@ -81,7 +81,7 @@ func (c *Client) loadCatalog(ctx context.Context) (*Catalog, error) {
 }
 
 func (c *Client) refreshCatalog(ctx context.Context, load *catalogLoad) {
-	ctx, cancel := context.WithTimeout(ctx, catalogLoadTimeout)
+	ctx, cancel := context.WithTimeout(ctx, constant.ModelsDevCatalogLoadTimeout)
 	defer cancel()
 	load.catalog, load.err = c.loadFromSource(ctx)
 	c.mu.Lock()

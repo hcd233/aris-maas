@@ -124,11 +124,18 @@ export function activityPage(
   const group = activityGroup(lanes, primary?.id ?? "");
   // 展示活动链时包含已经交接的祖先，列表里其余任务保留原来的相对位置。
   ranked.sort((a, b) => Number(group.has(b.id)) - Number(group.has(a.id)));
-  const slice = ranked.slice(page * size, (page + 1) * size);
+  // 回跳到业务片段会改变排序，页码、列表和详情必须跟随同一个 G。
+  const current = replay && locked ? Math.floor(ranked.indexOf(locked) / size) : page;
+  const slice = ranked.slice(current * size, (current + 1) * size);
   const included = new Set(slice);
   const rows = replay ? slice : lanes.filter((row) => included.has(row));
   const selected = locked && included.has(locked) ? locked : slice[0];
-  return { rows, selected, group: page === 0 ? group : activityGroup(lanes, selected?.id ?? "") };
+  return {
+    current,
+    rows,
+    selected,
+    group: selected === primary ? group : activityGroup(lanes, selected?.id ?? ""),
+  };
 }
 
 type Fields = Record<string, unknown>;

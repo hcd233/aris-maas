@@ -21,23 +21,6 @@ import (
 	"sync"
 )
 
-const (
-	googleDone              = "completed"
-	googleNeedsAction       = "requires_action"
-	googleNeedsContinuation = "requires_continuation"
-	googleFailed            = "failed"
-	googleCanceled          = "cancelled" //nolint:misspell // Google wire spelling.
-	googleIncomplete        = "incomplete"
-	googleErrorEvent        = "error"
-	googleCompletedEvent    = "interaction.completed"
-	googleDeltaSuffix       = ".delta"
-	googleDataPrefix        = "data:"
-)
-
-const googleIncompleteMessage = "Google interaction did not complete"
-
-const googleAuditBufferLimit = 16 << 20
-
 type googleUsage struct {
 	Input   int `json:"total_input_tokens"`
 	Cached  int `json:"total_cached_tokens"`
@@ -90,9 +73,9 @@ func (b *googleAuditBody) result(r googleResult) {
 		b.usage = *r.Usage
 	}
 	switch r.Status {
-	case googleDone, googleNeedsAction, googleNeedsContinuation:
+	case constant.GoogleDone, constant.GoogleNeedsAction, constant.GoogleNeedsContinuation:
 		b.complete = true
-	case googleFailed, googleCanceled, googleIncomplete:
+	case constant.GoogleFailed, constant.GoogleCanceled, constant.GoogleIncomplete:
 		b.failed = true
 		b.complete = true
 	}
@@ -111,14 +94,14 @@ func (b *googleAuditBody) event() {
 	if e.Interaction.Usage != nil {
 		b.usage = *e.Interaction.Usage
 	}
-	if !b.hasDelta && strings.HasSuffix(e.Event, googleDeltaSuffix) {
+	if !b.hasDelta && strings.HasSuffix(e.Event, constant.GoogleDeltaSuffix) {
 		b.hasDelta = true
 		activity.Phase(b.streamCtx, constant.ActivityPhaseStreaming)
 	}
 	switch e.Event {
-	case googleErrorEvent:
+	case constant.GoogleErrorEvent:
 		b.failed = true
-	case googleCompletedEvent:
+	case constant.GoogleCompletedEvent:
 		b.result(e.Interaction)
 		b.complete = true
 	}
@@ -133,8 +116,8 @@ func (b *googleAuditBody) line() {
 		b.event()
 		return
 	}
-	if v, ok := bytes.CutPrefix(line, []byte(googleDataPrefix)); ok && !b.skipEvent {
-		if len(b.data)+len(v)+1 > googleAuditBufferLimit {
+	if v, ok := bytes.CutPrefix(line, []byte(constant.GoogleDataPrefix)); ok && !b.skipEvent {
+		if len(b.data)+len(v)+1 > constant.GoogleAuditBufferLimit {
 			b.skipEvent = true
 			return
 		}
@@ -151,7 +134,7 @@ func (b *googleAuditBody) observe(p []byte) {
 		if idx >= 0 {
 			part = p[:idx]
 		}
-		if !b.skipLine && len(b.buf)+len(part) <= googleAuditBufferLimit {
+		if !b.skipLine && len(b.buf)+len(part) <= constant.GoogleAuditBufferLimit {
 			b.buf = append(b.buf, part...)
 		} else {
 			b.skipLine = true
@@ -209,7 +192,7 @@ func (u *googleNative) interaction(ctx context.Context, c service.Candidate, ep 
 		case status < http.StatusOK || status >= http.StatusMultipleChoices:
 			out.err = &model.UpstreamError{StatusCode: status}
 		case !success:
-			out.err = &model.UpstreamError{StatusCode: http.StatusBadGateway, Body: googleIncompleteMessage}
+			out.err = &model.UpstreamError{StatusCode: http.StatusBadGateway, Body: constant.GoogleIncompleteMessage}
 		default:
 			out.successStatus = true
 		}

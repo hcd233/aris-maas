@@ -256,6 +256,7 @@
   "memory.quota": "记忆配额",
   "memory.quotaTable": "| 类型 | 已用 | 上限 | 剩余 | 每条字符上限 |",
   "memory.reason": "原因",
+  "memory.pendingMismatch": "无法确认上次请求与本次输入相同，当前内容未提交。请核对上次结果后再试。",
   "memory.receipt": "已恢复回执",
   "memory.remaining": "剩余",
   "memory.removed": "已删除记忆",

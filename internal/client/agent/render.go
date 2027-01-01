@@ -15,6 +15,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
@@ -32,7 +33,7 @@ func NewRenderer(out io.Writer) Renderer {
 	}
 	width, _, err := term.GetSize(int(file.Fd()))
 	if err != nil {
-		width = noWidth
+		width = constant.AgentNoWidth
 	}
 	return Renderer{Width: width, Color: true}
 }
@@ -45,24 +46,24 @@ func (r Renderer) tone(value string, style func(string) string) string {
 }
 
 func (r Renderer) lines(lines ...string) string {
-	if r.Markdown && len(lines) > emptyList {
-		lines[firstIndex] = markdownHeading + lines[firstIndex]
+	if r.Markdown && len(lines) > constant.ClientEmptyList {
+		lines[constant.ClientFirstIndex] = constant.AgentMarkdownHeading + lines[constant.ClientFirstIndex]
 	}
-	if r.Width > noWidth {
+	if r.Width > constant.AgentNoWidth {
 		for i, line := range lines {
 			if lipgloss.Width(line) > r.Width {
-				lines[i] = ansi.Wrap(line, r.Width, emptyField)
+				lines[i] = ansi.Wrap(line, r.Width, constant.EmptyString)
 			}
 		}
 	}
-	return strings.Join(lines, lineBreak)
+	return strings.Join(lines, constant.NewlineLF)
 }
 
 // 状态来自本机文件；路径、主机名和版本只清理展示副本。
 func plain(value string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) {
-			return dropControl
+			return constant.AgentDropControl
 		}
 		return r
 	}, ansi.Strip(value))
@@ -71,179 +72,181 @@ func plain(value string) string {
 // Notice 在后台启动前显示已经过校验的连接地址和本机授权范围。
 func (r Renderer) Notice(origin string) string {
 	return r.lines(
-		r.tone(panelName, ui.Prompt)+separator+i18n.T(msgStarting),
-		emptyField,
-		r.tone(i18n.T(msgConfigStage), ui.Prompt),
-		r.columns(noNumericColumns, [][]string{
-			{i18n.T(msgNoticeTarget), plain(origin)},
-			{i18n.T(msgMode), i18n.T(msgBackground)},
-			{i18n.T(msgStopAction), stopHint},
+		r.tone(constant.AgentPanelName, ui.Prompt)+constant.AgentSeparator+i18n.T(constant.AgentMsgStarting),
+		constant.EmptyString,
+		r.tone(i18n.T(constant.AgentMsgConfigStage), ui.Prompt),
+		r.columns(constant.AgentNoNumericColumns, [][]string{
+			{i18n.T(constant.AgentMsgNoticeTarget), plain(origin)},
+			{i18n.T(constant.AgentMsgMode), i18n.T(constant.AgentMsgBackground)},
+			{i18n.T(constant.AgentMsgStopAction), constant.AgentStopHint},
 		}),
-		emptyField,
-		r.tone(i18n.T(msgAccess), ui.Prompt),
-		r.columns(noNumericColumns, [][]string{
-			{i18n.T(msgAccount), i18n.T(msgNoticeAccess)},
-			{i18n.T(msgOperations), i18n.T(msgNoticeActions)},
-			{i18n.T(msgOnline), i18n.T(msgNoticeContent)},
-			{i18n.T(msgRetention), i18n.T(msgNoticeReplay)},
-			{i18n.T(msgPermissions), r.tone(i18n.T(msgNoticePermissions), ui.Warning)},
+		constant.EmptyString,
+		r.tone(i18n.T(constant.AgentMsgAccess), ui.Prompt),
+		r.columns(constant.AgentNoNumericColumns, [][]string{
+			{i18n.T(constant.AgentMsgAccount), i18n.T(constant.AgentMsgNoticeAccess)},
+			{i18n.T(constant.AgentMsgOperations), i18n.T(constant.AgentMsgNoticeActions)},
+			{i18n.T(constant.AgentMsgOnline), i18n.T(constant.AgentMsgNoticeContent)},
+			{i18n.T(constant.AgentMsgRetention), i18n.T(constant.AgentMsgNoticeReplay)},
+			{i18n.T(constant.AgentMsgPermissions), r.tone(i18n.T(constant.AgentMsgNoticePermissions), ui.Warning)},
 		}),
-		emptyField,
-		r.tone(i18n.T(msgConnectStage), ui.Prompt),
-		emptyField,
+		constant.EmptyString,
+		r.tone(i18n.T(constant.AgentMsgConnectStage), ui.Prompt),
+		constant.EmptyString,
 	)
 }
 
 // StartFailure 只展示 CLI 已脱敏的错误摘要。
 func (r Renderer) StartFailure(message string) string {
 	// 系统服务和后台子进程复用 start，退出错误可能发生在注册成功之后。
-	if os.Getenv(foregroundEnv) == foregroundEnabled || os.Getenv(daemonEnv) == childEnabled {
+	if os.Getenv(constant.AgentForegroundEnv) == constant.AgentForegroundEnabled || os.Getenv(constant.AgentDaemonEnv) == constant.AgentChildEnabled {
 		return message
 	}
 	return r.lines(
-		r.tone(panelName, ui.Prompt)+separator+r.tone(i18n.T(msgStartFailed), ui.Warning),
-		gap+plain(message),
-		emptyField,
-		r.action(i18n.T(msgStatusAction), statusHint),
+		r.tone(constant.AgentPanelName, ui.Prompt)+constant.AgentSeparator+r.tone(i18n.T(constant.AgentMsgStartFailed), ui.Warning),
+		constant.ClientGap+plain(message),
+		constant.EmptyString,
+		r.action(i18n.T(constant.AgentMsgStatusAction), constant.AgentStatusHint),
 		r.logsHint(true),
 	)
 }
 
 func (r Renderer) Start(s Status) string {
 	if s.StartPending {
-		return r.lines(i18n.T(msgServicePending))
+		return r.lines(i18n.T(constant.AgentMsgServicePending))
 	}
 	if s.RestartPending {
-		return r.lines(i18n.T(msgRestartPending), r.action(i18n.T(msgStatusAction), statusHint))
+		return r.lines(i18n.T(constant.AgentMsgRestartPending), r.action(i18n.T(constant.AgentMsgStatusAction), constant.AgentStatusHint))
 	}
-	if s.BootID == emptyField || s.PID == pendingPID {
+	if s.BootID == constant.EmptyString || s.PID == constant.CLIPendingPID {
 		return r.Status(s)
 	}
 	if s.Restarted {
-		return r.lines(r.tone(i18n.T(msgRestarted), ui.Success), r.Status(s))
+		return r.lines(r.tone(i18n.T(constant.AgentMsgRestarted), ui.Success), r.Status(s))
 	}
-	if s.Host == emptyField {
-		return r.lines(i18n.T(msgExisting), r.Status(s))
+	if s.Host == constant.EmptyString {
+		return r.lines(i18n.T(constant.AgentMsgExisting), r.Status(s))
 	}
 	if !s.Connected {
 		return r.Status(s)
 	}
 	tools := []string{}
 	if s.Codex.Status != enum.AgentStatusMissing {
-		tools = append(tools, codexName)
+		tools = append(tools, constant.AgentCodexName)
 	}
 	if s.Pi.Status != enum.AgentStatusMissing {
-		tools = append(tools, piName)
+		tools = append(tools, constant.AgentPiName)
 	}
-	summary := i18n.T(msgNoTools)
-	if len(tools) != emptyList {
-		names := strings.Join(tools, i18n.T(msgListSeparator))
-		summary = fmt.Sprintf(i18n.T(msgSyncingTools), names)
+	summary := i18n.T(constant.AgentMsgNoTools)
+	if len(tools) != constant.ClientEmptyList {
+		names := strings.Join(tools, i18n.T(constant.AgentMsgListSeparator))
+		summary = fmt.Sprintf(i18n.T(constant.AgentMsgSyncingTools), names)
 	}
-	connected := r.tone(i18n.T(msgConnected), ui.Success)
+	connected := r.tone(i18n.T(constant.AgentMsgConnected), ui.Success)
 	lines := []string{
-		r.tone(panelName, ui.Prompt) + separator + connected,
-		r.columns(noNumericColumns, [][]string{
-			{i18n.T(msgDevice), plain(s.Name)},
-			{pidLabel, fmt.Sprintf(pidFormat, s.PID, plain(s.Version))},
-			{i18n.T(msgTools), summary},
+		r.tone(constant.AgentPanelName, ui.Prompt) + constant.AgentSeparator + connected,
+		r.columns(constant.AgentNoNumericColumns, [][]string{
+			{i18n.T(constant.AgentMsgDevice), plain(s.Name)},
+			{constant.AgentPIDLabel, fmt.Sprintf(constant.AgentPIDFormat, s.PID, plain(s.Version))},
+			{i18n.T(constant.AgentMsgTools), summary},
 		}),
 	}
 	if s.LogFailed {
-		lines = append(lines, r.tone(i18n.T(msgLogNotice), ui.Warning))
+		lines = append(lines, r.tone(i18n.T(constant.AgentMsgLogNotice), ui.Warning))
 	}
-	return r.lines(append(lines, emptyField, r.action(i18n.T(msgStatusAction), statusHint))...)
+	return r.lines(append(lines, constant.EmptyString, r.action(i18n.T(constant.AgentMsgStatusAction), constant.AgentStatusHint))...)
 }
 
 func (r Renderer) Stop(stopped bool) string {
-	result := i18n.T(msgNotRunning)
+	result := i18n.T(constant.AgentMsgNotRunning)
 	if stopped {
-		result = panelName + separator + r.tone(i18n.T(msgStopped), ui.Success)
+		result = constant.AgentPanelName + constant.AgentSeparator + r.tone(i18n.T(constant.AgentMsgStopped), ui.Success)
 	}
-	return r.lines(result, r.action(i18n.T(msgStartAction), startHint))
+	return r.lines(result, r.action(i18n.T(constant.AgentMsgStartAction), constant.AgentStartHint))
 }
 
 func (r Renderer) Status(s Status) string {
-	title := r.tone(panelName, ui.Prompt)
+	title := r.tone(constant.AgentPanelName, ui.Prompt)
 	switch {
-	case s.BootID == emptyField:
+	case s.BootID == constant.EmptyString:
 		return r.lines(
-			title+separator+i18n.T(msgStopped),
-			r.action(i18n.T(msgStartAction), startHint),
+			title+constant.AgentSeparator+i18n.T(constant.AgentMsgStopped),
+			r.action(i18n.T(constant.AgentMsgStartAction), constant.AgentStartHint),
 			r.logsHint(false),
 		)
-	case s.PID == pendingPID:
-		return r.lines(title+separator+i18n.T(msgRegistering), r.logsHint(false))
+	case s.PID == constant.CLIPendingPID:
+		return r.lines(title+constant.AgentSeparator+i18n.T(constant.AgentMsgRegistering), r.logsHint(false))
 	}
-	link := r.tone(i18n.T(msgReconnecting), ui.Warning)
+	link := r.tone(i18n.T(constant.AgentMsgReconnecting), ui.Warning)
 	if s.Connected {
-		link = r.tone(i18n.T(msgConnected), ui.Success)
+		link = r.tone(i18n.T(constant.AgentMsgConnected), ui.Success)
 	}
-	header := title + separator + i18n.T(msgRunning)
+	header := title + constant.AgentSeparator + i18n.T(constant.AgentMsgRunning)
 	if r.narrow() {
-		header += lineBreak + link
+		header += constant.NewlineLF + link
 	} else {
-		header += separator + link
+		header += constant.AgentSeparator + link
 	}
 	lines := []string{
-		header, emptyField,
-		r.tone(i18n.T(msgConnection), ui.Prompt), r.connection(s),
-		emptyField, r.tone(i18n.T(msgTools), ui.Prompt), r.tools(s),
+		header, constant.EmptyString,
+		r.tone(i18n.T(constant.AgentMsgConnection), ui.Prompt), r.connection(s),
+		constant.EmptyString, r.tone(i18n.T(constant.AgentMsgTools), ui.Prompt), r.tools(s),
 	}
 	if s.RestartPending {
-		lines = append(lines, emptyField, r.tone(i18n.T(msgRestartPending), ui.Hint))
+		lines = append(lines, constant.EmptyString, r.tone(i18n.T(constant.AgentMsgRestartPending), ui.Hint))
 	}
 	warnings := statusWarnings(s)
-	if len(warnings) > emptyList {
-		lines = append(lines, emptyField)
+	if len(warnings) > constant.ClientEmptyList {
+		lines = append(lines, constant.EmptyString)
 		for _, warning := range warnings {
 			lines = append(lines, r.tone(warning, ui.Warning))
 		}
 	}
-	issue := !s.Connected || len(warnings) > emptyList || toolWarning(s.Codex) || toolWarning(s.Pi)
-	return r.lines(append(lines, emptyField, r.logsHint(issue))...)
+	issue := !s.Connected || len(warnings) > constant.ClientEmptyList || toolWarning(s.Codex) || toolWarning(s.Pi)
+	return r.lines(append(lines, constant.EmptyString, r.logsHint(issue))...)
 }
 
-func (r Renderer) narrow() bool { return r.Width > noWidth && r.Width < wideStatus }
+func (r Renderer) narrow() bool {
+	return r.Width > constant.AgentNoWidth && r.Width < constant.AgentWideStatus
+}
 
 func (r Renderer) logsHint(issue bool) string {
-	cmd := logsHint
-	if issue && (r.Width == noWidth || r.Width >= lipgloss.Width(warningsHint)) {
-		cmd = warningsHint
+	cmd := constant.AgentLogsHint
+	if issue && (r.Width == constant.AgentNoWidth || r.Width >= lipgloss.Width(constant.AgentWarningsHint)) {
+		cmd = constant.AgentWarningsHint
 	}
-	return r.action(i18n.T(msgViewLogs), cmd)
+	return r.action(i18n.T(constant.AgentMsgViewLogs), cmd)
 }
 
 func (r Renderer) action(label, cmd string) string {
 	if r.Markdown {
-		return markdownItem + label + gap + ui.Code(cmd)
+		return constant.ClientMarkdownItem + label + constant.ClientGap + ui.Code(cmd)
 	}
-	join := gap
-	if r.Width > noWidth && lipgloss.Width(label+gap+cmd) > r.Width {
-		join = lineBreak
+	join := constant.ClientGap
+	if r.Width > constant.AgentNoWidth && lipgloss.Width(label+constant.ClientGap+cmd) > r.Width {
+		join = constant.NewlineLF
 	}
 	return r.tone(label, ui.Hint) + join + cmd
 }
 
 func reportTime(value time.Time) string {
 	if value.IsZero() {
-		return i18n.T(msgNotReported)
+		return i18n.T(constant.AgentMsgNotReported)
 	}
 	return value.Local().Format(time.TimeOnly)
 }
 
 func (r Renderer) connection(s Status) string {
-	pid := fmt.Sprintf(pidFormat, s.PID, plain(s.Version))
-	active, heartbeat := i18n.T(msgActive), i18n.T(msgHeartbeat)
-	synced, cwd := i18n.T(msgSync), i18n.T(msgDirectory)
+	pid := fmt.Sprintf(constant.AgentPIDFormat, s.PID, plain(s.Version))
+	active, heartbeat := i18n.T(constant.AgentMsgActive), i18n.T(constant.AgentMsgHeartbeat)
+	synced, cwd := i18n.T(constant.AgentMsgSync), i18n.T(constant.AgentMsgDirectory)
 	if r.narrow() {
-		return r.columns(noNumericColumns, [][]string{
-			{pidLabel, pid}, {heartbeat, reportTime(s.LastHeartbeat)}, {active, strconv.Itoa(s.Active)},
+		return r.columns(constant.AgentNoNumericColumns, [][]string{
+			{constant.AgentPIDLabel, pid}, {heartbeat, reportTime(s.LastHeartbeat)}, {active, strconv.Itoa(s.Active)},
 			{synced, reportTime(s.LastSync)}, {cwd, plain(s.CWD)},
 		})
 	}
-	return r.columns(noNumericColumns, [][]string{
-		{pidLabel, pid, active, strconv.Itoa(s.Active)},
+	return r.columns(constant.AgentNoNumericColumns, [][]string{
+		{constant.AgentPIDLabel, pid, active, strconv.Itoa(s.Active)},
 		{heartbeat, reportTime(s.LastHeartbeat), synced, reportTime(s.LastSync)},
 		{cwd, plain(s.CWD)},
 	})
@@ -252,29 +255,29 @@ func (r Renderer) connection(s Status) string {
 func (r Renderer) toolState(tool ToolStatus) string {
 	switch tool.Status {
 	case enum.AgentStatusReady:
-		return r.tone(i18n.T(msgReady), ui.Success)
+		return r.tone(i18n.T(constant.AgentMsgReady), ui.Success)
 	case enum.AgentStatusMissing:
-		return r.tone(i18n.T(msgMissing), ui.Warning)
+		return r.tone(i18n.T(constant.AgentMsgMissing), ui.Warning)
 	case enum.AgentStatusDegraded:
-		return r.tone(i18n.T(msgDegraded), ui.Warning)
+		return r.tone(i18n.T(constant.AgentMsgDegraded), ui.Warning)
 	default:
-		return i18n.T(msgSyncing)
+		return i18n.T(constant.AgentMsgSyncing)
 	}
 }
 
 func (r Renderer) tools(s Status) string {
-	status := i18n.T(msgState)
-	dirs := i18n.T(msgWorkspaces)
-	sessions := i18n.T(msgSessions)
-	skipped := i18n.T(msgSkipped)
+	status := i18n.T(constant.AgentMsgState)
+	dirs := i18n.T(constant.AgentMsgWorkspaces)
+	sessions := i18n.T(constant.AgentMsgSessions)
+	skipped := i18n.T(constant.AgentMsgSkipped)
 	if r.narrow() {
 		block := func(name string, tool ToolStatus) string {
-			return r.tone(name, ui.Prompt) + lineBreak + r.columns(noNumericColumns, [][]string{
+			return r.tone(name, ui.Prompt) + constant.NewlineLF + r.columns(constant.AgentNoNumericColumns, [][]string{
 				{status, r.toolState(tool)}, {dirs, strconv.Itoa(tool.Workspaces)},
 				{sessions, strconv.Itoa(tool.Sessions)}, {skipped, strconv.Itoa(tool.Skipped)},
 			})
 		}
-		return r.lines(block(codexName, s.Codex), emptyField, block(piName, s.Pi))
+		return r.lines(block(constant.AgentCodexName, s.Codex), constant.EmptyString, block(constant.AgentPiName, s.Pi))
 	}
 	row := func(name string, tool ToolStatus) []string {
 		return []string{
@@ -282,9 +285,9 @@ func (r Renderer) tools(s Status) string {
 			strconv.Itoa(tool.Workspaces), strconv.Itoa(tool.Sessions), strconv.Itoa(tool.Skipped),
 		}
 	}
-	return r.columns(firstToolCount, [][]string{
-		{i18n.T(msgName), status, dirs, sessions, skipped},
-		row(codexName, s.Codex), row(piName, s.Pi),
+	return r.columns(constant.AgentFirstToolCount, [][]string{
+		{i18n.T(constant.AgentMsgName), status, dirs, sessions, skipped},
+		row(constant.AgentCodexName, s.Codex), row(constant.AgentPiName, s.Pi),
 	})
 }
 
@@ -293,10 +296,10 @@ func (r Renderer) columns(numericFrom int, rows [][]string) string {
 	if r.Markdown {
 		return markdownColumns(numericFrom, rows)
 	}
-	widths := make([]int, len(rows[firstIndex]))
+	widths := make([]int, len(rows[constant.ClientFirstIndex]))
 	for _, row := range rows {
 		for col, value := range row {
-			if col >= numericFrom || col < len(row)-lastColumnOffset {
+			if col >= numericFrom || col < len(row)-constant.AgentLastColumnOffset {
 				widths[col] = max(widths[col], lipgloss.Width(value))
 			}
 		}
@@ -304,43 +307,43 @@ func (r Renderer) columns(numericFrom int, rows [][]string) string {
 	lines := make([]string, len(rows))
 	for i, row := range rows {
 		for col, value := range row {
-			padding := strings.Repeat(space, max(noWidth, widths[col]-lipgloss.Width(value)))
+			padding := strings.Repeat(constant.ClientSpace, max(constant.AgentNoWidth, widths[col]-lipgloss.Width(value)))
 			if col >= numericFrom {
 				row[col] = padding + value
-			} else if col < len(row)-lastColumnOffset {
+			} else if col < len(row)-constant.AgentLastColumnOffset {
 				row[col] = value + padding
 			}
 		}
-		lines[i] = gap + strings.Join(row, gap)
-		if len(row) == pairColumns && r.Width > len(gap+gap) && lipgloss.Width(lines[i]) > r.Width {
+		lines[i] = constant.ClientGap + strings.Join(row, constant.ClientGap)
+		if len(row) == constant.AgentPairColumns && r.Width > len(constant.ClientGap+constant.ClientGap) && lipgloss.Width(lines[i]) > r.Width {
 			// 长值单独成行，保持续行缩进，并优先在单词边界折行。
-			indent := gap + gap
-			value := ansi.Wrap(row[len(row)-lastColumnOffset], r.Width-len(indent), emptyField)
-			lines[i] = gap + strings.TrimRight(row[firstIndex], space) + lineBreak + indent +
-				strings.ReplaceAll(value, lineBreak, lineBreak+indent)
+			indent := constant.ClientGap + constant.ClientGap
+			value := ansi.Wrap(row[len(row)-constant.AgentLastColumnOffset], r.Width-len(indent), constant.EmptyString)
+			lines[i] = constant.ClientGap + strings.TrimRight(row[constant.ClientFirstIndex], constant.ClientSpace) + constant.NewlineLF + indent +
+				strings.ReplaceAll(value, constant.NewlineLF, constant.NewlineLF+indent)
 		}
 	}
-	return strings.Join(lines, lineBreak)
+	return strings.Join(lines, constant.NewlineLF)
 }
 
 func markdownColumns(numericFrom int, rows [][]string) string {
-	lines := []string{emptyField}
-	if numericFrom == noNumericColumns {
+	lines := []string{constant.EmptyString}
+	if numericFrom == constant.AgentNoNumericColumns {
 		for _, row := range rows {
-			for index := firstIndex; index < len(row); index += pairColumns {
-				label, value := row[index], row[index+lastColumnOffset]
-				lines = append(lines, markdownItem+markdownBold+label+markdownBold+gap+ui.Code(value))
+			for index := constant.ClientFirstIndex; index < len(row); index += constant.AgentPairColumns {
+				label, value := row[index], row[index+constant.AgentLastColumnOffset]
+				lines = append(lines, constant.ClientMarkdownItem+constant.AgentMarkdownBold+label+constant.AgentMarkdownBold+constant.ClientGap+ui.Code(value))
 			}
 		}
 	} else {
 		for i, row := range rows {
-			lines = append(lines, strings.Join(row, markdownCell))
-			if i == firstIndex {
-				lines = append(lines, strings.Repeat(markdownDivider+markdownCell, len(row)-lastColumnOffset)+markdownDivider)
+			lines = append(lines, strings.Join(row, constant.AgentMarkdownCell))
+			if i == constant.ClientFirstIndex {
+				lines = append(lines, strings.Repeat(constant.AgentMarkdownDivider+constant.AgentMarkdownCell, len(row)-constant.AgentLastColumnOffset)+constant.AgentMarkdownDivider)
 			}
 		}
 	}
-	return strings.Join(lines, lineBreak)
+	return strings.Join(lines, constant.NewlineLF)
 }
 
 func toolWarning(tool ToolStatus) bool {
@@ -349,20 +352,20 @@ func toolWarning(tool ToolStatus) bool {
 
 func statusWarnings(s Status) []string {
 	warnings := []string{}
-	if s.Codex.Skipped > noSkipped {
-		warnings = append(warnings, fmt.Sprintf(i18n.T(msgSkippedNotice), codexName, s.Codex.Skipped))
+	if s.Codex.Skipped > constant.AgentNoSkipped {
+		warnings = append(warnings, fmt.Sprintf(i18n.T(constant.AgentMsgSkippedNotice), constant.AgentCodexName, s.Codex.Skipped))
 	}
-	if s.Pi.Skipped > noSkipped {
-		warnings = append(warnings, fmt.Sprintf(i18n.T(msgSkippedNotice), piName, s.Pi.Skipped))
+	if s.Pi.Skipped > constant.AgentNoSkipped {
+		warnings = append(warnings, fmt.Sprintf(i18n.T(constant.AgentMsgSkippedNotice), constant.AgentPiName, s.Pi.Skipped))
 	}
 	if s.SyncFailed {
-		warnings = append(warnings, i18n.T(msgSyncNotice))
+		warnings = append(warnings, i18n.T(constant.AgentMsgSyncNotice))
 	}
 	if s.LogFailed {
-		warnings = append(warnings, i18n.T(msgLogNotice))
+		warnings = append(warnings, i18n.T(constant.AgentMsgLogNotice))
 	}
-	if s.LastIssue != emptyField {
-		warnings = append(warnings, fmt.Sprintf(i18n.T(msgTaskNotice), reasonText(s.LastIssue)))
+	if s.LastIssue != constant.EmptyString {
+		warnings = append(warnings, fmt.Sprintf(i18n.T(constant.AgentMsgTaskNotice), reasonText(s.LastIssue)))
 	}
 	return warnings
 }
@@ -370,32 +373,32 @@ func statusWarnings(s Status) []string {
 func reasonText(reason string) string {
 	switch reason {
 	case enum.AgentLogReasonAuth:
-		return i18n.T(msgReasonAuth)
+		return i18n.T(constant.AgentMsgReasonAuth)
 	case enum.AgentLogReasonNetwork:
-		return i18n.T(msgReasonNetwork)
+		return i18n.T(constant.AgentMsgReasonNetwork)
 	case enum.AgentLogReasonRejected:
-		return i18n.T(msgReasonRejected)
+		return i18n.T(constant.AgentMsgReasonRejected)
 	case enum.AgentLogReasonLocal:
-		return i18n.T(msgReasonLocal)
+		return i18n.T(constant.AgentMsgReasonLocal)
 	case enum.AgentReasonQueueTimeout:
-		return i18n.T(msgReasonQueue)
+		return i18n.T(constant.AgentMsgReasonQueue)
 	case enum.AgentReasonInterrupted:
-		return i18n.T(msgReasonInterrupted)
+		return i18n.T(constant.AgentMsgReasonInterrupted)
 	case enum.AgentReasonTargetChanged:
-		return i18n.T(msgReasonTarget)
+		return i18n.T(constant.AgentMsgReasonTarget)
 	case enum.AgentReasonBusy:
-		return i18n.T(msgReasonBusy)
+		return i18n.T(constant.AgentMsgReasonBusy)
 	case enum.AgentReasonUnsupported:
-		return i18n.T(msgReasonUnsupported)
+		return i18n.T(constant.AgentMsgReasonUnsupported)
 	case enum.AgentReasonApprovalRequired:
-		return i18n.T(msgReasonApproval)
+		return i18n.T(constant.AgentMsgReasonApproval)
 	case enum.AgentReasonNativeError:
-		return i18n.T(msgReasonNative)
+		return i18n.T(constant.AgentMsgReasonNative)
 	case enum.AgentReasonOutputLimit:
-		return i18n.T(msgReasonLimit)
+		return i18n.T(constant.AgentMsgReasonLimit)
 	case enum.AgentReasonHistoryChanged:
-		return i18n.T(msgReasonHistory)
+		return i18n.T(constant.AgentMsgReasonHistory)
 	default:
-		return i18n.T(msgUnknownReason)
+		return i18n.T(constant.AgentMsgUnknownReason)
 	}
 }

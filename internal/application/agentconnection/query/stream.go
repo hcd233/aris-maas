@@ -11,6 +11,7 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-maas/internal/application/agentconnection/port"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
@@ -37,8 +38,8 @@ type Subscription struct {
 
 // Subscribe 在发送响应头前校验游标并占用读者名额。若安装流写入器失败，调用方须调用 Close。
 func Subscribe(ctx context.Context, store port.Store, actor port.Actor, in wire.StreamQuery) (*Subscription, error) {
-	deadline := time.Now().Add(streamDuration)
-	release, err := store.AcquireReader(ctx, actor, in, streamDuration)
+	deadline := time.Now().Add(time.Minute)
+	release, err := store.AcquireReader(ctx, actor, in, time.Minute)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +85,7 @@ func (s *Subscription) Write(ctx context.Context, w *bufio.Writer) error {
 		if err != nil || events == nil {
 			return err
 		}
-		if len(events) == 0 && time.Since(lastWrite) < streamHeartbeat {
+		if len(events) == 0 && time.Since(lastWrite) < constant.AgentStreamHeartbeat {
 			continue
 		}
 		if err := s.flushBatch(stream, w, events); err != nil {

@@ -11,6 +11,8 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-maas/internal/client/agent/native"
+	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 type rpc struct {
@@ -86,12 +88,12 @@ func connect(ctx context.Context, binary, cwd, path string) (*rpc, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	args := []string{modeArg, rpcMode}
-	if path != emptyField {
-		args = append(args, sessionArg, path)
+	args := []string{constant.PiModeArg, constant.PiRpcMode}
+	if path != constant.EmptyString {
+		args = append(args, constant.PiSessionArg, path)
 	}
 	child, kill := context.WithCancel(context.WithoutCancel(ctx))
-	detach := context.AfterFunc(ctx, func() { time.AfterFunc(killTimeout, kill) })
+	detach := context.AfterFunc(ctx, func() { time.AfterFunc(constant.PiKillTimeout, kill) })
 	cmd, stdin, stdout, err := native.Start(child, binary, cwd, args)
 	if err != nil {
 		detach()
@@ -119,9 +121,9 @@ func (r *rpc) next(ctx context.Context) (frame, error) {
 		}
 	}
 	switch f.Type {
-	case interaction:
+	case constant.PiInteraction:
 		return frame{}, r.dismiss(ctx, f)
-	case messageStart, messageEnd:
+	case constant.PiMessageStart, constant.PiMessageEnd:
 		if sonic.Unmarshal(f.RawMessage, &f.Message) != nil {
 			return frame{}, native.ErrNative
 		}
@@ -132,11 +134,11 @@ func (r *rpc) next(ctx context.Context) (frame, error) {
 // 非阻塞 UI 通知不含对话输出。对话框只回传原始请求标识和取消标志。
 func (r *rpc) dismiss(ctx context.Context, f frame) error {
 	switch f.Method {
-	case notify, setStatus, setWidget, setTitle, setEditor:
+	case constant.PiNotify, constant.PiSetStatus, constant.PiSetWidget, constant.PiSetTitle, constant.PiSetEditor:
 		return nil
 	}
-	if f.ID != emptyField {
-		raw, err := sonic.Marshal(command{ID: f.ID, Type: dismissUI, Canceled: true})
+	if f.ID != constant.EmptyString {
+		raw, err := sonic.Marshal(command{ID: f.ID, Type: constant.PiDismissUI, Canceled: true})
 		if err == nil {
 			_ = native.WriteLine(ctx, r.stdin, raw, r.stop) //nolint:errcheck // 原生写入失败时立即收回自有进程，仍报告未授权。
 		}
@@ -148,19 +150,19 @@ func (f frame) reply(command string) (result, error) {
 	if f.Command != command || f.Success == nil {
 		return result{}, native.ErrNative
 	}
-	if !*f.Success && command == getModels && f.Error == unknownModels && f.Data == nil {
+	if !*f.Success && command == constant.PiGetModels && f.Error == constant.PiUnknownModels && f.Data == nil {
 		return result{}, native.ErrUnsupported
 	}
-	if !*f.Success || f.Error != emptyField {
+	if !*f.Success || f.Error != constant.EmptyString {
 		return result{}, native.ErrNative
 	}
 	if f.Data == nil {
 		return result{}, nil
 	}
 	// 部分解码路径会将数组中的 null 解为字符串零值，不能把坏表当成可用档位。
-	if command == getLevels {
+	if command == constant.PiGetLevels {
 		for _, level := range f.Data.Levels {
-			if strings.TrimSpace(level) == emptyField {
+			if strings.TrimSpace(level) == constant.EmptyString {
 				return result{}, native.ErrNative
 			}
 		}
@@ -170,7 +172,7 @@ func (f frame) reply(command string) (result, error) {
 
 // 命令串行发出，命令响应前也可能已有本轮事件。
 func (r *rpc) call(ctx context.Context, cmd command, t *turn) (result, error) {
-	ctx, cancel := context.WithTimeout(ctx, responseTimeout)
+	ctx, cancel := context.WithTimeout(ctx, constant.PiResponseTimeout)
 	defer cancel()
 	r.seq++
 	cmd.ID = strconv.Itoa(r.seq)
@@ -186,7 +188,7 @@ func (r *rpc) call(ctx context.Context, cmd command, t *turn) (result, error) {
 		if err != nil {
 			return result{}, err
 		}
-		if f.Type == response && f.ID == cmd.ID {
+		if f.Type == constant.PiResponse && f.ID == cmd.ID {
 			return f.reply(cmd.Type)
 		}
 		if t != nil {
@@ -198,15 +200,15 @@ func (r *rpc) call(ctx context.Context, cmd command, t *turn) (result, error) {
 }
 
 func (r *rpc) state(ctx context.Context) (result, error) {
-	s, err := r.call(ctx, command{Type: getState}, nil)
+	s, err := r.call(ctx, command{Type: constant.PiGetState}, nil)
 	if err != nil {
 		return result{}, err
 	}
-	if s.ID == emptyField || s.File == emptyField || s.Streaming == nil ||
+	if s.ID == constant.EmptyString || s.File == constant.EmptyString || s.Streaming == nil ||
 		s.Compacting == nil || s.Pending == nil || s.Count == nil {
 		return result{}, native.ErrUnsupported
 	}
-	if *s.Streaming || *s.Compacting || *s.Pending != noPending {
+	if *s.Streaming || *s.Compacting || *s.Pending != constant.PiNoPending {
 		return result{}, native.ErrBusy
 	}
 	return s, nil
@@ -214,11 +216,11 @@ func (r *rpc) state(ctx context.Context) (result, error) {
 
 // Pi 会把斜杠后的名称当成扩展命令、模板或技能。保留普通绝对路径输入。
 func (r *rpc) checkPrompt(ctx context.Context, text string) error {
-	name, ok := strings.CutPrefix(strings.Fields(text)[commandIndex], commandPrefix)
+	name, ok := strings.CutPrefix(strings.Fields(text)[constant.CLICommandIndex], constant.PiCommandPrefix)
 	if !ok {
 		return nil
 	}
-	data, err := r.call(ctx, command{Type: getCommands}, nil)
+	data, err := r.call(ctx, command{Type: constant.PiGetCommands}, nil)
 	if err != nil {
 		return err
 	}
@@ -226,7 +228,7 @@ func (r *rpc) checkPrompt(ctx context.Context, text string) error {
 		return native.ErrUnsupported
 	}
 	for _, c := range data.Commands {
-		if c.Name == emptyField || c.Name == name {
+		if c.Name == constant.EmptyString || c.Name == name {
 			return native.ErrUnsupported
 		}
 	}
@@ -234,8 +236,8 @@ func (r *rpc) checkPrompt(ctx context.Context, text string) error {
 }
 
 func (r *rpc) generate(ctx context.Context, t *turn) error {
-	data, err := r.call(ctx, command{Type: prompt, Message: t.text}, t)
-	if err == nil && data.Disposition != started {
+	data, err := r.call(ctx, command{Type: constant.PiPrompt, Message: t.text}, t)
+	if err == nil && data.Disposition != enum.AgentToolStarted {
 		err = native.ErrUnsupported
 	}
 	for err == nil && !t.settled {
@@ -246,8 +248,8 @@ func (r *rpc) generate(ctx context.Context, t *turn) error {
 		}
 	}
 	if err != nil && !t.settled {
-		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), abortTimeout)
-		_, _ = r.call(shutdown, command{Type: abort}, nil) //nolint:errcheck // 保留原始错误，超时后由进程组回收兜底。
+		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), constant.PiAbortTimeout)
+		_, _ = r.call(shutdown, command{Type: constant.PiAbort}, nil) //nolint:errcheck // 保留原始错误，超时后由进程组回收兜底。
 		cancel()
 	}
 	return cmp.Or(ctx.Err(), err)

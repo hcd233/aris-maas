@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/hcd233/aris-maas/internal/application/memory/usecase"
 	m "github.com/hcd233/aris-maas/internal/common/memoryview"
 	rules "github.com/hcd233/aris-maas/internal/domain/memory"
 	repo "github.com/hcd233/aris-maas/internal/infrastructure/repository"
@@ -61,7 +62,7 @@ func TestMemoryWrites(t *testing.T) {
 	if q.Partitions[1].Used.Count != 0 {
 		t.Fatal(q)
 	}
-	r, e := s.Creation(c, a, "memory", p.Name, i.RequestID)
+	r, e := usecase.NewService(s).Reader.Creation(c, a, "memory", p.Name, i.RequestID)
 	must(t, e)
 	if r.State != "deleted" {
 		t.Fatal(r)
@@ -111,11 +112,12 @@ func TestMemoryOriginalReceipt(t *testing.T) {
 	d := "另一设备修改了这条记忆"
 	_, e = s.Update(c, a, p.Name, x.ID, x.Version, m.EntryPatch{Description: &d})
 	must(t, e)
-	receipt, e := s.Creation(c, a, "memory", p.Name, i.RequestID)
+	receipt, e := usecase.NewService(s).Reader.Creation(c, a, "memory", p.Name, i.RequestID)
 	must(t, e)
 	replay, e := s.Publish(c, a, p.Name, i)
 	must(t, e)
-	if receipt.Version != x.Version || receipt.ID != x.ID || replay.Version != x.Version || replay.Description != x.Description || !replay.UpdatedAt.Equal(x.UpdatedAt) {
+	if receipt.Version != x.Version || receipt.ID != x.ID || replay.Version != x.Version ||
+		replay.Description != x.Description || !replay.UpdatedAt.Equal(x.UpdatedAt) {
 		t.Fatal("lost original publication receipt", receipt, replay)
 	}
 }

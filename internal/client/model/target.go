@@ -6,6 +6,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/api"
 	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -43,9 +44,9 @@ func readJSONObject(path string) (map[string]any, error) {
 		if os.IsNotExist(err) {
 			return obj, nil
 		}
-		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgReadConfigFile))
+		return nil, ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ModelMsgReadConfigFile))
 	}
-	if len(data) == emptyLength {
+	if len(data) == constant.ClientEmptyLength {
 		return obj, nil
 	}
 	if err := sonicUnmarshal(data, &obj); err != nil {
@@ -69,7 +70,7 @@ func childMap(parent map[string]any, key string) map[string]any {
 
 // positiveOr 服务端未下发（<=0）的长度回落到目标默认值：0 写进目标配置会被拒绝加载
 func positiveOr(value, fallback int) int {
-	if value <= missingLimit {
+	if value <= constant.ClientModelMissingLimit {
 		return fallback
 	}
 	return value

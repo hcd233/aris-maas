@@ -32,6 +32,22 @@ func storeTurn(t *testing.T, db *gorm.DB, owner uint, modelID string, messages .
 	return session
 }
 
+func TestCaptureQuestionsExcludeToolResultContext(t *testing.T) {
+	t.Parallel()
+	session := storeTurn(t, newTestDB(t), 1, "model",
+		&vo.UnifiedMessage{Role: enum.RoleUser, Content: &vo.UnifiedContent{Text: "inspect"}},
+		&vo.UnifiedMessage{Role: enum.RoleUser, ToolCallID: "b"},
+		&vo.UnifiedMessage{Role: enum.RoleUser, ToolResultContext: true, Content: &vo.UnifiedContent{Text: "compare"}},
+		&vo.UnifiedMessage{Role: enum.RoleUser, ToolCallID: "a"},
+		&vo.UnifiedMessage{Role: enum.RoleUser, Content: &vo.UnifiedContent{Text: "summarize"}},
+		&vo.UnifiedMessage{Role: enum.RoleAssistant, Content: &vo.UnifiedContent{Text: "answer"}},
+	)
+	want := []uint{session.MessageIDs[0], session.MessageIDs[4]}
+	if !slices.Equal(session.Questions, want) {
+		t.Fatalf("questions = %v, want %v", session.Questions, want)
+	}
+}
+
 func TestCaptureKeepsToolIdentities(t *testing.T) {
 	t.Parallel()
 	db := newTestDB(t)

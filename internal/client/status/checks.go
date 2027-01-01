@@ -13,6 +13,7 @@ import (
 	clientconfig "github.com/hcd233/aris-maas/internal/client/config"
 	"github.com/hcd233/aris-maas/internal/client/model"
 	"github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 // Report aris status 全部检查结果
@@ -37,7 +38,7 @@ func Collect(ctx context.Context, paths clientconfig.Paths, hc *http.Client) *Re
 	report := &Report{}
 	store := clientconfig.NewStore(paths)
 	config, err := store.Load(ctx)
-	if err == nil && config.Host != noConfig {
+	if err == nil && config.Host != constant.ClientStatusNoConfig {
 		report.ConfigFound = true
 	}
 	report.Host = config.Host
@@ -93,11 +94,11 @@ func scanProviderConfigs() (found, missing []string) {
 
 // maskAPIKey 脱敏 API Key：仅保留末 4 位
 func maskAPIKey(key string) string {
-	if key == noKey {
-		return noKey
+	if key == constant.ClientStatusNoKey {
+		return constant.ClientStatusNoKey
 	}
-	if len(key) <= keySuffixLength {
-		return maskPrefix
+	if len(key) <= constant.ClientStatusKeySuffixLength {
+		return constant.ClientStatusMaskPrefix
 	}
-	return maskPrefix + key[len(key)-keySuffixLength:]
+	return constant.ClientStatusMaskPrefix + key[len(key)-constant.ClientStatusKeySuffixLength:]
 }

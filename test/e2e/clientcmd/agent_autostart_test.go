@@ -25,6 +25,25 @@ const (
 	foregroundEnvFlag = "ARIS_AGENT_FOREGROUND=1"
 )
 
+func TestAgentTemporaryHome(t *testing.T) {
+	t.Parallel()
+	c := newAgentCLI(t, buildClient(t, projectRoot(t), "-X main.version=v1.2.3"))
+	const script = `#!/bin/sh
+: > "$HOME/invoked"
+exit 1
+`
+	for _, name := range []string{"launchctl", "systemctl"} {
+		if err := os.WriteFile(filepath.Join(c.home, "bin", name), []byte(script), 0o700); err != nil { //nolint:gosec // 临时 HOME 内的调度器。
+			t.Fatal(err)
+		}
+	}
+	c.start(t)
+	c.run(t, "stop", true)
+	if _, err := os.Stat(filepath.Join(c.home, "invoked")); !os.IsNotExist(err) {
+		t.Fatal("temporary HOME must bypass the user service manager")
+	}
+}
+
 // 只接收调度请求；由测试决定何时模拟监督者拉起进程，绝不调用真实服务管理器。
 func requestAgentService(t *testing.T, c *agentCLI) *exec.Cmd {
 	t.Helper()
@@ -136,7 +155,7 @@ func checkSystemdLink(t *testing.T, c *agentCLI, name string) {
 
 func TestAgentAutostart(t *testing.T) {
 	t.Parallel()
-	binary := buildClient(t, projectRoot(t), "-X main.version=v1.2.3")
+	binary := buildServiceClient(t, projectRoot(t), false)
 
 	t.Run("启动写入标记与服务单元，停止保留单元并清除标记", func(t *testing.T) {
 		t.Parallel()

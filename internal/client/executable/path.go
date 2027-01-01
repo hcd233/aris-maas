@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/hcd233/aris-maas/internal/client/i18n"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -15,11 +16,11 @@ import (
 func Path() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return unresolvedPath, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgResolvePath))
+		return constant.ExecutableUnresolvedPath, ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ExecutableMsgResolvePath))
 	}
 	resolved, err := filepath.EvalSymlinks(exe)
 	if err != nil {
-		return unresolvedPath, ierr.Wrap(ierr.ErrInternal, err, i18n.T(msgResolveLinks))
+		return constant.ExecutableUnresolvedPath, ierr.Wrap(ierr.ErrInternal, err, i18n.T(constant.ExecutableMsgResolveLinks))
 	}
 	return resolved, nil
 }

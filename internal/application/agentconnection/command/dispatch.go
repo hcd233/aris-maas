@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/hcd233/aris-maas/internal/application/agentconnection/port"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -22,7 +23,7 @@ func ValidatePoll(actor port.Actor, in wire.PollInput) error {
 	}
 	poll, err := uuid.Parse(in.PollID)
 	if err != nil || poll == uuid.Nil || poll.String() != in.PollID ||
-		in.Capacity < 0 || in.Capacity > maxRunningTasks || len(in.ActiveTaskIDs) > maxRunningTasks {
+		in.Capacity < 0 || in.Capacity > constant.AgentMaxRunning || len(in.ActiveTaskIDs) > constant.AgentMaxRunning {
 		return ierr.ErrBadRequest
 	}
 	seen := map[string]bool{}

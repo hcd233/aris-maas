@@ -9,22 +9,22 @@ import (
 )
 
 func newSkillCommand() *cobra.Command {
-	group := &cobra.Command{Use: skillGroup, Aliases: []string{skillsAlias}, Short: i18n.T(msgSkillShort), Example: skillListExample}
+	group := &cobra.Command{Use: constant.CLISkillGroup, Aliases: []string{constant.CLISkillsAlias}, Short: i18n.T(constant.CLIMsgSkillShort), Example: constant.CLISkillListExample}
 	var requested string
 	list := &cobra.Command{
-		Use: listAction, Example: skillListExample, Short: i18n.T(msgSkillList), Args: cobra.NoArgs,
+		Use: constant.CLIListAction, Example: constant.CLISkillListExample, Short: i18n.T(constant.CLIMsgSkillList), Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return skills.List(cmd.Context(), cmd.OutOrStdout(), requested, version, jsonMode(cmd))
 		},
 	}
 	var opts skills.Options
 	install := &cobra.Command{
-		Use: skillInstall, Aliases: []string{skillAdd}, Short: i18n.T(msgSkillInstall),
-		Long:    i18n.T(msgSkillHelp),
-		Example: skillInstallExample,
+		Use: constant.CLISkillInstall, Aliases: []string{constant.CLISkillAdd}, Short: i18n.T(constant.CLIMsgSkillInstall),
+		Long:    i18n.T(constant.CLIMsgSkillHelp),
+		Example: constant.CLISkillInstallExample,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if cmd.Flags().Changed(projectGroup) && opts.Project == emptyOption || cmd.Flags().Changed(skillDirFlag) && opts.Dir == emptyOption {
-				return ierr.Newf(ierr.ErrValidation, i18n.T(msgInvalidFlag), cmd.CommandPath())
+			if cmd.Flags().Changed(constant.CLIProjectGroup) && opts.Project == constant.CLIEmptyOption || cmd.Flags().Changed(constant.CLISkillDirFlag) && opts.Dir == constant.CLIEmptyOption {
+				return ierr.Newf(ierr.ErrValidation, i18n.T(constant.CLIMsgInvalidFlag), cmd.CommandPath())
 			}
 			opts.Interactive, opts.JSON = interactiveMode(cmd), jsonMode(cmd)
 			opts.Names = append(opts.Names, args...)
@@ -32,17 +32,17 @@ func newSkillCommand() *cobra.Command {
 		},
 	}
 	f := install.Flags()
-	f.StringSliceVarP(&opts.Names, skillGroup, skillNameShort, nil, i18n.T(msgSkillName))
-	f.StringSliceVarP(&opts.Agents, skillAgentFlag, skillAgentShort, nil, i18n.T(msgSkillAgent))
-	f.BoolVar(&opts.All, skillAllFlag, false, i18n.T(msgSkillAll))
-	f.BoolVarP(&opts.Global, skillGlobalFlag, skillGlobalShort, false, i18n.T(msgSkillGlobal))
-	f.StringVar(&opts.Project, projectGroup, emptyOption, i18n.T(msgSkillProject))
-	f.StringVar(&opts.Dir, skillDirFlag, emptyOption, i18n.T(msgSkillDir))
-	f.BoolVarP(&opts.Yes, skillYesFlag, skillYesShort, false, i18n.T(msgSkillYes))
-	f.BoolVar(&opts.Force, skillForceFlag, false, i18n.T(msgSkillForce))
-	f.BoolVar(&opts.DryRun, dryRunFlag, false, i18n.T(msgSkillPreview))
+	f.StringSliceVarP(&opts.Names, constant.CLISkillGroup, constant.CLISkillNameShort, nil, i18n.T(constant.CLIMsgSkillName))
+	f.StringSliceVarP(&opts.Agents, constant.CLISkillAgentFlag, constant.CLISkillAgentShort, nil, i18n.T(constant.CLIMsgSkillAgent))
+	f.BoolVar(&opts.All, constant.CLISkillAllFlag, false, i18n.T(constant.CLIMsgSkillAll))
+	f.BoolVarP(&opts.Global, constant.CLISkillGlobalFlag, constant.CLISkillGlobalShort, false, i18n.T(constant.CLIMsgSkillGlobal))
+	f.StringVar(&opts.Project, constant.CLIProjectGroup, constant.CLIEmptyOption, i18n.T(constant.CLIMsgSkillProject))
+	f.StringVar(&opts.Dir, constant.CLISkillDirFlag, constant.CLIEmptyOption, i18n.T(constant.CLIMsgSkillDir))
+	f.BoolVarP(&opts.Yes, constant.CLISkillYesFlag, constant.CLISkillYesShort, false, i18n.T(constant.CLIMsgSkillYes))
+	f.BoolVar(&opts.Force, constant.CLISkillForceFlag, false, i18n.T(constant.CLIMsgSkillForce))
+	f.BoolVar(&opts.DryRun, constant.CLIDryRunFlag, false, i18n.T(constant.CLIMsgSkillPreview))
 	for _, cmd := range []*cobra.Command{list, install} {
-		cmd.Flags().StringVar(&requested, constant.ArisClientCommandVersion, skillBundled, i18n.T(msgSkillVersion))
+		cmd.Flags().StringVar(&requested, constant.ArisClientCommandVersion, constant.CLISkillBundled, i18n.T(constant.CLIMsgSkillVersion))
 	}
 	group.AddCommand(list, install)
 	return group

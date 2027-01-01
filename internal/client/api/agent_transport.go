@@ -35,7 +35,7 @@ type agentEnvelope struct {
 }
 
 // NewAgentClient 固定本次启动的地址和身份，长轮询与普通请求使用独立的超时。
-func NewAgentClient(host, key string, device [agentDeviceBytes]byte) (*AgentClient, error) {
+func NewAgentClient(host, key string, device [constant.AgentDeviceBytes]byte) (*AgentClient, error) {
 	u, err := AgentOrigin(host, key)
 	if err != nil {
 		return nil, err
@@ -51,7 +51,7 @@ func NewAgentClient(host, key string, device [agentDeviceBytes]byte) (*AgentClie
 	}
 	base := New(strings.TrimSpace(host), key, client)
 	poll := *base.http
-	poll.Timeout = agentPollTimeout
+	poll.Timeout = constant.AgentPollTimeout
 	return &AgentClient{
 		base: base, poll: &poll, device: base64.RawURLEncoding.EncodeToString(device[:]),
 	}, nil
@@ -66,19 +66,19 @@ func AgentOrigin(host, key string) (*url.URL, error) {
 // AgentEndpoint 分别返回可展示的源站和授权使用的基址路径。尾斜杠与 New 一致，路径保留大小写和转义。
 func AgentEndpoint(host, key string) (*url.URL, string, error) {
 	host = strings.TrimSpace(host)
-	u, err := url.Parse(strings.TrimRight(host, pathSeparator))
-	if err != nil || strings.ContainsAny(host, agentURLSuffixes) || !validAgentHost(u) {
-		return nil, emptyField, ierr.New(ierr.ErrValidation, i18n.T(msgInvalidAgentOrigin))
+	u, err := url.Parse(strings.TrimRight(host, constant.ClientPathSeparator))
+	if err != nil || strings.ContainsAny(host, constant.AgentURLSuffixes) || !validAgentHost(u) {
+		return nil, constant.EmptyString, ierr.New(ierr.ErrValidation, i18n.T(constant.APIMsgInvalidAgentOrigin))
 	}
-	if strings.TrimSpace(key) == emptyField || strings.IndexFunc(key, unicode.IsControl) >= firstByteIndex {
-		return nil, emptyField, ierr.New(ierr.ErrValidation, i18n.T(msgInvalidAgentKey))
+	if strings.TrimSpace(key) == constant.EmptyString || strings.IndexFunc(key, unicode.IsControl) >= constant.ClientAPIFirstByteIndex {
+		return nil, constant.EmptyString, ierr.New(ierr.ErrValidation, i18n.T(constant.APIMsgInvalidAgentKey))
 	}
 
 	return &url.URL{Scheme: u.Scheme, Host: u.Host}, u.EscapedPath(), nil
 }
 
 func validAgentHost(u *url.URL) bool {
-	if u.Hostname() == emptyField || u.User != nil {
+	if u.Hostname() == constant.EmptyString || u.User != nil {
 		return false
 	}
 	if u.Scheme == constant.HTTPSchemeHTTPS {
@@ -101,7 +101,7 @@ func dialAgentLoopback(ctx context.Context, network, address string) (net.Conn, 
 	if !strings.EqualFold(host, constant.HostnameLocalhost) {
 		return nil, ierr.ErrValidation
 	}
-	conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(agentIPv4Loopback, port))
+	conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(constant.AgentIPv4Loopback, port))
 	if err == nil {
 		return conn, nil
 	}
@@ -122,7 +122,7 @@ func postAgent[O, I any](
 	var zero O
 	data, err := sonic.Marshal(in)
 	if err != nil {
-		return zero, emptyField, ierr.ErrDTOMarshal
+		return zero, constant.EmptyString, ierr.ErrDTOMarshal
 	}
 	body, traceID, err := c.post(ctx, path, data)
 	if err != nil {
@@ -161,29 +161,29 @@ func (c *AgentClient) post(
 		bytes.NewReader(data),
 	)
 	if err != nil {
-		return nil, emptyField, ierr.ErrProxyRequest
+		return nil, constant.EmptyString, ierr.ErrProxyRequest
 	}
 	req.Header.Set(constant.HTTPHeaderAuthorization, constant.HTTPAuthBearerPrefix+c.base.apiKey)
 	req.Header.Set(constant.HTTPHeaderContentType, constant.HTTPContentTypeJSON)
-	req.Header.Set(agentDeviceHeader, c.device)
+	req.Header.Set(constant.AgentDeviceHeader, c.device)
 	client := c.base.http
 	if path == constant.ArisClientAgentPollPath {
 		client = c.poll
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, emptyField, agentTransportError(ctx)
+		return nil, constant.EmptyString, agentTransportError(ctx)
 	}
 	traceID = responseTraceID(resp.Header)
 	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // 已读取或明确拒绝响应
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		return nil, traceID, agentHTTPError(resp.StatusCode)
 	}
-	body, err = io.ReadAll(io.LimitReader(resp.Body, agentMaxResponseBytes+overflowProbeBytes))
+	body, err = io.ReadAll(io.LimitReader(resp.Body, constant.AgentMaxResponseBytes+constant.ClientOverflowProbeBytes))
 	if err != nil {
 		return nil, traceID, agentTransportError(ctx)
 	}
-	if len(body) > agentMaxResponseBytes {
+	if len(body) > constant.AgentMaxResponseBytes {
 		return nil, traceID, ierr.ErrProxyResponse
 	}
 	return body, traceID, nil
@@ -211,7 +211,7 @@ func agentHTTPError(status int) error {
 	if status >= http.StatusInternalServerError {
 		return ierr.ErrProxySend
 	}
-	return ierr.Newf(ierr.ErrBadRequest, i18n.T(msgAgentRejected), status)
+	return ierr.Newf(ierr.ErrBadRequest, i18n.T(constant.APIMsgAgentRejected), status)
 }
 
 func agentBusinessError(code int) error {

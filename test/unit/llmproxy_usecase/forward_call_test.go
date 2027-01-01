@@ -60,7 +60,7 @@ func assertForwardUpstreamFail(t *testing.T, result port.Result, err error, subm
 func TestForwardCall_UpstreamFailAuditAndStatus(t *testing.T) {
 	t.Parallel()
 
-	t.Run("response via chat unary fail keeps response audit upstream protocol", func(t *testing.T) {
+	t.Run("response via chat unary failure records chat upstream", func(t *testing.T) {
 		t.Parallel()
 		upstreamErr := &model.UpstreamError{
 			StatusCode: http.StatusTooManyRequests,
@@ -76,7 +76,7 @@ func TestForwardCall_UpstreamFailAuditAndStatus(t *testing.T) {
 			Model: new("test-alias"),
 			Input: &dto.ResponseInput{Text: "hi"},
 		}})
-		assertForwardUpstreamFail(t, result, err, submitter, enum.ProtocolOpenAIResponse, enum.ProtocolOpenAIResponse, http.StatusTooManyRequests)
+		assertForwardUpstreamFail(t, result, err, submitter, enum.ProtocolOpenAIChatCompletion, enum.ProtocolOpenAIResponse, http.StatusTooManyRequests)
 	})
 
 	t.Run("chat native stream open fail records chat protocols", func(t *testing.T) {

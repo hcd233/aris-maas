@@ -989,11 +989,47 @@
     ]
   },
   {
-    "name": "unexported package const is allowed",
+    "name": "unexported package const block is rejected",
     "files": [
       {
         "path": "internal/client/model/consts.go",
         "content": "package model\n\nconst (\n\tdefaultProvider = \"aris\"\n\tmaxRetry = 3\n)\n\nfunc provider() (string, int) {\n\treturn defaultProvider, maxRetry\n}\n"
+      }
+    ],
+    "want": [
+      {"rule": "style.local_const", "severity": "error"}
+    ]
+  },
+  {
+    "name": "unexported command const is rejected",
+    "files": [
+      {
+        "path": "cmd/demo/consts.go",
+        "content": "package main\n\nconst mode = \"demo\"\n"
+      }
+    ],
+    "want": [
+      {"rule": "style.local_const", "severity": "error"}
+    ]
+  },
+  {
+    "name": "function local const is rejected",
+    "files": [
+      {
+        "path": "internal/application/memory/usecase/service.go",
+        "content": "package usecase\n\nfunc state() string {\n\tconst created = \"created\"\n\treturn created\n}\n"
+      }
+    ],
+    "want": [
+      {"rule": "style.local_const", "severity": "error"}
+    ]
+  },
+  {
+    "name": "test constants are allowed",
+    "files": [
+      {
+        "path": "internal/service/demo_test.go",
+        "content": "package service\n\nconst testID = 7\n"
       }
     ],
     "notWant": [

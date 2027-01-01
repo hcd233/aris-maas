@@ -107,18 +107,18 @@ func Subscribe() *Subscription {
 	f := current.Load()
 	if f == nil {
 		f = &feed{
-			queue:   make(chan Event, maxEvents),
+			queue:   make(chan Event, constant.ActivityMaxEvents),
 			tasks:   make(map[string]Task),
 			viewers: make(map[*Subscription]struct{}),
 		}
 		current.Store(f)
 	}
-	if len(f.viewers) >= maxSubscribers {
+	if len(f.viewers) >= constant.ActivityMaxSubscribers {
 		return nil
 	}
 	f.drain()
 	snapshot := Frame{
-		Type: frameSnapshot, Pod: pod(), BootID: bootID, AtMs: nowMs(),
+		Type: constant.ActivityFrameSnapshot, Pod: pod(), BootID: bootID, AtMs: nowMs(),
 		Dropped: f.lastDrop, SampleRate: 1, Tasks: make([]Task, 0, len(f.tasks)),
 	}
 	for _, t := range f.tasks {
@@ -148,8 +148,8 @@ func (s *Subscription) Snapshot() Frame { return s.first }
 
 func (f *feed) apply(ev Event) bool {
 	t, ok := f.tasks[ev.TaskID]
-	if ev.Type == eventStart {
-		if len(f.tasks) >= maxTasks {
+	if ev.Type == constant.ActivityEventStart {
+		if len(f.tasks) >= constant.ActivityMaxTasks {
 			f.dropped.Add(1)
 			return false
 		}
@@ -163,12 +163,12 @@ func (f *feed) apply(ev Event) bool {
 		return false
 	}
 	switch ev.Type {
-	case eventRoute:
+	case constant.ActivityEventRoute:
 		t.Route = ev.Route
 		f.tasks[ev.TaskID] = t
-	case eventEnd:
+	case constant.ActivityEventEnd:
 		delete(f.tasks, ev.TaskID)
-	case eventPhase:
+	case constant.ActivityEventPhase:
 		t.Phase, t.PhaseMs = ev.Phase, ev.AtMs
 		if ev.Attempt > 0 {
 			t.Attempt = ev.Attempt
@@ -186,7 +186,7 @@ func (f *feed) drain() {
 			continue
 		}
 		for s := range f.viewers {
-			if len(s.pending) == maxEvents {
+			if len(s.pending) == constant.ActivityMaxEvents {
 				s.lost++
 				continue
 			}
@@ -220,17 +220,17 @@ func (s *Subscription) next(last *Frame) (Frame, bool) {
 	at := nowMs()
 	// 末条任务自然移出最大时间窗前仍推进播放边界，避免低流量时画面每五秒跳动一次。
 	if len(s.pending) > 0 {
-		s.advanceUntil = at + historyWindow.Milliseconds()
+		s.advanceUntil = at + constant.ActivityHistoryWindow.Milliseconds()
 	}
 	idle := len(f.tasks) == 0 && at > s.advanceUntil
-	if last != nil && idle && f.lastDrop+s.lost == last.Dropped && at-last.AtMs < heartbeatInterval.Milliseconds() {
+	if last != nil && idle && f.lastDrop+s.lost == last.Dropped && at-last.AtMs < constant.ActivityHeartbeatInterval.Milliseconds() {
 		return Frame{}, true
 	}
 	s.seq++
-	frame := Frame{Type: frameHeartbeat, Seq: s.seq, AtMs: at, Dropped: f.lastDrop + s.lost, Events: s.pending}
+	frame := Frame{Type: constant.ActivityFrameHeartbeat, Seq: s.seq, AtMs: at, Dropped: f.lastDrop + s.lost, Events: s.pending}
 	s.pending = nil
 	if len(frame.Events) > 0 {
-		frame.Type = frameBatch
+		frame.Type = constant.ActivityFrameBatch
 	}
 	return frame, true
 }
@@ -258,7 +258,7 @@ func (s *Subscription) Write(ctx context.Context, w *bufio.Writer) error {
 	if err := writeFrame(w, s.first); err != nil {
 		return err
 	}
-	ticker := time.NewTicker(batchInterval)
+	ticker := time.NewTicker(constant.ActivityBatchInterval)
 	defer ticker.Stop()
 	last := s.first
 	for {

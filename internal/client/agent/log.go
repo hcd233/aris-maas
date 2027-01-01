@@ -9,13 +9,14 @@ import (
 	"time"
 
 	"github.com/hcd233/aris-maas/internal/client/api"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
 var (
-	ErrLogAccess  = ierr.New(ierr.ErrInternal, logAccessMessage)
-	ErrLogOptions = ierr.New(ierr.ErrValidation, logOptionsMessage)
+	ErrLogAccess  = ierr.New(ierr.ErrInternal, constant.AgentLogAccessMessage)
+	ErrLogOptions = ierr.New(ierr.ErrValidation, constant.AgentLogOptionsMessage)
 )
 
 // LogEntry 是本地事件的全部可见字段，不携带正文、任务或会话 ID、底层错误。
@@ -37,46 +38,46 @@ type LogEntry struct {
 func logLevel(level string) int {
 	switch level {
 	case enum.AgentLogInfo:
-		return logLevelInfo
+		return enum.AgentLogLevelInfo
 	case enum.AgentLogWarn:
-		return logLevelWarn
+		return enum.AgentLogLevelWarn
 	case enum.AgentLogError:
-		return logLevelError
+		return enum.AgentLogLevelError
 	default:
-		return logLevelInvalid
+		return enum.AgentLogLevelInvalid
 	}
 }
 
 func (e LogEntry) valid() bool {
-	if e.Time.IsZero() || e.Time.Location() != time.UTC || logLevel(e.Level) == logLevelInvalid {
+	if e.Time.IsZero() || e.Time.Location() != time.UTC || logLevel(e.Level) == enum.AgentLogLevelInvalid {
 		return false
 	}
 	if !e.validDetails() {
 		return false
 	}
 	isTool := e.Tool == enum.AgentHarnessCodex || e.Tool == enum.AgentHarnessPi
-	if e.Tool != logEmpty && !isTool {
+	if e.Tool != constant.AgentLogEmpty && !isTool {
 		return false
 	}
 	if e.Event == enum.AgentLogToolReady || e.Event == enum.AgentLogToolDegraded {
-		countsOK := min(e.Workspaces, e.Sessions, e.Skipped) >= logNoCount &&
+		countsOK := min(e.Workspaces, e.Sessions, e.Skipped) >= constant.AgentLogNoCount &&
 			max(e.Workspaces, e.Sessions, e.Skipped) <= math.MaxInt32
-		return isTool && countsOK && e.Reason == logEmpty
+		return isTool && countsOK && e.Reason == constant.AgentLogEmpty
 	}
-	if e.Workspaces != logNoCount || e.Sessions != logNoCount || e.Skipped != logNoCount {
+	if e.Workspaces != constant.AgentLogNoCount || e.Sessions != constant.AgentLogNoCount || e.Skipped != constant.AgentLogNoCount {
 		return false
 	}
 	switch e.Event {
 	case enum.AgentLogStarted, enum.AgentLogRegistered, enum.AgentLogReconnected, enum.AgentLogConfigChanged:
-		return e.Tool == logEmpty && e.Reason == logEmpty
+		return e.Tool == constant.AgentLogEmpty && e.Reason == constant.AgentLogEmpty
 	case enum.AgentLogRegistrationFailed, enum.AgentLogDisconnected, enum.AgentLogStopped:
-		return e.Tool == logEmpty && logSystemReason(e.Reason)
+		return e.Tool == constant.AgentLogEmpty && logSystemReason(e.Reason)
 	case enum.AgentLogSyncFailed:
 		return logSystemReason(e.Reason)
 	case enum.AgentLogSyncRecovered:
-		return e.Reason == logEmpty
+		return e.Reason == constant.AgentLogEmpty
 	case enum.AgentLogToolMissing, enum.AgentLogTaskStarted, enum.AgentLogTaskSucceeded:
-		return isTool && e.Reason == logEmpty
+		return isTool && e.Reason == constant.AgentLogEmpty
 	case enum.AgentLogTaskFailed:
 		return isTool && logTaskReason(e.Reason)
 	default:
@@ -86,24 +87,24 @@ func (e LogEntry) valid() bool {
 
 // 兼容未记录操作、耗时和 PID 的旧日志；非零字段只能出现在对应事件上。
 func (e LogEntry) validDetails() bool {
-	if e.TraceID != logEmpty && !e.validRequestFailure() {
+	if e.TraceID != constant.AgentLogEmpty && !e.validRequestFailure() {
 		return false
 	}
-	if e.PID != pendingPID && (e.Event != enum.AgentLogStarted || e.PID < pendingPID || e.PID > math.MaxInt32) {
+	if e.PID != constant.CLIPendingPID && (e.Event != enum.AgentLogStarted || e.PID < constant.CLIPendingPID || e.PID > math.MaxInt32) {
 		return false
 	}
-	if e.Action != logEmpty && !validLogAction(e.Action) {
+	if e.Action != constant.AgentLogEmpty && !validLogAction(e.Action) {
 		return false
 	}
 	switch e.Event {
 	case enum.AgentLogTaskStarted:
-		return e.Duration == logNoCount
+		return e.Duration == constant.AgentLogNoCount
 	case enum.AgentLogTaskSucceeded, enum.AgentLogTaskFailed:
-		return e.Duration >= logNoCount
+		return e.Duration >= constant.AgentLogNoCount
 	case enum.AgentLogRegistered, enum.AgentLogRegistrationFailed, enum.AgentLogStopped:
-		return e.Action == logEmpty && e.Duration >= logNoCount
+		return e.Action == constant.AgentLogEmpty && e.Duration >= constant.AgentLogNoCount
 	default:
-		return e.Action == logEmpty && e.Duration == logNoCount
+		return e.Action == constant.AgentLogEmpty && e.Duration == constant.AgentLogNoCount
 	}
 }
 
@@ -135,7 +136,7 @@ func validLogAction(action string) bool {
 
 func logSystemReason(reason string) bool {
 	switch reason {
-	case logEmpty, enum.AgentLogReasonAuth, enum.AgentLogReasonNetwork, enum.AgentLogReasonRejected,
+	case constant.AgentLogEmpty, enum.AgentLogReasonAuth, enum.AgentLogReasonNetwork, enum.AgentLogReasonRejected,
 		enum.AgentLogReasonLocal, enum.AgentReasonInterrupted:
 		return true
 	default:
@@ -145,7 +146,7 @@ func logSystemReason(reason string) bool {
 
 func logTaskReason(reason string) bool {
 	switch reason {
-	case logEmpty, enum.AgentReasonQueueTimeout, enum.AgentReasonInterrupted, enum.AgentReasonTargetChanged,
+	case constant.AgentLogEmpty, enum.AgentReasonQueueTimeout, enum.AgentReasonInterrupted, enum.AgentReasonTargetChanged,
 		enum.AgentReasonBusy, enum.AgentReasonUnsupported, enum.AgentReasonApprovalRequired,
 		enum.AgentReasonNativeError, enum.AgentReasonOutputLimit, enum.AgentReasonHistoryChanged:
 		return true
@@ -166,7 +167,7 @@ type EventLog struct {
 
 // NewEventLog 复制已持锁的 daemon.lock。调用方须先 Close 日志，再关闭原句柄，不能显式解锁。
 func NewEventLog(lock *os.File, boot string) *EventLog {
-	l := &EventLog{queue: make(chan LogEntry, logQueueSize), done: make(chan struct{})}
+	l := &EventLog{queue: make(chan LogEntry, constant.AgentLogQueueSize), done: make(chan struct{})}
 	held := duplicateLogLock(lock)
 	if held == nil {
 		l.hasFailed.Store(true)
@@ -234,7 +235,7 @@ func (l *EventLog) Close() {
 	l.mu.Unlock()
 	select {
 	case <-l.done:
-	case <-time.After(logCloseTimeout):
+	case <-time.After(constant.AgentLogCloseTimeout):
 		l.hasFailed.Store(true)
 		l.hasExpired.Store(true)
 	}

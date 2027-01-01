@@ -37,3 +37,10 @@ const (
 	RequestCompressionInvalidQuery       = "query strings are not allowed"
 	RequestCompressionInvalidFragment    = "fragments are not allowed"
 )
+
+const (
+	// DefaultHTTPSPort 规范化时等价的默认 HTTPS 端口
+	DefaultHTTPSPort = "443"
+	// IdentityContentEncoding 显式声明「未编码」的 Content-Encoding，不阻止压缩
+	IdentityContentEncoding = "identity"
+)

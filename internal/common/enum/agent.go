@@ -57,3 +57,9 @@ const (
 	AgentStatusMissing  = "missing"
 	AgentStatusDegraded = "degraded"
 )
+
+const (
+	AgentToolStarted  = "started"
+	AgentToolFinished = "finished"
+	AgentToolFailed   = "failed"
+)

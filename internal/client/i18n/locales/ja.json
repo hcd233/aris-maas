@@ -256,6 +256,7 @@
   "memory.quota": "メモリの上限",
   "memory.quotaTable": "| 種類 | 使用数 | 上限 | 残り | 1 件あたりの文字数上限 |",
   "memory.reason": "理由",
+  "memory.pendingMismatch": "前回のリクエストと今回の入力の一致を確認できません。今回の内容は送信されていません。前回の結果を確認してから再試行してください。",
   "memory.receipt": "処理結果を復元しました",
   "memory.remaining": "残り",
   "memory.removed": "メモリを削除しました",

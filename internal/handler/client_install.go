@@ -20,7 +20,7 @@ import (
 //go:embed install_aris_client.sh.tmpl
 var installScriptTemplate string
 
-var installScriptTmpl = template.Must(template.New(arisClientInstallScriptTmplName).Parse(installScriptTemplate))
+var installScriptTmpl = template.Must(template.New(constant.ArisClientInstallScriptTmplName).Parse(installScriptTemplate))
 
 type installScriptData struct {
 	Host string
@@ -56,7 +56,7 @@ func (h *clientHandler) HandleInstallScript(
 				"[ClientHandler] Invalid origin for install script",
 				zap.String("origin", scheme+"://"+host),
 			)
-			writeInstallScriptError(humaCtx, arisClientInstallOriginErrorMessage)
+			writeInstallScriptError(humaCtx, constant.ArisClientInstallOriginErrorMessage)
 			return
 		}
 
@@ -66,7 +66,7 @@ func (h *clientHandler) HandleInstallScript(
 				"[ClientHandler] Failed to execute install script template",
 				zap.Error(err),
 			)
-			writeInstallScriptError(humaCtx, arisClientInstallGenErrorMessage)
+			writeInstallScriptError(humaCtx, constant.ArisClientInstallGenErrorMessage)
 			return
 		}
 

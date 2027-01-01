@@ -1,0 +1,13 @@
+{
+  "model": "aris-mass/mine",
+  "small_model": "other/small",
+  "agent": {"plan": {"model": "aris-mass/mine", "prompt": "aris-mass/mine"}},
+  "mode": {"review": {"model": "aris-proxy/model/sub"}},
+  "command": {"lint": {"model": "aris-proxy/keep"}},
+  "enabled_providers": ["other", "aris-proxy"],
+  "disabled_providers": ["aris-mass", "other"],
+  "provider": {
+    "aris-mass": {"options": {"timeout": 30000, "retries": 1}, "models": {"mine": {}}},
+    "aris-maas": {"options": {"retries": 2}, "models": {"keep": {}}}
+  }
+}

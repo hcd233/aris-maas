@@ -30,3 +30,71 @@ const (
 	// ArisClientCommandVersion 版本命令，不参与使用中更新检查
 	ArisClientCommandVersion = "version"
 )
+
+const (
+	// ArisClientReleaseBaseURL release 资产源；与 install_aris_client.sh.tmpl 的 gh_base 同源
+	ArisClientReleaseBaseURL = "https://github.com/hcd233/aris-maas/releases/latest/download"
+	// ArisClientReleaseDownloadSegment 重定向地址中携带 tag 的路径段：releases/download/<tag>/<asset>
+	ArisClientReleaseDownloadSegment = "download"
+	// ArisClientEnvValueTrueList 环境变量视为真值的取值（大小写不敏感）
+	ArisClientEnvValueTrueList = "1,true,yes,on"
+	// ArisClientEnvValueSeparator 真值列表分隔符
+	ArisClientEnvValueSeparator = ","
+	// ArisClientUpdateProbeTimeout aris update 解析最新 tag 的超时（显式命令容忍慢网络）
+	ArisClientUpdateProbeTimeout = 30 * time.Second
+	// ArisClientUpdateNoticeWait 命令结束后等待提示的最长时间
+	ArisClientUpdateNoticeWait = 400 * time.Millisecond
+	// ArisClientUpdateDownloadTimeout 下载、校验与替换的整体超时
+	ArisClientUpdateDownloadTimeout = 5 * time.Minute
+	// ArisClientUpdateMaxRedirects 更新源重定向跳数上限（默认 10 跳）
+	ArisClientUpdateMaxRedirects = 10
+	// ArisClientLoopbackHost 允许 http 更新的本地主机名（mirror/测试）
+	ArisClientLoopbackHost = "localhost"
+	// ArisClientUpdateProbePattern 目标目录可写性预检临时文件模板
+	ArisClientUpdateProbePattern = ".aris-update-probe-*"
+	// ArisClientVersionPrefixV 版本 tag 的 v 前缀
+	ArisClientVersionPrefixV = "v"
+
+	ArisClientOSDarwin  = "darwin"
+	ArisClientOSLinux   = "linux"
+	ArisClientArchAMD64 = "amd64"
+	ArisClientArchARM64 = "arm64"
+)
+
+const (
+	ClientUpdateSkillsAsset            = "aris-skills.tar.gz"
+	ClientUpdateSkillsLatest           = "latest"
+	ClientUpdateSkillsVersionPattern   = `^v\d+\.\d+\.\d+$`
+	ClientUpdateLatestDownloadPath     = "/releases/latest/download"
+	ClientUpdateReleaseDownloadPath    = "/releases/download/"
+	ClientUpdateMaxSkillsArchiveBytes  = 4 << 20
+	ClientUpdateMaxSkillsChecksumBytes = 4 << 10
+)
+
+const (
+	ClientUpdateUpdateHeading = "# "
+	ClientUpdateVersionParts  = 3
+
+	ClientUpdateMinVersionPart = 0
+	ClientUpdateVersionsEqual  = 0
+	ClientUpdateNoVersion      = ""
+	ClientUpdateUnsetEnv       = ""
+	ClientUpdateNoCommands     = 0
+
+	ClientUpdateCheckResultBuffer = 1
+
+	ClientUpdateNoAsset           = ""
+	ClientUpdateDefaultBinaryPath = ""
+	ClientUpdateUnsetSource       = ""
+
+	ClientUpdateLastRequestOffset = 1
+	ClientUpdateFirstPathSegment  = 0
+	ClientUpdateTagOffset         = 1
+
+	ClientUpdateNoDigest           = ""
+	ClientUpdateEmptyLineFields    = 0
+	ClientUpdateFieldsWithFilename = 2
+	ClientUpdateDigestField        = 0
+	ClientUpdateFilenameField      = 1
+	ClientUpdateBinaryFileMarker   = "*"
+)

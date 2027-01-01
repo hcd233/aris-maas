@@ -18,6 +18,7 @@ import (
 	"github.com/hcd233/aris-maas/internal/client/memory"
 	"github.com/hcd233/aris-maas/internal/client/ui"
 	"github.com/hcd233/aris-maas/internal/common/constant"
+	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -35,7 +36,7 @@ type InitOptions struct {
 // RunInit 默认校验传入的配置，显式交互时才打开终端向导。
 func RunInit(ctx context.Context, opts InitOptions) error {
 	paths := opts.Paths
-	if paths.Root == defaultRoot {
+	if paths.Root == constant.ClientSetupDefaultRoot {
 		resolved, err := clientconfig.DefaultPaths()
 		if err != nil {
 			return err
@@ -55,9 +56,9 @@ func RunInit(ctx context.Context, opts InitOptions) error {
 		return opts.initNonInteractive(ctx, paths, out)
 	}
 
-	message := i18n.T(msgTerminalRequired)
+	message := i18n.T(constant.SetupMsgTerminalRequired)
 	if !opts.ConfigureMemoryKey {
-		message += i18n.T(msgInitHint)
+		message += i18n.T(constant.SetupMsgInitHint)
 	}
 	ttyIn, ttyOut, cleanup, err := ui.TerminalIO(in, message)
 	if err != nil {
@@ -69,7 +70,7 @@ func RunInit(ctx context.Context, opts InitOptions) error {
 	existing, _ := store.Load(ctx) //nolint:errcheck // best-effort：读不到按未初始化处理
 
 	host := cmp.Or(opts.Host, existing.Host)
-	if host == emptyInput {
+	if host == constant.ClientSetupEmptyInput {
 		if host, err = promptHost(ttyIn, ttyOut); err != nil {
 			return err
 		}
@@ -81,10 +82,10 @@ func RunInit(ctx context.Context, opts InitOptions) error {
 	if host != existing.Host {
 		existing = clientconfig.Config{}
 	}
-	printStep(out, connectStep, i18n.T(msgConnectTitle))
+	printStep(out, enum.ClientSetupConnectStep, i18n.T(constant.SetupMsgConnectTitle))
 	if err := checkHealthWithRetry(
 		ctx,
-		api.New(host, noAPIKey, opts.HTTPClient),
+		api.New(host, constant.ClientSetupNoAPIKey, opts.HTTPClient),
 		ttyIn,
 		ttyOut,
 		out,
@@ -93,9 +94,9 @@ func RunInit(ctx context.Context, opts InitOptions) error {
 		return err
 	}
 
-	printStep(out, apiKeyStep, i18n.T(msgKeyTitle))
-	apiKey := os.Getenv(apiKeyEnv)
-	if apiKey == emptyInput {
+	printStep(out, enum.ClientSetupAPIKeyStep, i18n.T(constant.SetupMsgKeyTitle))
+	apiKey := os.Getenv(constant.ClientSetupAPIKeyEnv)
+	if apiKey == constant.ClientSetupEmptyInput {
 		if apiKey, err = promptAPIKey(ttyIn, ttyOut, existing.APIKey); err != nil {
 			return err
 		}
@@ -115,31 +116,31 @@ func RunInit(ctx context.Context, opts InitOptions) error {
 	if err := configureMemoryKey(ctx, opts, &cfg, ttyIn, ttyOut); err != nil {
 		return err
 	}
-	printStep(out, saveStep, i18n.T(msgSaveTitle))
-	if err := ui.RunWithSpinner(ctx, ttyIn, ttyOut, i18n.T(msgSaving), func(ctx context.Context) error {
+	printStep(out, enum.ClientSetupSaveStep, i18n.T(constant.SetupMsgSaveTitle))
+	if err := ui.RunWithSpinner(ctx, ttyIn, ttyOut, i18n.T(constant.SetupMsgSaving), func(ctx context.Context) error {
 		return store.Save(ctx, cfg)
 	}); err != nil {
 		return err
 	}
 
-	ui.PrintLines(out, blankLine, ui.SummaryPanel(
-		i18n.T(msgDone),
-		fmt.Sprintf(i18n.T(msgConfigFile), paths.ConfigFile()),
-		i18n.T(msgNextStep),
+	ui.PrintLines(out, constant.EmptyString, ui.SummaryPanel(
+		i18n.T(constant.SetupMsgDone),
+		fmt.Sprintf(i18n.T(constant.SetupMsgConfigFile), paths.ConfigFile()),
+		i18n.T(constant.SetupMsgNextStep),
 	))
 	return nil
 }
 
 func (opts InitOptions) initNonInteractive(ctx context.Context, paths clientconfig.Paths, out io.Writer) error {
-	key := strings.TrimSpace(os.Getenv(apiKeyEnv))
-	if strings.TrimSpace(opts.Host) == emptyInput || key == emptyInput {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgInitRequired))
+	key := strings.TrimSpace(os.Getenv(constant.ClientSetupAPIKeyEnv))
+	if strings.TrimSpace(opts.Host) == constant.ClientSetupEmptyInput || key == constant.ClientSetupEmptyInput {
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.SetupMsgInitRequired))
 	}
 	var memoryKey string
 	if opts.ConfigureMemoryKey {
-		memoryKey = strings.TrimSpace(os.Getenv(memoryKeyEnv))
-		if memoryKey == emptyInput {
-			return ierr.New(ierr.ErrValidation, i18n.T(msgInteractiveKey))
+		memoryKey = strings.TrimSpace(os.Getenv(constant.ClientSetupMemoryKeyEnv))
+		if memoryKey == constant.ClientSetupEmptyInput {
+			return ierr.New(ierr.ErrValidation, i18n.T(constant.SetupMsgInteractiveKey))
 		}
 	}
 	host, err := NormalizeHost(opts.Host)
@@ -156,7 +157,7 @@ func (opts InitOptions) initNonInteractive(ctx context.Context, paths clientconf
 		return err
 	}
 	if cfg.Host != host {
-		cfg.MemoryAPIKey = emptyInput
+		cfg.MemoryAPIKey = constant.ClientSetupEmptyInput
 	}
 	cfg.Host, cfg.APIKey = host, key
 	if opts.ConfigureMemoryKey {
@@ -181,7 +182,7 @@ func (opts InitOptions) initNonInteractive(ctx context.Context, paths clientconf
 	}
 	opts.HTTPClient = &hc
 	if err := configureMemoryKey(ctx, opts, &cfg, nil, nil); err != nil {
-		return ierr.Wrap(ierr.ErrValidation, err, i18n.T(msgMemoryCheck))
+		return ierr.Wrap(ierr.ErrValidation, err, i18n.T(constant.SetupMsgMemoryCheck))
 	}
 	if err := store.Save(ctx, cfg); err != nil {
 		return err
@@ -189,7 +190,7 @@ func (opts InitOptions) initNonInteractive(ctx context.Context, paths clientconf
 	if opts.JSON {
 		return ui.JSONEncoder(out).Encode(initReport{ConfigFile: paths.ConfigFile()})
 	}
-	_, err = fmt.Fprintf(out, initFormat, i18n.T(msgDone), fmt.Sprintf(i18n.T(msgConfigFile), ui.Code(paths.ConfigFile())))
+	_, err = fmt.Fprintf(out, constant.ClientSetupInitFormat, i18n.T(constant.SetupMsgDone), fmt.Sprintf(i18n.T(constant.SetupMsgConfigFile), ui.Code(paths.ConfigFile())))
 	return err
 }
 
@@ -199,20 +200,20 @@ type initReport struct {
 
 func configureMemoryKey(ctx context.Context, opts InitOptions, cfg *clientconfig.Config, ttyIn io.Reader, ttyOut io.Writer) error {
 	if opts.ClearMemoryKey {
-		cfg.MemoryAPIKey = emptyInput
+		cfg.MemoryAPIKey = constant.ClientSetupEmptyInput
 	}
 	if opts.Interactive && opts.ConfigureMemoryKey {
 		var key string
-		field := huh.NewInput().Title(i18n.T(msgMemoryKeyTitle)).EchoMode(huh.EchoModePassword).Value(&key)
+		field := huh.NewInput().Title(i18n.T(constant.SetupMsgMemoryKeyTitle)).EchoMode(huh.EchoModePassword).Value(&key)
 		if err := ui.NewForm(ttyIn, ttyOut, field).Run(); err != nil {
 			return formError(err)
 		}
 		cfg.MemoryAPIKey = strings.TrimSpace(key)
-		if cfg.MemoryAPIKey == emptyInput {
+		if cfg.MemoryAPIKey == constant.ClientSetupEmptyInput {
 			return ierr.ErrValidation
 		}
 	}
-	if cfg.MemoryAPIKey != emptyInput {
+	if cfg.MemoryAPIKey != constant.ClientSetupEmptyInput {
 		if _, _, err := memory.ResolveClient(ctx, *cfg, opts.HTTPClient); err != nil {
 			return err
 		}
@@ -223,11 +224,11 @@ func configureMemoryKey(ctx context.Context, opts InitOptions, cfg *clientconfig
 func promptHost(in io.Reader, out io.Writer) (string, error) {
 	var host string
 	field := huh.NewInput().
-		Title(i18n.T(msgHostPrompt)).
-		Placeholder(hostPlaceholder).
+		Title(i18n.T(constant.SetupMsgHostPrompt)).
+		Placeholder(constant.ClientSetupHostPlaceholder).
 		Value(&host)
 	if err := ui.NewForm(in, out, field).Run(); err != nil {
-		return emptyInput, formError(err)
+		return constant.ClientSetupEmptyInput, formError(err)
 	}
 	return host, nil
 }
@@ -240,20 +241,20 @@ func (e inputError) Error() string { return ui.ErrorMessage(e.error) }
 func promptAPIKey(in io.Reader, out io.Writer, existing string) (string, error) {
 	var key string
 	input := huh.NewInput().
-		Title(i18n.T(msgKeyPrompt)).
+		Title(i18n.T(constant.SetupMsgKeyPrompt)).
 		EchoMode(huh.EchoModePassword).
 		Value(&key).
 		Validate(func(s string) error {
-			if s == emptyInput && existing == emptyInput {
-				return inputError{ierr.New(ierr.ErrValidation, i18n.T(msgKeyRequired))}
+			if s == constant.ClientSetupEmptyInput && existing == constant.ClientSetupEmptyInput {
+				return inputError{ierr.New(ierr.ErrValidation, i18n.T(constant.SetupMsgKeyRequired))}
 			}
 			return nil
 		})
-	if existing != emptyInput {
-		input.Description(i18n.T(msgKeepKey))
+	if existing != constant.ClientSetupEmptyInput {
+		input.Description(i18n.T(constant.SetupMsgKeepKey))
 	}
 	if err := ui.NewForm(in, out, input).Run(); err != nil {
-		return emptyInput, formError(err)
+		return constant.ClientSetupEmptyInput, formError(err)
 	}
 	return key, nil
 }
@@ -269,7 +270,7 @@ type retrySpec struct {
 
 func runWithRetry(ctx context.Context, ttyIn io.Reader, ttyOut, out io.Writer, s retrySpec) error {
 	// 有上限：检查目标在循环外定型，无上限时输错目标会永远重试同一个值
-	for attempt := range maxAttempts {
+	for attempt := range constant.ClientSetupMaxAttempts {
 		var detail string
 		err := ui.RunWithSpinner(ctx, ttyIn, ttyOut, s.title, func(ctx context.Context) error {
 			var runErr error
@@ -281,7 +282,7 @@ func runWithRetry(ctx context.Context, ttyIn io.Reader, ttyOut, out io.Writer, s
 			return nil
 		}
 		ui.PrintLines(out, ui.CheckRowFail(s.failLabel, ui.ErrorMessage(err)))
-		if attempt == lastAttempt {
+		if attempt == constant.ClientSetupLastAttempt {
 			ui.PrintLines(out, i18n.T(s.lastKey))
 			return err
 		}
@@ -305,11 +306,11 @@ func checkHealthWithRetry(
 ) error {
 	// 有上限：client/host 在循环外定型，无上限时输错地址会永远重试同一个值
 	return runWithRetry(ctx, ttyIn, ttyOut, out, retrySpec{
-		title:     fmt.Sprintf(i18n.T(msgConnecting), host),
+		title:     fmt.Sprintf(i18n.T(constant.SetupMsgConnecting), host),
 		okLabel:   host,
 		failLabel: host,
-		lastKey:   msgCheckAddress,
-		retryKey:  msgRetryConnection,
+		lastKey:   constant.SetupMsgCheckAddress,
+		retryKey:  constant.SetupMsgRetryConnection,
 		run: func(ctx context.Context) (string, error) {
 			latency, err := client.CheckHealth(ctx)
 			return ui.Reachable(latency), err
@@ -320,13 +321,13 @@ func checkHealthWithRetry(
 func checkAPIKeyWithRetry(ctx context.Context, client *api.Client, ttyIn io.Reader, ttyOut, out io.Writer) error {
 	// 与健康检查同理：key 在循环外定型，必须有重试上限并提示改用 env/重新 init
 	return runWithRetry(ctx, ttyIn, ttyOut, out, retrySpec{
-		title:     i18n.T(msgValidatingKey),
-		okLabel:   i18n.T(msgKeyPrompt),
-		failLabel: i18n.T(msgKeyFailure),
-		lastKey:   msgCheckKey,
-		retryKey:  msgRetryKey,
+		title:     i18n.T(constant.SetupMsgValidatingKey),
+		okLabel:   i18n.T(constant.SetupMsgKeyPrompt),
+		failLabel: i18n.T(constant.SetupMsgKeyFailure),
+		lastKey:   constant.SetupMsgCheckKey,
+		retryKey:  constant.SetupMsgRetryKey,
 		run: func(ctx context.Context) (string, error) {
-			return noDetail, client.CheckAPIKey(ctx)
+			return constant.EmptyString, client.CheckAPIKey(ctx)
 		},
 	})
 }
@@ -334,13 +335,13 @@ func checkAPIKeyWithRetry(ctx context.Context, client *api.Client, ttyIn io.Read
 // NormalizeHost 归一化服务器地址：去空白与尾部斜杠，要求 http(s):// 前缀
 func NormalizeHost(raw string) (string, error) {
 	host := strings.TrimSpace(raw)
-	if host == emptyInput {
-		return emptyInput, ierr.New(ierr.ErrValidation, i18n.T(msgHostRequired))
+	if host == constant.ClientSetupEmptyInput {
+		return constant.ClientSetupEmptyInput, ierr.New(ierr.ErrValidation, i18n.T(constant.SetupMsgHostRequired))
 	}
-	if !strings.HasPrefix(host, httpPrefix) && !strings.HasPrefix(host, httpsPrefix) {
-		return emptyInput, ierr.New(ierr.ErrValidation, i18n.T(msgHostScheme))
+	if !strings.HasPrefix(host, constant.ClientSetupHTTPPrefix) && !strings.HasPrefix(host, constant.ClientSetupHTTPSPrefix) {
+		return constant.ClientSetupEmptyInput, ierr.New(ierr.ErrValidation, i18n.T(constant.SetupMsgHostScheme))
 	}
-	return strings.TrimRight(host, pathSeparator), nil
+	return strings.TrimRight(host, constant.ClientPathSeparator), nil
 }
 
 // ResolveAPIKey 解析最终 API Key：新输入优先，空输入保留存量
@@ -349,15 +350,15 @@ func ResolveAPIKey(input, existing string) string {
 }
 
 func printStep(out io.Writer, step int, title string) {
-	ui.PrintLines(out, blankLine, ui.StepHeader(step, totalSteps, title))
+	ui.PrintLines(out, constant.EmptyString, ui.StepHeader(step, enum.ClientSetupTotalSteps, title))
 }
 
 func confirm(in io.Reader, out io.Writer, title string) (bool, error) {
 	value := true
 	field := huh.NewConfirm().
 		Title(title).
-		Affirmative(i18n.T(msgContinue)).
-		Negative(i18n.T(msgCancel)).
+		Affirmative(i18n.T(constant.SetupMsgContinue)).
+		Negative(i18n.T(constant.SetupMsgCancel)).
 		Value(&value)
 	if err := ui.NewForm(in, out, field).Run(); err != nil {
 		return false, formError(err)
@@ -367,7 +368,7 @@ func confirm(in io.Reader, out io.Writer, title string) (bool, error) {
 
 func formError(err error) error {
 	if errors.Is(err, huh.ErrUserAborted) {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgCanceled))
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.SetupMsgCanceled))
 	}
-	return ierr.New(ierr.ErrInternal, i18n.T(msgFormFailed))
+	return ierr.New(ierr.ErrInternal, i18n.T(constant.SetupMsgFormFailed))
 }

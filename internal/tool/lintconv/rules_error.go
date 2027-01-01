@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"strings"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
@@ -15,7 +16,7 @@ func (c *checker) checkErrorHandling() {
 }
 
 func (c *checker) checkDeprecatedConstantErrors(file SourceFile) {
-	if !isUnder(file.Path, convCheckPathInternal) || file.Path == convCheckPathErrorGo {
+	if !isUnder(file.Path, constant.ConvCheckPathInternal) || file.Path == constant.ConvCheckPathErrorGo {
 		return
 	}
 	inspectFile(file, func(node ast.Node) {
@@ -24,20 +25,23 @@ func (c *checker) checkDeprecatedConstantErrors(file SourceFile) {
 			return
 		}
 		ident, ok := selector.X.(*ast.Ident)
-		if !ok || ident.Name != convCheckIdentConstant || !strings.HasPrefix(selector.Sel.Name, convCheckPrefixErr) || strings.HasPrefix(selector.Sel.Name, convCheckErrorPrefix) {
+		if !ok ||
+			ident.Name != constant.ConvCheckIdentConstant ||
+			!strings.HasPrefix(selector.Sel.Name, constant.ConvCheckPrefixErr) ||
+			strings.HasPrefix(selector.Sel.Name, constant.ConvCheckErrorPrefix) {
 			return
 		}
-		c.report(file, selector, enum.SeverityError, ruleErrorDeprecatedConstant, convCheckMsgDeprecatedConstErr)
+		c.report(file, selector, enum.SeverityError, constant.RuleErrorDeprecatedConstant, constant.ConvCheckMsgDeprecatedConstErr)
 	})
 }
 
 func (c *checker) checkForwardingConstants(file SourceFile) {
-	if !isConstantOrEnumPath(file.Path) || strings.HasSuffix(file.Path, convCheckSuffixTestGo) {
+	if !isConstantOrEnumPath(file.Path) || strings.HasSuffix(file.Path, constant.ConvCheckSuffixTestGo) {
 		return
 	}
 	for _, decl := range file.File.Decls {
 		gen, ok := decl.(*ast.GenDecl)
-		if !ok || gen.Tok.String() != convCheckTokConst {
+		if !ok || gen.Tok.String() != constant.ConvCheckTokConst {
 			continue
 		}
 		for _, spec := range gen.Specs {
@@ -51,7 +55,7 @@ func (c *checker) checkForwardingConstants(file SourceFile) {
 					continue
 				}
 				if _, ok := selector.X.(*ast.Ident); ok {
-					c.report(file, valueSpec, enum.SeverityError, ruleConstantForwarding, convCheckMsgForwardingConst)
+					c.report(file, valueSpec, enum.SeverityError, constant.RuleConstantForwarding, constant.ConvCheckMsgForwardingConst)
 				}
 			}
 		}
@@ -59,5 +63,5 @@ func (c *checker) checkForwardingConstants(file SourceFile) {
 }
 
 func isConstantOrEnumPath(path string) bool {
-	return isUnder(path, convCheckPathConstant) || isUnder(path, convCheckPathCommonEnum) || isUnder(path, convCheckPathEnum)
+	return isUnder(path, constant.ConvCheckPathConstant) || isUnder(path, constant.ConvCheckPathCommonEnum) || isUnder(path, constant.ConvCheckPathEnum)
 }

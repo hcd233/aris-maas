@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/bytedance/sonic"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"golang.org/x/sys/unix"
 )
 
@@ -27,9 +28,9 @@ func openLogNode(dir int, name string, flags int) (logNode, error) {
 		dir,
 		name,
 		flags|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC|unix.O_NOCTTY,
-		privateFileMode,
+		constant.ClientPrivateFileMode,
 	)
-	if errors.Is(err, os.ErrNotExist) && flags&unix.O_CREAT == logNoBits {
+	if errors.Is(err, os.ErrNotExist) && flags&unix.O_CREAT == constant.AgentLogNoBits {
 		return logNode{}, nil
 	}
 	if err != nil {
@@ -46,13 +47,13 @@ func openLogNode(dir int, name string, flags int) (logNode, error) {
 
 func logModeOK(name string, info os.FileInfo) bool {
 	switch name {
-	case agentDirName:
-		return info.Mode() == os.ModeDir|privateDirMode
-	case logFileName, logBackupName, daemonLockName:
-		return info.Mode() == privateFileMode
+	case constant.AgentDirName:
+		return info.Mode() == os.ModeDir|constant.ClientPrivateDirMode
+	case constant.AgentLogFileName, constant.AgentLogBackupName, constant.AgentDaemonLockName:
+		return info.Mode() == constant.ClientPrivateFileMode
 	default:
 		// 配置根目录沿用 openAgentDir 的规则，不改变已有目录的权限。
-		return filepath.IsAbs(name) && info.IsDir() && info.Mode()&groupOrOtherWrite == logNoBits
+		return filepath.IsAbs(name) && info.IsDir() && info.Mode()&constant.AgentGroupOrOtherWrite == constant.AgentLogNoBits
 	}
 }
 
@@ -65,7 +66,7 @@ func openLogDir(root string) (logNode, error) {
 		return logNode{}, err
 	}
 	defer parent.close()
-	return openLogNode(int(parent.file.Fd()), agentDirName, unix.O_RDONLY|unix.O_DIRECTORY)
+	return openLogNode(int(parent.file.Fd()), constant.AgentDirName, unix.O_RDONLY|unix.O_DIRECTORY)
 }
 
 func sameLogNode(dir int, name string, expected os.FileInfo) bool {
@@ -91,7 +92,7 @@ func duplicateLogLock(lock *os.File) *os.File {
 	}
 	var held *os.File
 	err = conn.Control(func(fd uintptr) {
-		dup, err := unix.FcntlInt(fd, unix.F_DUPFD_CLOEXEC, logMinDupFD)
+		dup, err := unix.FcntlInt(fd, unix.F_DUPFD_CLOEXEC, constant.AgentLogMinDupFD)
 		if err == nil {
 			held = os.NewFile(uintptr(dup), lock.Name())
 		}
@@ -104,10 +105,10 @@ func duplicateLogLock(lock *os.File) *os.File {
 
 // 停止标志不撤销写退出事件的资格。先用独立句柄确认已有独占锁，再核对持锁者就是原句柄。
 func logLockHeld(dir int, lock *os.File, boot string) bool {
-	if boot == logEmpty || lockBoot(lock) != boot {
+	if boot == constant.AgentLogEmpty || lockBoot(lock) != boot {
 		return false
 	}
-	probe, err := openLogNode(dir, daemonLockName, unix.O_RDONLY)
+	probe, err := openLogNode(dir, constant.AgentDaemonLockName, unix.O_RDONLY)
 	if err != nil || probe.file == nil {
 		return false
 	}
@@ -131,7 +132,7 @@ func logLockHeld(dir int, lock *os.File, boot string) bool {
 
 func appendLogEntry(lock *os.File, boot string, entry LogEntry) error {
 	root := filepath.Dir(filepath.Dir(lock.Name()))
-	if lock.Name() != filepath.Join(root, agentDirName, daemonLockName) {
+	if lock.Name() != filepath.Join(root, constant.AgentDirName, constant.AgentDaemonLockName) {
 		return ErrLogAccess
 	}
 	dir, err := openLogDir(root)
@@ -147,16 +148,16 @@ func appendLogEntry(lock *os.File, boot string, entry LogEntry) error {
 	if err != nil {
 		return ErrLogAccess
 	}
-	backup, err := openLogNode(fd, logBackupName, unix.O_RDONLY)
+	backup, err := openLogNode(fd, constant.AgentLogBackupName, unix.O_RDONLY)
 	if err != nil {
 		return err
 	}
 	defer backup.close()
-	current, err := openLogNode(fd, logFileName, unix.O_CREAT|unix.O_RDWR|unix.O_APPEND)
+	current, err := openLogNode(fd, constant.AgentLogFileName, unix.O_CREAT|unix.O_RDWR|unix.O_APPEND)
 	if err != nil {
 		return err
 	}
-	data = append(data, logNewline)
+	data = append(data, constant.AgentLogNewline)
 	if err := current.appendOrRotate(fd, backup.info, data); err != nil {
 		current.close()
 		return err
@@ -167,38 +168,38 @@ func appendLogEntry(lock *os.File, boot string, entry LogEntry) error {
 func (n logNode) appendOrRotate(dir int, backup os.FileInfo, line []byte) error {
 	size := n.info.Size()
 	data := line
-	if size > logStartOffset {
-		var last [logLastByte]byte
-		if _, err := n.file.ReadAt(last[:], size-logLastByte); err != nil {
+	if size > constant.AgentLogStartOffset {
+		var last [constant.AgentLogLastByte]byte
+		if _, err := n.file.ReadAt(last[:], size-constant.AgentLogLastByte); err != nil {
 			return err
 		}
 		// 非正常退出可能留下半条 JSON；不能让它吞掉下一次启动的首条事件。
-		if last[logStartOffset] != logNewline {
-			data = append([]byte{logNewline}, line...)
+		if last[constant.AgentLogStartOffset] != constant.AgentLogNewline {
+			data = append([]byte{constant.AgentLogNewline}, line...)
 		}
 	}
-	if !sameLogNode(dir, logFileName, n.info) {
+	if !sameLogNode(dir, constant.AgentLogFileName, n.info) {
 		return ErrLogAccess
 	}
-	if size <= logMaxBytes-int64(len(data)) {
+	if size <= constant.AgentLogMaxBytes-int64(len(data)) {
 		_, err := n.file.Write(data)
 		return err
 	}
-	if !sameLogNode(dir, logBackupName, backup) {
+	if !sameLogNode(dir, constant.AgentLogBackupName, backup) {
 		return ErrLogAccess
 	}
 	if err := unix.Renameat(
 		dir,
-		logFileName,
+		constant.AgentLogFileName,
 		dir,
-		logBackupName,
+		constant.AgentLogBackupName,
 	); err != nil {
 		return err
 	}
-	if !sameLogNode(dir, logBackupName, n.info) {
+	if !sameLogNode(dir, constant.AgentLogBackupName, n.info) {
 		return ErrLogAccess
 	}
-	fresh, err := openLogNode(dir, logFileName, unix.O_CREAT|unix.O_EXCL|unix.O_WRONLY|unix.O_APPEND)
+	fresh, err := openLogNode(dir, constant.AgentLogFileName, unix.O_CREAT|unix.O_EXCL|unix.O_WRONLY|unix.O_APPEND)
 	if err != nil {
 		return err
 	}

@@ -256,6 +256,7 @@
   "memory.quota": "Memory quota",
   "memory.quotaTable": "| Kind | Used | Limit | Remaining | Characters per item |",
   "memory.reason": "Reason",
+  "memory.pendingMismatch": "Could not match the previous request to this input. Nothing new was submitted. Check the previous result before retrying.",
   "memory.receipt": "Recovered receipt",
   "memory.remaining": "Remaining",
   "memory.removed": "Memory deleted",

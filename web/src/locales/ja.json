@@ -103,6 +103,7 @@
   "memory.discard": "変更を破棄",
   "memory.changedField": "変更あり",
   "memory.before": "変更前",
+  "memory.raw": "原文を表示",
   "memory.after": "変更後",
   "memory.draft": "下書き",
   "memory.latest": "現在の内容",

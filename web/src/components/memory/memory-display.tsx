@@ -74,6 +74,10 @@ export function QuotaMeter({ part }: { part: MemoryPartition }) {
 
 export function MemoryBody({ text }: { text: string }) {
   return (
-    <MarkdownLite text={text} className="memory-body max-w-prose text-sm leading-7 wrap-anywhere" />
+    <MarkdownLite
+      source="document"
+      text={text}
+      className="memory-body max-w-prose text-sm leading-7 wrap-anywhere"
+    />
   );
 }

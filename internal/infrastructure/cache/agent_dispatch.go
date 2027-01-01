@@ -58,14 +58,14 @@ func (s *AgentStore) Submit(ctx context.Context, a port.Actor, in wire.TaskInput
 	}
 	digest := sha256.Sum256(raw)
 	keys := machineKeys(agentPrefix(a.UserID), in.MachineID)
-	args := []string{agentSubmit, in.MachineID, in.TaskID, hex.EncodeToString(digest[:]), string(raw),
-		in.Action, in.Harness, in.WorkspaceID, in.SessionID, strconv.Itoa(agentBudgetBytes)}
+	args := []string{constant.AgentCacheSubmit, in.MachineID, in.TaskID, hex.EncodeToString(digest[:]), string(raw),
+		in.Action, in.Harness, in.WorkspaceID, in.SessionID, strconv.Itoa(constant.AgentCacheBudgetBytes)}
 	for {
 		out, err := s.agentRun(ctx, submitScript, keys, args)
 		if err != nil {
 			return wire.TaskSummary{}, err
 		}
-		if out[0] != agentPrune {
+		if out[0] != constant.AgentCachePrune {
 			return taskSummary(out[1])
 		}
 	}
@@ -76,7 +76,7 @@ func (s *AgentStore) Offline(ctx context.Context, a port.Actor, in wire.OfflineI
 		return wire.OfflineResult{}, err
 	}
 	keys := machineKeys(agentPrefix(a.UserID), a.MachineID)
-	args := []string{agentOffline, a.MachineID, in.BootID, strconv.FormatUint(uint64(a.APIKeyID), agentDecimal)}
+	args := []string{constant.AgentCacheOffline, a.MachineID, in.BootID, strconv.FormatUint(uint64(a.APIKeyID), constant.DecimalBase)}
 	_, err := s.agentRun(ctx, pollScript, keys, args)
 	return wire.OfflineResult{Offline: err == nil}, err
 }
@@ -86,9 +86,9 @@ func (s *AgentStore) Poll(ctx context.Context, a port.Actor, in wire.PollInput) 
 		return wire.PollResult{}, err
 	}
 	// 查询回执保持原请求摘要，领取能力单独由脚本限制。
-	mode := agentWait
+	mode := constant.AgentCacheWait
 	if in.ReceiptOnly {
-		mode = agentReceipt
+		mode = constant.AgentCacheReceipt
 		in.ReceiptOnly = false
 	}
 	raw, err := sonic.Marshal(in)
@@ -97,7 +97,7 @@ func (s *AgentStore) Poll(ctx context.Context, a port.Actor, in wire.PollInput) 
 	}
 	digest := sha256.Sum256(raw)
 	keys := deviceKeys(a)
-	args := []string{agentPoll, a.MachineID, in.BootID, strconv.FormatUint(uint64(a.APIKeyID), agentDecimal),
+	args := []string{constant.AgentCachePoll, a.MachineID, in.BootID, strconv.FormatUint(uint64(a.APIKeyID), constant.DecimalBase),
 		in.PollID, strconv.Itoa(in.Capacity), hex.EncodeToString(digest[:]), mode}
 	phase := len(args) - 1
 	args = append(args, in.ActiveTaskIDs...)
@@ -105,17 +105,17 @@ func (s *AgentStore) Poll(ctx context.Context, a port.Actor, in wire.PollInput) 
 	// 等待时不长期占用共享 Redis 连接。截止时再检查一次队列并记住空结果。
 	deadline := time.NewTimer(constant.AgentHeartbeatSeconds * time.Second)
 	defer deadline.Stop()
-	ticker := time.NewTicker(agentPollCheck)
+	ticker := time.NewTicker(constant.AgentCachePollCheck)
 	defer ticker.Stop()
 	for {
 		out, err := s.agentRun(ctx, pollScript, keys, args)
 		if err != nil {
 			return wire.PollResult{}, err
 		}
-		if out[0] != agentWait {
+		if out[0] != constant.AgentCacheWait {
 			result, err := pollResult(out)
 			if err == nil && result.Task != nil && out[5] != "" {
-				delay, delayErr := strconv.ParseInt(out[5], agentDecimal, agentIntBits)
+				delay, delayErr := strconv.ParseInt(out[5], constant.DecimalBase, constant.AgentCacheIntBits)
 				depth, depthErr := strconv.Atoi(out[6])
 				if delayErr == nil && depthErr == nil {
 					logger.WithCtx(ctx).Info("[AgentStore] Task dispatched",
@@ -128,7 +128,7 @@ func (s *AgentStore) Poll(ctx context.Context, a port.Actor, in wire.PollInput) 
 		case <-ctx.Done():
 			return wire.PollResult{}, ctx.Err()
 		case <-deadline.C:
-			args[phase] = agentFinal
+			args[phase] = constant.AgentCacheFinal
 		case <-ticker.C:
 		}
 	}
@@ -143,8 +143,8 @@ func pollResult(out []string) (wire.PollResult, error) {
 	if out[4] != "" && sonic.UnmarshalString(out[4], &result.Task) != nil {
 		return wire.PollResult{}, ierr.ErrInternal
 	}
-	for i := agentPollFields; i < len(out); i += 2 {
-		ms, err := strconv.ParseInt(out[i+1], agentDecimal, agentIntBits)
+	for i := constant.AgentCachePollFields; i < len(out); i += 2 {
+		ms, err := strconv.ParseInt(out[i+1], constant.DecimalBase, constant.AgentCacheIntBits)
 		if err != nil {
 			return wire.PollResult{}, ierr.ErrInternal
 		}

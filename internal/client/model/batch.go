@@ -34,7 +34,12 @@ type batch struct {
 
 func (b *batch) add(data []byte) error {
 	key := b.conn.key
-	b.files = append(b.files, pendingFile{path: b.conn.Path, before: b.conn.config, data: data, privateDir: key == clientModelTargetPi || key == clientModelTargetOpenCode})
+	b.files = append(b.files, pendingFile{
+		path:       b.conn.Path,
+		before:     b.conn.config,
+		data:       data,
+		privateDir: key == constant.ClientModelTargetPi || key == constant.ClientModelTargetOpenCode,
+	})
 	return nil
 }
 
@@ -59,11 +64,11 @@ func writeDefault(target Target, path, host, apiKey string, models []api.ClientM
 	if err != nil {
 		return err
 	}
-	if target.Key() == clientModelTargetMiniMaxCode {
+	if target.Key() == constant.ClientModelTargetMiniMaxCode {
 		choices = slices.DeleteFunc(choices, func(c Connection) bool { return c.requiresChoice })
 	}
-	if len(choices) != singleChoice {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgChooseProvider))
+	if len(choices) != constant.ClientModelSingleChoice {
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgChooseProvider))
 	}
 	plan := ExportPlan{Connections: choices, Models: models}
 	_, err = plan.Apply(apiKey)
@@ -75,8 +80,8 @@ func (plan ExportPlan) Apply(apiKey string) ([]string, error) {
 }
 
 func (plan ExportPlan) apply(apiKey string, dryRun bool) ([]string, error) {
-	if len(plan.Connections) == emptyLength {
-		return nil, ierr.New(ierr.ErrValidation, i18n.T(msgMissingExportConnection))
+	if len(plan.Connections) == constant.ClientEmptyLength {
+		return nil, ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgMissingExportConnection))
 	}
 	if err := checkDuplicateDestinations(plan.Connections); err != nil {
 		return nil, err
@@ -87,7 +92,7 @@ func (plan ExportPlan) apply(apiKey string, dryRun bool) ([]string, error) {
 		b.conn = c
 		b.protocol = c.Changes(plan.Models, plan.Protocol).Protocol
 		if !slices.Contains(c.protocols(), b.protocol) {
-			return nil, ierr.New(ierr.ErrValidation, i18n.T(msgUnsupportedProtocol))
+			return nil, ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgUnsupportedProtocol))
 		}
 		if err := b.prepare(); err != nil {
 			return nil, err
@@ -95,7 +100,7 @@ func (plan ExportPlan) apply(apiKey string, dryRun bool) ([]string, error) {
 	}
 	for _, file := range b.files {
 		if file.before.exists {
-			backups = append(backups, file.path+backupSuffix)
+			backups = append(backups, file.path+constant.ClientModelBackupSuffix)
 		}
 	}
 	// 预览同样检查所有配置的解析和合并，但不创建目录、探测文件或备份。
@@ -110,64 +115,76 @@ func (plan ExportPlan) apply(apiKey string, dryRun bool) ([]string, error) {
 
 func (b *batch) prepare() error {
 	switch b.conn.key {
-	case clientModelTargetOpenCode:
+	case constant.ClientModelTargetOpenCode:
 		return b.prepareOpenCode()
-	case clientModelTargetPi:
+	case constant.ClientModelTargetPi:
 		return b.preparePi()
-	case clientModelTargetMiniMaxCode:
+	case constant.ClientModelTargetMiniMaxCode:
 		return b.prepareMiniMaxCode()
-	case clientModelTargetQoder:
+	case constant.ClientModelTargetQoder:
 		return b.prepareQoder()
-	case clientModelTargetDSH:
+	case constant.ClientModelTargetDSH:
 		return b.prepareDSH()
-	case clientModelTargetCodex:
+	case constant.ClientModelTargetCodex:
 		return b.prepareCodex()
-	case clientModelTargetClaudeCode:
+	case constant.ClientModelTargetClaudeCode:
 		return b.prepareClaudeCode()
 	default:
-		return ierr.New(ierr.ErrValidation, i18n.T(msgUnknownTarget))
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.ModelMsgUnknownTarget))
 	}
 }
 
 func (b *batch) configureOpenCode(provider map[string]any) {
-	provider[clientModelKeyName] = clientModelProviderID
-	optionKey, packageKey := clientModelKeyOptions, clientModelKeyNPM
+	provider[constant.ClientModelKeyName] = constant.ProjectName
+	optionKey, packageKey := constant.ClientModelKeyOptions, constant.ClientModelKeyNPM
 	if b.conn.isModern {
-		optionKey, packageKey = openCodeSettings, openCodePackage
+		optionKey, packageKey = constant.ClientModelOpenCodeSettings, constant.ClientModelOpenCodePackage
 	}
 	provider[packageKey] = b.conn.adapter(b.protocol)
 	options := childMap(provider, optionKey)
-	options[clientModelKeyBaseURL] = b.conn.baseURL(b.protocol)
+	options[constant.ClientModelKeyBaseURL] = b.conn.baseURL(b.protocol)
 	owner := options
 	if b.conn.isModern {
 		owner = provider
 	}
-	headers := childMap(owner, clientModelKeyHeaders)
+	headers := childMap(owner, constant.ClientModelKeyHeaders)
 	for k := range headers {
-		if strings.EqualFold(k, constant.HTTPHeaderAuthorization) || strings.EqualFold(k, headerAPIKey) {
+		if strings.EqualFold(k, constant.HTTPHeaderAuthorization) || strings.EqualFold(k, constant.ClientModelHeaderAPIKey) {
 			delete(headers, k)
 		}
 	}
-	if b.conn.isModern || b.protocol != clientModelAPIOpenAI {
-		options[clientModelKeyAPIKey] = b.apiKey
-		if len(headers) == emptyLength {
-			delete(owner, clientModelKeyHeaders)
+	if b.conn.isModern || b.protocol != constant.ClientModelAPIOpenAI {
+		options[constant.ClientModelKeyAPIKey] = b.apiKey
+		if len(headers) == constant.ClientEmptyLength {
+			delete(owner, constant.ClientModelKeyHeaders)
 		}
 	} else {
-		delete(options, clientModelKeyAPIKey)
-		headers[constant.HTTPHeaderAuthorization] = clientModelAuthBearer + b.apiKey
+		delete(options, constant.ClientModelKeyAPIKey)
+		headers[constant.HTTPHeaderAuthorization] = constant.ClientModelAuthBearer + b.apiKey
 	}
 }
 
 // 新版 OpenCode 的模型字段与旧版不同，不能把 modalities、tool_call 等写到顶层。
 func modernModel(entry opencodeModel, m api.ClientModel) map[string]any {
-	caps := map[string]any{keyTools: true, keyTemperature: true, clientModelKeyInput: entry.Modalities.Input, keyOutput: entry.Modalities.Output}
-	if entry.Reasoning {
-		caps[keyReasoning] = map[string]any{keySupported: true, keyEffort: m.ReasoningEfforts}
+	caps := map[string]any{
+		constant.ClientModelKeyTools:       true,
+		constant.ClientModelKeyTemperature: true,
+		constant.ClientModelKeyInput:       entry.Modalities.Input,
+		constant.ClientModelKeyOutput:      entry.Modalities.Output,
 	}
-	out := map[string]any{clientModelKeyName: entry.Name, keyLimit: entry.Limit, keyCapabilities: caps}
+	if entry.Reasoning {
+		caps[constant.ClientModelKeyReasoning] = map[string]any{constant.ClientModelKeySupported: true, constant.ClientModelKeyEffort: m.ReasoningEfforts}
+	}
+	out := map[string]any{constant.ClientModelKeyName: entry.Name, constant.ClientModelKeyLimit: entry.Limit, constant.ClientModelKeyCapabilities: caps}
 	if cost := m.Cost; cost != nil {
-		out[keyCost] = map[string]any{clientModelKeyInput: cost.Input, keyOutput: cost.Output, keyCache: map[string]float64{keyRead: cost.CacheRead, keyWrite: cost.CacheWrite}}
+		out[constant.ClientModelKeyCost] = map[string]any{
+			constant.ClientModelKeyInput:  cost.Input,
+			constant.ClientModelKeyOutput: cost.Output,
+			constant.ClientModelKeyCache: map[string]float64{
+				constant.ClientModelKeyRead:  cost.CacheRead,
+				constant.ClientModelKeyWrite: cost.CacheWrite,
+			},
+		}
 	}
 	return out
 }

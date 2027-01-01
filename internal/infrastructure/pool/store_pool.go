@@ -191,7 +191,7 @@ func (pm *PoolManager) invalidateSessionMetas(ctx context.Context, sessionIDs []
 // extractQuestionIDs 从消息中提取用户提问的 message ID 列表
 func extractQuestionIDs(messages []*dbmodel.Message, messageIDs []uint) []uint {
 	return lo.FilterMap(messages, func(m *dbmodel.Message, i int) (uint, bool) {
-		if m.Message.Role == enum.RoleUser && m.Message.ToolCallID == "" {
+		if m.Message.Role == enum.RoleUser && m.Message.ToolCallID == "" && !m.Message.ToolResultContext {
 			return messageIDs[i], true
 		}
 		return 0, false

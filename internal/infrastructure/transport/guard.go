@@ -186,10 +186,8 @@ func (g *EndpointGuard) leave(endpointID uint) {
 // BindLease 把容错租约绑定到响应 body 的生命周期：返回的 ReadCloser 在 Close 时
 // 先关闭原始 body，再释放 bulkhead 槽位并按 success 上报熔断结果。
 // 流式链路（SSE）的槽位占用与熔断上报因此覆盖整个 body 消费阶段：
-// 慢流不超卖并发槽；body 读错误（非 EOF，即上游断流）在 Read 时把租约翻转为
-// 失败，Close 时计入熔断窗口——上游半死因此能被熔断捕获。
-// 下游消费方出错（onChunk 回调失败、客户端断开）不会经过 Read 的错误分支，
-// 不影响租约的 success 判定。非流式调用方读完 body 后 Close 即可。
+// 上游读取失败由 Read 标记，正常 EOF 下的协议截断由解析器标记。
+// 客户端取消和下游回调失败不计入上游熔断。
 //
 //   - body：上游响应 body（可为 nil，此时立即结束租约）
 //   - lease：返回的租约（可为 nil，原样返回 body）
@@ -207,7 +205,6 @@ func (g *EndpointGuard) BindLease(body io.ReadCloser, lease *GuardLease, success
 }
 
 // leaseBoundBody Close 时结束容错租约的响应 body 包装。
-// Read 遇到非 EOF 错误（上游流中断）时把租约翻转为失败。
 type leaseBoundBody struct {
 	io.ReadCloser
 	lease   *GuardLease
@@ -216,7 +213,7 @@ type leaseBoundBody struct {
 
 func (b *leaseBoundBody) Read(p []byte) (int, error) {
 	n, err := b.ReadCloser.Read(p)
-	if err != nil && !errors.Is(err, io.EOF) {
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, context.Canceled) {
 		b.lease.Fail()
 	}
 	return n, err

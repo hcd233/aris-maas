@@ -29,13 +29,6 @@ import (
 //   - 压缩后必须 ≤ 原文 95% 才采用，避免小体积请求承担额外 CPU；
 //   - 决策结果只在当前端点重试循环内复用，切换端点重新匹配（禁止跨端点复用编码体）。
 
-const (
-	// defaultHTTPSPort 规范化时等价的默认 HTTPS 端口
-	defaultHTTPSPort = "443"
-	// identityContentEncoding 显式声明「未编码」的 Content-Encoding，不阻止压缩
-	identityContentEncoding = "identity"
-)
-
 // RequestCompressionCandidate 描述一次上游发送请求的压缩决策输入。
 type RequestCompressionCandidate struct {
 	// TargetURL 最终目标地址（OAuth 改写完成、实际发送的 URL）
@@ -195,7 +188,7 @@ func (c *RequestCompressor) Compress(ctx context.Context, candidate RequestCompr
 		result.SkipReason = constant.RequestCompressionSkipNotReplayable
 		return result
 	}
-	if existing := strings.TrimSpace(candidate.ExistingEncoding); existing != "" && !strings.EqualFold(existing, identityContentEncoding) {
+	if existing := strings.TrimSpace(candidate.ExistingEncoding); existing != "" && !strings.EqualFold(existing, constant.IdentityContentEncoding) {
 		result.SkipReason = constant.RequestCompressionSkipExistingEncoding
 		return result
 	}
@@ -356,8 +349,8 @@ func requestTargetKey(raw string) (string, bool) {
 // 路径使用 EscapedPath 保留转义差异，尾斜杠与大小写严格保留。
 func canonicalCompressionTarget(parsed *url.URL) string {
 	host := strings.ToLower(parsed.Host)
-	if parsed.Port() == defaultHTTPSPort {
-		host = strings.TrimSuffix(host, ":"+defaultHTTPSPort)
+	if parsed.Port() == constant.DefaultHTTPSPort {
+		host = strings.TrimSuffix(host, ":"+constant.DefaultHTTPSPort)
 	}
 	path := parsed.EscapedPath()
 	if path == "" {

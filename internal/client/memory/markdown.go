@@ -9,6 +9,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/memoryview"
 	"github.com/hcd233/aris-maas/internal/dto"
 )
@@ -22,60 +23,64 @@ func (d *markdown) add(lines ...string) {
 }
 
 func heading(key string) markdown {
-	return markdown{lines: []string{titlePrefix + i18n.T(key), emptyText}}
+	return markdown{lines: []string{constant.MemoryTitlePrefix + i18n.T(key), constant.EmptyString}}
 }
 
 func (d *markdown) field(key, value string) {
-	if value != emptyText {
-		d.add(fmt.Sprintf(fieldFormat, i18n.T(key), ui.Code(value)))
+	if value != constant.EmptyString {
+		d.add(fmt.Sprintf(constant.MemoryFieldFormat, i18n.T(key), ui.Code(value)))
 	}
 }
 
 func (d *markdown) stamp(version int64, updated time.Time) {
-	d.field(msgVersion, strconv.FormatInt(version, decimalBase))
+	d.field(constant.MemoryMsgVersion, strconv.FormatInt(version, constant.DecimalBase))
 	if !updated.IsZero() {
-		d.field(msgUpdatedAt, updated.Format(time.RFC3339Nano))
+		d.field(constant.MemoryMsgUpdatedAt, updated.Format(time.RFC3339Nano))
 	}
 }
 
 func (d *markdown) page(empty bool, next *string) {
 	if empty {
-		d.add(i18n.T(msgEmpty))
+		d.add(i18n.T(constant.MemoryMsgEmpty))
 	}
 	if next != nil {
-		d.add(emptyText)
-		d.field(msgCursor, *next)
+		d.add(constant.EmptyString)
+		d.field(constant.MemoryMsgCursor, *next)
 	}
 }
 
 // 正文保留换行。缩进成代码块，避免内嵌标题、围栏或终端控制序列改变预览结构。
 func (d *markdown) body(heading, body string) {
-	if body == emptyText {
+	if body == constant.EmptyString {
 		return
 	}
 	safe := strings.Map(func(r rune) rune {
 		if (unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zp, unicode.Zl)) && r != '\n' && r != '\t' {
-			return skipRune
+			return constant.MemorySkipRune
 		}
 		return r
 	}, body)
-	d.add(sectionPrefix+i18n.T(heading), emptyText, indent+strings.ReplaceAll(safe, lineFeed, lineFeed+indent))
+	d.add(
+		constant.MemorySectionPrefix+i18n.T(heading),
+		constant.EmptyString,
+		constant.MemoryIndent+strings.ReplaceAll(safe, constant.NewlineLF, constant.NewlineLF+constant.MemoryIndent),
+	)
 }
 
 func (d *markdown) entry(item memoryview.EntryMeta) {
-	d.field(msgID, item.ID)
-	d.field(msgKind, string(item.Kind))
-	d.field(msgStatus, string(item.Status))
-	d.field(msgTitle, item.Title)
-	d.field(msgDescription, item.Description)
+	d.field(constant.MemoryMsgID, item.ID)
+	d.field(constant.MemoryMsgKind, string(item.Kind))
+	d.field(constant.MemoryMsgStatus, string(item.Status))
+	d.field(constant.MemoryMsgTitle, item.Title)
+	d.field(constant.MemoryMsgDescription, item.Description)
 	d.stamp(item.Version, item.UpdatedAt)
 }
 
 func (d *markdown) quotas(parts []memoryview.Partition) {
-	d.add(emptyText, i18n.T(msgQuotaTable), quotaRule)
+	d.add(constant.EmptyString, i18n.T(constant.MemoryMsgQuotaTable), constant.MemoryQuotaRule)
 	for _, p := range parts {
 		d.add(fmt.Sprintf(
-			quotaRow,
+			constant.MemoryQuotaRow,
 			ui.Code(string(p.Limit.Kind)),
 			p.Used.Count,
 			p.Limit.Count,
@@ -89,79 +94,79 @@ func resultMarkdown(result Result) (markdown, error) {
 	var d markdown
 	switch r := result.(type) {
 	case *dto.MemoryListProjectsRsp:
-		d = heading(msgProjects)
+		d = heading(constant.MemoryMsgProjects)
 		for _, p := range r.Items {
-			d.add(sectionPrefix+ui.Code(p.Name), emptyText)
-			d.field(msgDescription, p.Description)
+			d.add(constant.MemorySectionPrefix+ui.Code(p.Name), constant.EmptyString)
+			d.field(constant.MemoryMsgDescription, p.Description)
 			d.stamp(p.Version, p.UpdatedAt)
 		}
-		d.page(len(r.Items) == emptyCount, r.NextCursor)
+		d.page(len(r.Items) == constant.MemoryEmptyCount, r.NextCursor)
 	case *dto.MemoryGetProjectRsp:
-		d = heading(msgProject)
-		d.field(msgProject, r.Name)
-		d.field(msgDescription, r.Description)
+		d = heading(constant.MemoryMsgProject)
+		d.field(constant.MemoryMsgProject, r.Name)
+		d.field(constant.MemoryMsgDescription, r.Description)
 		d.stamp(r.Version, r.UpdatedAt)
 	case *dto.MemoryGetPreferenceRsp:
-		d = heading(msgPreference)
+		d = heading(constant.MemoryMsgPreference)
 		d.stamp(r.Version, r.UpdatedAt)
-		d.field(msgCharacters, fmt.Sprintf(ratioFormat, r.UsedChars, r.MaxChars))
-		d.body(msgBody, r.Body)
+		d.field(constant.MemoryMsgCharacters, fmt.Sprintf(constant.MemoryRatioFormat, r.UsedChars, r.MaxChars))
+		d.body(constant.MemoryMsgBody, r.Body)
 	case *dto.MemoryQuotaRsp:
-		d = heading(msgQuota)
-		d.field(msgProjectVersion, strconv.FormatInt(r.ProjectVersion, decimalBase))
+		d = heading(constant.MemoryMsgQuota)
+		d.field(constant.MemoryMsgProjectVersion, strconv.FormatInt(r.ProjectVersion, constant.DecimalBase))
 		d.quotas(r.Partitions)
 	case *dto.MemoryListRsp:
-		d = heading(msgMemories)
-		d.field(msgProject, r.Project)
+		d = heading(constant.MemoryMsgMemories)
+		d.field(constant.MemoryMsgProject, r.Project)
 		for _, item := range r.Items {
-			d.add(emptyText)
+			d.add(constant.EmptyString)
 			d.entry(item)
 		}
-		d.page(len(r.Items) == emptyCount, r.NextCursor)
+		d.page(len(r.Items) == constant.MemoryEmptyCount, r.NextCursor)
 	case *dto.MemoryGetRsp:
-		d = heading(msgMemory)
-		d.field(msgProject, r.Project)
+		d = heading(constant.MemoryMsgMemory)
+		d.field(constant.MemoryMsgProject, r.Project)
 		d.entry(r.EntryMeta)
-		d.body(msgBody, r.Body)
+		d.body(constant.MemoryMsgBody, r.Body)
 	case *dto.MemoryCreationRsp:
-		d = heading(msgReceipt)
-		d.field(msgID, r.ID)
-		d.field(msgStatus, r.State)
-		d.field(msgVersion, strconv.FormatInt(r.Version, decimalBase))
+		d = heading(constant.MemoryMsgReceipt)
+		d.field(constant.MemoryMsgID, r.ID)
+		d.field(constant.MemoryMsgStatus, string(r.State))
+		d.field(constant.MemoryMsgVersion, strconv.FormatInt(r.Version, constant.DecimalBase))
 	case *dto.MemoryCreateProjectRsp:
-		d = heading(msgCreated)
-		d.field(msgProject, r.Name)
+		d = heading(constant.MemoryMsgCreated)
+		d.field(constant.MemoryMsgProject, r.Name)
 		d.stamp(r.Version, r.UpdatedAt)
 	case *dto.MemoryUpdateProjectRsp:
-		d = heading(msgUpdated)
-		d.field(msgProject, r.Name)
+		d = heading(constant.MemoryMsgUpdated)
+		d.field(constant.MemoryMsgProject, r.Name)
 		d.stamp(r.Version, r.UpdatedAt)
 	case *dto.MemoryDeleteProjectRsp:
-		d = heading(msgDeleted)
+		d = heading(constant.MemoryMsgDeleted)
 	case *dto.MemoryPublishRsp:
-		d = heading(msgPublished)
-		d.field(msgProject, r.Project)
-		d.field(msgID, r.ID)
+		d = heading(constant.MemoryMsgPublished)
+		d.field(constant.MemoryMsgProject, r.Project)
+		d.field(constant.MemoryMsgID, r.ID)
 		d.stamp(r.Version, r.UpdatedAt)
 	case *dto.MemoryUpdateRsp:
-		d = heading(msgEdited)
-		d.field(msgProject, r.Project)
-		d.field(msgID, r.ID)
+		d = heading(constant.MemoryMsgEdited)
+		d.field(constant.MemoryMsgProject, r.Project)
+		d.field(constant.MemoryMsgID, r.ID)
 		d.stamp(r.Version, r.UpdatedAt)
 	case *dto.MemoryDeleteRsp:
-		d = heading(msgRemoved)
+		d = heading(constant.MemoryMsgRemoved)
 	case *dto.MemoryPutPreferenceRsp:
-		d = heading(msgSet)
+		d = heading(constant.MemoryMsgSet)
 		d.stamp(r.Version, r.UpdatedAt)
 	case *dto.MemoryClearPreferenceRsp:
-		d = heading(msgCleared)
+		d = heading(constant.MemoryMsgCleared)
 		d.stamp(r.Version, r.UpdatedAt)
 	default:
-		return markdown{}, Failure(invalidResponse)
+		return markdown{}, Failure(constant.MemoryInvalidResponse)
 	}
 	return d, nil
 }
 
 func (d markdown) String() string {
-	return strings.Join(d.lines, lineFeed)
+	return strings.Join(d.lines, constant.NewlineLF)
 }

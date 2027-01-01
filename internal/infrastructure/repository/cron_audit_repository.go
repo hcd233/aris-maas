@@ -58,9 +58,9 @@ var cronAuditPageSpec = auditPageSpec{
 		constant.CronAuditFilterFieldType:   {SQLColumn: constant.CronAuditFilterTypeSQLColumn},
 		constant.CronAuditFilterFieldStatus: {SQLColumn: constant.CronAuditFilterStatusSQLColumn},
 	},
-	filterErrMsg: cronAuditFilterErrMsg,
-	countErrMsg:  cronAuditCountErrMsg,
-	findErrMsg:   cronAuditFindErrMsg,
+	filterErrMsg: constant.CronAuditFilterErrMsg,
+	countErrMsg:  constant.CronAuditCountErrMsg,
+	findErrMsg:   constant.CronAuditFindErrMsg,
 }
 
 // List 分页列出 CronCallAudit

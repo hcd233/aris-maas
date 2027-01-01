@@ -19,9 +19,9 @@ import (
 
 func main() {
 	// 根 context 只在入口创建：cobra 之前 Context() 为 nil，下游不得自行 context.Background()
-	if cmd, err := execute(context.Background(), os.Args[firstArgument:]); err != nil {
+	if cmd, err := execute(context.Background(), os.Args[constant.CLIFirstArgument:]); err != nil {
 		writeDiagnostic(cmd, err)
-		os.Exit(failureExitCode)
+		os.Exit(constant.CLIFailureExitCode)
 	}
 }
 
@@ -32,7 +32,7 @@ type diagnostic struct {
 func writeDiagnostic(cmd *cobra.Command, err error) {
 	json := jsonMode(cmd)
 	if errors.Is(err, ierr.ErrValidation) {
-		json = jsonRequested(cmd, os.Args[firstArgument:])
+		json = jsonRequested(cmd, os.Args[constant.CLIFirstArgument:])
 	}
 	out := cmd.ErrOrStderr()
 	if memoryCommand(cmd) {
@@ -49,10 +49,10 @@ func writeDiagnostic(cmd *cobra.Command, err error) {
 }
 
 func commandMessage(cmd *cobra.Command, err error, json bool) string {
-	if cmd.Name() == startCommand && cmd.HasParent() && cmd.Parent().Name() == agentCommand && !json {
+	if cmd.Name() == constant.CLIStartCommand && cmd.HasParent() && cmd.Parent().Name() == constant.CLIAgentCommand && !json {
 		return agentRenderer(cmd, cmd.ErrOrStderr()).StartFailure(ui.ErrorMessage(err))
 	}
-	if json && cmd.Name() == statusCommand && !errors.Is(err, ierr.ErrValidation) {
+	if json && cmd.Name() == constant.CLIStatusCommand && !errors.Is(err, ierr.ErrValidation) {
 		return statusJSONDiagnostic(err)
 	}
 	// 更新源及其重定向被拒绝时，安全的本地校验说明在 sourceError 内层。
@@ -67,28 +67,28 @@ func commandMessage(cmd *cobra.Command, err error, json bool) string {
 // pflag 在第一个无效选项处停止。仅在用法错误时补读 JSON 开关，跳过选项值和 -- 后的参数。
 func jsonRequested(cmd *cobra.Command, args []string) bool {
 	var requested bool
-	for len(args) > noArguments {
-		arg := args[commandIndex]
-		args = args[firstArgument:]
-		if arg == flagPrefix {
+	for len(args) > constant.CLINoArguments {
+		arg := args[constant.CLICommandIndex]
+		args = args[constant.CLIFirstArgument:]
+		if arg == constant.CLIFlagPrefix {
 			break
 		}
-		name, ok := strings.CutPrefix(arg, flagPrefix)
+		name, ok := strings.CutPrefix(arg, constant.CLIFlagPrefix)
 		if !ok {
-			if len(args) > noArguments && takesShortValue(cmd, arg) {
-				args = args[firstArgument:]
+			if len(args) > constant.CLINoArguments && takesShortValue(cmd, arg) {
+				args = args[constant.CLIFirstArgument:]
 			}
 			continue
 		}
-		name, value, explicit := strings.Cut(name, flagEquals)
-		if name == jsonFlag {
+		name, value, explicit := strings.Cut(name, constant.CLIFlagEquals)
+		if name == constant.CLIJSONFlag {
 			requested = true
 			if explicit {
 				enabled, err := strconv.ParseBool(value)
 				requested = err == nil && enabled
 			}
-		} else if f := cmd.Flags().Lookup(name); !explicit && f != nil && f.NoOptDefVal == emptyOption && len(args) > noArguments {
-			args = args[firstArgument:]
+		} else if f := cmd.Flags().Lookup(name); !explicit && f != nil && f.NoOptDefVal == constant.CLIEmptyOption && len(args) > constant.CLINoArguments {
+			args = args[constant.CLIFirstArgument:]
 		}
 	}
 	return requested
@@ -96,17 +96,17 @@ func jsonRequested(cmd *cobra.Command, args []string) bool {
 
 // -fn 取下一个参数，-fn20 的值已在当前参数内。
 func takesShortValue(cmd *cobra.Command, arg string) bool {
-	short, ok := strings.CutPrefix(arg, shortFlagPrefix)
+	short, ok := strings.CutPrefix(arg, constant.CLIShortFlagPrefix)
 	if !ok {
 		return false
 	}
 	for i := range len(short) {
-		flag := cmd.Flags().ShorthandLookup(short[i : i+oneArgument])
+		flag := cmd.Flags().ShorthandLookup(short[i : i+constant.CLIOneArgument])
 		if flag == nil {
 			return false
 		}
-		if flag.NoOptDefVal == emptyOption {
-			return i+oneArgument == len(short)
+		if flag.NoOptDefVal == constant.CLIEmptyOption {
+			return i+constant.CLIOneArgument == len(short)
 		}
 	}
 	return false
@@ -121,9 +121,9 @@ func statusJSONDiagnostic(err error) string {
 		}
 	case *os.PathError:
 		_, system := e.Err.(syscall.Errno)
-		if system && e.Op == stdoutWriteOp && e.Path == os.Stdout.Name() {
+		if system && e.Op == constant.CLIStdoutWriteOp && e.Path == os.Stdout.Name() {
 			return e.Error()
 		}
 	}
-	return i18n.English(msgStatusFailure)
+	return i18n.English(constant.UIMsgStatusFailure)
 }

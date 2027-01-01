@@ -31,10 +31,10 @@ func TestVersionCommand_PrintsInjectedVersion(t *testing.T) {
 	}
 }
 
-func buildClient(t *testing.T, root, ldflags string) string {
+func buildClient(t *testing.T, root, ldflags string, flags ...string) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "aris")
-	args := []string{"build", "-buildvcs=false"}
+	args := append([]string{"build", "-buildvcs=false"}, flags...)
 	if ldflags != "" {
 		args = append(args, "-ldflags", ldflags)
 	}

@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -28,7 +29,7 @@ func ValidSelection(key, effort string, followNative bool) bool {
 }
 
 func ValidModelName(name string) bool {
-	return ValidTitle(name) && strings.TrimSpace(name) == name && !strings.Contains(name, schemeSeparator)
+	return ValidTitle(name) && strings.TrimSpace(name) == name && !strings.Contains(name, constant.URLSchemeSeparator)
 }
 
 func (m ModelOption) Valid() bool {

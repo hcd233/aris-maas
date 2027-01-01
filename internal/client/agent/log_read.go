@@ -12,6 +12,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/bytedance/sonic/ast"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"golang.org/x/sys/unix"
 )
@@ -61,7 +62,7 @@ func ReadLogs(
 	onInvalid func(),
 ) error {
 	level := logLevel(cmp.Or(opts.Level, enum.AgentLogInfo))
-	if opts.Tail < logMinTail || opts.Tail > logMaxTail || level == logLevelInvalid || emit == nil {
+	if opts.Tail < constant.AgentLogMinTail || opts.Tail > constant.AgentLogMaxTail || level == enum.AgentLogLevelInvalid || emit == nil {
 		return ErrLogOptions
 	}
 	r := logReader{level: level, onInvalid: onInvalid, follow: opts.Follow}
@@ -71,7 +72,7 @@ func ReadLogs(
 	}()
 	tail := make([]LogEntry, opts.Tail)
 	var count int
-	if opts.Tail > logMinTail {
+	if opts.Tail > constant.AgentLogMinTail {
 		r.emit = func(entry LogEntry) error {
 			tail[count%len(tail)] = entry
 			count++
@@ -81,7 +82,7 @@ func ReadLogs(
 	if err := r.read(ctx, root); err != nil {
 		return err
 	}
-	for i := max(logMinTail, count-len(tail)); i < count; i++ {
+	for i := max(constant.AgentLogMinTail, count-len(tail)); i < count; i++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -93,7 +94,7 @@ func ReadLogs(
 		return ctx.Err()
 	}
 	r.emit = emit
-	tick := time.Tick(logPollInterval)
+	tick := time.Tick(constant.AgentLogPollInterval)
 	for {
 		select {
 		case <-ctx.Done():
@@ -126,7 +127,7 @@ func (n logNode) moved(current, backup logNode) logNode {
 		return logNode{}
 	}
 	info, err := n.file.Stat()
-	if err != nil || !ownerMatches(info) || !logModeOK(logFileName, info) {
+	if err != nil || !ownerMatches(info) || !logModeOK(constant.AgentLogFileName, info) {
 		return logNode{}
 	}
 	n.info = info
@@ -144,11 +145,11 @@ func (r *logReader) read(ctx context.Context, root string) error {
 	defer dir.close()
 	fd := int(dir.file.Fd())
 	// 先固定当前文件，再打开备份。两次打开之间轮转时同一个 inode 只能处理一次。
-	current, err := openLogNode(fd, logFileName, os.O_RDONLY)
+	current, err := openLogNode(fd, constant.AgentLogFileName, os.O_RDONLY)
 	if err != nil {
 		return err
 	}
-	backup, err := openLogNode(fd, logBackupName, os.O_RDONLY)
+	backup, err := openLogNode(fd, constant.AgentLogBackupName, os.O_RDONLY)
 	if err != nil {
 		current.close()
 		return err
@@ -219,7 +220,7 @@ func (r *logReader) cursor(ctx context.Context, n logNode) (logCursor, error) {
 	if r.follow {
 		var stat unix.Stat_t
 		// mtime 可被恢复；未取得 ctime 或仍处于最近一次写入的时间粒度内时，不走快路径。
-		if unix.Fstat(int(n.file.Fd()), &stat) == nil && time.Since(time.Unix(stat.Ctim.Unix())) >= logPollInterval {
+		if unix.Fstat(int(n.file.Fd()), &stat) == nil && time.Since(time.Unix(stat.Ctim.Unix())) >= constant.AgentLogPollInterval {
 			ctime = stat.Ctim
 		}
 	}
@@ -228,7 +229,7 @@ func (r *logReader) cursor(ctx context.Context, n logNode) (logCursor, error) {
 			continue
 		}
 		// 轮转只允许当前文件变成备份，新当前文件不能继承旧备份的偏移。
-		if old.info.Name() == logBackupName && n.info.Name() == logFileName {
+		if old.info.Name() == constant.AgentLogBackupName && n.info.Name() == constant.AgentLogFileName {
 			continue
 		}
 		same, err := old.samePrefix(ctx, n, ctime)
@@ -250,14 +251,14 @@ func (c logCursor) samePrefix(ctx context.Context, n logNode, ctime unix.Timespe
 	if stable && n.info.Size() == c.info.Size() && n.info.ModTime().Equal(c.info.ModTime()) {
 		return true, nil
 	}
-	var buf [logVerifyBlock]byte
+	var buf [constant.AgentLogVerifyBlock]byte
 	var sum uint64
 	var offset int64
 	for offset < c.offset {
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}
-		part := buf[:min(logVerifyBlock, c.offset-offset)]
+		part := buf[:min(constant.AgentLogVerifyBlock, c.offset-offset)]
 		_, err := n.file.ReadAt(part, offset)
 		if errors.Is(err, io.EOF) {
 			return false, nil
@@ -277,12 +278,12 @@ func (c *logCursor) scan(ctx context.Context, n logNode, r *logReader) error {
 	}
 	// 固定本轮快照边界，避免持续追加导致回放不结束。EOF 半行不提交偏移。
 	section := io.NewSectionReader(n.file, c.offset, n.info.Size()-c.offset)
-	reader := bufio.NewReaderSize(section, logMaxLine)
+	reader := bufio.NewReaderSize(section, constant.AgentLogMaxLine)
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		line, err := reader.ReadSlice(logNewline)
+		line, err := reader.ReadSlice(constant.AgentLogNewline)
 		switch {
 		case errors.Is(err, io.EOF):
 			return nil

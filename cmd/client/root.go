@@ -16,19 +16,19 @@ import (
 )
 
 func newRootCommand() *cobra.Command {
-	short := i18n.T(msgRootShort)
+	short := i18n.T(constant.CLIMsgRootShort)
 	root := &cobra.Command{
 		Use:           constant.ArisClientBinaryFileName,
 		Short:         short,
-		Example:       rootExample,
+		Example:       constant.CLIRootExample,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.PersistentFlags().Bool(jsonFlag, false, i18n.T(msgJSONUsage))
-	root.PersistentFlags().Bool(interactiveFlag, false, i18n.T(msgInteractiveUsage))
-	root.Flags().BoolP(constant.ArisClientCommandVersion, versionShortFlag, false, i18n.T(msgVersionUsage))
+	root.PersistentFlags().Bool(constant.CLIJSONFlag, false, i18n.T(constant.CLIMsgJSONUsage))
+	root.PersistentFlags().Bool(constant.CLIInteractiveFlag, false, i18n.T(constant.CLIMsgInteractiveUsage))
+	root.Flags().BoolP(constant.ArisClientCommandVersion, constant.CLIVersionShortFlag, false, i18n.T(constant.CLIMsgVersionUsage))
 	root.SetFlagErrorFunc(func(cmd *cobra.Command, _ error) error {
-		return ierr.Newf(ierr.ErrValidation, i18n.T(msgInvalidFlag), cmd.CommandPath())
+		return ierr.Newf(ierr.ErrValidation, i18n.T(constant.CLIMsgInvalidFlag), cmd.CommandPath())
 	})
 	root.AddCommand(newInitCommand())
 	root.AddCommand(newStatusCommand(), newProjectCommand(), newMemoryCommand(), newPreferenceCommand())
@@ -52,44 +52,44 @@ func newRootCommand() *cobra.Command {
 
 func configureCommand(cmd *cobra.Command) {
 	cmd.DisableFlagsInUseLine = true
-	if cmd.Example == emptyOption {
+	if cmd.Example == constant.CLIEmptyOption {
 		cmd.Example = cmd.CommandPath()
 	}
 	cmd.InitDefaultHelpFlag()
-	cmd.Flags().Lookup(helpCommand).Usage = fmt.Sprintf(i18n.T(msgHelpUsage), cmd.Name())
+	cmd.Flags().Lookup(constant.CLIHelpCommand).Usage = fmt.Sprintf(i18n.T(constant.CLIMsgHelpUsage), cmd.Name())
 	switch cmd.Name() {
-	case helpCommand:
-		cmd.Example = helpExample
-		cmd.Short = i18n.T(msgHelpShort)
+	case constant.CLIHelpCommand:
+		cmd.Example = constant.CLIHelpExample
+		cmd.Short = i18n.T(constant.CLIMsgHelpShort)
 		cmd.Long = cmd.Short
 		cmd.Run = nil
 		cmd.RunE = showHelp
-	case completionCommand:
-		cmd.Example = completionExample
-		cmd.Short = i18n.T(msgCompletionShort)
-		cmd.Long = i18n.T(msgCompletionGuide)
+	case constant.CLICompletionCommand:
+		cmd.Example = constant.CLICompletionExample
+		cmd.Short = i18n.T(constant.CLIMsgCompletionShort)
+		cmd.Long = i18n.T(constant.CLIMsgCompletionGuide)
 		for _, shell := range cmd.Commands() {
 			shell.RunE = completionScript
-			shell.Short = fmt.Sprintf(i18n.T(msgShellCompletion), shell.Name())
+			shell.Short = fmt.Sprintf(i18n.T(constant.CLIMsgShellCompletion), shell.Name())
 			switch shell.Name() {
-			case bashShell:
-				shell.Long = i18n.T(msgBashGuide)
-			case zshShell:
-				shell.Long = i18n.T(msgZshGuide)
-			case fishShell:
-				shell.Long = i18n.T(msgFishGuide)
-			case powerShell:
-				shell.Long = i18n.T(msgPowerShellGuide)
+			case constant.CLIBashShell:
+				shell.Long = i18n.T(constant.CLIMsgBashGuide)
+			case constant.CLIZshShell:
+				shell.Long = i18n.T(constant.CLIMsgZshGuide)
+			case constant.CLIFishShell:
+				shell.Long = i18n.T(constant.CLIMsgFishGuide)
+			case constant.CLIPowerShell:
+				shell.Long = i18n.T(constant.CLIMsgPowerShellGuide)
 			}
-			if flag := shell.Flags().Lookup(noDescriptionsFlag); flag != nil {
-				flag.Usage = i18n.T(msgNoDescriptions)
+			if flag := shell.Flags().Lookup(constant.CLINoDescriptionsFlag); flag != nil {
+				flag.Usage = i18n.T(constant.CLIMsgNoDescriptions)
 			}
 		}
 	}
 	// Cobra 的默认校验会回显参数；分组命令还会把未知子命令当作成功的帮助请求。
 	if !cmd.Runnable() {
 		cmd.Args = func(cmd *cobra.Command, args []string) error {
-			if len(args) != noArguments {
+			if len(args) != constant.CLINoArguments {
 				return unknownCommand(cmd)
 			}
 			return nil
@@ -98,7 +98,7 @@ func configureCommand(cmd *cobra.Command) {
 	} else if validate := cmd.Args; validate != nil {
 		cmd.Args = func(cmd *cobra.Command, args []string) error {
 			if err := validate(cmd, args); err != nil {
-				return ierr.Newf(ierr.ErrValidation, i18n.T(msgInvalidArgs), cmd.CommandPath())
+				return ierr.Newf(ierr.ErrValidation, i18n.T(constant.CLIMsgInvalidArgs), cmd.CommandPath())
 			}
 			return nil
 		}
@@ -110,23 +110,23 @@ func configureCommand(cmd *cobra.Command) {
 
 func showHelp(cmd *cobra.Command, args []string) error {
 	target, rest, err := cmd.Root().Find(args)
-	if err != nil || len(rest) != noArguments {
+	if err != nil || len(rest) != constant.CLINoArguments {
 		return unknownCommand(cmd.Root())
 	}
 	return target.Help()
 }
 
 func unknownCommand(cmd *cobra.Command) error {
-	return ierr.Newf(ierr.ErrValidation, i18n.T(msgUnknownCommand), cmd.CommandPath())
+	return ierr.Newf(ierr.ErrValidation, i18n.T(constant.CLIMsgUnknownCommand), cmd.CommandPath())
 }
 
 // Cobra 在校验 Args 前处理帮助和版本。先校验分组命令的剩余参数，
 // 但动态补全由 Execute 注册，后续参数是待补全的输入而不是实际命令。
 func validateCommandPath(root *cobra.Command, args []string) error {
-	if len(args) == noArguments {
+	if len(args) == constant.CLINoArguments {
 		return nil
 	}
-	switch args[commandIndex] {
+	switch args[constant.CLICommandIndex] {
 	case cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd:
 		return nil
 	}
@@ -182,7 +182,7 @@ func execute(ctx context.Context, args []string) (*cobra.Command, error) {
 // Cobra 的 CompErrorln 绕过 SetErr，把完整命令行写到 os.Stderr 和调试文件。
 // 仅在单次、同步的补全调用中隔离这两个出口，保留原 Run 的 stdout 协议。
 func runCompletion(cmd *cobra.Command, args []string) error {
-	sink, err := os.OpenFile(os.DevNull, os.O_WRONLY, existingFileMode)
+	sink, err := os.OpenFile(os.DevNull, os.O_WRONLY, constant.ClientExistingFileMode)
 	if err != nil {
 		return ierr.ErrInternal
 	}
@@ -192,11 +192,11 @@ func runCompletion(cmd *cobra.Command, args []string) error {
 		os.Stderr = stderr
 		_ = sink.Close() //nolint:errcheck // best-effort close
 	}()
-	if debug, ok := os.LookupEnv(completionDebugEnv); ok {
-		if err := os.Unsetenv(completionDebugEnv); err != nil {
+	if debug, ok := os.LookupEnv(constant.CLICompletionDebugEnv); ok {
+		if err := os.Unsetenv(constant.CLICompletionDebugEnv); err != nil {
 			return ierr.ErrInternal
 		}
-		defer func() { _ = os.Setenv(completionDebugEnv, debug) }() //nolint:errcheck // process exits after completion
+		defer func() { _ = os.Setenv(constant.CLICompletionDebugEnv, debug) }() //nolint:errcheck // process exits after completion
 	}
 	cmd.Run(cmd, args)
 	return nil
@@ -206,12 +206,12 @@ func isUpdateCheckCommand(cmd *cobra.Command) bool {
 	if !interactiveMode(cmd) || memoryCommand(cmd) || cmd.Hidden || cmd.HasSubCommands() {
 		return false
 	}
-	if cmd.Name() == helpCommand {
+	if cmd.Name() == constant.CLIHelpCommand {
 		return false
 	}
-	if parent := cmd.Parent(); parent != nil && (parent.Name() == completionCommand || parent.Name() == skillGroup) {
+	if parent := cmd.Parent(); parent != nil && (parent.Name() == constant.CLICompletionCommand || parent.Name() == constant.CLISkillGroup) {
 		return false
 	}
-	_, path, _ := strings.Cut(cmd.CommandPath(), commandSeparator)
+	_, path, _ := strings.Cut(cmd.CommandPath(), constant.CLICommandSeparator)
 	return update.ShouldCheckCommand(strings.Fields(path))
 }

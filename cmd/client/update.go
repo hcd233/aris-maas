@@ -10,7 +10,7 @@ import (
 func newUpdateCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   constant.ArisClientCommandUpdate,
-		Short: i18n.T(msgUpdateShort),
+		Short: i18n.T(constant.CLIMsgUpdateShort),
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return update.Run(cmd.Context(), update.Options{

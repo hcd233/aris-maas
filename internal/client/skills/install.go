@@ -20,6 +20,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"github.com/hcd233/aris-maas/internal/client/ui"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -43,44 +44,46 @@ type change struct {
 }
 
 func invalidSelection() error {
-	return ierr.New(ierr.ErrValidation, i18n.T(msgInvalidSelection))
+	return ierr.New(ierr.ErrValidation, i18n.T(constant.SkillsMsgInvalidSelection))
 }
 
 func (o Options) validate() error {
-	if o.Dir != empty && (len(o.Agents) != none || o.Project != empty || o.Global) || o.Global && o.Project != empty {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgInvalidScope))
+	if o.Dir != constant.EmptyString &&
+		(len(o.Agents) != constant.SkillNone || o.Project != constant.EmptyString || o.Global) ||
+		o.Global && o.Project != constant.EmptyString {
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.SkillsMsgInvalidScope))
 	}
-	if o.All && len(o.Names) != none {
+	if o.All && len(o.Names) != constant.SkillNone {
 		return invalidSelection()
 	}
 	return nil
 }
 
 func (o Options) destination() (root string, dirs []string, err error) {
-	base := cmp.Or(o.Dir, o.Project, currentDir)
-	if o.Global || base == homeAlias || strings.HasPrefix(base, homeAlias+separator) {
+	base := cmp.Or(o.Dir, o.Project, constant.SkillCurrentDir)
+	if o.Global || base == constant.SkillHomeAlias || strings.HasPrefix(base, constant.SkillHomeAlias+constant.SkillSeparator) {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return empty, nil, err
+			return constant.EmptyString, nil, err
 		}
-		base = filepath.Join(home, strings.TrimPrefix(base, homeAlias))
+		base = filepath.Join(home, strings.TrimPrefix(base, constant.SkillHomeAlias))
 	}
 	root, err = filepath.Abs(base)
-	if err != nil || strings.TrimSpace(base) == empty || strings.IndexFunc(root, unicode.IsControl) >= none {
-		return empty, nil, invalidSelection()
+	if err != nil || strings.TrimSpace(base) == constant.EmptyString || strings.IndexFunc(root, unicode.IsControl) >= constant.SkillNone {
+		return constant.EmptyString, nil, invalidSelection()
 	}
-	if o.Dir != empty {
-		return root, []string{currentDir}, nil
+	if o.Dir != constant.EmptyString {
+		return root, []string{constant.SkillCurrentDir}, nil
 	}
 	for _, id := range o.Agents {
 		a, found := lo.Find(agents, func(a agent) bool { return a.id == id })
 		if !found {
-			return empty, nil, invalidSelection()
+			return constant.EmptyString, nil, invalidSelection()
 		}
 		dirs = append(dirs, lo.Ternary(o.Global, a.global, a.project))
 	}
-	if len(dirs) == none {
-		return empty, nil, invalidSelection()
+	if len(dirs) == constant.SkillNone {
+		return constant.EmptyString, nil, invalidSelection()
 	}
 	return root, lo.Uniq(dirs), nil
 }
@@ -97,7 +100,7 @@ func (o Options) selectSkills(c catalog) ([]skill, error) {
 		}
 		picked = append(picked, s)
 	}
-	if len(picked) == none {
+	if len(picked) == constant.SkillNone {
 		return nil, invalidSelection()
 	}
 	return picked, nil
@@ -110,9 +113,9 @@ func Install(ctx context.Context, in io.Reader, out io.Writer, requested, build 
 	}
 	w := wizard{in: in, out: out, requested: requested}
 	if o.Interactive && (!w.interactive() || o.Yes) {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgTTYRequired))
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.SkillsMsgTTYRequired))
 	}
-	if !o.Interactive && ((!o.All && len(o.Names) == none) || (len(o.Agents) == none && o.Dir == empty)) {
+	if !o.Interactive && ((!o.All && len(o.Names) == constant.SkillNone) || (len(o.Agents) == constant.SkillNone && o.Dir == constant.EmptyString)) {
 		return invalidSelection()
 	}
 	c, err := load(ctx, requested, build)
@@ -147,12 +150,12 @@ func Install(ctx context.Context, in io.Reader, out io.Writer, requested, build 
 func (w wizard) install(ctx context.Context, root *os.Root, changes []change, o Options, version string) error {
 	report := installReport{Version: version, DryRun: o.DryRun}
 	for _, item := range changes {
-		action := actionCreate
+		action := constant.SkillActionCreate
 		switch {
 		case item.same:
-			action = actionSame
+			action = constant.SkillActionSame
 		case item.info != nil:
-			action = actionReplace
+			action = constant.SkillActionReplace
 		}
 		report.Changes = append(report.Changes, installChange{Path: filepath.Join(root.Name(), item.path), Action: action})
 	}
@@ -178,13 +181,13 @@ func (w wizard) install(ctx context.Context, root *os.Root, changes []change, o 
 		return nil
 	}
 	written := lo.CountBy(changes, func(item change) bool { return !item.same })
-	_, err := fmt.Fprintln(w.out, lineBreak+fmt.Sprintf(i18n.T(msgDone), written, len(changes)-written))
+	_, err := fmt.Fprintln(w.out, constant.NewlineLF+fmt.Sprintf(i18n.T(constant.SkillsMsgDone), written, len(changes)-written))
 	return err
 }
 
 func (w wizard) commit(ctx context.Context, root *os.Root, changes []change, o Options) error {
 	if !o.Force && slices.ContainsFunc(changes, func(item change) bool { return item.info != nil && !item.same }) {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgConflict))
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.SkillsMsgConflict))
 	}
 	if o.Interactive {
 		if err := w.confirm(ctx); err != nil {
@@ -207,37 +210,37 @@ type installReport struct {
 
 func (r installReport) preview(out io.Writer, interactive bool) error {
 	var doc strings.Builder
-	title := packageLabel + r.Version
+	title := constant.SkillPackageLabel + r.Version
 	if r.DryRun {
-		title += gap + i18n.T(msgPreview)
+		title += constant.ClientGap + i18n.T(constant.SkillsMsgPreview)
 	}
 	if interactive {
 		title = ui.SectionTitle(title)
 	} else {
-		title = heading + title + lineBreak
+		title = constant.SkillHeading + title + constant.NewlineLF
 	}
 	fmt.Fprintln(&doc, title)
 	for _, item := range r.Changes {
-		action := i18n.T(msgNew)
+		action := i18n.T(constant.SkillsMsgNew)
 		switch item.Action {
-		case actionSame:
-			action = i18n.T(msgSame)
-		case actionReplace:
-			action = i18n.T(msgReplace)
+		case constant.SkillActionSame:
+			action = i18n.T(constant.SkillsMsgSame)
+		case constant.SkillActionReplace:
+			action = i18n.T(constant.SkillsMsgReplace)
 		}
 		path := item.Path
 		if !interactive {
-			action = itemPrefix + action
+			action = constant.SkillItemPrefix + action
 			path = ui.Code(path)
 		}
-		fmt.Fprintln(&doc, action+gap+path)
+		fmt.Fprintln(&doc, action+constant.ClientGap+path)
 	}
 	_, err := fmt.Fprint(out, doc.String())
 	return err
 }
 
 func targetError(file string) error {
-	return ierr.Newf(ierr.ErrValidation, i18n.T(msgInvalidTarget), file)
+	return ierr.Newf(ierr.ErrValidation, i18n.T(constant.SkillsMsgInvalidTarget), file)
 }
 
 // 锁定最近的已有目录。预览和写入复用同一目录句柄，缺失的后缀留到确认后创建。
@@ -247,7 +250,7 @@ func openDestination(base string) (root *os.Root, subdir string, err error) {
 		info, statErr := os.Stat(anchor)
 		if !errors.Is(statErr, fs.ErrNotExist) {
 			if statErr != nil || !info.IsDir() {
-				return nil, empty, targetError(base)
+				return nil, constant.EmptyString, targetError(base)
 			}
 			break
 		}
@@ -255,12 +258,12 @@ func openDestination(base string) (root *os.Root, subdir string, err error) {
 	}
 	root, err = os.OpenRoot(anchor)
 	if err != nil {
-		return nil, empty, targetError(base)
+		return nil, constant.EmptyString, targetError(base)
 	}
 	subdir, err = filepath.Rel(anchor, base)
 	if err != nil || !stableRoot(root) {
 		_ = root.Close() //nolint:errcheck // 预检失败
-		return nil, empty, targetError(base)
+		return nil, constant.EmptyString, targetError(base)
 	}
 	return root, subdir, nil
 }
@@ -269,11 +272,11 @@ func stableRoot(root *os.Root) bool {
 	path := root.Name()
 	resolved, err := filepath.EvalSymlinks(path)
 	// macOS 的 /var 和 /tmp 是系统级 /private 别名。
-	systemAlias := runtime.GOOS == darwin && resolved == privatePrefix+path
+	systemAlias := runtime.GOOS == constant.ClientDarwin && resolved == constant.SkillPrivatePrefix+path
 	if err != nil || resolved != path && !systemAlias {
 		return false
 	}
-	pinned, err := root.Stat(currentDir)
+	pinned, err := root.Stat(constant.SkillCurrentDir)
 	if err != nil {
 		return false
 	}
@@ -285,7 +288,7 @@ func plan(root *os.Root, subdir string, dirs []string, picked []skill) ([]change
 	var changes []change
 	for _, dir := range dirs {
 		for _, s := range picked {
-			item := change{path: filepath.Join(subdir, dir, s.Name, skillFile), data: s.data}
+			item := change{path: filepath.Join(subdir, dir, s.Name, constant.SkillFile), data: s.data}
 			if err := item.inspect(root); err != nil {
 				return nil, targetError(filepath.Join(root.Name(), item.path))
 			}
@@ -296,7 +299,7 @@ func plan(root *os.Root, subdir string, dirs []string, picked []skill) ([]change
 }
 
 func (item *change) inspect(root *os.Root) error {
-	for dir := filepath.Dir(item.path); dir != currentDir; dir = filepath.Dir(dir) {
+	for dir := filepath.Dir(item.path); dir != constant.SkillCurrentDir; dir = filepath.Dir(dir) {
 		st, err := root.Lstat(dir)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -334,7 +337,7 @@ func (item change) stable(root *os.Root) bool {
 
 func apply(ctx context.Context, root *os.Root, changes []change) error {
 	if !stableRoot(root) || slices.ContainsFunc(changes, func(item change) bool { return !item.stable(root) }) {
-		return ierr.New(ierr.ErrValidation, i18n.T(msgChanged))
+		return ierr.New(ierr.ErrValidation, i18n.T(constant.SkillsMsgChanged))
 	}
 	for _, item := range changes {
 		if err := ctx.Err(); err != nil {
@@ -352,11 +355,11 @@ func apply(ctx context.Context, root *os.Root, changes []change) error {
 
 func (item change) write(root *os.Root) error {
 	dir := filepath.Dir(item.path)
-	if err := root.MkdirAll(dir, folderMode); err != nil {
+	if err := root.MkdirAll(dir, constant.SkillFolderMode); err != nil {
 		return err
 	}
-	tmp := filepath.Join(dir, tempPrefix+rand.Text())
-	file, err := root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, fileMode)
+	tmp := filepath.Join(dir, constant.SkillTempPrefix+rand.Text())
+	file, err := root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, constant.SkillFileMode)
 	if err != nil {
 		return err
 	}

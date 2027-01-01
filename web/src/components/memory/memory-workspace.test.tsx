@@ -1,6 +1,7 @@
 import { act, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
+import * as dialog from "@/components/ui/dialog";
 import { I18nProvider } from "@/lib/i18n";
 import { readMemoryTab, saveMemoryTab } from "@/lib/memory";
 import { api, ApiError } from "@/lib/api-client";
@@ -121,6 +122,37 @@ it("only renders explicitly opened body with the session Markdown renderer and s
   expect(prefHtml).toContain("<strong");
   expect(prefHtml).toContain("规则一");
 });
+it("项目名按原文预览，保留未配对的星号和可逐字核对的 Markdown 正文", async () => {
+  stubLocalStorage();
+  const h = await renderHook(() =>
+    useMemoryEditor(
+      problemOf,
+      () => true,
+      async () => {},
+    ),
+  );
+  await act(async () => {
+    await h.current.open({ action: "newProject" });
+  });
+  await act(async () => {
+    h.current.change("name", "release**");
+    h.current.change("description", "**sources** src/**");
+  });
+  await act(async () => {
+    await h.current.preview();
+  });
+  expect(h.current.state?.preview).toBeDefined();
+  vi.spyOn(dialog, "DialogContent").mockImplementation(({ children }) => <>{children}</>);
+  const html = render(
+    <MemoryEditor account="account-1" editor={h.current} onDeleteProject={noop} onCancel={noop} />,
+  );
+  expect(html).toContain("release**");
+  expect(html.match(/<details/g)).toHaveLength(1);
+  expect(html).toContain("<strong");
+  expect(html).toContain("</strong> src/**");
+  expect(html).toContain("**sources** src/**");
+});
+
 it("shows a cleared preference without a zero timestamp or project controls", () => {
   const html = render(
     <PreferencePane
@@ -173,6 +205,7 @@ it("keeps the full local preference preview and latest limit on the page until c
   expect(html).toContain("account-1");
   expect(html).toContain("final");
   expect(html).not.toContain("<not-html");
+  expect(html).toContain("&lt;not-html&gt;");
   expect(html).toContain("490");
   expect(html).toContain("old");
   expect(html).toContain(en["memory.confirmSave"]);

@@ -12,33 +12,44 @@ import (
 	"github.com/bytedance/sonic"
 )
 
-// 在 macOS 仅替换服务管理器实现，执行真实 Linux helper；不连接宿主机的服务管理器。
-func TestAgentSystemd(t *testing.T) { //nolint:paralleltest // 在构建阶段通过 t.Setenv 指定 Go overlay。
-	root := projectRoot(t)
-	if runtime.GOOS == "darwin" {
-		dir := filepath.Join(root, "internal", "client", "agent")
+// 仅调度器测试将临时 HOME 作为账户目录，命令 PATH 仍限定在该目录内。
+func buildServiceClient(t *testing.T, root string, systemd bool) string {
+	t.Helper()
+	dir := filepath.Join(root, "internal", "client", "agent")
+	tmp, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tmp.Close() }()
+	const home = `package agent
+import "os"
+func accountHome() (string, error) { return os.UserHomeDir() }
+`
+	if err := tmp.WriteFile("home.go", []byte(home), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	replace := map[string]string{filepath.Join(dir, "service_home.go"): filepath.Join(tmp.Name(), "home.go")}
+	if systemd && runtime.GOOS == "darwin" {
 		source, err := os.ReadFile(filepath.Join(dir, "service_linux.go"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		tmp, err := os.OpenRoot(t.TempDir())
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer func() { _ = tmp.Close() }()
 		source = bytes.Replace(source, []byte("//go:build linux"), []byte("//go:build darwin"), 1)
 		if err := tmp.WriteFile("service.go", source, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		data, err := sonic.Marshal(map[string]map[string]string{
-			"Replace": {filepath.Join(dir, "service_darwin.go"): filepath.Join(tmp.Name(), "service.go")},
-		})
-		if err != nil || tmp.WriteFile("overlay.json", data, 0o600) != nil {
-			t.Fatal("无法构造 Linux 服务测试 overlay")
-		}
-		t.Setenv("GOFLAGS", os.Getenv("GOFLAGS")+" -overlay="+filepath.Join(tmp.Name(), "overlay.json"))
+		replace[filepath.Join(dir, "service_darwin.go")] = filepath.Join(tmp.Name(), "service.go")
 	}
-	binary := buildClient(t, root, "-X main.version=v1.2.3")
+	data, err := sonic.Marshal(map[string]map[string]string{"Replace": replace})
+	if err != nil || tmp.WriteFile("overlay.json", data, 0o600) != nil {
+		t.Fatal("无法构造服务测试 overlay")
+	}
+	return buildClient(t, root, "-X main.version=v1.2.3", "-overlay="+filepath.Join(tmp.Name(), "overlay.json"))
+}
+
+func TestAgentSystemd(t *testing.T) {
+	t.Parallel()
+	binary := buildServiceClient(t, projectRoot(t), true)
 	if runtime.GOOS == "darwin" {
 		testSystemdLinks(t, binary)
 	}

@@ -3,11 +3,12 @@ package main
 import (
 	"github.com/hcd233/aris-maas/internal/client/i18n"
 	"github.com/hcd233/aris-maas/internal/client/model"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/spf13/cobra"
 )
 
 func newModelCommand() *cobra.Command {
-	cmd := &cobra.Command{Use: modelCommand, Short: i18n.T(msgModelShort), Example: modelExample}
+	cmd := &cobra.Command{Use: constant.CLIModelCommand, Short: i18n.T(constant.CLIMsgModelShort), Example: constant.CLIModelExample}
 	cmd.AddCommand(newModelExportCommand())
 	return cmd
 }
@@ -15,9 +16,9 @@ func newModelCommand() *cobra.Command {
 func newModelExportCommand() *cobra.Command {
 	var opts model.ExportOptions
 	cmd := &cobra.Command{
-		Use:     exportCommand,
-		Short:   i18n.T(msgExportShort),
-		Example: exportExample,
+		Use:     constant.CLIExportCommand,
+		Short:   i18n.T(constant.CLIMsgExportShort),
+		Example: constant.CLIExportExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			opts.In, opts.Out = cmd.InOrStdin(), cmd.OutOrStdout()
@@ -26,11 +27,11 @@ func newModelExportCommand() *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&opts.Target, exportTargetFlag, emptyOption, i18n.T(msgExportTarget))
-	f.StringSliceVar(&opts.Models, modelCommand, nil, i18n.T(msgExportModels))
-	f.StringVar(&opts.Protocol, exportProtocolFlag, emptyOption, i18n.T(msgExportProtocol))
-	f.StringArrayVar(&opts.Providers, exportProviderFlag, nil, i18n.T(msgExportProvider))
-	f.BoolVar(&opts.DryRun, dryRunFlag, false, i18n.T(msgExportDryRun))
-	f.BoolVar(&opts.Yes, yesFlag, false, i18n.T(msgExportYes))
+	f.StringVar(&opts.Target, constant.CLIExportTargetFlag, constant.CLIEmptyOption, i18n.T(constant.CLIMsgExportTarget))
+	f.StringSliceVar(&opts.Models, constant.CLIModelCommand, nil, i18n.T(constant.CLIMsgExportModels))
+	f.StringVar(&opts.Protocol, constant.CLIExportProtocolFlag, constant.CLIEmptyOption, i18n.T(constant.CLIMsgExportProtocol))
+	f.StringArrayVar(&opts.Providers, constant.CLIExportProviderFlag, nil, i18n.T(constant.CLIMsgExportProvider))
+	f.BoolVar(&opts.DryRun, constant.CLIDryRunFlag, false, i18n.T(constant.CLIMsgExportDryRun))
+	f.BoolVar(&opts.Yes, constant.CLIYesFlag, false, i18n.T(constant.CLIMsgExportYes))
 	return cmd
 }

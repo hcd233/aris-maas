@@ -24,7 +24,7 @@ import (
 func TestAgentRestart(t *testing.T) {
 	t.Parallel()
 	root := projectRoot(t)
-	binary := buildClient(t, root, "-X main.version=v1.2.3")
+	binary := buildServiceClient(t, root, false)
 
 	t.Run("撤权下线仍持锁时启动不能接受旧回执", func(t *testing.T) {
 		t.Parallel()
@@ -454,7 +454,7 @@ func TestAgentLaunchDelay(t *testing.T) {
 		t.Skip("launchctl is macOS-only")
 	}
 	t.Parallel()
-	c := newAgentCLI(t, buildClient(t, projectRoot(t), "-X main.version=v1.2.3"))
+	c := newAgentCLI(t, buildServiceClient(t, projectRoot(t), false))
 	// 只记录调度请求。由测试控制前台进程何时获得守护锁，不调用系统 launchctl。
 	shim := `#!/bin/sh
 if [ "$1" = print ]; then exit 0; fi

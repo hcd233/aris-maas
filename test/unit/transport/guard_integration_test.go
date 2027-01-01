@@ -8,14 +8,17 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/hcd233/aris-maas/internal/common/inflight"
 	"github.com/hcd233/aris-maas/internal/common/model"
 	"github.com/hcd233/aris-maas/internal/config"
 	"github.com/hcd233/aris-maas/internal/domain/llmproxy/vo"
+	"github.com/hcd233/aris-maas/internal/dto"
 	"github.com/hcd233/aris-maas/internal/infrastructure/transport"
 )
 
@@ -124,12 +127,8 @@ func TestGuardIntegration_OpenThenRecover(t *testing.T) { //nolint:paralleltest 
 	}
 }
 
-// TestGuardIntegration_StreamBreakCountsAsFailure 验证「上游流建立后中断」计入熔断失败：
-// 上游返回 200 响应头后立即断开连接（模拟半死），响应头正常到达但 body 读取失败；
-// 3 次（MinRequests=3）后熔断应打开，后续请求快速失败。
-// 回归背景：曾实现 BindLease 时把 success 固定为 true，流中断被上报为成功，
-// 熔断器对上游半死状态系统性失明。
-func TestGuardIntegration_StreamBreakCountsAsFailure(t *testing.T) { //nolint:paralleltest // modifies global config
+func configureStreamCircuit(t *testing.T) {
+	t.Helper()
 	orig := []any{
 		config.UpstreamRetryMaxAttempts,
 		config.UpstreamCircuitWindow,
@@ -155,6 +154,15 @@ func TestGuardIntegration_StreamBreakCountsAsFailure(t *testing.T) { //nolint:pa
 	config.UpstreamCircuitOpenTimeout = time.Hour // 本用例不进入恢复阶段
 	config.UpstreamCircuitHalfOpenMaxRequests = 1
 	config.UpstreamBulkheadEnabled = false // 本用例只验证熔断路径
+}
+
+// TestGuardIntegration_StreamBreakCountsAsFailure 验证「上游流建立后中断」计入熔断失败：
+// 上游返回 200 响应头后立即断开连接（模拟半死），响应头正常到达但 body 读取失败；
+// 3 次（MinRequests=3）后熔断应打开，后续请求快速失败。
+// 回归背景：曾实现 BindLease 时把 success 固定为 true，流中断被上报为成功，
+// 熔断器对上游半死状态系统性失明。
+func TestGuardIntegration_StreamBreakCountsAsFailure(t *testing.T) { //nolint:paralleltest // modifies global config
+	configureStreamCircuit(t)
 
 	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -192,6 +200,102 @@ func TestGuardIntegration_StreamBreakCountsAsFailure(t *testing.T) { //nolint:pa
 	if !errors.As(err, &ce) {
 		t.Fatalf("err = %v, want CircuitOpenError after stream breaks", err)
 	}
+}
+
+func TestChatStreamCircuit(t *testing.T) { //nolint:paralleltest // modifies global config
+	configureStreamCircuit(t)
+	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, `data: {"choices":[{"index":0,"delta":{"content":"ok"}}]}`+"\n\n")
+	}))
+	defer mock.Close()
+	ep := vo.UpstreamEndpoint{Model: "m", APIKey: "k", BaseURL: mock.URL}
+
+	for _, tc := range []struct {
+		name        string
+		cancel      bool
+		callbackErr error
+		wantErr     error
+		wantOpen    bool
+	}{
+		{name: "upstream EOF without finish", wantErr: io.ErrUnexpectedEOF, wantOpen: true},
+		{name: "client canceled before EOF", cancel: true, wantErr: io.ErrUnexpectedEOF},
+		{name: "downstream write failed", callbackErr: io.ErrClosedPipe, wantErr: io.ErrClosedPipe},
+	} {
+		guard := transport.NewEndpointGuard(nil)
+		proxy := transport.NewOpenAIProxy(inflight.NewTracker(), guard)
+		for range config.UpstreamCircuitMinRequests {
+			stream, err := proxy.OpenChatCompletionStream(t.Context(), ep, []byte(`{"messages":[]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			_, err = proxy.ReadChatCompletionStream(ctx, stream, func(*dto.OpenAIChatCompletionChunk) error {
+				if tc.cancel {
+					cancel()
+				}
+				return tc.callbackErr
+			})
+			cancel()
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("%s: read err = %v, want %v", tc.name, err, tc.wantErr)
+			}
+		}
+		lease, err := guard.Allow(t.Context(), ep)
+		lease.Done(true)
+		if _, open := errors.AsType[*model.CircuitOpenError](err); open != tc.wantOpen || !open && err != nil {
+			t.Errorf("%s: allow err = %v, want circuit open = %v", tc.name, err, tc.wantOpen)
+		}
+	}
+}
+
+func TestInvalidChatFrameOpensCircuit(t *testing.T) { //nolint:paralleltest // modifies global config
+	configureStreamCircuit(t)
+	guard := transport.NewEndpointGuard(nil)
+	ep := vo.UpstreamEndpoint{Model: "m", BaseURL: "https://example.invalid"}
+	proxy := transport.NewOpenAIProxy(inflight.NewTracker(), guard)
+	for range config.UpstreamCircuitMinRequests {
+		lease, err := guard.Allow(t.Context(), ep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream := guard.BindLease(io.NopCloser(strings.NewReader("data: {\n\n")), lease, true)
+		_, err = proxy.ReadChatCompletionStream(t.Context(), stream, func(*dto.OpenAIChatCompletionChunk) error {
+			t.Fatal("malformed chunk reached downstream")
+			return nil
+		})
+		if !transport.IsCircuitError(err) {
+			t.Fatalf("want upstream failure, got %v", err)
+		}
+	}
+	lease, err := guard.Allow(t.Context(), ep)
+	lease.Done(true)
+	if _, open := errors.AsType[*model.CircuitOpenError](err); !open {
+		t.Fatalf("want circuit open, got %v", err)
+	}
+}
+
+func TestCanceledBodyReadDoesNotOpenCircuit(t *testing.T) { //nolint:paralleltest // modifies global config
+	configureStreamCircuit(t)
+	guard := transport.NewEndpointGuard(nil)
+	ep := vo.UpstreamEndpoint{Model: "m", BaseURL: "https://example.invalid"}
+	for range config.UpstreamCircuitMinRequests {
+		lease, err := guard.Allow(t.Context(), ep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream := guard.BindLease(io.NopCloser(iotest.ErrReader(context.Canceled)), lease, true)
+		_, err = io.ReadAll(stream)
+		_ = stream.Close()
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("read err = %v, want cancellation", err)
+		}
+	}
+	lease, err := guard.Allow(t.Context(), ep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease.Done(true)
 }
 
 // TestGuardLease_BulkheadHeldUntilBodyClose 验证 bulkhead 槽位在响应 body Close 前持续占用：

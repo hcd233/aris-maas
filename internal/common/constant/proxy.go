@@ -11,3 +11,7 @@ const (
 	// 低于该阈值的请求不注入 cache_control，避免为一次性短请求支付缓存写入成本。
 	AutoCacheControlMinPrefixChars = 4000
 )
+
+const OpenAIChatToolChoiceParam = "tool_choice"
+
+const OpenAIChatToolChoiceMessage = "The tool_choice is not supported by the Responses API"

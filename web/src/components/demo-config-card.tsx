@@ -24,7 +24,10 @@ export function applyDemoConfigDraft(
   prev: DemoConfigLocalState,
   fetched: DemoConfig | null | undefined,
   next: (current: DemoConfig | null) => DemoConfig | null,
+  submitted?: DemoConfigLocalState,
 ): DemoConfigLocalState {
+  // 回执只属于提交时的本地状态。先校验身份，避免用旧请求的 fetched 重置新草稿。
+  if (submitted && prev !== submitted) return prev;
   const current = prev.base === fetched ? prev.value : (fetched ?? null);
   const value = next(current);
   if (value === current && prev.base === fetched) return prev;
@@ -71,7 +74,7 @@ export function DemoConfigCard() {
     const rsp = await api.updateDemoConfig({ config: { loginEnabled, modules } });
     if (!rsp.config) return;
     const saved = { ...rsp.config, modules: normalizeDemoModules(rsp.config.modules) };
-    updateConfig((current) => (current === draft ? saved : current));
+    setLocal((prev) => applyDemoConfigDraft(prev, fetched, () => saved, local));
     return saved;
   }
 

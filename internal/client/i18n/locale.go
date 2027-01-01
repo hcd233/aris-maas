@@ -13,16 +13,17 @@ import (
 	"sync"
 
 	"github.com/bytedance/sonic"
+	"github.com/hcd233/aris-maas/internal/common/constant"
 )
 
 //go:embed locales/*.json
 var catalogs embed.FS
 
 var (
-	validTag    = regexp.MustCompile(languageTagPattern)
-	englishText = sync.OnceValue(func() map[string]string { return load(english) })
+	validTag    = regexp.MustCompile(constant.ClientI18nLanguageTagPattern)
+	englishText = sync.OnceValue(func() map[string]string { return load(constant.ClientI18nEnglish) })
 	processText = sync.OnceValue(func() map[string]string {
-		if locale := detect(); locale != english {
+		if locale := detect(); locale != constant.ClientI18nEnglish {
 			return load(locale)
 		}
 		return englishText()
@@ -30,7 +31,7 @@ var (
 )
 
 func load(locale string) map[string]string {
-	data, err := catalogs.ReadFile(catalogDirectory + locale + catalogSuffix)
+	data, err := catalogs.ReadFile(constant.ClientI18nCatalogDirectory + locale + constant.ClientI18nCatalogSuffix)
 	if err != nil {
 		panic(err)
 	}
@@ -43,7 +44,7 @@ func load(locale string) map[string]string {
 
 // T 首次调用时确定展示语言，找不到译文时回退到英文，再回退到键名。
 func T(key string) string {
-	if text := processText()[key]; text != unset {
+	if text := processText()[key]; text != constant.ClientI18nUnset {
 		return text
 	}
 	return English(key)
@@ -57,7 +58,7 @@ func English(key string) string {
 // Resolve 按显式语言、系统首选、POSIX locale 的优先级选择语言，未知语言回退英文。
 func Resolve(override, preferred, lcAll, lcMessages, lang string) string {
 	switch value := strings.ToLower(strings.TrimSpace(override)); value {
-	case chinese, english, japanese:
+	case constant.ClientI18nChinese, constant.ClientI18nEnglish, constant.ClientI18nJapanese:
 		return value
 	}
 	tag := stripLocale(preferred)
@@ -65,57 +66,57 @@ func Resolve(override, preferred, lcAll, lcMessages, lang string) string {
 		tag = stripLocale(cmp.Or(strings.TrimSpace(lcAll), strings.TrimSpace(lcMessages), lang))
 	}
 	if validTag.MatchString(tag) {
-		tag, _, _ = strings.Cut(tag, scriptSeparator)
-		tag, _, _ = strings.Cut(tag, regionSeparator)
+		tag, _, _ = strings.Cut(tag, constant.ClientI18nScriptSeparator)
+		tag, _, _ = strings.Cut(tag, constant.ClientI18nRegionSeparator)
 		switch tag = strings.ToLower(tag); tag {
-		case chinese, japanese:
+		case constant.ClientI18nChinese, constant.ClientI18nJapanese:
 			return tag
 		}
 	}
-	return english
+	return constant.ClientI18nEnglish
 }
 
 func stripLocale(value string) string {
-	value, _, _ = strings.Cut(strings.TrimSpace(value), encodingSeparator)
-	value, _, _ = strings.Cut(value, modifierSeparator)
+	value, _, _ = strings.Cut(strings.TrimSpace(value), constant.ClientI18nEncodingSeparator)
+	value, _, _ = strings.Cut(value, constant.ClientI18nModifierSeparator)
 	return value
 }
 
 func detect() string {
-	override := strings.ToLower(strings.TrimSpace(os.Getenv(overrideEnv)))
+	override := strings.ToLower(strings.TrimSpace(os.Getenv(constant.ClientI18nOverrideEnv)))
 	var preferred string
-	if runtime.GOOS == darwin && override != english && override != chinese && override != japanese {
+	if runtime.GOOS == constant.ClientDarwin && override != constant.ClientI18nEnglish && override != constant.ClientI18nChinese && override != constant.ClientI18nJapanese {
 		preferred = macOSLanguage()
 	}
 	return Resolve(
 		override,
 		preferred,
-		os.Getenv(allEnv),
-		os.Getenv(messagesEnv),
-		os.Getenv(langEnv),
+		os.Getenv(constant.ClientI18nAllEnv),
+		os.Getenv(constant.ClientI18nMessagesEnv),
+		os.Getenv(constant.ClientI18nLangEnv),
 	)
 }
 
 func macOSLanguage() string {
-	ctx, cancel := context.WithTimeout(context.Background(), preferenceTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), constant.ClientI18nPreferenceTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, defaultsPath, readPreference, globalDomain, languagesKey).Output()
+	out, err := exec.CommandContext(ctx, constant.ClientI18nDefaultsPath, constant.ClientI18nReadPreference, constant.ClientI18nGlobalDomain, constant.ClientI18nLanguagesKey).Output()
 	if err != nil {
-		return unset
+		return constant.ClientI18nUnset
 	}
 	// defaults 的数组格式为 ("zh-Hans-CN", en)，仅取第一项，绝不执行输出内容。
-	list, opened := strings.CutPrefix(strings.TrimSpace(string(out)), listStart)
-	list, closed := strings.CutSuffix(list, listEnd)
+	list, opened := strings.CutPrefix(strings.TrimSpace(string(out)), constant.ClientI18nListStart)
+	list, closed := strings.CutSuffix(list, constant.ClientI18nListEnd)
 	if !opened || !closed {
-		return unset
+		return constant.ClientI18nUnset
 	}
-	first, _, _ := strings.Cut(list, itemSeparator)
+	first, _, _ := strings.Cut(list, constant.ClientI18nItemSeparator)
 	first = strings.TrimSpace(first)
-	if value, quoted := strings.CutPrefix(first, itemQuote); quoted {
-		if value, ok := strings.CutSuffix(value, itemQuote); ok {
+	if value, quoted := strings.CutPrefix(first, constant.ClientI18nItemQuote); quoted {
+		if value, ok := strings.CutSuffix(value, constant.ClientI18nItemQuote); ok {
 			return value
 		}
-		return unset
+		return constant.ClientI18nUnset
 	}
 	return first
 }

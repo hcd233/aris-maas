@@ -36,7 +36,7 @@ func (s *AgentStore) Report(ctx context.Context, a port.Actor, in wire.ReportInp
 	prefix := agentPrefix(a.UserID)
 	stage := fmt.Sprintf(constant.AgentStageKeyTemplate, prefix, a.MachineID, in.Harness)
 	keys := deviceKeys(a, stage)
-	args := []string{agentStage, a.MachineID, in.BootID, strconv.FormatUint(uint64(a.APIKeyID), agentDecimal), in.Harness,
+	args := []string{constant.AgentCacheStage, a.MachineID, in.BootID, strconv.FormatUint(uint64(a.APIKeyID), constant.DecimalBase), in.Harness,
 		strconv.FormatInt(in.BaseRevision, 10), strconv.FormatInt(in.Generation, 10),
 		strconv.Itoa(in.Part), strconv.Itoa(in.Parts), hex.EncodeToString(digest[:])}
 	meta := in
@@ -74,7 +74,7 @@ func (s *AgentStore) Report(ctx context.Context, a port.Actor, in wire.ReportInp
 	if err != nil {
 		return result, err
 	}
-	result = wire.ReportResult{Generation: in.Generation, NextPart: in.Parts, Committed: out[0] == agentCommitted}
+	result = wire.ReportResult{Generation: in.Generation, NextPart: in.Parts, Committed: out[0] == constant.AgentCacheCommitted}
 	if result.Committed {
 		return result, nil
 	}
@@ -105,7 +105,7 @@ func (s *AgentStore) Report(ctx context.Context, a port.Actor, in wire.ReportInp
 	if err != nil {
 		return wire.ReportResult{}, ierr.ErrInternal
 	}
-	args[0] = agentPublish
+	args[0] = constant.AgentCachePublish
 	if _, err = s.agentRun(ctx, catalogScript, keys, append(args, in.Status, summary, strconv.Itoa(size))); err != nil {
 		return wire.ReportResult{}, err
 	}
@@ -119,7 +119,7 @@ func (s *AgentStore) confirmCatalog(ctx context.Context, keys, stageArgs []strin
 	if err != nil {
 		return wire.ReportResult{}, err
 	}
-	if out[0] != agentCommitted {
+	if out[0] != constant.AgentCacheCommitted {
 		return wire.ReportResult{}, ierr.ErrResourceLocked
 	}
 	result.Committed = true

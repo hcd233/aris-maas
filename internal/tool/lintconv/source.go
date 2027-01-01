@@ -9,49 +9,52 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
 type SourceFile struct {
-	Path string
-	File *ast.File
-	Set  *token.FileSet
+	Path       string
+	modulePath string
+	File       *ast.File
+	Set        *token.FileSet
 }
 
 func loadSourceFiles(args []string) ([]SourceFile, []Diagnostic) {
 	if len(args) == 0 {
-		args = []string{convCheckCurrentDir}
+		args = []string{constant.ConvCheckCurrentDir}
 	}
 	var files []SourceFile
 	var diagnostics []Diagnostic
 	for _, arg := range args {
 		paths, err := expandGoFiles(arg)
 		if err != nil {
-			diagnostics = append(diagnostics, Diagnostic{Rule: convCheckRuleSourceLoad, Severity: enum.SeverityError, Path: slashPath(arg), Line: 1, Message: err.Error()})
+			diagnostics = append(diagnostics, Diagnostic{Rule: constant.ConvCheckRuleSourceLoad, Severity: enum.SeverityError, Path: slashPath(arg), Line: 1, Message: err.Error()})
 			continue
 		}
 		for _, path := range paths {
 			set := token.NewFileSet()
 			file, err := parser.ParseFile(set, path.abs, nil, parser.ParseComments)
 			if err != nil {
-				diagnostics = append(diagnostics, Diagnostic{Rule: convCheckRuleSourceParse, Severity: enum.SeverityError, Path: path.rel, Line: 1, Message: err.Error()})
+				diagnostics = append(diagnostics, Diagnostic{Rule: constant.ConvCheckRuleSourceParse, Severity: enum.SeverityError, Path: path.rel, Line: 1, Message: err.Error()})
 				continue
 			}
-			files = append(files, SourceFile{Path: path.rel, File: file, Set: set})
+			files = append(files, SourceFile{Path: path.rel, modulePath: path.moduleRel, File: file, Set: set})
 		}
 	}
 	return files, diagnostics
 }
 
 type goFilePath struct {
-	abs string
-	rel string
+	abs       string
+	rel       string
+	moduleRel string
 }
 
 func expandGoFiles(arg string) ([]goFilePath, error) {
-	clean := filepath.Clean(strings.TrimSuffix(arg, convCheckRecursiveSuffix))
-	if clean == convCheckRecursiveOnly {
-		clean = convCheckCurrentDir
+	clean := filepath.Clean(strings.TrimSuffix(arg, constant.ConvCheckRecursiveSuffix))
+	if clean == constant.ConvCheckRecursiveOnly {
+		clean = constant.ConvCheckCurrentDir
 	}
 	info, err := os.Stat(clean)
 	if err != nil {
@@ -62,11 +65,11 @@ func expandGoFiles(arg string) ([]goFilePath, error) {
 		return nil, err
 	}
 	if !info.IsDir() {
-		if !strings.HasSuffix(clean, convCheckGoExt) {
+		if !strings.HasSuffix(clean, constant.ConvCheckGoExt) {
 			return nil, nil
 		}
-		rel := clientOrTestPath(moduleRoot(filepath.Dir(rootAbs)), rootAbs, clean)
-		return []goFilePath{{abs: clean, rel: slashPath(rel)}}, nil
+		rel, moduleRel := sourcePaths(moduleRoot(filepath.Dir(rootAbs)), rootAbs, clean)
+		return []goFilePath{{abs: clean, rel: rel, moduleRel: moduleRel}}, nil
 	}
 	base := pathBase(rootAbs)
 	module := moduleRoot(rootAbs)
@@ -77,51 +80,55 @@ func expandGoFiles(arg string) ([]goFilePath, error) {
 		}
 		if entry.IsDir() {
 			name := entry.Name()
-			if name == convCheckSkipGitDir || name == convCheckSkipWorktrees || name == convCheckSkipVendor ||
-				name == convCheckSkipNodeModules || name == convCheckSkipNextBuild {
+			if name == constant.ConvCheckSkipGitDir || name == constant.ConvCheckSkipWorktrees || name == constant.ConvCheckSkipVendor ||
+				name == constant.ConvCheckSkipNodeModules || name == constant.ConvCheckSkipNextBuild {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if strings.HasSuffix(entry.Name(), convCheckGoExt) {
+		if strings.HasSuffix(entry.Name(), constant.ConvCheckGoExt) {
 			rel, err := filepath.Rel(base, path)
 			if err != nil {
 				return err
 			}
+			rel = slashPath(rel)
+			moduleRel := rel
 			if module != base {
-				rel = clientOrTestPath(module, path, rel)
+				rel, moduleRel = sourcePaths(module, path, rel)
 			}
-			paths = append(paths, goFilePath{abs: path, rel: slashPath(rel)})
+			paths = append(paths, goFilePath{abs: path, rel: rel, moduleRel: moduleRel})
 		}
 		return nil
 	})
 	return paths, err
 }
 
-// clientOrTestPath 仅对客户端和测试文件按模块根定位，避免绝对路径或子目录入口丢失目录前缀。
-func clientOrTestPath(module, path, fallback string) string {
-	if module == convCheckEmptyString {
-		return fallback
+// sourcePaths 保留其他规则原有的诊断路径，另提供模块相对路径供按包检查常量。
+func sourcePaths(module, path, fallback string) (rel, moduleRel string) {
+	fallback = slashPath(fallback)
+	if module == constant.ConvCheckEmptyString {
+		return fallback, fallback
 	}
-	rel, err := filepath.Rel(module, path)
+	moduleRel, err := filepath.Rel(module, path)
 	if err != nil {
-		return fallback
+		return fallback, fallback
 	}
-	if isClientPath(rel) || strings.HasSuffix(rel, convCheckSuffixTestGo) {
-		return rel
+	moduleRel = slashPath(moduleRel)
+	if isClientPath(moduleRel) || strings.HasSuffix(moduleRel, constant.ConvCheckSuffixTestGo) {
+		return moduleRel, moduleRel
 	}
-	return fallback
+	return fallback, moduleRel
 }
 
 // moduleRoot 对每个入口参数查找一次，不在目录遍历中逐文件探测。
 func moduleRoot(dir string) string {
 	for {
-		if info, err := os.Stat(filepath.Join(dir, convCheckGoMod)); err == nil && !info.IsDir() {
+		if info, err := os.Stat(filepath.Join(dir, constant.ConvCheckGoMod)); err == nil && !info.IsDir() {
 			return dir
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return convCheckEmptyString
+			return constant.ConvCheckEmptyString
 		}
 		dir = parent
 	}
@@ -141,7 +148,7 @@ func pathBase(rootAbs string) string {
 		return rootAbs
 	}
 	rel = slashPath(rel)
-	if rel == convCheckParentDir || strings.HasPrefix(rel, convCheckParentDirPrefix) {
+	if rel == constant.ConvCheckParentDir || strings.HasPrefix(rel, constant.ConvCheckParentDirPrefix) {
 		return rootAbs
 	}
 	return workDir

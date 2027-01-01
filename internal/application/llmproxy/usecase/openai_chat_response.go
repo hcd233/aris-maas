@@ -53,9 +53,7 @@ func (u *openAIUseCase) forwardChatViaResponse(ctx context.Context, req *dto.Ope
 	if convErr != nil {
 		logger.WithCtx(ctx).Error("[OpenAIUseCase] Failed to convert chat request to response", logger.ErrorFields(convErr)...)
 		if errors.Is(convErr, ierr.ErrBadRequest) {
-			const param = "tool_choice"
-			const message = "The tool_choice is not supported by the Responses API"
-			return nil, unsupportedChatParamError(param, message)
+			return nil, unsupportedChatParamError(constant.OpenAIChatToolChoiceParam, constant.OpenAIChatToolChoiceMessage)
 		}
 		return nil, unsupportedChatChoicesError()
 	}
