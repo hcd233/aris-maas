@@ -336,8 +336,11 @@ var (
 	SessionKeywordMatchIDsLimit = 20000
 
 	SessionQuestionPreviewMaxLength = 100
+	SessionQuestionPreviewTrim      = " \t\r\n"
+	SessionSummaryMaxLength         = 256
 
 	// SessionQuestionPreviewSQL 只传回有界文本，不把工具结果或多模态载荷带出数据库。
+	// 列表保留首个非空文本段的原始空白，提问目录则忽略首尾空白。
 	SessionQuestionPreviewSQL = `
 SELECT id, LEFT(COALESCE(BTRIM(CASE jsonb_typeof(message::jsonb->'content')
     WHEN 'string' THEN message::jsonb->>'content'
@@ -345,10 +348,10 @@ SELECT id, LEFT(COALESCE(BTRIM(CASE jsonb_typeof(message::jsonb->'content')
         SELECT part->>'text'
         FROM jsonb_array_elements(message::jsonb->'content') WITH ORDINALITY AS parts(part, ordinal)
         WHERE part->>'type' = 'text' AND jsonb_typeof(part->'text') = 'string'
-          AND BTRIM(part->>'text', E' \t\r\n') <> ''
+          AND BTRIM(part->>'text', ?) <> ''
         ORDER BY ordinal LIMIT 1
     )
-END, E' \t\r\n'), ''), ?) AS preview
+END, ?), ''), ?) AS preview
 FROM messages
 WHERE id = ANY(?::bigint[]) AND deleted_at = 0
   AND message::jsonb->>'role' = 'user'

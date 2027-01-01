@@ -518,6 +518,26 @@ function paintBackgrounds(ctx: CanvasRenderingContext2D, style: CSSStyleDeclarat
 
 // ── Text and backdrop blur ───────────────────────────────────────────────────
 
+// 快照只需要一行可见的字。先倍增再二分，避免逐词重测越来越长的前缀。
+// 即使布局给出全文宽度或文本包含大量零宽字符，也限制单行的 Canvas 工作量。
+const MAX_LINE_LENGTH = 2048
+export function fitSnapshotText(text: string, width: number, measure: (s: string) => number) {
+  const limit = Math.min(text.length, MAX_LINE_LENGTH)
+  let lo = 0
+  let hi = Math.min(32, limit)
+  while (hi > lo && measure(text.slice(0, hi)) <= width) {
+    lo = hi
+    hi = Math.min(hi * 2, limit)
+  }
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >>> 1
+    if (measure(text.slice(0, mid)) <= width) lo = mid
+    else hi = mid
+  }
+  const last = text.charCodeAt(lo - 1)
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? lo - 1 : lo)
+}
+
 /** Draws one text node line by line, where the page laid it out and in its own font. */
 function drawText(
   ctx: CanvasRenderingContext2D,
@@ -535,7 +555,8 @@ function drawText(
   range.selectNodeContents(node)
   const lines = [...range.getClientRects()].filter((rect) => rect.width > 0.5)
   // No line of it shows: its font is not set up and nothing is measured.
-  if (!lines.some(isVisible)) return
+  const lastVisible = lines.findLastIndex(isVisible)
+  if (lastVisible < 0) return
   // The page shows the transformed text. Upper and lower case follow the page's
   // language (Turkish i → İ); browsers capitalise without it.
   const transform = style.textTransform
@@ -552,28 +573,30 @@ function drawText(
   const metrics = ctx.measureText('Hgİş')
   const ascent = metrics.fontBoundingBoxAscent
   const descent = metrics.fontBoundingBoxDescent
-  const space = ctx.measureText(' ').width
-  // Fill each line with as many words as fit (a single line takes them all).
-  const words = text.split(' ')
-  let next = 0
-  lines.forEach((rect, i) => {
-    let line = ''
-    if (i === lines.length - 1) line = words.slice(next).join(' ')
-    else {
-      while (next < words.length) {
-        const candidate = line ? `${line} ${words[next]}` : words[next]
-        if (line && ctx.measureText(candidate).width > rect.width + 1) break
-        line = candidate
-        next++
-      }
-    }
-    if (!line || !isVisible(rect)) return
+  const measure = (s: string) => ctx.measureText(s).width
+  // Chrome 对单行省略文本可能同时返回全文和可见部分的矩形，不能把它们当作两行。
+  const clipped = style.whiteSpace === 'nowrap' && style.overflowX !== 'visible'
+  const box = clipped && node.parentElement?.getBoundingClientRect()
+  const lastLine = clipped ? 0 : lastVisible
+  for (let i = 0; i <= lastLine && text; i++) {
+    const rect = lines[i]
+    const left = box ? Math.max(rect.left, box.left) : rect.left
+    const width = box ? Math.min(rect.right, box.right) - left : rect.width
+    const overflow = width + 1 < rect.width
+    const ellipsis = overflow && style.textOverflow === 'ellipsis' ? '…' : ''
+    // 每个矩形已包含浏览器的分行结果，中英混排也按行宽拟合。
+    const fit = overflow || i < lines.length - 1 || text.length > MAX_LINE_LENGTH
+    let line = fit ? fitSnapshotText(text, width + 1 - (ellipsis ? measure(ellipsis) : 0), measure) : text
+    text = text.slice(line.length).trimStart()
+    line += ellipsis
+    if (!line || !isVisible(rect)) continue
     // A leading space takes room only after an inline neighbour (not at the start of a
     // block): then the line box is wider than its words, and the text starts further in.
-    const lead = i === 0 && !rtl && /^\s/.test(raw) && rect.width - ctx.measureText(line).width > space * 0.5 ? space : 0
+    const space = i === 0 && !rtl && /^\s/.test(raw) ? measure(' ') : 0
+    const lead = space && width - measure(line) > space * 0.5 ? space : 0
     const baseline = rect.top - originY + (rect.height - (ascent + descent)) / 2 + ascent
-    ctx.fillText(line, rect.left - originX + lead, baseline)
-  })
+    ctx.fillText(line, left - originX + lead, baseline)
+  }
 }
 
 let scratch: HTMLCanvasElement | undefined

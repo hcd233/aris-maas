@@ -4,6 +4,7 @@ package dashboard_harness
 import (
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,13 +13,15 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
+	"github.com/hcd233/aris-maas/internal/application/session/port"
+	"github.com/hcd233/aris-maas/internal/application/session/query"
 	"github.com/hcd233/aris-maas/internal/domain/modelcall"
 	"github.com/hcd233/aris-maas/internal/infrastructure/cache"
 	"github.com/hcd233/aris-maas/internal/infrastructure/repository"
 )
 
-func TestDashboardHarnessAggregation(t *testing.T) {
-	t.Parallel()
+func newTestTx(t *testing.T) *gorm.DB {
+	t.Helper()
 	port := os.Getenv("ARIS_TEST_POSTGRES_PORT")
 	if port == "" {
 		t.Skip("set ARIS_TEST_POSTGRES_PORT for a local test database")
@@ -37,13 +40,53 @@ func TestDashboardHarnessAggregation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	t.Cleanup(func() { _ = conn.Close() })
+	tx := db.WithContext(t.Context()).Begin()
+	t.Cleanup(func() { tx.Rollback() })
+	return tx
+}
+
+func TestSessionSummaryPreviews(t *testing.T) {
+	t.Parallel()
+	tx := newTestTx(t)
+	fixture, err := os.ReadFile("fixtures/session_summaries.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Exec(string(fixture)).Error; err != nil {
+		t.Fatal(err)
+	}
+	repo := repository.NewSessionReadRepository(tx, nil)
+	list := query.NewListSessionsByUserHandler(repo, nil, nil)
+	rows, _, err := list.Handle(t.Context(), port.ListSessionsByUserQuery{
+		IsAdmin: true, SortField: "id", Sort: "asc",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix := strings.Repeat("问", 255) + "🚀"
+	want := []string{prefix, prefix, " 保留空白 ", "", ""}
+	if len(rows) != len(want) {
+		t.Fatalf("got %d sessions, want %d", len(rows), len(want))
+	}
+	for i, row := range rows {
+		if row.Summary != want[i] {
+			t.Errorf("session %d summary mismatch, got %d bytes", row.ID, len(row.Summary))
+		}
+	}
+	previews, err := repo.FindQuestionPreviews(t.Context(), []uint{1})
+	if err != nil || len(previews) != 1 || previews[0].Preview != strings.Repeat("问", 100) {
+		t.Fatalf("question preview changed, err = %v", err)
+	}
+}
+
+func TestDashboardHarnessAggregation(t *testing.T) {
+	t.Parallel()
+	tx := newTestTx(t)
 	schema, err := os.ReadFile("fixtures/input.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	tx := db.WithContext(t.Context()).Begin()
-	defer tx.Rollback()
 	if err := tx.Exec(string(schema)).Error; err != nil {
 		t.Fatal(err)
 	}

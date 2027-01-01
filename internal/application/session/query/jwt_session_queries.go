@@ -17,7 +17,6 @@ import (
 	"github.com/hcd233/aris-maas/internal/domain/apikey"
 	"github.com/hcd233/aris-maas/internal/domain/session"
 	"github.com/hcd233/aris-maas/internal/logger"
-	"github.com/hcd233/aris-maas/internal/util"
 )
 
 var validSessionSortFields = map[string]bool{
@@ -105,37 +104,13 @@ func (h *listSessionsByUserHandler) Handle(ctx context.Context, q sessionport.Li
 		return nil, nil, err
 	}
 
-	firstQuestionIDs := lo.FilterMap(projections, func(p *session.SessionSummaryProjection, _ int) (uint, bool) {
-		if len(p.Questions) > 0 {
-			return p.Questions[0], true
-		}
-		return 0, false
-	})
-	var msgByID map[uint]*session.MessageDetailProjection
-	if len(firstQuestionIDs) > 0 {
-		msgs, msgErr := h.readRepo.FindMessagesByIDs(ctx, lo.Uniq(firstQuestionIDs))
-		if msgErr != nil {
-			log.Warn("[SessionQuery] Failed to load questions[first] messages for summary", zap.Error(msgErr))
-		} else {
-			msgByID = lo.SliceToMap(msgs, func(m *session.MessageDetailProjection) (uint, *session.MessageDetailProjection) {
-				return m.ID, m
-			})
-		}
-	}
-
 	rules := LoadHarnessRules(ctx, h.rules)
 	views := lo.Map(projections, func(p *session.SessionSummaryProjection, _ int) *sessionport.SessionSummaryView {
-		summary := ""
-		if len(p.Questions) > 0 {
-			if m, ok := msgByID[p.Questions[0]]; ok && m.Message != nil {
-				summary = util.ExtractMessageText(m.Message.Content)
-			}
-		}
 		return &sessionport.SessionSummaryView{
 			ID:           p.ID,
 			CreatedAt:    p.CreatedAt,
 			UpdatedAt:    p.UpdatedAt,
-			Summary:      summary,
+			Summary:      p.Summary,
 			Score:        p.Score,
 			MessageCount: p.MessageCount,
 			ToolCount:    p.ToolCount,

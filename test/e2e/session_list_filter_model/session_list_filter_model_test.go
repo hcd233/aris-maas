@@ -6,13 +6,13 @@
 package session_list_filter_model
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"net/url"
 	"os"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bytedance/sonic"
 )
@@ -54,19 +54,11 @@ type listSessionsRsp struct {
 	} `json:"pageInfo,omitempty"`
 }
 
-func doListSessions(t *testing.T, client *http.Client, baseURL, jwtToken, filter string) (int, *listSessionsRsp) {
+func doListSessions(t *testing.T, client *http.Client, baseURL, jwtToken string, q url.Values) (int, *listSessionsRsp) {
 	t.Helper()
-	q := url.Values{}
-	q.Set("page", "1")
-	q.Set("pageSize", "20")
-	if filter != "" {
-		q.Set("filter", filter)
-	}
 	endpoint := fmt.Sprintf("%s/api/web/v1/session/list?%s", baseURL, q.Encode())
 
-	ctx, cancel := context.WithTimeout(context.Background(), httpTimeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, http.NoBody)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, endpoint, http.NoBody)
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
@@ -93,15 +85,11 @@ type optionListRsp struct {
 	Items []string `json:"items"`
 }
 
-func doListSessionOptions(t *testing.T, client *http.Client, baseURL, jwtToken, field string) (int, *optionListRsp) {
+func doListSessionOptions(t *testing.T, client *http.Client, baseURL, jwtToken string, q url.Values) (int, *optionListRsp) {
 	t.Helper()
-	q := url.Values{}
-	q.Set("field", field)
 	endpoint := fmt.Sprintf("%s/api/web/v1/session/option/list?%s", baseURL, q.Encode())
 
-	ctx, cancel := context.WithTimeout(context.Background(), httpTimeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, http.NoBody)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, endpoint, http.NoBody)
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
@@ -137,7 +125,10 @@ func TestSessionListFilterModel_NoCrash(t *testing.T) {
 	for _, f := range filters {
 		t.Run(fmt.Sprintf("filter=%q", f), func(t *testing.T) {
 			t.Parallel()
-			status, body := doListSessions(t, client, baseURL, jwtToken, f)
+			status, body := doListSessions(
+				t, client, baseURL, jwtToken,
+				url.Values{"page": {"1"}, "pageSize": {"20"}, "filter": {f}},
+			)
 			if status == http.StatusInternalServerError {
 				t.Fatalf("filter=%q returned 500, body=%+v", f, body)
 			}
@@ -160,7 +151,7 @@ func TestSessionListFilterModel_OptionList(t *testing.T) {
 	baseURL, jwtToken := mustEnv(t)
 	client := newClient()
 
-	status, body := doListSessionOptions(t, client, baseURL, jwtToken, "model")
+	status, body := doListSessionOptions(t, client, baseURL, jwtToken, url.Values{"field": {"model"}})
 	if status != http.StatusOK {
 		t.Fatalf("status=%d, want 200; body=%+v", status, body)
 	}
@@ -170,4 +161,35 @@ func TestSessionListFilterModel_OptionList(t *testing.T) {
 	if body.Items == nil {
 		t.Errorf("items should not be nil")
 	}
+}
+
+// TestSessionListFilterModel_SummaryPreview 在同一周内依次读取会话列表和模型筛选项，只记录数量和长度。
+func TestSessionListFilterModel_SummaryPreview(t *testing.T) {
+	t.Parallel()
+	baseURL, jwtToken := mustEnv(t)
+	client := newClient()
+	end := time.Now().UTC()
+	startTime := end.AddDate(0, 0, -7).Format(time.RFC3339Nano)
+	endTime := end.Format(time.RFC3339Nano)
+	status, list := doListSessions(t, client, baseURL, jwtToken, url.Values{
+		"page": {"1"}, "pageSize": {"200"}, "sort": {"desc"}, "sortField": {"created_at"},
+		"startTime": {startTime}, "endTime": {endTime},
+	})
+	if status != http.StatusOK || list.Error != nil || list.PageInfo == nil {
+		t.Fatalf("invalid session list, status=%d", status)
+	}
+	var longest int
+	for _, row := range list.Sessions {
+		longest = max(longest, utf8.RuneCountInString(row.Summary))
+	}
+	if longest > 256 {
+		t.Errorf("longest summary = %d characters, want at most 256", longest)
+	}
+	status, options := doListSessionOptions(t, client, baseURL, jwtToken, url.Values{
+		"field": {"model"}, "startTime": {startTime}, "endTime": {endTime},
+	})
+	if status != http.StatusOK || options.Error != nil || options.Items == nil {
+		t.Fatalf("invalid model options, status=%d", status)
+	}
+	t.Logf("sessions=%d longestSummary=%d models=%d", len(list.Sessions), longest, len(options.Items))
 }

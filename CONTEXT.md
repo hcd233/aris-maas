@@ -204,6 +204,7 @@ _Avoid_: model level, model size, model class
 
 **Session（会话）**:
 一次完整的 LLM 交互聚合：由 Proxy Capture 沉淀，包含多个 Message（消息）和 Tool（工具调用）。归属于某个 API Key Owner。支持人工评分（`SessionScore`，范围 1-5）。可被分享（`SessionShare`）给未登录用户查看；软删除会话时同步失效会话元信息缓存并清理其全部分享链接（避免删除后仍可经缓存/分享读取）。会话列表支持按消息数区间筛选：固定边界桶（0-10 / 11-50 / 51-100 / 101-200 / 201-500）+ 当前时间范围最大消息数为动态上限的末桶。
+会话列表和演示白名单列表的摘要（`summary`）取首个用户提问的首个非空文本段，最多 256 个 Unicode 码点。提问目录预览仍为 100 个码点，详情、导出和关键词检索使用原文。
 _Avoid_: conversation（"Conversation" 用于其他语境不可混用）, chat, thread
 
 **Agent 工具评测**：

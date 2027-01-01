@@ -11,6 +11,7 @@ import (
 
 	"github.com/samber/lo"
 	"github.com/samber/mo"
+	"go.uber.org/zap"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/hcd233/aris-maas/internal/infrastructure/cache"
 	"github.com/hcd233/aris-maas/internal/infrastructure/database/dao"
 	dbmodel "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
+	"github.com/hcd233/aris-maas/internal/logger"
 	"github.com/hcd233/aris-maas/internal/util"
 )
 
@@ -295,12 +297,36 @@ func (r *sessionReadRepository) paginateSessions(base *gorm.DB, param model.Comm
 		return nil, nil, ierr.Wrap(ierr.ErrDBQuery, err, "paginate sessions")
 	}
 
+	// 只对已分页、已校验归属的首问批量取摘要。查询失败时仍可展示列表。
+	ids := lo.FilterMap(rows, func(row sessionSummaryRow, _ int) (uint, bool) {
+		if len(row.Questions) == 0 {
+			return 0, false
+		}
+		return row.Questions[0], true
+	})
+	ctx := base.Statement.Context
+	previews, err := r.findQuestionPreviews(
+		ctx,
+		lo.Uniq(ids),
+		constant.SessionSummaryMaxLength,
+		"",
+	)
+	if err != nil {
+		logger.WithCtx(ctx).Warn("[SessionReadRepository] Failed to load session summaries", zap.Error(err))
+	}
+	summaries := lo.SliceToMap(previews, func(row session.QuestionPreviewProjection) (uint, string) {
+		return row.ID, row.Preview
+	})
 	out := lo.Map(rows, func(row sessionSummaryRow, _ int) *session.SessionSummaryProjection {
+		var summary string
+		if len(row.Questions) > 0 {
+			summary = summaries[row.Questions[0]]
+		}
 		return &session.SessionSummaryProjection{
 			ID:           row.ID,
 			CreatedAt:    row.CreatedAt,
 			UpdatedAt:    row.UpdatedAt,
-			Questions:    row.Questions,
+			Summary:      summary,
 			ModelIDs:     row.ModelIDs,
 			Score:        row.Score,
 			MessageCount: row.MessageCount,
@@ -376,12 +402,32 @@ func (r *sessionReadRepository) FindMessagesByIDs(ctx context.Context, ids []uin
 }
 
 func (r *sessionReadRepository) FindQuestionPreviews(ctx context.Context, ids []uint) ([]session.QuestionPreviewProjection, error) {
+	return r.findQuestionPreviews(
+		ctx,
+		ids,
+		constant.SessionQuestionPreviewMaxLength,
+		constant.SessionQuestionPreviewTrim,
+	)
+}
+
+func (r *sessionReadRepository) findQuestionPreviews(
+	ctx context.Context,
+	ids []uint,
+	limit int,
+	trim string,
+) ([]session.QuestionPreviewProjection, error) {
 	out := []session.QuestionPreviewProjection{}
 	if len(ids) == 0 {
 		return out, nil
 	}
 	err := r.db.WithContext(ctx).
-		Raw(constant.SessionQuestionPreviewSQL, constant.SessionQuestionPreviewMaxLength, FormatBigIntArray(ids)).
+		Raw(
+			constant.SessionQuestionPreviewSQL,
+			trim,
+			trim,
+			limit,
+			FormatBigIntArray(ids),
+		).
 		Scan(&out).Error
 	if err != nil {
 		return nil, ierr.Wrap(ierr.ErrDBQuery, err, "find question previews")

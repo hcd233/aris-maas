@@ -41,7 +41,7 @@ type SessionSummaryProjection struct {
 	Score        *int
 	MessageCount int
 	ToolCount    int
-	Questions    []uint
+	Summary      string
 	ModelIDs     []string
 	// ClientUA 会话创建那一刻的原始 UA（首轮语义）；harness 展示由它现算。
 	ClientUA string

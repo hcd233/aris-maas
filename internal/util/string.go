@@ -10,8 +10,6 @@ import (
 	"github.com/samber/lo"
 
 	"github.com/hcd233/aris-maas/internal/common/constant"
-	"github.com/hcd233/aris-maas/internal/common/enum"
-	"github.com/hcd233/aris-maas/internal/common/vo"
 )
 
 // TruncateFieldValue 截断过长的字符串值，保留前 maxLen 字节并附加截断信息
@@ -83,22 +81,6 @@ var likePatternEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 //   - s：用户输入的搜索词
 func EscapeLikePattern(s string) string {
 	return likePatternEscaper.Replace(s)
-}
-
-// ExtractMessageText 从 UnifiedContent 中提取纯文本内容
-func ExtractMessageText(c *vo.UnifiedContent) string {
-	if c == nil {
-		return ""
-	}
-	if c.Text != "" {
-		return c.Text
-	}
-	if part, found := lo.Find(c.Parts, func(p *vo.UnifiedContentPart) bool {
-		return p.Type == enum.ContentPartTypeText && p.Text != ""
-	}); found {
-		return part.Text
-	}
-	return ""
 }
 
 // NormalizeKeyword 归一化 keyword（trim + 小写），对齐 ILIKE 的大小写不敏感语义。

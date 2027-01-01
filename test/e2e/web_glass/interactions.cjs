@@ -1892,6 +1892,48 @@ test("Moonshot 局部交互", async (t) => {
     assert.ok((await p.evaluate(() => window.__glassFadeMin)) < 0.5);
   });
 
+  await t.test("模型筛选的玻璃快照不会逐词重测超长会话摘要", async (t) => {
+    const summary = "snapshot-probe ".repeat(1000).trim();
+    const { page: p } = await open(t, browser, "sessions/", {
+      respond(key) {
+        if (key === "session/list")
+          return { json: { pageInfo, sessions: [{ ...session, summary }] } };
+        if (key === "session/option/list")
+          return { json: { items: ["test-model"] } };
+      },
+      setup: () => {
+        // 统计交给 Canvas 的文本量，避免以机器速度判断是否卡顿。
+        window.summaryWork = { total: 0, longest: 0, painted: false };
+        const ctx = CanvasRenderingContext2D.prototype;
+        for (const method of ["measureText", "fillText"]) {
+          const original = ctx[method];
+          ctx[method] = function (text, ...args) {
+            if (text.startsWith("snapshot-probe")) {
+              const work = window.summaryWork;
+              if (method === "fillText" && text.endsWith("…")) work.painted = true;
+              work.total += text.length;
+              work.longest = Math.max(work.longest, text.length);
+            }
+            return original.call(this, text, ...args);
+          };
+        }
+      },
+    });
+    await p.locator("tbody a").filter({ hasText: "snapshot-probe" }).waitFor();
+    await p.locator('main input[role="combobox"]').click();
+    await p.getByRole("option", { name: "模型" }).click();
+    const panel = p.locator("[data-glass-popup]");
+    await panel.locator("canvas").waitFor();
+    const filtered = p.waitForRequest(/\/session\/list\?/);
+    await panel.getByRole("option", { name: "test-model" }).click();
+    const params = new URL((await filtered).url()).searchParams;
+    assert.deepEqual(params.getAll("filter"), ["model:test-model"]);
+    const work = await p.evaluate(() => window.summaryWork);
+    assert.ok(work.painted, JSON.stringify(work));
+    assert.ok(work.longest < summary.length / 2, JSON.stringify(work));
+    assert.ok(work.total < summary.length * 20, JSON.stringify(work));
+  });
+
   await t.test(
     "平板与手机上输入框保留空间，减弱动态时可选值",
     async (t) => {
