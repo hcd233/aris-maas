@@ -11,12 +11,14 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
+	"github.com/hcd233/aris-maas/internal/common/memoryview"
 	"github.com/hcd233/aris-maas/internal/dto"
 )
 
 type MemoryError struct {
 	*dto.MemoryDiagnostic
-	TraceID string `json:"traceId,omitempty"`
+	TraceID         string              `json:"traceId,omitempty"`
+	PreviousReceipt *memoryview.Receipt `json:"previousReceipt,omitempty"`
 }
 
 func (e *MemoryError) Error() string { return e.Reason }

@@ -69,6 +69,8 @@ const (
 	msgTrace          = "memory.trace"
 )
 
+const msgPendingMismatch = "memory.pendingMismatch"
+
 const (
 	titlePrefix   = "# "
 	sectionPrefix = "\n## "
@@ -83,14 +85,17 @@ const (
 )
 
 const (
-	notConfigured     = "not_configured"
-	missingUserID     = 0
-	accountMismatch   = "memory_account_mismatch"
-	invalidInput      = "invalid_input"
-	outputFailed      = "output_failed"
-	conflictingInput  = "conflicting_input"
-	stdinLimit        = 64 << 10
-	overflowByte      = 1
+	notConfigured    = "not_configured"
+	missingUserID    = 0
+	accountMismatch  = "memory_account_mismatch"
+	invalidInput     = "invalid_input"
+	outputFailed     = "output_failed"
+	conflictingInput = "conflicting_input"
+	stdinLimit       = 64 << 10
+	overflowByte     = 1
+
+	digestSeparator   = "\x00"
+	pendingMismatch   = "pending_request_mismatch"
 	pendingPrefix     = "memory-"
 	pendingSuffix     = ".pending"
 	privateFile       = 0o600

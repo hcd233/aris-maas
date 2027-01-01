@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/inflight"
 	"github.com/hcd233/aris-maas/internal/dto"
 	"github.com/hcd233/aris-maas/internal/infrastructure/transport"
@@ -50,6 +51,53 @@ func TestChatCompatibilityRequiresAllFinishes(t *testing.T) {
 		if suffix == "" && !errors.Is(err, io.ErrUnexpectedEOF) || suffix != "" && err != nil {
 			t.Errorf("suffix=%q err=%v", suffix, err)
 		}
+	}
+}
+
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
+}
+
+func TestChatOversizedLineStopsBeforeEOF(t *testing.T) {
+	t.Parallel()
+	// 无换行的注释行不能依赖 data 解码限额，也不能读到上游主动关闭。
+	reader, writer := io.Pipe()
+	defer writer.Close()
+	stream := io.NopCloser(io.MultiReader(
+		strings.NewReader(":"),
+		io.LimitReader(zeroReader{}, constant.MaxUpstreamResponseBytes),
+		reader,
+	))
+	proxy := transport.NewOpenAIProxy(inflight.NewTracker(), transport.NewEndpointGuard(nil))
+	result := make(chan error, 1)
+	go func() {
+		_, err := proxy.ReadChatCompletionStream(t.Context(), stream, func(*dto.OpenAIChatCompletionChunk) error {
+			return nil
+		})
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		if err == nil {
+			t.Fatal("accepted oversized comment")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("blocked on an open connection after exceeding the event limit by one byte")
+	}
+}
+
+func TestChatLongLinesKeepDataAcrossBuffers(t *testing.T) {
+	t.Parallel()
+	content := strings.Repeat("x", 8<<10)
+	body := ":" + content + "\r\n" +
+		`data: {"choices":[{"index":0,"delta":{"content":"` + content + `"},"finish_reason":"stop"}]}`
+	proxy := transport.NewOpenAIProxy(inflight.NewTracker(), transport.NewEndpointGuard(nil))
+	c, err := proxy.ReadChatCompletionStream(t.Context(), io.NopCloser(strings.NewReader(body)), func(*dto.OpenAIChatCompletionChunk) error { return nil })
+	if err != nil || len(c.Choices) != 1 || c.Choices[0].Message.Content.Text != content {
+		t.Fatalf("long data line was not preserved: %v", err)
 	}
 }
 

@@ -45,7 +45,7 @@ aris preference set --if-version "$preference_version" --text "$merged"
 - 写入后回读核对。版本冲突时重新读取并合并，结果不明时先核实，不盲目重试。
 - 命令行参数可能出现在历史记录或进程列表中。发布、更新记忆和设置偏好时，如已获准读取正文文件，可用 `--stdin` 替代 `--text`，例如 `aris memory update --project demo m3 --if-version 2 --stdin < notes.md`。输入上限 64 KiB，不能同时使用 `--interactive`。需要在终端输入并预览确认时，用 `--interactive` 替代 `--title`、`--description`、`--text`。不要发布凭据或敏感信息。
 - 删除项目、删除记忆和清空偏好必须指定 `--if-version`。先用 `--dry-run` 只读核对目标和版本。仅在用户明确授权对指定目标执行该操作时可用 `--yes` 跳过确认。需要手动确认时显式传 `--interactive`，不能同时使用 `--json`。默认缺少确认选项时命令立即失败。不要自行清理额度。
-- 建项或发布时若输出失败（`output_failed`），先核对目录，再用原请求恢复未决回执。同一项目的下一次同类创建可能先返回上次的回执，核对 ID 后再提交不同内容。已成功收到回执的发布不要重复执行。
+- 建项或发布时若输出失败（`output_failed`），先核对目录，再用原请求恢复未决回执。内容不同或旧凭证缺少摘要时会报告 `pending_request_mismatch`，本次输入未提交。请先核对上次结果和目录，再决定是否重新提交。已成功收到回执的发布不要重复执行。
 
 ## 交接和异常
 

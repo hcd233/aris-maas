@@ -1,13 +1,16 @@
 package model
 
 import (
+	"bytes"
 	"cmp"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/pelletier/go-toml/v2"
+	"github.com/pelletier/go-toml/v2/unstable"
 
 	"github.com/hcd233/aris-maas/internal/client/api"
 	"github.com/hcd233/aris-maas/internal/client/i18n"
@@ -68,70 +71,6 @@ func (CodexTarget) ConfigPaths(home string) []string {
 	return []string{filepath.Join(home, clientModelCodexPath)}
 }
 
-// tomlTableHeader 匹配任意 TOML 表头（含数组表与注释）
-var tomlTableHeader = regexp.MustCompile(tomlTablePattern)
-
-// tomlProviderHeader 匹配本工具 provider 表头（裸键或引号键）
-var tomlProviderHeader = regexp.MustCompile(
-	tomlProviderPatternStart + regexp.QuoteMeta(clientModelProviderID) + tomlProviderPatternEnd,
-)
-
-// tomlLegacyProviderHeader 匹配品牌升级前的 provider 表头，导出时一并清理。
-var tomlLegacyProviderHeader = regexp.MustCompile(
-	tomlProviderPatternStart + tomlLegacyProviderIDs + tomlProviderPatternEnd,
-)
-
-var tomlProfileProvider = regexp.MustCompile(tomlProfileIDPattern)
-
-// tomlProfilesHeader 匹配 [profiles.*] 表头：Codex profile 合法使用 model / model_provider 同名键
-var tomlProfilesHeader = regexp.MustCompile(tomlProfilesPattern)
-
-// tomlMemoriesHeader 匹配 [memories] 表头
-var tomlMemoriesHeader = regexp.MustCompile(tomlMemoriesPattern)
-
-// tomlRootModelKeys 匹配 root 层 model/model_provider/model_context_window 行
-var tomlRootModelKeys = regexp.MustCompile(tomlRootKeysPattern)
-
-// tomlMemoryModelKey 匹配 memories 表内 extract_model/consolidation_model 行
-var tomlMemoryModelKey = regexp.MustCompile(tomlMemoryKeyPattern)
-
-// tomlMultiline 跟踪 TOML 三引号多行字符串状态：字符串内部的行不当作配置行处理
-type tomlMultiline struct {
-	delim string
-}
-
-// track 推进状态并返回该行是否属于多行字符串（含起止行）
-func (m *tomlMultiline) track(line string) bool {
-	if m.delim != emptyText {
-		if strings.Contains(line, m.delim) {
-			m.delim = emptyText
-		}
-		return true
-	}
-	var delim string
-	switch {
-	case strings.Contains(line, tomlMultilineBasic):
-		delim = tomlMultilineBasic
-	case strings.Contains(line, tomlMultilineLiteral):
-		delim = tomlMultilineLiteral
-	}
-	if delim == emptyText {
-		return false
-	}
-	// 同行闭合（如 a = """text"""）不算开启
-	_, rest, _ := strings.Cut(line, delim)
-	if strings.Contains(rest, delim) {
-		return false
-	}
-	m.delim = delim
-	return true
-}
-
-// tomlQuote 字符串值加双引号并转义内部引号
-func tomlQuote(s string) string {
-	return constant.QuoteString + strings.ReplaceAll(s, constant.QuoteString, tomlEscapedQuote) + constant.QuoteString
-}
-
 // Write 清理旧 provider/root 配置后写入新的 root 与 provider TOML 块
 func (CodexTarget) Write(path, host, apiKey string, models []api.ClientModel) error {
 	return writeDefault(CodexTarget{}, path, host, apiKey, models)
@@ -151,25 +90,27 @@ func (b *batch) prepareCodex() error {
 		contextWindow = positiveOr(models[firstIndex].ContextLength, clientModelDefaultContext)
 	}
 
-	lines := splitLines(string(original))
-	memoryModel := codexMemoryModel(lines)
-	cleaned := cleanCodexConfig(lines)
+	cleaned, err := cleanCodexConfig(original)
+	if err != nil {
+		return err
+	}
+	memoryModel := cleaned.memoryModel
 
 	rootBlock := []string{
-		tomlModelPrefix + tomlQuote(model),
-		tomlProviderPrefix + tomlQuote(clientModelProviderID),
+		tomlModelPrefix + strconv.Quote(model),
+		tomlProviderPrefix + strconv.Quote(clientModelProviderID),
 		tomlContextPrefix + strconv.Itoa(contextWindow),
 	}
 	providerBlock := []string{
-		tomlProviderStart + tomlQuote(clientModelProviderID) + tomlTableEnd,
-		tomlNamePrefix + tomlQuote(clientModelLabelArisMaaS),
-		tomlBaseURLPrefix + tomlQuote(host+constant.OpenAIProxyPrefix),
+		tomlProviderStart + strconv.Quote(clientModelProviderID) + tomlTableEnd,
+		tomlNamePrefix + strconv.Quote(clientModelLabelArisMaaS),
+		tomlBaseURLPrefix + strconv.Quote(host+constant.OpenAIProxyPrefix),
 		tomlWireAPI,
-		tomlTokenPrefix + tomlQuote(apiKey),
+		tomlTokenPrefix + strconv.Quote(apiKey),
 	}
 	memoryBlock := []string{
-		tomlExtractPrefix + tomlQuote(memoryModel),
-		tomlConsolidationPrefix + tomlQuote(memoryModel),
+		tomlExtractPrefix + strconv.Quote(memoryModel),
+		tomlConsolidationPrefix + strconv.Quote(memoryModel),
 	}
 
 	head := trimTrailingBlank(cleaned.head)
@@ -195,96 +136,138 @@ func (b *batch) prepareCodex() error {
 	out = append(out, emptyText)
 	out = append(out, providerBlock...)
 
-	return b.add([]byte(strings.Join(out, clientModelLF)))
+	// 输入可能有待清理的旧重复键，只校验重建结果，避免覆盖内联表等无法重开的配置。
+	content := []byte(strings.Join(out, clientModelLF))
+	if err := toml.Unmarshal(content, &struct{}{}); err != nil {
+		return ierr.New(ierr.ErrDTOUnmarshal, i18n.T(msgDecodeConfigFile))
+	}
+	return b.add(content)
 }
 
 // codexCleanResult 清理后的分区内容
 type codexCleanResult struct {
-	head     []string // 首个表头之前的顶层键行（旧 model* 键已剔除）
-	tail     []string // 首个表头起的其余内容（非 profiles 表内的 root 脏键已剔除）
-	memories []string // [memories] 段内容（表头与 extract/consolidation_model 已剔除）
+	memoryModel string
+	head        []string // 首个表头之前的顶层键行（旧 model* 键已剔除）
+	tail        []string // 首个表头起的其余内容（非 profiles 表内的 root 脏键已剔除）
+	memories    []string // [memories] 段内容（表头与 extract/consolidation_model 已剔除）
 }
 
-// append 按当前分区归属追加行：memories 段 → 其余表 → 顶层
-func (r *codexCleanResult) append(line string, inMemories, seenTable bool) {
-	switch {
-	case inMemories:
-		r.memories = append(r.memories, line)
-	case seenTable:
-		r.tail = append(r.tail, line)
-	default:
-		r.head = append(r.head, line)
+// 只移除本工具管理的确切表名，保留路径、数组表和其他 provider。
+func codexTable(kind unstable.Kind, keys unstable.Iterator) int {
+	if kind != unstable.Table {
+		return codexOther
 	}
-}
-
-// cleanCodexConfig 移除旧同名 provider 段与旧 model 键；重建 [memories] 模型键。
-// root 同名键只在顶层与 [profiles.*] 内合法：非 profiles 表内出现即历史版本把 root 块写进了
-// 最后一张表（2026-09-14 之前），必须一并剔除，否则升级后重跑导出仍会留下 TOML duplicate key。
-// 三引号多行字符串内部不参与表头与键判定，避免误删用户配置文本。
-func cleanCodexConfig(lines []string) codexCleanResult {
-	result := codexCleanResult{head: []string{}, tail: []string{}, memories: []string{}}
-
-	var (
-		inProvider   bool
-		inMemories   bool
-		seenTable    bool
-		dropRootKeys = true
-		literal      tomlMultiline
-	)
-	for _, line := range lines {
-		inLiteral := literal.track(line)
-
-		if inProvider {
-			if !tomlTableHeader.MatchString(line) {
-				continue
-			}
-			inProvider = false
-		}
-
-		if !inLiteral {
-			switch {
-			case tomlProviderHeader.MatchString(line), tomlLegacyProviderHeader.MatchString(line):
-				inProvider, seenTable = true, true
-				continue
-			case tomlMemoriesHeader.MatchString(line):
-				// 表头统一由 Write 输出一次，避免每次导出都累积一个重复表头
-				inMemories, dropRootKeys, seenTable = true, false, true
-				continue
-			case tomlTableHeader.MatchString(line):
-				inMemories = false
-				dropRootKeys = !tomlProfilesHeader.MatchString(line)
-				seenTable = true
-			}
-			if inMemories && tomlMemoryModelKey.MatchString(line) {
-				continue
-			}
-			if dropRootKeys && tomlRootModelKeys.MatchString(line) {
-				continue
-			}
-			if !dropRootKeys && !inMemories {
-				line = tomlProfileProvider.ReplaceAllString(line, tomlProfileProviderValue)
+	switch string(keys.Node().Data) {
+	case tomlProviders:
+		if keys.Next() && keys.IsLast() {
+			switch string(keys.Node().Data) {
+			case clientModelProviderID, constant.LegacyProjectName, clientModelLegacyProviderID:
+				return codexProvider
 			}
 		}
-		result.append(line, inMemories, seenTable)
+	case tomlProfiles:
+		if !keys.IsLast() {
+			return codexProfile
+		}
+	case tomlMemories:
+		if keys.IsLast() {
+			return codexMemories
+		}
 	}
-	return result
+	return codexOther
 }
 
-// tomlRootModelValue 匹配 root 层 model = 行（仅精确键 model）
-var tomlRootModelValue = regexp.MustCompile(tomlRootModelPattern)
+// profile 引用按解码后的值识别，只替换引号内的内容，保留原键名与行尾注释。
+func migrateCodexProfile(
+	parser *unstable.Parser, key string, value *unstable.Node, lines []string,
+) (updated string, endLine int) {
+	if key != tomlModelProvider || value.Kind != unstable.String {
+		return emptyText, firstIndex
+	}
+	id := string(value.Data)
+	if id != constant.LegacyProjectName && id != clientModelLegacyProviderID {
+		return emptyText, firstIndex
+	}
+	span := parser.Shape(value.Raw)
+	raw := string(parser.Raw(value.Raw))
+	quotes := raw[:len(raw)-len(strings.TrimLeft(raw, tomlQuotes))]
+	prefix := lines[span.Start.Line-indexStep][:span.Start.Column-indexStep]
+	suffix := lines[span.End.Line-indexStep][span.End.Column-indexStep:]
+	return prefix + quotes + clientModelProviderID + quotes + suffix, span.End.Line
+}
 
-// codexMemoryModel 从原配置提取首个 root model 值作为 memories 模型缺省
-func codexMemoryModel(lines []string) string {
-	for _, line := range lines {
-		if !tomlRootModelValue.MatchString(line) {
+// cleanCodexConfig 只解析语法和位置，保留未修改的原文，也允许修复旧版本写入的重复键和表头。
+func cleanCodexConfig(data []byte) (codexCleanResult, error) {
+	result := codexCleanResult{memoryModel: clientModelDefaultMemoryModel}
+	lines := splitLines(string(data))
+	section := codexRoot
+	cursor := firstIndex
+	flush := func(end int) {
+		switch section {
+		case codexProvider:
+			// 整段由导出重建。
+		case codexRoot:
+			result.head = append(result.head, lines[cursor:end]...)
+		case codexMemories:
+			result.memories = append(result.memories, lines[cursor:end]...)
+		default:
+			result.tail = append(result.tail, lines[cursor:end]...)
+		}
+		cursor = end
+	}
+
+	var parser unstable.Parser
+	parser.Reset(data)
+	var offset uint32
+	line := firstIndex
+	for parser.NextExpression() {
+		expr := parser.Expression()
+		keys := expr.Key()
+		keys.Next()
+		next := keys.Node().Raw.Offset
+		line += bytes.Count(data[offset:next], []byte(clientModelLF))
+		offset = next
+		flush(line)
+		if expr.Kind != unstable.KeyValue {
+			section = codexTable(expr.Kind, keys)
+			if section == codexMemories {
+				cursor++ // 重复的 memories 表头统一由导出重建。
+			}
 			continue
 		}
-		_, value, _ := strings.Cut(line, tomlAssignment)
-		if v := strings.Trim(strings.TrimSpace(value), constant.QuoteString); v != emptyText {
-			return v
+		if !keys.IsLast() || section == codexProvider {
+			continue
 		}
+		key := string(keys.Node().Data)
+		if section == codexProfile {
+			if updated, end := migrateCodexProfile(&parser, key, expr.Value(), lines); updated != emptyText {
+				result.tail = append(result.tail, updated)
+				cursor = end
+			}
+			continue
+		}
+		if !replacesCodexKey(section, key) {
+			continue
+		}
+		value := expr.Value()
+		if key == clientModelKeyModel && result.memoryModel == emptyText {
+			result.memoryModel = string(value.Data)
+		}
+		cursor += indexStep + bytes.Count(parser.Raw(value.Raw), []byte(clientModelLF))
 	}
-	return clientModelDefaultMemoryModel
+	if parser.Error() != nil {
+		return codexCleanResult{}, ierr.New(ierr.ErrDTOUnmarshal, i18n.T(msgDecodeConfigFile))
+	}
+	flush(len(lines))
+	return result, nil
+}
+
+// 历史版本曾把 root 键写进最后一张表。除 profile 与 memories 外仍需一并清理。
+func replacesCodexKey(section int, key string) bool {
+	if section == codexMemories {
+		return key == tomlExtractModel || key == tomlConsolidationModel
+	}
+	return key == clientModelKeyModel || key == tomlModelProvider || key == tomlContextWindow
 }
 
 // trimTrailingBlank 移除尾部空行

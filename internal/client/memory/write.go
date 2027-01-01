@@ -62,7 +62,8 @@ func (o *WriteOptions) prepare() error {
 		return nil
 	}
 	if o.TextInput != nil {
-		if o.Action == actionPublish && (strings.TrimSpace(o.Title) == emptyText || strings.TrimSpace(o.Description) == emptyText) {
+		if o.Action == actionPublish &&
+			(strings.TrimSpace(o.Title) == emptyText || strings.TrimSpace(o.Description) == emptyText) {
 			return Failure(invalidText)
 		}
 		data, err := io.ReadAll(io.LimitReader(o.TextInput, stdinLimit+overflowByte))
@@ -74,20 +75,24 @@ func (o *WriteOptions) prepare() error {
 	return o.validateFields()
 }
 
-func (o WriteOptions) validateFields() error {
+func (o *WriteOptions) validateFields() error {
 	switch o.Group + separator + o.Action {
 	case projectCreate:
-		if _, err := rules.NormalizeProject(o.Project, o.Description); err != nil {
+		project, err := rules.NormalizeProject(o.Project, o.Description)
+		if err != nil {
 			return Failure(invalidProject)
 		}
+		o.Project, o.Description = project.Name, project.Description
 	case projectUpdate:
 		if !o.HasName && !o.HasDescription {
 			return Failure(emptyPatch)
 		}
 	case memoryPublish:
-		if _, err := rules.NormalizeText(m.Text{Title: o.Title, Description: o.Description, Body: o.Text}); err != nil {
+		text, err := rules.NormalizeText(m.Text{Title: o.Title, Description: o.Description, Body: o.Text})
+		if err != nil {
 			return Failure(invalidText)
 		}
+		o.Title, o.Description, o.Text = text.Title, text.Description, text.Body
 	case memoryUpdate:
 		if !o.HasTitle && !o.HasDescription && !o.HasText && !o.HasStatus {
 			return Failure(emptyPatch)
@@ -119,11 +124,22 @@ func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io
 	if e != nil {
 		return e
 	}
-	create := o.Action == actionPublish || o.Action == actionCreate
+	var in *bufio.Reader
+	if o.Interactive {
+		in = bufio.NewReader(tty)
+	}
+	if o.Interactive && !o.isDestructive() {
+		if err := o.input(in, tty); err != nil {
+			return err
+		}
+		if err := o.validateFields(); err != nil {
+			return err
+		}
+	}
 	var pending Pending
-	if create {
+	if o.Action == actionPublish || o.Action == actionCreate {
 		var receipt *dto.MemoryCreationRsp
-		pending, receipt, e = s.recover(ctx, o.Group, o.Project)
+		pending, receipt, e = s.recover(ctx, o)
 		if e != nil {
 			return e
 		}
@@ -131,21 +147,18 @@ func ExecuteWrite(ctx context.Context, o WriteOptions, tty io.ReadWriter, out io
 			return pending.finish(s, WriteResult(out, receipt, o.JSON))
 		}
 	}
-	return o.confirmWrite(ctx, s, pending, create, tty, out)
+	return o.confirmWrite(ctx, s, pending, in, tty, out)
 }
 
-func (o WriteOptions) confirmWrite(ctx context.Context, s Session, pending Pending, create bool, tty io.ReadWriter, out io.Writer) error {
+func (o WriteOptions) confirmWrite(
+	ctx context.Context, s Session, pending Pending, in *bufio.Reader, tty io.Writer, out io.Writer,
+) error {
 	var e error
-	var in *bufio.Reader
-	if o.Interactive {
-		in = bufio.NewReader(tty)
+	create := pending.RequestID != emptyText
+	p := Preview{
+		Host: s.Host, UserID: s.Identity.UserID, Project: o.Project,
+		Action: o.Group + separator + o.Action, ID: o.Argument, Version: o.Version,
 	}
-	if o.Interactive && !o.isDestructive() {
-		if e := o.input(in, tty); e != nil {
-			return e
-		}
-	}
-	p := Preview{Host: s.Host, UserID: s.Identity.UserID, Project: o.Project, Action: o.Group + separator + o.Action, ID: o.Argument, Version: o.Version}
 	switch o.Group {
 	case projectGroup:
 		e = o.projectPreview(ctx, s.Client, &p)
@@ -299,8 +312,7 @@ func (o WriteOptions) entryPreview(ctx context.Context, c *api.Client, p *Previe
 	for _, part := range p.Quota {
 		if part.Limit.Kind == p.Kind {
 			_, e = rules.CheckQuota(p.Kind, part.Used, before, &p.After)
-			var v *m.QuotaViolation
-			if errors.As(e, &v) {
+			if v, ok := errors.AsType[*m.QuotaViolation](e); ok {
 				return &api.MemoryError{MemoryDiagnostic: &dto.MemoryDiagnostic{Reason: quotaExceeded, QuotaViolation: v}}
 			}
 			return e
@@ -323,7 +335,7 @@ func (o WriteOptions) applyEntryPatch(p *Preview) error {
 	}
 	if o.HasStatus {
 		p.Status = enum.TaskStatus(o.Status)
-		if p.Kind != enum.MemoryTask || p.Status != enum.TaskActive && p.Status != enum.TaskDone {
+		if !rules.ValidTaskStatus(p.Kind, p.Status) {
 			return Failure(invalidStatus)
 		}
 	}
@@ -334,7 +346,8 @@ func (o WriteOptions) send(ctx context.Context, c *api.Client, p Preview, id str
 	t := p.After
 	switch p.Action {
 	case projectCreate:
-		return c.MemoryCreateProject(ctx, &dto.MemoryCreateProjectReq{Body: &dto.MemoryCreateProjectReqBody{RequestID: id, Name: t.Title, Description: t.Description}})
+		body := &dto.MemoryCreateProjectReqBody{RequestID: id, Name: t.Title, Description: t.Description}
+		return c.MemoryCreateProject(ctx, &dto.MemoryCreateProjectReq{Body: body})
 	case projectUpdate:
 		b := &dto.MemoryUpdateProjectReqBody{ExpectedVersion: o.Version}
 		if o.HasName {
@@ -347,11 +360,16 @@ func (o WriteOptions) send(ctx context.Context, c *api.Client, p Preview, id str
 	case projectDelete:
 		return c.MemoryDeleteProject(ctx, &dto.MemoryDeleteProjectReq{Name: o.Project, ExpectedVersion: o.Version})
 	case preferenceSet:
-		return c.MemoryPutPreference(ctx, &dto.MemoryPutPreferenceReq{Body: &dto.MemoryPutPreferenceReqBody{Body: t.Body, ExpectedVersion: o.Version}})
+		body := &dto.MemoryPutPreferenceReqBody{Body: t.Body, ExpectedVersion: o.Version}
+		return c.MemoryPutPreference(ctx, &dto.MemoryPutPreferenceReq{Body: body})
 	case preferenceClear:
 		return c.MemoryClearPreference(ctx, &dto.MemoryClearPreferenceReq{ExpectedVersion: o.Version})
 	case memoryPublish:
-		return c.MemoryPublish(ctx, &dto.MemoryPublishReq{Project: o.Project, Body: &dto.MemoryPublishReqBody{RequestID: id, ExpectedProjectVersion: p.Version, Kind: p.Kind, Title: t.Title, Description: t.Description, Body: t.Body}})
+		body := &dto.MemoryPublishReqBody{
+			RequestID: id, ExpectedProjectVersion: p.Version, Kind: p.Kind,
+			Title: t.Title, Description: t.Description, Body: t.Body,
+		}
+		return c.MemoryPublish(ctx, &dto.MemoryPublishReq{Project: o.Project, Body: body})
 	case memoryUpdate:
 		b := &dto.MemoryUpdateReqBody{ExpectedVersion: o.Version}
 		if o.HasTitle {

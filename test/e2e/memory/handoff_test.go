@@ -20,6 +20,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/hcd233/aris-maas/internal/client/api"
 	"github.com/hcd233/aris-maas/internal/client/config"
+	"github.com/hcd233/aris-maas/internal/client/memory"
 	m "github.com/hcd233/aris-maas/internal/common/memoryview"
 	"github.com/hcd233/aris-maas/internal/dto"
 	"github.com/hcd233/aris-maas/internal/infrastructure/database/model"
@@ -99,6 +100,20 @@ func TestMemoryCrossDeviceHandoff(t *testing.T) {
 			t.Fatal(data)
 		}
 		entries[kind] = item.ID
+	}
+	// 旧版凭证未绑定草稿，不能替本次写入报成功，也不能重复发布。
+	var prior model.ProjectMemory
+	must(t, db.Where("user_id = ? AND kind = ?", a.UserID, "task").First(&prior).Error)
+	legacy, err := sonic.Marshal(memory.Pending{
+		Host: host, UserID: a.UserID, Project: "demo", Operation: "memory", RequestID: prior.RequestID,
+	})
+	must(t, err)
+	path := filepath.Join(writer, ".aris", "memory-"+prior.RequestID+".pending")
+	must(t, os.WriteFile(path, legacy, 0o600))
+	msg := run(writer, false, "memory", "publish", "--project", "demo", "--kind", "experience",
+		"--title", "新条目", "--description", "描述", "--text", "私有正文")
+	if !strings.Contains(msg, "pending_request_mismatch") || !strings.Contains(msg, entries["task"]) {
+		t.Fatal(msg)
 	}
 	list := func() m.EntryMeta {
 		t.Helper()

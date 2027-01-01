@@ -3,11 +3,11 @@ import type {
   RuntimeTraceCaptureReqBody,
   CaptureRuntimeTraceResponse,
 } from "./generated/types.gen";
-import { API_BASE, API_PREFIX, ApiError, fetchWithAuth, request, responseTraceId } from "./core";
+import { API_BASE, API_PREFIX, decodeResponseStream, fetchWithAuth, request } from "./core";
 import { decodeActivity } from "../runtime-activity";
 
 export const metricsApi = {
-  async *streamRuntimeActivity(signal: AbortSignal) {
+  async *streamRuntimeActivity(signal: AbortSignal, onOpen?: (traceId?: string) => void) {
     const contentType = "application/x-ndjson";
     const response = await fetchWithAuth(
       (headers) =>
@@ -18,8 +18,7 @@ export const metricsApi = {
         }),
       contentType,
     );
-    if (!response.body) throw new ApiError(500, "", responseTraceId(response));
-    yield* decodeActivity(response.body, signal);
+    yield* decodeResponseStream(response, signal, (body) => decodeActivity(body, signal), onOpen);
   },
 
   captureRuntimeTrace(body: RuntimeTraceCaptureReqBody, signal: AbortSignal) {

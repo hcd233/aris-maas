@@ -212,6 +212,35 @@ func (OpenCodeTarget) Write(path, host, apiKey string, models []api.ClientModel)
 	return writeDefault(OpenCodeTarget{}, path, host, apiKey, models)
 }
 
+// 只修改 OpenCode 定义的模型和 provider 引用，提示词、命令模板与第三方配置原样保留。
+func migrateOpenCodeReferences(cfg map[string]any) {
+	migrateOpenCodeModel(cfg, clientModelKeyModel)
+	migrateOpenCodeModel(cfg, clientModelKeySmallModel)
+	for _, section := range []string{openCodeAgent, openCodeAgents, openCodeMode, openCodeCommand, openCodeCommands} {
+		entries, _ := cfg[section].(map[string]any)
+		for _, entry := range entries {
+			fields, _ := entry.(map[string]any)
+			migrateOpenCodeModel(fields, clientModelKeyModel)
+		}
+	}
+	for _, key := range []string{openCodeEnabledProviders, openCodeDisabledProviders} {
+		ids, _ := cfg[key].([]any)
+		for i, id := range ids {
+			if id == constant.LegacyProjectName || id == clientModelLegacyProviderID {
+				ids[i] = clientModelProviderID
+			}
+		}
+	}
+}
+
+func migrateOpenCodeModel(fields map[string]any, key string) {
+	value, _ := fields[key].(string)
+	id, alias, found := strings.Cut(value, urlPathSeparator)
+	if found && (id == constant.LegacyProjectName || id == clientModelLegacyProviderID) {
+		fields[key] = clientModelProviderID + urlPathSeparator + alias
+	}
+}
+
 func (b *batch) prepareOpenCode() error {
 	models := b.models
 	return b.editJSON(func(cfg map[string]any) error {
@@ -223,13 +252,7 @@ func (b *batch) prepareOpenCode() error {
 		if err := b.conn.migrateLegacyProviders(providers); err != nil {
 			return err
 		}
-		for _, key := range []string{clientModelKeyModel, clientModelKeySmallModel} {
-			value, _ := cfg[key].(string)
-			id, alias, found := strings.Cut(value, urlPathSeparator)
-			if found && (id == constant.LegacyProjectName || id == clientModelLegacyProviderID) {
-				cfg[key] = clientModelProviderID + urlPathSeparator + alias
-			}
-		}
+		migrateOpenCodeReferences(cfg)
 		provider := childMap(providers, clientModelProviderID)
 		b.configureOpenCode(provider)
 		entries := childMap(provider, clientModelKeyModels)

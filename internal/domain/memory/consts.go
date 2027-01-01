@@ -1,6 +1,7 @@
 package memory
 
 const (
+	projectRequired     = "project_required"
 	knowledgeCount      = 20
 	knowledgeItemChars  = 5000
 	taskCount           = 10

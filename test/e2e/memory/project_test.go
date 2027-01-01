@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/hcd233/aris-maas/internal/application/memory/usecase"
 	m "github.com/hcd233/aris-maas/internal/common/memoryview"
 	repo "github.com/hcd233/aris-maas/internal/infrastructure/repository"
 )
@@ -36,11 +37,12 @@ func TestMemoryProject(t *testing.T) {
 	if p.Version == p2.Version || p2.Description != d || !p2.UpdatedAt.After(p.UpdatedAt) {
 		t.Fatal(p2)
 	}
-	receipt, e := s.Creation(c, a, "project", p.Name, req)
+	receipt, e := usecase.NewService(s).Reader.Creation(c, a, "project", input.Name, req)
 	must(t, e)
 	replay, e := s.CreateProject(c, a, req, input)
 	must(t, e)
-	if receipt.Version != p.Version || replay.Version != p.Version || replay.Description != p.Description || !replay.UpdatedAt.Equal(p.UpdatedAt) {
+	if receipt.State != "created" || receipt.Version != p.Version || replay.Version != p.Version ||
+		replay.Description != p.Description || !replay.UpdatedAt.Equal(p.UpdatedAt) {
 		t.Error("lost original project receipt", receipt, replay)
 	}
 	list, e := s.ListProjects(c, a, m.Page{})
@@ -54,7 +56,7 @@ func TestMemoryProject(t *testing.T) {
 	if s.DeleteProject(c, a, "demo", p2.Version) == nil {
 		t.Fatal("stale delete")
 	}
-	r, e := s.Creation(c, a, "project", "demo", req)
+	r, e := usecase.NewService(s).Reader.Creation(c, a, "project", "demo", req)
 	must(t, e)
 	if r.State != "deleted" {
 		t.Fatal(r)

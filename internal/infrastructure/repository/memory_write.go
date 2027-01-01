@@ -15,193 +15,200 @@ import (
 	"gorm.io/gorm"
 )
 
-func scopedMemory(tx *gorm.DB, p dbm.MemoryProject) *gorm.DB {
-	return tx.Model(&dbm.ProjectMemory{}).Where(activeProjectEntries, p.UserID, p.ID)
+func scopedMemory(tx *gorm.DB, project dbm.MemoryProject) *gorm.DB {
+	return tx.Model(&dbm.ProjectMemory{}).Where(activeProjectEntries, project.UserID, project.ID)
 }
 
-func usedMemory(tx *gorm.DB, p dbm.MemoryProject, k enum.MemoryKind) (m.Usage, error) {
-	var u m.Usage
-	err := scopedMemory(tx, p).Where(byMemoryKind, k).Select(memoryUsageProjection).Scan(&u).Error
-	return u, err
+func usedMemory(tx *gorm.DB, project dbm.MemoryProject, kind enum.MemoryKind) (m.Usage, error) {
+	var usage m.Usage
+	err := scopedMemory(tx, project).Where(byMemoryKind, kind).Select(memoryUsageProjection).Scan(&usage).Error
+	return usage, err
 }
 
-func (s *memoryStore) Quota(ctx context.Context, a m.Actor, name string) (out m.QuotaReport, err error) {
-	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
-		p, e := projectRow(tx, a, name, false)
-		if e != nil {
-			return e
+func (s *memoryStore) Quota(
+	ctx context.Context, actor m.Actor, name string,
+) (m.QuotaReport, error) {
+	var out m.QuotaReport
+	err := s.withAccess(ctx, actor, func(tx *gorm.DB) error {
+		project, err := projectRow(tx, actor, name, false)
+		if err != nil {
+			return err
 		}
-		out.ProjectVersion = p.Version
-		for _, l := range rules.Limits() {
-			u, e := usedMemory(tx, p, l.Kind)
-			if e != nil {
-				return e
+		out.ProjectVersion = project.Version
+		for _, limit := range rules.Limits() {
+			usage, err := usedMemory(tx, project, limit.Kind)
+			if err != nil {
+				return err
 			}
-			out.Partitions = append(out.Partitions, m.Partition{Limit: l, Used: u, Remaining: m.Usage{Count: l.Count - u.Count}})
+			out.Partitions = append(out.Partitions, m.Partition{
+				Limit: limit, Used: usage, Remaining: m.Usage{Count: limit.Count - usage.Count},
+			})
 		}
 		return nil
 	})
-	return
+	return out, err
 }
 
-func entryView(x dbm.ProjectMemory) m.Entry {
-	return m.Entry{EntryMeta: m.EntryMeta{ID: entryID(x.ID), Kind: x.Kind, Title: x.Title, Description: x.Description, Status: x.TaskStatus, UpdatedAt: x.UpdatedAt.UTC(), Version: x.Version}, Body: x.Body}
-}
-
-func checkMemoryUsage(tx *gorm.DB, p dbm.MemoryProject, k enum.MemoryKind, before, after *m.Text) error {
-	u, e := usedMemory(tx, p, k)
-	if e != nil {
-		return e
+func entryView(entry dbm.ProjectMemory) m.Entry {
+	return m.Entry{
+		EntryMeta: m.EntryMeta{
+			ID: entryID(entry.ID), Kind: entry.Kind, Title: entry.Title,
+			Description: entry.Description, Status: entry.TaskStatus,
+			UpdatedAt: entry.UpdatedAt.UTC(), Version: entry.Version,
+		},
+		Body: entry.Body,
 	}
-	_, e = rules.CheckQuota(k, u, before, after)
-	return e
 }
 
-func (s *memoryStore) Publish(ctx context.Context, a m.Actor, name string, input m.PublishInput) (out m.Entry, err error) {
-	input.Text, err = rules.NormalizeText(input.Text)
+func checkMemoryUsage(tx *gorm.DB, project dbm.MemoryProject, kind enum.MemoryKind, before, after *m.Text) error {
+	usage, err := usedMemory(tx, project, kind)
 	if err != nil {
-		return
+		return err
 	}
-	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
-		if e := lockCreation(tx, input.RequestID); e != nil {
-			return e
+	_, err = rules.CheckQuota(kind, usage, before, after)
+	return err
+}
+
+func (s *memoryStore) Publish(
+	ctx context.Context, actor m.Actor, name string, input m.PublishInput,
+) (m.Entry, error) {
+	var out m.Entry
+	text, err := rules.NormalizeText(input.Text)
+	if err != nil {
+		return out, err
+	}
+	input.Text = text
+	err = s.withAccess(ctx, actor, func(tx *gorm.DB) error {
+		if err := lockCreation(tx, input.RequestID); err != nil {
+			return err
 		}
-		p, e := projectRow(tx, a, name, true)
-		if e != nil {
-			return e
+		project, err := projectRow(tx, actor, name, true)
+		if err != nil {
+			return err
 		}
-		var x dbm.ProjectMemory
+		var entry dbm.ProjectMemory
 		digest, digestErr := memoryDigest(input)
 		if digestErr != nil {
 			return digestErr
 		}
-		e = tx.Where(byCreationRequest, a.UserID, input.RequestID).Take(&x).Error
-		if e == nil {
-			if x.ProjectID != p.ID || x.DeletedAt != 0 || digest != x.RequestDigest {
+		err = tx.Where(byCreationRequest, actor.UserID, input.RequestID).Take(&entry).Error
+		if err == nil {
+			if entry.ProjectID != project.ID || entry.DeletedAt != 0 || digest != entry.RequestDigest {
 				return staleMemory()
 			}
-			original := newEntry(a, p, input, digest)
-			original.ID, original.UpdatedAt = x.ID, x.CreatedAt
+			original := newEntry(actor, project, input, digest)
+			original.ID, original.UpdatedAt = entry.ID, entry.CreatedAt
 			out = entryView(original)
 			return nil
 		}
-		if !errors.Is(e, gorm.ErrRecordNotFound) {
-			return e
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
 		}
-		if p.Version != input.ExpectedProjectVersion {
+		if project.Version != input.ExpectedProjectVersion {
 			return staleMemory()
 		}
-		if e := checkMemoryUsage(tx, p, input.Kind, nil, &input.Text); e != nil {
-			return e
+		if err := checkMemoryUsage(tx, project, input.Kind, nil, &input.Text); err != nil {
+			return err
 		}
-		x = newEntry(a, p, input, digest)
-		x.CreatedAt = time.Now().UTC().Truncate(time.Microsecond)
-		x.UpdatedAt = x.CreatedAt
-		if e := tx.Create(&x).Error; e != nil {
-			return e
+		entry = newEntry(actor, project, input, digest)
+		entry.CreatedAt = time.Now().UTC().Truncate(time.Microsecond)
+		entry.UpdatedAt = entry.CreatedAt
+		if err := tx.Create(&entry).Error; err != nil {
+			return err
 		}
-		out = entryView(x)
-		return bumpProject(tx, &p)
+		out = entryView(entry)
+		return bumpProject(tx, &project)
 	})
-	return
+	return out, err
 }
 
-func newEntry(a m.Actor, p dbm.MemoryProject, input m.PublishInput, digest string) dbm.ProjectMemory {
-	x := dbm.ProjectMemory{UserID: a.UserID, ProjectID: p.ID, RequestID: input.RequestID, RequestDigest: digest, Kind: input.Kind, Title: input.Text.Title, Description: input.Text.Description, Body: input.Text.Body, Version: initialEntryVersion}
-	if x.Kind == enum.MemoryTask {
-		x.TaskStatus = enum.TaskActive
+func newEntry(actor m.Actor, project dbm.MemoryProject, input m.PublishInput, digest string) dbm.ProjectMemory {
+	entry := dbm.ProjectMemory{
+		UserID: actor.UserID, ProjectID: project.ID,
+		RequestID: input.RequestID, RequestDigest: digest, Kind: input.Kind,
+		Title: input.Text.Title, Description: input.Text.Description, Body: input.Text.Body,
+		Version: initialEntryVersion,
 	}
-	return x
+	if entry.Kind == enum.MemoryTask {
+		entry.TaskStatus = enum.TaskActive
+	}
+	return entry
 }
 
-func entryRow(tx *gorm.DB, p dbm.MemoryProject, id string) (dbm.ProjectMemory, error) {
-	var x dbm.ProjectMemory
+func entryRow(tx *gorm.DB, project dbm.MemoryProject, id string) (dbm.ProjectMemory, error) {
+	var entry dbm.ProjectMemory
 	n, err := strconv.ParseUint(strings.TrimPrefix(id, "m"), 10, 0)
 	if err != nil || n == 0 || id != entryID(uint(n)) {
-		return x, ierr.ErrBadRequest
+		return entry, ierr.ErrBadRequest
 	}
-	err = scopedMemory(tx, p).Where(memoryByID, n).Take(&x).Error
+	err = scopedMemory(tx, project).Where(memoryByID, n).Take(&entry).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return x, rules.Fail(ierr.ErrDataNotExists, memoryNotFound)
+		return entry, rules.Fail(ierr.ErrDataNotExists, memoryNotFound)
 	}
-	return x, err
+	return entry, err
 }
 
-func (s *memoryStore) Update(ctx context.Context, a m.Actor, name, id string, v int64, patch m.EntryPatch) (m.Entry, error) {
+func (s *memoryStore) Update(
+	ctx context.Context, actor m.Actor, name, id string, version int64, patch m.EntryPatch,
+) (m.Entry, error) {
 	if patch == (m.EntryPatch{}) {
 		return m.Entry{}, ierr.ErrBadRequest
 	}
-	return s.edit(ctx, a, name, id, v, &patch)
+	return s.edit(ctx, actor, name, id, version, &patch)
 }
 
-func (s *memoryStore) Delete(ctx context.Context, a m.Actor, name, id string, v int64) error {
-	_, e := s.edit(ctx, a, name, id, v, nil)
-	return e
+func (s *memoryStore) Delete(ctx context.Context, actor m.Actor, name, id string, version int64) error {
+	_, err := s.edit(ctx, actor, name, id, version, nil)
+	return err
 }
 
-func applyEntryPatch(x dbm.ProjectMemory, patch m.EntryPatch) (dbm.ProjectMemory, error) {
-	t := entryView(x).Text()
-	if patch.Title != nil {
-		t.Title = *patch.Title
-	}
-	if patch.Description != nil {
-		t.Description = *patch.Description
-	}
-	if patch.Body != nil {
-		t.Body = *patch.Body
-	}
-	t, e := rules.NormalizeText(t)
-	if e != nil {
-		return x, e
-	}
-	x.Title, x.Description, x.Body = t.Title, t.Description, t.Body
-	if patch.Status != nil {
-		if x.Kind != enum.MemoryTask || (*patch.Status != enum.TaskActive && *patch.Status != enum.TaskDone) {
-			return x, ierr.ErrBadRequest
+func (s *memoryStore) edit(
+	ctx context.Context, actor m.Actor, name, id string, version int64, patch *m.EntryPatch,
+) (m.Entry, error) {
+	var out m.Entry
+	err := s.withAccess(ctx, actor, func(tx *gorm.DB) error {
+		project, err := projectRow(tx, actor, name, true)
+		if err != nil {
+			return err
 		}
-		x.TaskStatus = *patch.Status
-	}
-	return x, nil
-}
-
-func (s *memoryStore) edit(ctx context.Context, a m.Actor, name, id string, v int64, patch *m.EntryPatch) (out m.Entry, err error) {
-	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {
-		p, e := projectRow(tx, a, name, true)
-		if e != nil {
-			return e
+		entry, err := entryRow(tx, project, id)
+		if err != nil {
+			return err
 		}
-		x, e := entryRow(tx, p, id)
-		if e != nil {
-			return e
-		}
-		if x.Version != v {
+		if entry.Version != version {
 			return staleMemory()
 		}
 		if patch == nil {
-			x.DeletedAt = time.Now().Unix()
-			x.Title, x.Description, x.Body, x.RequestDigest = "", "", "", ""
+			entry.DeletedAt = time.Now().Unix()
+			entry.Title, entry.Description, entry.Body, entry.RequestDigest = "", "", "", ""
 		} else {
-			next, e := applyEntryPatch(x, *patch)
-			if e != nil {
-				return e
+			before := entryView(entry)
+			next, err := rules.ApplyEntryPatch(before, *patch)
+			if err != nil {
+				return err
 			}
-			if next == x {
-				out = entryView(x)
+			if next == before {
+				out = before
 				return nil
 			}
-			old, t := entryView(x).Text(), entryView(next).Text()
-			if e := checkMemoryUsage(tx, p, x.Kind, &old, &t); e != nil {
-				return e
+			old, updated := before.Text(), next.Text()
+			if err := checkMemoryUsage(tx, project, entry.Kind, &old, &updated); err != nil {
+				return err
 			}
-			x = next
+			entry.Title, entry.Description = next.Title, next.Description
+			entry.Body, entry.TaskStatus = next.Body, next.Status
 		}
-		x.Version++
-		x.UpdatedAt = time.Now().UTC().Truncate(time.Microsecond)
-		if e := scopedMemory(tx, p).Where(memoryByID, x.ID).Select(versionField, updatedAtField, titleField, descriptionField, bodyField, taskStatusField, deletedAtField, requestDigestField).UpdateColumns(&x).Error; e != nil {
-			return e
+		entry.Version++
+		entry.UpdatedAt = time.Now().UTC().Truncate(time.Microsecond)
+		err = scopedMemory(tx, project).Where(memoryByID, entry.ID).
+			Select(versionField, updatedAtField, titleField, descriptionField, bodyField,
+				taskStatusField, deletedAtField, requestDigestField).
+			UpdateColumns(&entry).Error
+		if err != nil {
+			return err
 		}
-		out = entryView(x)
-		return bumpProject(tx, &p)
+		out = entryView(entry)
+		return bumpProject(tx, &project)
 	})
-	return
+	return out, err
 }

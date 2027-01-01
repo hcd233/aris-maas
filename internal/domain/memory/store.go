@@ -7,6 +7,7 @@ import (
 )
 
 type Store interface {
+	CreationLookup
 	EntryReader
 	EntryWriter
 	Projects
@@ -18,7 +19,10 @@ type EntryReader interface {
 	List(context.Context, view.Actor, string, view.Filter) (view.EntryPage, error)
 	Get(context.Context, view.Actor, string, string, *int64) (view.Entry, error)
 	Quota(context.Context, view.Actor, string) (view.QuotaReport, error)
-	Creation(context.Context, view.Actor, string, string, string) (view.Receipt, error)
+}
+
+type CreationLookup interface {
+	LookupCreation(context.Context, view.Actor, string, string) (*CreationRecord, error)
 }
 
 type EntryWriter interface {

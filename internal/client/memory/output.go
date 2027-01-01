@@ -86,6 +86,12 @@ func Message(err error, jsonMode bool, example string) string {
 	d.field(msgReason, e.Reason)
 	d.field(msgTrace, e.TraceID)
 	switch e.Reason {
+	case pendingMismatch:
+		d.add(emptyText, i18n.T(msgPendingMismatch))
+		if r := e.PreviousReceipt; r != nil && r.State == stateCreated {
+			d.field(msgID, r.ID)
+			d.field(msgVersion, strconv.FormatInt(r.Version, decimalBase))
+		}
 	case confirmationRequired:
 		d.add(emptyText, i18n.T(msgConfirmHint))
 	case terminalRequired:

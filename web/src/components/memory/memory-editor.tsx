@@ -74,6 +74,25 @@ function DraftFields({ editor }: { editor: Editor }) {
   );
 }
 
+function PreviewValue({ field, text }: { field: keyof Draft; text: string }) {
+  const t = useT();
+  const original = <p className="whitespace-pre-wrap wrap-anywhere">{text}</p>;
+  if (field === "name" || field === "title") return original;
+  return (
+    <>
+      <MemoryBody text={text} />
+      {text && (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-xs text-muted-foreground">
+            {t("memory.raw")}
+          </summary>
+          {original}
+        </details>
+      )}
+    </>
+  );
+}
+
 function Values({
   target,
   values,
@@ -102,14 +121,14 @@ function Values({
             {changed && previous[key] && (
               <dd className="text-muted-foreground">
                 <span className="text-xs">{t("memory.before")}</span>
-                <MemoryBody text={previous[key]} />
+                <PreviewValue field={key} text={previous[key]} />
               </dd>
             )}
             <dd>
               {changed && previous[key] && (
                 <span className="text-xs text-muted-foreground">{t("memory.after")}</span>
               )}
-              <MemoryBody text={values[key]} />
+              <PreviewValue field={key} text={values[key]} />
             </dd>
           </div>
         );
@@ -170,7 +189,7 @@ function Review({ editor }: { editor: Editor }) {
   if (target.action === "status")
     return (
       <div className="flex flex-col gap-3">
-        <MemoryBody text={target.entry.title} />
+        <PreviewValue field="title" text={target.entry.title} />
         <p>
           {t(`memory.${target.entry.status}`)} → {t(`memory.${nextStatus(target.entry.status)}`)}
         </p>
@@ -180,7 +199,7 @@ function Review({ editor }: { editor: Editor }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {target.action === "remove" ? (
-        <MemoryBody text={target.entry.title} />
+        <PreviewValue field="title" text={target.entry.title} />
       ) : (
         <Values target={target} values={preview.values} changes={editable(target)} />
       )}
@@ -290,7 +309,7 @@ export function MemoryEditor({ editor, account, onCancel, onDeleteProject }: Edi
           )}
           {"preference" in latest && <Metadata version={latest.preference.version} />}
           {latest.action === "publish" ? (
-            <MemoryBody text={latest.project.description} />
+            <PreviewValue field="description" text={latest.project.description} />
           ) : (
             <Values target={latest} values={initialDraft(latest)} />
           )}

@@ -20,8 +20,8 @@ type quotaDimension struct {
 }
 
 func CheckQuota(kind enum.MemoryKind, u view.Usage, before, after *view.Text) (view.Usage, error) {
-	for _, l := range Limits() {
-		if kind != l.Kind {
+	for _, limit := range Limits() {
+		if kind != limit.Kind {
 			continue
 		}
 		next := u
@@ -36,10 +36,16 @@ func CheckQuota(kind enum.MemoryKind, u view.Usage, before, after *view.Text) (v
 			item = after.Chars()
 		}
 		for _, c := range []quotaDimension{
-			{itemDimension, 0, item, l.PerItem}, {countDimension, u.Count, next.Count, l.Count},
+			{itemDimension, 0, item, limit.PerItem},
+			{countDimension, u.Count, next.Count, limit.Count},
 		} {
 			if c.total > c.limit {
-				return u, ierr.Wrap(ierr.ErrQuotaExceeded, &view.QuotaViolation{Kind: kind, Dimension: c.dim, Used: c.used, Delta: c.total - c.used, Limit: c.limit, Remaining: c.limit - c.used, OverBy: c.total - c.limit}, "quota_exceeded")
+				violation := &view.QuotaViolation{
+					Kind: kind, Dimension: c.dim,
+					Used: c.used, Delta: c.total - c.used,
+					Limit: c.limit, Remaining: c.limit - c.used, OverBy: c.total - c.limit,
+				}
+				return u, ierr.Wrap(ierr.ErrQuotaExceeded, violation, "quota_exceeded")
 			}
 		}
 		return next, nil

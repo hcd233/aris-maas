@@ -173,7 +173,7 @@ func (u *openAIUseCase) forwardResponseViaChatUnary(ctx context.Context, req *dt
 	exposedModel := lo.FromPtr(req.Body.Model)
 	f := newForwardCall(u.taskSubmitter, u.tokenMetrics, callOutcome{
 		model: m, endpoint: endpoint,
-		upstreamProtocol: enum.ProtocolOpenAIResponse, apiProtocol: enum.ProtocolOpenAIResponse,
+		upstreamProtocol: enum.ProtocolOpenAIChatCompletion, apiProtocol: enum.ProtocolOpenAIResponse,
 	}, enum.ProtocolKindOpenAI, openAIInternalErrorBody)
 	startTime := time.Now()
 	completion, err := u.openAIProxy.ForwardChatCompletion(ctx, upstream, body)
@@ -190,15 +190,11 @@ func (u *openAIUseCase) forwardResponseViaChatUnary(ctx context.Context, req *dt
 	bodyBytes := lo.Must1(sonic.Marshal(rsp))
 
 	u.storeResponseFromRsp(ctx, req, rsp, nil, m.ModelID())
-	recordModelCall(ctx, u.taskSubmitter, u.tokenMetrics, callOutcome{
-		model:               m,
-		endpoint:            endpoint,
-		upstreamProtocol:    enum.ProtocolOpenAIChatCompletion,
-		apiProtocol:         enum.ProtocolOpenAIResponse,
-		firstTokenLatencyMs: totalMs,
-		usage:               responseTokenUsage{rsp},
-		successStatus:       true,
-	})
+	out := f.base
+	out.firstTokenLatencyMs = totalMs
+	out.usage = responseTokenUsage{rsp}
+	out.successStatus = true
+	recordModelCall(ctx, f.sub, f.met, out)
 
 	return f.jsonOK(ctx, bodyBytes)
 }

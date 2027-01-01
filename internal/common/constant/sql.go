@@ -352,7 +352,8 @@ END, E' \t\r\n'), ''), ?) AS preview
 FROM messages
 WHERE id = ANY(?::bigint[]) AND deleted_at = 0
   AND message::jsonb->>'role' = 'user'
-  AND COALESCE(message::jsonb->>'tool_call_id', '') = ''`
+  AND COALESCE(message::jsonb->>'tool_call_id', '') = ''
+  AND (message::jsonb->>'tool_result_context')::boolean IS NOT TRUE`
 
 	// PgTrgmExtensionDDL keyword 表达式索引依赖的操作符类扩展
 	PgTrgmExtensionDDL = "CREATE EXTENSION IF NOT EXISTS pg_trgm"

@@ -308,10 +308,12 @@ interface MarkdownProps {
   text: string;
   /** Render text verbatim (no markdown), used for system / refusal blocks. */
   raw?: boolean;
+  /** 只有模型输出可能因生成上限而截断粗体标记。 */
+  source?: "model" | "document";
   className?: string;
 }
 
-export function MarkdownLite({ text, raw = false, className }: MarkdownProps) {
+export function MarkdownLite({ text, raw = false, source = "model", className }: MarkdownProps) {
   if (!text) {
     return <span className="text-muted-foreground/60">—</span>;
   }
@@ -326,7 +328,7 @@ export function MarkdownLite({ text, raw = false, className }: MarkdownProps) {
         rehypePlugins={[rehypeRaw, [rehypeSanitize, SANITIZE_SCHEMA]]}
         components={markdownComponents}
       >
-        {balanceEmphasis(text)}
+        {source === "model" ? balanceEmphasis(text) : text}
       </ReactMarkdown>
     </div>
   );

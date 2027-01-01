@@ -6,6 +6,7 @@ import (
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 	m "github.com/hcd233/aris-maas/internal/common/memoryview"
+	rules "github.com/hcd233/aris-maas/internal/domain/memory"
 	dbm "github.com/hcd233/aris-maas/internal/infrastructure/database/model"
 	"gorm.io/gorm"
 )
@@ -14,7 +15,7 @@ func (s *memoryStore) List(ctx context.Context, a m.Actor, name string, f m.Filt
 	if f.Kind != "" && f.Kind != enum.MemoryTask && f.Kind != enum.MemoryExperience && f.Kind != enum.MemoryKnowledge {
 		return out, ierr.ErrBadRequest
 	}
-	if f.Status != "" && (f.Kind != enum.MemoryTask || (f.Status != enum.TaskActive && f.Status != enum.TaskDone)) {
+	if f.Status != "" && !rules.ValidTaskStatus(f.Kind, f.Status) {
 		return out, ierr.ErrBadRequest
 	}
 	err = s.withAccess(ctx, a, func(tx *gorm.DB) error {

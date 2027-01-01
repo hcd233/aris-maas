@@ -411,12 +411,19 @@ func TestOpenCodeWrite_PDFEnablesAttachment(t *testing.T) {
 // 存量配置中的模型引用要跟随 provider 迁移，不能留下指向已删除键的默认模型。
 func TestOpenCodeWriteMigratesProviderReferences(t *testing.T) {
 	t.Parallel()
-	path := filepath.Join(t.TempDir(), "opencode.json")
-	putConfig(t, path, `{"model":"aris-mass/mine","small_model":"other/small",
-		"provider":{
-			"aris-mass":{"options":{"timeout":30000,"retries":1},"models":{"mine":{}}},
-			"aris-maas":{"options":{"retries":2},"models":{"keep":{}}}
-		}}`)
+	dir, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = dir.Close() }()
+	data, err := os.ReadFile(filepath.Join("fixtures", "opencode-legacy.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := dir.WriteFile("opencode.json", data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir.Name(), "opencode.json")
 	if err := (model.OpenCodeTarget{}).Write(path, gateway, "test-key", fixtureModels[:1]); err != nil {
 		t.Fatal(err)
 	}
@@ -424,6 +431,17 @@ func TestOpenCodeWriteMigratesProviderReferences(t *testing.T) {
 	providers := cfg["provider"].(map[string]any)
 	if len(providers) != 1 || cfg["model"] != "aris-maas/mine" || cfg["small_model"] != "other/small" {
 		t.Fatal("provider migration broke the configured model references")
+	}
+	plan := cfg["agent"].(map[string]any)["plan"].(map[string]any)
+	review := cfg["mode"].(map[string]any)["review"].(map[string]any)
+	lint := cfg["command"].(map[string]any)["lint"].(map[string]any)
+	if plan["model"] != "aris-maas/mine" || plan["prompt"] != "aris-mass/mine" ||
+		review["model"] != "aris-maas/model/sub" || lint["model"] != "aris-maas/keep" {
+		t.Fatal("nested model references must migrate without changing prompts")
+	}
+	enabled, disabled := cfg["enabled_providers"].([]any), cfg["disabled_providers"].([]any)
+	if enabled[0] != "other" || enabled[1] != "aris-maas" || disabled[0] != "aris-maas" || disabled[1] != "other" {
+		t.Fatal("provider lists must follow renamed provider IDs")
 	}
 	provider := providers["aris-maas"].(map[string]any)
 	options := provider["options"].(map[string]any)

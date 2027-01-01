@@ -103,6 +103,7 @@
   "memory.discard": "放弃修改",
   "memory.changedField": "已变更",
   "memory.before": "原值",
+  "memory.raw": "查看原文",
   "memory.after": "变更后",
   "memory.draft": "本次草稿",
   "memory.latest": "当前内容",

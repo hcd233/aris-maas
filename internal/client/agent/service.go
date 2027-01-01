@@ -37,11 +37,11 @@ func installService(exe string, pathDirs []string) error {
 
 // activateService 仅在真实用户目录下调用系统服务管理器，避免测试临时 HOME 影响真实服务。
 func activateService(ctx context.Context, paths config.Paths) (bool, error) {
-	home, err := os.UserHomeDir()
+	home, err := accountHome()
 	if err != nil {
 		return false, err
 	}
-	if paths.Root != filepath.Join(home, constant.ArisClientRootDirName) {
+	if !filepath.IsAbs(home) || paths.Root != filepath.Join(home, constant.ArisClientRootDirName) {
 		return false, nil
 	}
 	return activatePlatformService(ctx, home)

@@ -253,8 +253,13 @@ function Player({ tape, tabs, visible, action, message, status }: PlayerProps) {
 
   const lanes = visibleLanes(source, cursor, windowMs);
   const totalPages = Math.max(1, Math.ceil(lanes.length / PAGE_ROWS));
-  const current = Math.min(page, totalPages - 1);
-  const { rows, selected, group } = activityPage(lanes, picked, current, PAGE_ROWS, replay);
+  const { rows, selected, group, current } = activityPage(
+    lanes,
+    picked,
+    Math.min(page, totalPages - 1),
+    PAGE_ROWS,
+    replay,
+  );
   const { activeCount, waitingCount } = activityCounts(lanes, replay);
   const canPlay = !!limit && (!live || status === "live");
   const toggleLabel = running

@@ -12,17 +12,25 @@ describe("demo 配置本地草稿收敛", () => {
     const d1 = cfg(["sessions", "audit"]);
     const d2 = cfg(["sessions", "audit", "cron"]);
     const saved = cfg(["sessions", "audit"]);
-    const draft: DemoConfig = d1;
+    const submitted = { base: fetched, value: d1 };
 
     // 用户在 d1 已发起保存，尚未返回前又勾选成 d2
     const prevD2: DemoConfigLocalState = { base: fetched, value: d2 };
-    const next = applyDemoConfigDraft(prevD2, fetched, (current) =>
-      current === draft ? saved : current,
-    );
+    const next = applyDemoConfigDraft(prevD2, fetched, () => saved, submitted);
 
     expect(next.value).toBe(d2);
     expect(next.value).not.toBe(saved);
     expect(next).toBe(prevD2);
+  });
+
+  it("同账号重拉后，旧保存回执不得覆盖新基准上的勾选", () => {
+    const oldBase = cfg(["sessions"]);
+    const draft = cfg(["sessions", "audit"]);
+    const saved = cfg(["sessions", "audit"]);
+    const newer = { base: cfg([]), value: cfg(["monitor"]) };
+
+    const next = applyDemoConfigDraft(newer, oldBase, () => saved, { base: oldBase, value: draft });
+    expect(next).toBe(newer);
   });
 
   it("用户在保存期间未继续修改：回包落地替换为服务端返回的 saved 引用", () => {
@@ -31,9 +39,7 @@ describe("demo 配置本地草稿收敛", () => {
     const saved = cfg(["sessions", "audit"]);
     const prev: DemoConfigLocalState = { base: fetched, value: d1 };
 
-    const next = applyDemoConfigDraft(prev, fetched, (current) =>
-      current === d1 ? saved : current,
-    );
+    const next = applyDemoConfigDraft(prev, fetched, () => saved, prev);
     expect(next.value).toBe(saved);
     expect(next.base).toBe(fetched);
   });

@@ -258,35 +258,36 @@ const (
 	msgMiniMaxAnchored       = "model.miniMaxAnchored"
 )
 
+const (
+	codexRoot = iota
+	codexOther
+	codexProfile
+	codexMemories
+	codexProvider
+)
+
 // Codex TOML：保留表头、转义和字段原文，不参与界面翻译。
 const (
-	tomlTablePattern         = `^\s*\[{1,2}\s*[A-Za-z0-9_."'-]+(?:\s*\.\s*[A-Za-z0-9_."'-]+)*\s*\]{1,2}\s*(?:#.*)?$`
-	tomlProviderPatternStart = `^\s*\[\s*model_providers\s*\.\s*["']?`
-	tomlProviderPatternEnd   = `["']?\s*\]\s*(?:#.*)?$`
-	tomlLegacyProviderIDs    = `(?:` + constant.LegacyProjectName + `|` + clientModelLegacyProviderID + `)`
-	tomlProfileIDPattern     = `^(\s*["']?model_provider["']?\s*=\s*["'])` + tomlLegacyProviderIDs + `(["']\s*(?:#.*)?)$`
-	tomlProfileProviderValue = `${1}` + clientModelProviderID + `${2}`
-	tomlProfilesPattern      = `^\s*\[\s*profiles\s*\.`
-	tomlMemoriesPattern      = `^\s*\[\s*"?memories"?\s*\]\s*(?:#.*)?$`
-	tomlRootKeysPattern      = `^\s*(model|model_provider|model_context_window)\s*=`
-	tomlMemoryKeyPattern     = `^\s*(?:extract_model|consolidation_model)\s*=`
-	tomlRootModelPattern     = `^\s*model\s*=`
-	tomlMultilineBasic       = `"""`
-	tomlMultilineLiteral     = `'''`
-	tomlEscapedQuote         = `\"`
-	tomlAssignment           = "="
-	tomlModelPrefix          = "model = "
-	tomlProviderPrefix       = "model_provider = "
-	tomlContextPrefix        = "model_context_window = "
-	tomlProviderStart        = `[model_providers.`
-	tomlTableEnd             = `]`
-	tomlNamePrefix           = `name = `
-	tomlBaseURLPrefix        = `base_url = `
-	tomlWireAPI              = `wire_api = "responses"`
-	tomlTokenPrefix          = `experimental_bearer_token = `
-	tomlExtractPrefix        = "extract_model = "
-	tomlConsolidationPrefix  = "consolidation_model = "
-	tomlMemoriesSection      = "[memories]"
+	tomlProviders           = "model_providers"
+	tomlProfiles            = "profiles"
+	tomlMemories            = "memories"
+	tomlModelProvider       = "model_provider"
+	tomlContextWindow       = "model_context_window"
+	tomlExtractModel        = "extract_model"
+	tomlConsolidationModel  = "consolidation_model"
+	tomlQuotes              = `"'`
+	tomlModelPrefix         = "model = "
+	tomlProviderPrefix      = "model_provider = "
+	tomlContextPrefix       = "model_context_window = "
+	tomlProviderStart       = `[model_providers.`
+	tomlTableEnd            = `]`
+	tomlNamePrefix          = `name = `
+	tomlBaseURLPrefix       = `base_url = `
+	tomlWireAPI             = `wire_api = "responses"`
+	tomlTokenPrefix         = `experimental_bearer_token = `
+	tomlExtractPrefix       = "extract_model = "
+	tomlConsolidationPrefix = "consolidation_model = "
+	tomlMemoriesSection     = "[memories]"
 )
 
 const (
@@ -379,8 +380,15 @@ const (
 	// clientModelKeyAuthType Qoder provider 鉴权方式字段
 	clientModelKeyAuthType = "authType"
 	// clientModelKeyModel Qoder 模型条目的模型名（也是 provider 的默认模型字段）
-	clientModelKeyModel      = "model"
-	clientModelKeySmallModel = "small_model"
+	clientModelKeyModel       = "model"
+	clientModelKeySmallModel  = "small_model"
+	openCodeAgent             = "agent"
+	openCodeAgents            = "agents"
+	openCodeMode              = "mode"
+	openCodeCommand           = "command"
+	openCodeCommands          = "commands"
+	openCodeEnabledProviders  = "enabled_providers"
+	openCodeDisabledProviders = "disabled_providers"
 
 	clientModelOpenCodePath      = ".config/opencode/opencode.json"
 	clientModelPiPath            = ".pi/agent/models.json"

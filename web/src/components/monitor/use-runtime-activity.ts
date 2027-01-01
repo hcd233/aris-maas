@@ -21,8 +21,12 @@ export function watchActivity(update: (next: LiveState) => void) {
     stream = new AbortController();
     const timeout = () => stream.abort();
     timer = setTimeout(timeout, 15000);
+    let traceId: string | undefined;
+    const onOpen = (id?: string) => {
+      traceId = id;
+    };
     try {
-      for await (const tape of api.streamRuntimeActivity(stream.signal)) {
+      for await (const tape of api.streamRuntimeActivity(stream.signal, onOpen)) {
         if (stopped) return;
         clearTimeout(timer);
         timer = setTimeout(timeout, 15000);
@@ -31,7 +35,8 @@ export function watchActivity(update: (next: LiveState) => void) {
       }
     } catch (err) {
       if (stopped) return;
-      const { code, httpStatus, traceId } = parseError(err);
+      const { code, httpStatus, traceId: errorTraceId } = parseError(err);
+      traceId = errorTraceId ?? traceId;
       if (
         httpStatus === 401 ||
         httpStatus === 403 ||
@@ -45,7 +50,7 @@ export function watchActivity(update: (next: LiveState) => void) {
     }
     if (stopped) return;
     clearTimeout(timer);
-    update({ status: "gap" });
+    update({ status: "gap", traceId });
     timer = setTimeout(subscribe, backoff);
     backoff = Math.min(15000, backoff * 2);
   }
