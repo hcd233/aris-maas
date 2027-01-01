@@ -89,7 +89,13 @@ function open(saved?: AgentSelection, userId = 7) {
   const session = createAgentSession(userId);
   const stop = session.subscribe(() => {});
   stops.push(stop);
-  return { view: session.getSnapshot, refresh: session.refresh, stop };
+  return {
+    view: session.getSnapshot,
+    refresh: session.refresh,
+    acceptLive: session.acceptLive,
+    disconnect: session.disconnected,
+    stop,
+  };
 }
 function snapshot() {
   const selection = JSON.parse(localStorage.getItem(key) ?? "null");
@@ -180,6 +186,223 @@ const withModels = {
   ],
 };
 
+it.each(["断线不把运行中工具变成中断", "翻页失败保留窗口并提示错误"])("%s", async (scenario) => {
+  net.page.mockResolvedValue({
+    ...catalog,
+    sessions: [{ ...catalog.sessions[0], capabilities: ["history", "send"] }],
+  });
+  net.stream.mockImplementation(async function* (taskId) {
+    yield { type: "history", messages: [], seq: 1, taskId, before: null };
+    yield { type: "done", taskId, seq: 2, sessionId: target.sessionId };
+  });
+  const { view, acceptLive, refresh, disconnect } = open({ ...target, taskId: null });
+  await tick();
+  const frame = {
+    type: "window" as const,
+    watchId: "watch",
+    target,
+    seq: 1,
+    before: "earlier",
+    state: "running" as const,
+    activeMessageIds: ["active"],
+    messages: [
+      {
+        messageId: "active",
+        createdAt: time,
+        role: "assistant" as const,
+        parts: [
+          { id: "id", type: "tool" as const, callId: "c", phase: "started" as const, name: "read" },
+        ],
+      },
+    ],
+  };
+  acceptLive(frame);
+  if (scenario.startsWith("断线")) {
+    const count = net.post.mock.calls.length;
+    disconnect();
+    await refresh();
+    await tick();
+    expect(net.post).toHaveBeenCalledTimes(count);
+    expect(toMessages(view().transcript!)[0].agentParts?.[0]).toMatchObject({ phase: "started" });
+    expect(canSubmit(view(), send)).toBe(false);
+    acceptLive({ ...frame, seq: 2, state: "unknown", activeMessageIds: [] });
+    expect(canSubmit(view(), send)).toBe(false);
+  } else {
+    net.stream.mockImplementationOnce(async function* (taskId) {
+      yield { type: "error", taskId, seq: 1, reason: "history_changed" };
+    });
+    await expect(
+      view().submit({ ...target, taskId: "prev", action: "history", before: "earlier" }),
+    ).rejects.toThrow("history_changed");
+    expect(view().reason).toBe("history_changed");
+    expect(view().transcript?.before).toBeNull();
+    expect(view().transcript?.history[0].messageId).toBe("active");
+  }
+});
+
+it("超长旁观通知按需回读完整消息，不把空窗口当作空会话", async () => {
+  net.page.mockResolvedValue({
+    ...catalog,
+    sessions: [{ ...catalog.sessions[0], capabilities: ["history", "send"] }],
+  });
+  let text = "起初";
+  net.stream.mockImplementation(async function* (taskId) {
+    yield {
+      type: "history",
+      messages: [{ messageId: "a", role: "assistant", createdAt: time, text }],
+      seq: 1,
+      taskId,
+      before: null,
+    };
+    yield { type: "done", seq: 2, taskId, sessionId: target.sessionId };
+  });
+  const { view, acceptLive } = open({ ...target, taskId: null });
+  await tick();
+  text = "x".repeat(160 * 1024);
+  const frame = {
+    type: "window" as const,
+    target,
+    watchId: "live",
+    seq: 1,
+    historyRequired: true as const,
+    before: null,
+    messages: [],
+    activeMessageIds: [],
+    state: "idle" as const,
+  };
+  acceptLive(frame);
+  await tick();
+  acceptLive(frame);
+  await tick();
+  expect(view().transcript?.history[0]?.text?.length).toEqual(text.length);
+  expect(net.post).toHaveBeenCalledTimes(2);
+});
+
+it("前台刷新撞上回放终态时，完成清单核对并且只回读一次历史", async () => {
+  net.page.mockResolvedValue(native);
+  net.latest.mockResolvedValue({ ...task, state: "succeeded", lastSeq: 5 });
+  const held = Promise.withResolvers<AgentMachine[]>();
+  net.list.mockResolvedValueOnce([machine]).mockReturnValueOnce(held.promise);
+  const { view, refresh } = open(selection);
+  await tick();
+  expect(view().transcript?.terminal).toBe(true);
+  const other = refresh();
+  await tick();
+  held.resolve([machine]);
+  await other;
+  await tick();
+  expect(net.post.mock.calls.map(([item]) => item.action)).toEqual(["history"]);
+});
+
+it("首次目录错误后重新上线，必须先核实 latest 才允许旁观", async () => {
+  net.page.mockRejectedValueOnce(rejected(10009)).mockRejectedValueOnce(rejected(10009));
+  net.page.mockResolvedValue({
+    ...catalog,
+    sessions: [{ ...catalog.sessions[0], capabilities: ["history", "send"] }],
+  });
+  const { view, acceptLive, refresh } = open(selection);
+  await tick();
+  const delayed = Promise.withResolvers<AgentTaskSummary | null>();
+  net.latest.mockReturnValueOnce(delayed.promise);
+  const loading = refresh();
+  await tick();
+  acceptLive({
+    type: "window",
+    watchId: "late",
+    seq: 1,
+    target,
+    state: "idle",
+    before: null,
+    activeMessageIds: [],
+    messages: [],
+  });
+  expect(view().transcript?.live).toBeUndefined();
+  delayed.resolve({ ...task, taskId: "new", state: "succeeded", lastSeq: 5 });
+  await loading;
+  await tick();
+  expect(view().selection.taskId).toBe("new");
+});
+
+it("等待旧历史任务期间不能用旁观跳过最新的 Web 中断回执", async () => {
+  const history = { ...task, action: "history" as const, taskId: "previous-page" };
+  net.list.mockResolvedValue([{ ...machine, activeTasks: [history] }]);
+  net.get.mockResolvedValue(history);
+  net.page.mockResolvedValue({
+    ...catalog,
+    sessions: [{ ...catalog.sessions[0], capabilities: ["history", "send"] }],
+  });
+  net.latest.mockResolvedValue({
+    ...task,
+    state: "interrupted",
+    reason: "interrupted",
+    lastSeq: 1,
+  });
+  net.stream.mockImplementation(async function* (taskId) {
+    if (taskId === task.taskId) {
+      yield { type: "error", taskId, seq: 1, reason: "interrupted" };
+      return;
+    }
+    yield { type: "history", taskId, seq: 1, messages: [], before: null };
+    yield { type: "done", taskId, seq: 2, sessionId: target.sessionId };
+  });
+  const { view, acceptLive, refresh } = open(selection);
+  await tick();
+  expect(view().status).toBe("waiting");
+  const frame = {
+    type: "window" as const,
+    watchId: "watch",
+    target,
+    seq: 1,
+    before: null,
+    state: "idle" as const,
+    activeMessageIds: [],
+    messages: [],
+  };
+  acceptLive(frame);
+  net.list.mockResolvedValue([machine]);
+  await refresh();
+  await tick();
+  acceptLive({ ...frame, seq: 2 });
+  expect(net.latest).toHaveBeenCalledWith(target, expect.any(AbortSignal));
+  expect(view().reason).toBe("interrupted");
+});
+it("本机推送优先于旧回放，切换目标或登出后旧帧无效", async () => {
+  const page = {
+    ...catalog,
+    sessions: catalog.sessions.map((s) => ({
+      ...s,
+      capabilities: ["history", "send"] as AgentTaskInput["action"][],
+    })),
+  };
+  net.page.mockResolvedValue(page);
+  const { view, acceptLive, refresh, stop } = open({ ...target, taskId: null });
+  await tick();
+  const frame = {
+    type: "window" as const,
+    watchId: "live",
+    target,
+    seq: 1,
+    before: null,
+    state: "running" as const,
+    activeMessageIds: [],
+    messages: [{ messageId: "live1", createdAt: time, role: "user" as const, text: "本机更新" }],
+  };
+  acceptLive(frame);
+  expect(view().transcript?.history[0].text).toBe("本机更新");
+  expect(canSubmit(view(), send)).toBe(false);
+  const count = net.post.mock.calls.length;
+  net.latest.mockResolvedValue({ ...task, state: "succeeded" });
+  await refresh();
+  await tick();
+  expect(net.post).toHaveBeenCalledTimes(count);
+  expect(view().transcript?.history[0].text).toBe("本机更新");
+  view().select(other);
+  acceptLive({ ...frame, seq: 2 });
+  expect(view().transcript?.history[0]?.text).not.toBe("本机更新");
+  stop();
+  acceptLive({ ...frame, target: other, seq: 3 });
+  expect(view().transcript?.history[0]?.text).not.toBe("本机更新");
+});
 describe("恢复与选模的跨刷新边界", () => {
   function publish(catalogId: string, page: AgentCatalogPage, protocolVersion?: number) {
     net.list.mockResolvedValue([

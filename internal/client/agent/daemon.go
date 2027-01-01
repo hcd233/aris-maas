@@ -434,7 +434,7 @@ func (s startup) serveOnce(ctx context.Context, lock *daemonLock, ready readySin
 		return failureOutcome(ready, enum.AgentStartupConfigChanged, false)
 	}
 	runner.input.Catalog = NewCatalog(CatalogInput{
-		BootID: boot, CWD: s.cwd, Registration: registration, Discover: discover, Report: d.report, Events: events,
+		BootID: boot, CWD: s.cwd, Registration: registration, Discover: discover, Report: d.report, Events: events, Client: client,
 	})
 	catalog := runner.input.Catalog
 	if catalog.input.CWD != s.cwd || !os.SameFile(catalog.start, s.start) || !s.sameDirectory() {

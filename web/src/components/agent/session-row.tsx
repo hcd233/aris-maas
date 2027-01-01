@@ -75,6 +75,7 @@ export function SessionRow({
 
   const label = title || t("agent.creating") + " · " + selection.taskId?.slice(0, 8);
   const original = session ? sessionName(session.sessionId, session.title) : "";
+  const liveRunning = active && view.transcript?.live?.state === "running";
   const suffix = task
     ? t(
         task.state === "queued"
@@ -83,11 +84,13 @@ export function SessionRow({
             ? "agent.running"
             : "agent.busy",
       )
-    : session?.busy
-      ? t("agent.busy")
-      : session
-        ? formatRelativeTime(session.updatedAt, locale)
-        : "";
+    : liveRunning
+      ? t("agent.running")
+      : session?.busy
+        ? t("agent.busy")
+        : session
+          ? formatRelativeTime(session.updatedAt, locale)
+          : "";
 
   function end() {
     setEditing(null);
@@ -184,7 +187,15 @@ export function SessionRow({
     );
   }
 
-  const disabled = !!issue || !!task || session?.busy || (active && view.busy);
+  const live = active ? view.transcript?.live : undefined;
+  const disabled =
+    !!issue ||
+    !!task ||
+    session?.busy ||
+    liveRunning ||
+    live?.disconnected ||
+    live?.state === "unknown" ||
+    (active && view.busy);
   // 暂停时让出弹窗，用户才能操作外面的重新连接和人工核对按钮。
   if (
     deleting &&

@@ -32,6 +32,15 @@ func browserStack(t *testing.T) *agentStack {
 }
 
 //nolint:paralleltest // 两套 API 构造测试签名器时临时使用全局配置。
+func TestAgentBrowserLive(t *testing.T) {
+	s := browserStack(t)
+	s.runBrowser(t, "live")
+	if len(s.prompts(t)) != 0 {
+		t.Fatal("观察操作不应生成消息")
+	}
+}
+
+//nolint:paralleltest // 两套 API 构造测试签名器时临时使用全局配置。
 func TestAgentBrowserModels(t *testing.T) {
 	s := browserStack(t)
 	s.enableModels(t)
@@ -167,6 +176,12 @@ func (s *agentStack) runBrowser(t *testing.T, scenario string) {
 		var reply any = true
 		op, id, _ := strings.Cut(scanner.Text(), " ")
 		switch op {
+		case "external":
+			harness, stage, ok := strings.Cut(id, " ")
+			if !ok || scenario != "live" {
+				t.Fatal("unexpected external session control")
+			}
+			s.external(t, harness, stage, "outside")
 		case "hold":
 			release = s.hold()
 			t.Cleanup(release)

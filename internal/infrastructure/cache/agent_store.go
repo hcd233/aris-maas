@@ -95,7 +95,7 @@ func (s *AgentStore) Register(ctx context.Context, a port.Actor, in wire.Registe
 		return result, err
 	}
 	machine := wire.Machine{
-		MachineID: a.MachineID, Name: in.Name, OS: in.OS, Arch: in.Arch, Version: in.Version,
+		MachineID: a.MachineID, Name: in.Name, OS: in.OS, Arch: in.Arch, Version: in.Version, Distro: in.Distro,
 		Harnesses: []wire.Harness{}, ActiveTasks: []wire.TaskSummary{},
 	}
 	if in.ProtocolVersion == constant.AgentProtocolV2 {

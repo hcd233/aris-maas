@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"unicode"
 	"unicode/utf8"
 
@@ -20,12 +21,16 @@ import (
 	"github.com/hcd233/aris-maas/internal/common/model"
 )
 
-// AgentClient 将设备凭据限定在当前服务的五个出站操作内。
+// AgentClient 将设备凭据限定在当前服务的 Agent 出站操作内。
 type AgentClient struct {
+	live   atomic.Bool
 	base   *Client
 	poll   *http.Client
 	device string
 }
+
+// SupportsLive 由注册响应协商，旧服务端不额外访问未知端点。
+func (c *AgentClient) SupportsLive() bool { return c.live.Load() }
 
 // 先识别业务错误，并区分合法的 task:null、committed:false 与字段缺失。
 type agentEnvelope struct {
@@ -166,17 +171,28 @@ func (c *AgentClient) post(
 	req.Header.Set(constant.HTTPHeaderAuthorization, constant.HTTPAuthBearerPrefix+c.base.apiKey)
 	req.Header.Set(constant.HTTPHeaderContentType, constant.HTTPContentTypeJSON)
 	req.Header.Set(constant.AgentDeviceHeader, c.device)
+	if path == constant.ArisClientAgentRegisterPath {
+		if distro := AgentDistro(); distro != constant.EmptyString {
+			req.Header.Set(constant.AgentDistroHeader, distro)
+		}
+	}
 	client := c.base.http
-	if path == constant.ArisClientAgentPollPath {
+	if path == constant.ArisClientAgentPollPath || path == constant.ArisClientAgentWatchPath {
 		client = c.poll
 	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, constant.EmptyString, agentTransportError(ctx)
 	}
+	if path == constant.ArisClientAgentRegisterPath {
+		c.live.Store(resp.Header.Get(constant.AgentLiveHeader) == constant.AgentLiveEnabled)
+	}
 	traceID = responseTraceID(resp.Header)
 	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // 已读取或明确拒绝响应
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		if path == constant.ArisClientAgentWatchPath && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed) {
+			return nil, traceID, ierr.Wrap(ierr.ErrBadRequest, errors.ErrUnsupported, constant.AgentLiveWatchRoute)
+		}
 		return nil, traceID, agentHTTPError(resp.StatusCode)
 	}
 	body, err = io.ReadAll(io.LimitReader(resp.Body, constant.AgentMaxResponseBytes+constant.ClientOverflowProbeBytes))

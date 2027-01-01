@@ -66,7 +66,7 @@ function TaskNotice({ view }: { view: AgentSessionView }) {
     );
   } else if (workspace && !workspace.available) {
     message = t("agent.workspace_unavailable");
-  } else if (session?.busy) {
+  } else if (session?.busy || view.transcript?.live?.state === "running") {
     message = t("agent.reason_busy");
   } else if ((status === "readonly" && !canCompose(view)) || status === "offline") {
     message = t("agent.readonly");

@@ -4,6 +4,7 @@ if get('key') ~= ARGV[4] then return {'denied'} end
 if op == 'offline' then
     settle(true)
     redis.call('HSET',m,'offline',1)
+    liveChange(true)
     return {'ok'}
 end
 -- 每次等待重入都要检查，包括原 pollId 的回执重取。检查与出队在同一脚本中。
@@ -32,6 +33,8 @@ if saved[1] and not retry and phase == 'wait' and redis.call('ZCARD',queue) == 0
     return {'wait'}
 end
 settle(false)
+-- 过期后的同批次重新连上，不能复活先前读者持有的窗口或旧代号。
+if not online then liveChange(true) end
 local out = heartbeat()
 -- 领取耗时与队列余量仅用于服务端观测。重试相同回执不重复记账。
 out[5],out[6],out[7] = '','',''

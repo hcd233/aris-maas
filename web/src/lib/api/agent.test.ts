@@ -93,6 +93,38 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("原生订阅拒绝串目标、目录流夹带正文和非法活动消息", async () => {
+  const ready = { type: "ready" };
+  const part = {
+    type: "window",
+    watchId: "11111111-1111-4111-8111-111111111111",
+    target,
+    seq: 1,
+    before: null,
+    state: "running",
+    activeMessageIds: [],
+    messages: [{ messageId: "q", createdAt: time, role: "user", text: "输入" }],
+  };
+  async function consume(selected: AgentTarget | null, event: unknown) {
+    fetchMock.mockResolvedValueOnce(stream(frame(ready) + frame(event)));
+    const seen = [];
+    for await (const data of api.streamAgentLive(selected, signal)) seen.push(data);
+    return seen;
+  }
+  await expect(consume(target, part)).resolves.toEqual([ready, part]);
+  await expect(consume(null, { type: "catalog" })).resolves.toEqual([ready, { type: "catalog" }]);
+  await expect(consume(null, part)).rejects.toThrow();
+  await expect(
+    consume(target, { ...part, target: { ...target, sessionId: "another" } }),
+  ).rejects.toThrow();
+  await expect(consume(target, { ...part, activeMessageIds: ["q"] })).rejects.toThrow();
+  await expect(consume(target, { ...part, raw: "private" })).rejects.toThrow();
+  await expect(
+    consume(target, { ...part, messages: [{ ...part.messages[0], text: "x".repeat(128 * 1024) }] }),
+  ).rejects.toThrow();
+  const reload = { ...part, historyRequired: true, messages: [] };
+  await expect(consume(target, reload)).resolves.toEqual([ready, reload]);
+});
 describe("agent wire v2", () => {
   const request = { ...target, taskId: "r01", text: "问题" };
   const tool = { id: "p", type: "tool", callId: "c", name: "read", phase: "finished" };

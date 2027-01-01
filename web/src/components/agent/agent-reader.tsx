@@ -36,6 +36,14 @@ function emptyLabel({ selection, status, catalogStatus, machines, transcript }: 
 
 function useEndText({ status, transcript, reason, selection, catalog }: AgentSessionView) {
   const t = useT();
+  const live = status !== "offline" && transcript?.live;
+  if (live) {
+    if (live.disconnected) return t("agent.reconnecting");
+    if (live.state === "running") return t("agent.running");
+    if (live.state === "unknown") return t("agent.saved");
+    if (live.state === "failed") return t("agent.reason_native_error");
+    if (live.state === "interrupted") return t("agent.reason_interrupted");
+  }
   if (status === "following") {
     const active = Array.from(transcript?.tools.values() ?? []).findLast(
       (tool) => tool.phase === "started",
@@ -103,10 +111,10 @@ function Conversation({ view }: { view: AgentSessionView }) {
   const scope = targetKey(selection);
   const [selected, setSelected] = useState<{ selection: AgentSelection; messageIndex: number }>();
   const jump = selected?.selection === selection ? selected : undefined;
-  const { ids, history, user } = transcript ?? {};
+  const { ids, history, user, live } = transcript ?? {};
   const prefix = useMemo(
-    () => (ids && history ? messagePrefix({ ids, history, user: user ?? null }) : []),
-    [ids, history, user],
+    () => (ids && history ? messagePrefix({ ids, history, user: user ?? null, live }) : []),
+    [ids, history, user, live],
   );
   const messages = useMemo(
     () => (transcript ? toMessages(transcript, prefix) : []),

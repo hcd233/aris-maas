@@ -3,6 +3,7 @@ package dto
 import "github.com/hcd233/aris-maas/internal/common/agentwire"
 
 type AgentRegisterReq struct {
+	Distro      string                   `header:"X-Aris-Distro"`
 	DeviceToken string                   `header:"X-Aris-Device" required:"true"`
 	Body        *agentwire.RegisterInput `json:"body" required:"true"`
 }
@@ -11,6 +12,24 @@ type AgentRegisterRsp struct {
 	CommonRsp
 	agentwire.RegisterResult
 }
+
+type AgentWatchReq struct {
+	DeviceToken string                `header:"X-Aris-Device" required:"true"`
+	Body        *agentwire.WatchInput `json:"body" required:"true"`
+}
+type AgentWatchRsp struct {
+	CommonRsp
+	agentwire.WatchResult
+}
+type AgentLiveReq struct {
+	DeviceToken string               `header:"X-Aris-Device" required:"true"`
+	Body        *agentwire.LiveInput `json:"body" required:"true"`
+}
+type AgentLiveRsp struct {
+	CommonRsp
+	agentwire.LiveResult
+}
+type AgentLiveStreamReq struct{ agentwire.LiveQuery }
 
 type AgentReportReq struct {
 	DeviceToken string                 `header:"X-Aris-Device" required:"true"`

@@ -22,7 +22,9 @@ if op == 'register' then
             if get(h..'status') ~= '' then redis.call('HSET',m,h..'status','degraded',h..'stale',1) end
         end
     end
-    return heartbeat()
+    local result = heartbeat()
+    if boot ~= b or not online then liveChange(true) end
+    return result
 end
 
 if boot == '' then
@@ -116,6 +118,7 @@ if op ~= 'publish' or high ~= gen or part+1 ~= parts
     or redis.call('HGET',stage,'next') ~= ARGV[9]
     or redis.call('HGET',stage,'digest:'..part) ~= digest then return {'conflict'} end
 local status,summary = ARGV[11],ARGV[12]
+local notify = status == 'ready' or status ~= get(h..'status')
 if status == 'ready' then
     if redis.call('HLEN',KEYS[4]) ~= tonumber(ARGV[13]) then return {'conflict'} end
     local old = get(h..'catalog')
@@ -128,5 +131,6 @@ elseif get(h..'catalog') == '' then
     redis.call('HSET',m,h..'summary',summary)
 end
 redis.call('HSET',m,h..'status',status,h..'committed',gen,h..'digest',digest)
+if notify then liveChange(false) end
 redis.call('UNLINK',stage)
 return {'committed'}
