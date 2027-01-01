@@ -219,7 +219,7 @@ test("静态入口不再打包整套玻璃渲染器", () => {
   }
 });
 
-test("桌面仪表盘在一屏内完整显示两行面板", async (t) => {
+test("仪表盘面板逐行排满，桌面一屏显示两行", async (t) => {
   const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || "chrome" });
   t.after(() => browser.close());
   const rows = Array.from({ length: 5 }, (_, i) => ({
@@ -262,6 +262,18 @@ test("桌面仪表盘在一屏内完整显示两行面板", async (t) => {
     assert.deepEqual(layout.overflow, [0, 0, 0, 0], `${width}×${height} 出现纵向滚动`);
     for (const gap of layout.bottom)
       assert.ok(Math.abs(gap - layout.top) <= 1, `${width}×${height} 底部留白 ${gap}px`);
+  }
+  const panels = page.locator('main [data-slot="card"]:has(> [aria-busy])');
+  for (const [width, columns] of [[390, 1], [1024, 2], [1244, 2], [1279, 2], [1280, 3]]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    const counts = await panels.evaluateAll((cards) => {
+      const rows = Object.groupBy(cards, (card) => Math.round(card.getBoundingClientRect().top));
+      return Object.values(rows).map((row) => row.length);
+    });
+    assert.deepEqual(counts, Array(6 / columns).fill(columns), `${width}px 仪表盘面板未排满`);
   }
 });
 

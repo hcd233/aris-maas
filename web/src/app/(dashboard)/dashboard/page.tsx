@@ -64,16 +64,24 @@ export default function DashboardPage() {
 
             <KpiRow range={range} />
 
-            {/* 下排需容纳表头和 5 行数据，余下空间交给可伸缩的图表。 */}
-            <div className="grid min-h-0 flex-1 gap-3 xl:grid-rows-[minmax(0,1fr)_minmax(14rem,1fr)] short-dashboard:gap-2">
-              <div className="stagger-rise grid min-h-0 gap-3 max-xl:auto-rows-[18rem] lg:grid-cols-2 xl:@container-size/dashboard-row xl:grid-cols-[5fr_3fr_3fr]">
+            {/* 六块面板连续排布。每格独立查询高度，矮屏下按所在行切换紧凑样式。 */}
+            <div className="stagger-rise grid min-h-0 flex-1 auto-rows-[16rem] grid-cols-1 grid-rows-[repeat(3,18rem)] gap-3 lg:grid-cols-2 lg:grid-rows-[18rem_18rem] xl:grid-cols-11 xl:grid-rows-[minmax(0,1fr)_minmax(14rem,1fr)] short-dashboard:gap-y-2">
+              <div className="@container-size/dashboard-row *:h-full xl:col-span-5">
                 <UsageTrendPanel range={range} />
+              </div>
+              <div className="@container-size/dashboard-row *:h-full xl:col-span-3">
                 <ReliabilityPanel range={range} />
+              </div>
+              <div className="@container-size/dashboard-row *:h-full xl:col-span-3">
                 <LatencyPanel range={range} />
               </div>
-              <div className="stagger-rise grid min-h-0 gap-3 max-xl:auto-rows-[16rem] lg:grid-cols-2 xl:@container-size/dashboard-row xl:grid-cols-[4fr_4fr_3fr]">
+              <div className="@container-size/dashboard-row *:h-full xl:col-span-4">
                 <EndpointHealthPanel range={range} />
+              </div>
+              <div className="@container-size/dashboard-row *:h-full xl:col-span-4">
                 <TopRankingPanel range={range} />
+              </div>
+              <div className="@container-size/dashboard-row *:h-full xl:col-span-3">
                 <ActivityPanel range={range} />
               </div>
             </div>
