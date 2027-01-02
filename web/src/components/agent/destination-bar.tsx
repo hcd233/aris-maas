@@ -10,16 +10,17 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/lib/i18n";
 import { MachineIcon, systemName } from "./machine-icon";
-import type { AgentSelection } from "@/lib/types";
+import { AGENT_HARNESSES, type AgentHarness, type AgentSelection } from "@/lib/types";
 import { cn, formatInteger } from "@/lib/utils";
 import {
+  canSelectHarness,
   groupSessions,
   machineChoices,
   scopeSelection,
   selectedMachine,
   sessionLabel,
 } from "./catalog";
-import { harnessNames } from "./actions";
+import { harnessIcons, harnessNames } from "./actions";
 import { ConnectHelp } from "./connect-help";
 import { SessionRow } from "./session-row";
 import { targetKey } from "./selection";
@@ -33,6 +34,10 @@ const widths = {
 };
 const menuText =
   "min-w-0 flex-1 pointer-coarse:whitespace-normal pointer-coarse:break-all pointer-coarse:py-1";
+
+function harnessIcon(harness: AgentHarness, size: number) {
+  return <ProviderIcon protocol={harnessIcons[harness]} size={size} decorative />;
+}
 
 export function moveChoice(event: KeyboardEvent<HTMLDivElement>) {
   const { currentTarget, target, key } = event;
@@ -327,12 +332,14 @@ export function useSessionTitle(view: AgentSessionView) {
   const session = catalog?.sessions.find(
     (s) => s.workspaceId === selection.workspaceId && s.sessionId === selection.sessionId,
   );
+  const tag = session && catalog?.sessionTags?.get(session.sessionId);
   return selection.sessionId
-    ? sessionLabel(
-        selection.sessionId,
-        session?.title || view.transcript?.title,
-        t("agent.untitled"),
-      )
+    ? (tag ? tag + " · " : "") +
+        sessionLabel(
+          selection.sessionId,
+          session?.title || view.transcript?.title,
+          t("agent.untitled"),
+        )
     : selection.taskId
       ? t(view.transcript?.terminal ? "agent.creation_failed" : "agent.creating")
       : selection.workspaceId
@@ -349,7 +356,7 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
   const disabled = {
     device: false,
     harness: !machine?.online,
-    session: !machine?.online || !harness,
+    session: !machine?.online || !harness || !canSelectHarness(harness),
   };
   // 设备掉线时丢弃已打开的下级菜单，恢复在线后等待再次手动展开。
   if (menu && disabled[menu]) setMenu(null);
@@ -428,16 +435,15 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
         {...picker("harness")}
         key={selection.machineId}
         label={selection.harness ? harnessNames[selection.harness] : undefined}
-        icon={
-          selection.harness && <ProviderIcon protocol={selection.harness} size={15} decorative />
-        }
+        icon={selection.harness && harnessIcon(selection.harness, 15)}
       >
         {(query) => {
           const tools =
             machine?.harnesses.filter(
               (h) =>
-                h.harness.includes(query) ||
-                (h.status === "ready" && h.version?.toLowerCase().includes(query)),
+                AGENT_HARNESSES.includes(h.harness) &&
+                (h.harness.includes(query) ||
+                  (h.status === "ready" && h.version?.toLowerCase().includes(query))),
             ) ?? [];
           if (!machine || !tools.length)
             return query ? (
@@ -456,12 +462,15 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
               label={harnessNames[tool.harness]}
               detail={tool.status === "ready" ? tool.version?.trim() : undefined}
               active={tool.harness === selection.harness}
-              icon={<ProviderIcon protocol={tool.harness} size={16} decorative />}
+              disabled={!canSelectHarness(tool)}
+              icon={harnessIcon(tool.harness, 16)}
               onPick={() => pick(scopeSelection(selection, machine, tool.harness))}
               suffix={
                 tool.status === "ready"
                   ? t("agent.sessions").replace("{count}", formatInteger(tool.sessionCount))
-                  : t("agent." + tool.status)
+                  : tool.harness === "dsh" && tool.status === "missing"
+                    ? t("agent.dsh_missing")
+                    : t("agent." + tool.status)
               }
             />
           ));

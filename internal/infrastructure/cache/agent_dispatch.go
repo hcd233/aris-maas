@@ -114,9 +114,9 @@ func (s *AgentStore) Poll(ctx context.Context, a port.Actor, in wire.PollInput) 
 		}
 		if out[0] != constant.AgentCacheWait {
 			result, err := pollResult(out)
-			if err == nil && result.Task != nil && out[5] != "" {
-				delay, delayErr := strconv.ParseInt(out[5], constant.DecimalBase, constant.AgentCacheIntBits)
-				depth, depthErr := strconv.Atoi(out[6])
+			if err == nil && result.Task != nil && out[constant.AgentCachePollDelay] != "" {
+				delay, delayErr := strconv.ParseInt(out[constant.AgentCachePollDelay], constant.DecimalBase, constant.AgentCacheIntBits)
+				depth, depthErr := strconv.Atoi(out[constant.AgentCachePollDepth])
 				if delayErr == nil && depthErr == nil {
 					logger.WithCtx(ctx).Info("[AgentStore] Task dispatched",
 						zap.String("action", result.Task.Action), zap.Int64("dispatchMs", delay), zap.Int("queueDepth", depth))
@@ -140,7 +140,7 @@ func pollResult(out []string) (wire.PollResult, error) {
 		return wire.PollResult{}, err
 	}
 	result := wire.PollResult{ServerTime: now, CatalogRevisions: revisions, Leases: []wire.Lease{}}
-	if out[4] != "" && sonic.UnmarshalString(out[4], &result.Task) != nil {
+	if out[constant.AgentCachePollTask] != "" && sonic.UnmarshalString(out[constant.AgentCachePollTask], &result.Task) != nil {
 		return wire.PollResult{}, ierr.ErrInternal
 	}
 	for i := constant.AgentCachePollFields; i < len(out); i += 2 {

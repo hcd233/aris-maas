@@ -109,6 +109,42 @@ function open(withHistory = false) {
 }
 
 describe("agent actions", () => {
+  it("DSH 新建、读历史和续聊使用原生目标，不支持指定标题、模型、改名或归档", () => {
+    const dsh = { ...current, harness: "dsh" } as const;
+    const first = { ...fresh, harness: "dsh" } as const;
+    const create = { action: "create", text: "开始" } as const;
+    expect(buildTask(first, create, taskId)).toStrictEqual({
+      ...directory,
+      harness: "dsh",
+      taskId,
+      ...create,
+    });
+    expect(buildTask(dsh, { action: "history", before: "page" }, taskId)).toStrictEqual({
+      ...dsh,
+      taskId,
+      action: "history",
+      before: "page",
+    });
+    expect(buildTask(dsh, { action: "send", text: "继续" }, taskId)).toStrictEqual({
+      ...dsh,
+      taskId,
+      action: "send",
+      text: "继续",
+    });
+    expect(() => buildTask(dsh, { action: "rename", title: "改名" }, taskId)).toThrow();
+    expect(() => buildTask(dsh, { action: "archive" }, taskId)).toThrow();
+    expect(() => buildTask(first, { ...create, title: "标题" }, taskId)).toThrow();
+    expect(() => buildTask(first, create, taskId, { followNative: true })).toThrow();
+    expect(() =>
+      buildTask(dsh, { action: "send", text: "继续" }, taskId, { modelKey: "override" }),
+    ).toThrow();
+  });
+
+  it("未知工具不能派单", () => {
+    const invalid = JSON.parse('{"harness":"unknown"}');
+    expect(() => buildTask({ ...current, ...invalid }, { action: "history" }, taskId)).toThrow();
+  });
+
   it.each(["target_changed", "history_changed"] as const)(
     "其他行 %s 后旧清单不能再写，切换设备不串行，新清单复核后再开放",
     async (reason) => {

@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hcd233/aris-maas/internal/client/agent/codex"
+	"github.com/hcd233/aris-maas/internal/client/agent/dsh"
 	"github.com/hcd233/aris-maas/internal/client/agent/native"
 	"github.com/hcd233/aris-maas/internal/client/agent/pi"
 	"github.com/hcd233/aris-maas/internal/client/api"
@@ -34,18 +35,19 @@ import (
 )
 
 type startup struct {
-	paths    config.Paths
-	cfg      config.Config
-	source   string
-	cwd      string
-	start    os.FileInfo
-	binary   string
-	image    os.FileInfo
-	dirID    string
-	version  string
-	name     string
-	origin   string
-	basePath string
+	enableDSH bool
+	paths     config.Paths
+	cfg       config.Config
+	source    string
+	cwd       string
+	start     os.FileInfo
+	binary    string
+	image     os.FileInfo
+	dirID     string
+	version   string
+	name      string
+	origin    string
+	basePath  string
 }
 
 func startError() error {
@@ -119,10 +121,18 @@ func StartWithNotice(ctx context.Context, cwd, version string, notice, warn func
 	if notice != nil {
 		notice(in.origin)
 	}
+	in.enableDSH = dsh.HasDesktop(in.paths.Root)
 	if err := in.enableAutostart(ctx, constant.EmptyString); err != nil {
 		return Status{}, startError()
 	}
-	return in.startAuthorized(ctx, warn)
+	status, err := in.startAuthorized(ctx, warn)
+	if err == nil && in.enableDSH && (!status.DSHEnabled || status.DSHFailed) && !status.StartPending {
+		if err := in.queueDesktopRestart(ctx, status); err != nil {
+			return Status{}, startError()
+		}
+		return in.waitForService(ctx, status.BootID, status.BootID)
+	}
+	return status, err
 }
 
 func (s startup) startAuthorized(ctx context.Context, warn func(string)) (Status, error) {
@@ -433,8 +443,12 @@ func (s startup) serveOnce(ctx context.Context, lock *daemonLock, ready readySin
 	if err := runner.checkConfig(ctx); err != nil {
 		return failureOutcome(ready, enum.AgentStartupConfigChanged, false)
 	}
+	// 新的授权世代不会继承上一次的桌面访问权限。
+	generation := grantID(lock.grant)
+	dshEnabled := generation != constant.EmptyString && readGrantFile(s.marker(constant.AgentDSHGrant, constant.EmptyString)) == generation
 	runner.input.Catalog = NewCatalog(CatalogInput{
-		BootID: boot, CWD: s.cwd, Registration: registration, Discover: discover, Report: d.report, Events: events, Client: client,
+		DSHEnabled: dshEnabled,
+		BootID:     boot, CWD: s.cwd, Registration: registration, Discover: discover, Report: d.report, Events: events, Client: client,
 	})
 	catalog := runner.input.Catalog
 	if catalog.input.CWD != s.cwd || !os.SameFile(catalog.start, s.start) || !s.sameDirectory() {
@@ -443,9 +457,10 @@ func (s startup) serveOnce(ctx context.Context, lock *daemonLock, ready readySin
 	}
 	d.status = Status{
 		BootID: boot, PID: os.Getpid(), Version: s.version, CWD: s.cwd, Connected: true, LastHeartbeat: time.Now(),
-		ConfigID: s.configID(boot), GrantID: grantID(lock.grant), CanRestart: true,
+		ConfigID: s.configID(boot), GrantID: generation, CanRestart: true, DSHEnabled: dshEnabled,
 		Codex: initialTool(enum.AgentHarnessCodex), Pi: initialTool(enum.AgentHarnessPi), LogFailed: events.Failed(),
 	}
+	d.status.DSH = catalog.initialDSH()
 	if err := d.status.save(ctx, lock); err != nil {
 		if !errors.Is(err, context.Canceled) {
 			registrationFailed(enum.AgentLogReasonLocal, constant.AgentLogEmpty)
@@ -466,9 +481,34 @@ func (s startup) serveOnce(ctx context.Context, lock *daemonLock, ready readySin
 		events.Record(LogEntry{
 			Level: enum.AgentLogInfo, Event: enum.AgentLogRegistered, Duration: time.Since(startedAt),
 		})
-		err := d.run(ctx, runner)
-		return runOutcome(err, &stopped)
+		return runOutcome(d.runConnected(ctx, runner), &stopped)
 	}
+}
+
+// 仅在设备注册、父进程确认且服务端支持 DSH 后挂载，退出时仍持有守护锁。
+func (d *daemon) runConnected(ctx context.Context, runner *Runner) error {
+	catalog := runner.input.Catalog
+	if catalog.tools[enum.AgentHarnessDSH] == nil {
+		return d.run(ctx, runner)
+	}
+	if d.configureDesktop(true) {
+		defer d.configureDesktop(false)
+	} else {
+		delete(catalog.tools, enum.AgentHarnessDSH)
+		d.status.DSHFailed = true
+		d.status.DSH.Status = enum.AgentStatusDegraded
+	}
+	return d.run(ctx, runner)
+}
+
+func (d *daemon) configureDesktop(enable bool) bool {
+	if err := dsh.Configure(d.startup.paths.Root, enable); err != nil {
+		d.events.Record(LogEntry{
+			Level: enum.AgentLogWarn, Event: enum.AgentLogSyncFailed, Tool: enum.AgentHarnessDSH, Reason: enum.AgentLogReasonLocal,
+		})
+		return false
+	}
+	return true
 }
 
 // 旧批次在线时服务端会拒绝新批次注册。切换时重试到心跳失效为止；普通停止仍只做一次短收尾。
@@ -523,6 +563,7 @@ func systemReason(err error) string {
 
 var harnesses = map[string]func(string) native.Adapter{
 	enum.AgentHarnessCodex: codex.New,
+	enum.AgentHarnessDSH:   dsh.New,
 	enum.AgentHarnessPi:    func(path string) native.Adapter { return pi.New(path, constant.EmptyString) },
 }
 
@@ -530,6 +571,9 @@ func discover(name string) native.Adapter {
 	build := harnesses[name]
 	if build == nil {
 		return nil
+	}
+	if name == enum.AgentHarnessDSH {
+		return dsh.New(constant.EmptyString)
 	}
 	path, err := exec.LookPath(name)
 	if err != nil || !filepath.IsAbs(path) {
@@ -540,6 +584,16 @@ func discover(name string) native.Adapter {
 		return nil
 	}
 	return build(path)
+}
+
+func (c *Catalog) initialDSH() ToolStatus {
+	if !c.input.DSHEnabled {
+		return ToolStatus{}
+	}
+	if c.tools[enum.AgentHarnessDSH] == nil {
+		return ToolStatus{Status: enum.AgentStatusDegraded}
+	}
+	return ToolStatus{}
 }
 
 func initialTool(name string) ToolStatus {
@@ -612,6 +666,10 @@ func (d *daemon) snapshot(runner *Runner) Status {
 	codexTool, piTool := catalog.tools[enum.AgentHarnessCodex], catalog.tools[enum.AgentHarnessPi]
 	status.Codex, status.Pi = toolStatus(codexTool), toolStatus(piTool)
 	status.SyncFailed = codexTool.hasSyncFailure || piTool.hasSyncFailure
+	if desktop := catalog.tools[enum.AgentHarnessDSH]; desktop != nil {
+		status.DSH = toolStatus(desktop)
+		status.SyncFailed = status.SyncFailed || desktop.hasSyncFailure
+	}
 	catalog.mu.Unlock()
 	status.Active = runner.Active()
 	status.LastIssue = runner.LastIssue()

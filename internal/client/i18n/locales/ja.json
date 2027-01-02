@@ -1,4 +1,6 @@
 {
+  "agent.dshCleanup": "Agent は停止しました。DSH の設定が変更されたため、接続を解除できませんでした。cordis.patch.yml の aris-bridge を確認してください。",
+  "agent.dshUnavailable": "サーバーが最新で、DSH デスクトップ版が起動中であり、デスクトップ設定を読み書きできることを確認してください。",
   "agent.access": "アクセスと権限",
   "agent.account": "アカウント",
   "agent.active": "実行中のタスク",
@@ -28,7 +30,7 @@
   "agent.noTools": "対応ツールが見つかりません。Agent が再度確認します。",
   "agent.notReported": "未報告",
   "agent.notRunning": "Agent は実行されていません。停止するインスタンスはありません。",
-  "agent.noticeAccess": "Codex と Pi の作業ディレクトリ、モデル、セッションのタイトルを閲覧できます。",
+  "agent.noticeAccess": "Codex と Pi の作業ディレクトリ、モデル、セッションのタイトルを閲覧できます。DSH デスクトップ版を検出すると自動で接続し、ローカルプロジェクトとセッションを共有します。",
   "agent.noticeActions": "タスクを開始し、セッションの名前を変更したりアーカイブしたりできます。",
   "agent.noticeContent": "会話、公開された推論、ツールの入出力の原文を閲覧できます。含まれる秘密鍵などもそのまま表示されます。",
   "agent.noticePermissions": "ツールの権限に応じて、タスクがローカルファイルを読み取ったり変更したりできます。",

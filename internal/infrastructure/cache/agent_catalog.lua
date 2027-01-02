@@ -17,7 +17,8 @@ if op == 'register' then
         settle(true)
         if boot ~= '' then redis.call('HSET',m,'retired:'..boot,1) end
         redis.call('HSET',m,'boot',b,'key',key,'info',ARGV[5],'protocolVersion',ARGV[6],'offline',0)
-        for _,h in ipairs({'codex:', 'pi:'}) do
+        protocol = ARGV[6]
+        for _,h in ipairs(harnesses) do
             redis.call('HDEL',m,h..'generation',h..'committed',h..'digest')
             if get(h..'status') ~= '' then redis.call('HSET',m,h..'status','degraded',h..'stale',1) end
         end
@@ -34,10 +35,14 @@ end
 
 if op == 'machine' then
     settle(false)
-    -- 离线只返回登记信息，保留两组 Harness 摘要和状态的空占位。
-    if not online then return {'ok',get('info'),get('seen'),'false','','','',''} end
-    local out = {'ok',get('info'),get('seen'),tostring(online),
-        get('codex:summary'),catalogStatus('codex:'),get('pi:summary'),catalogStatus('pi:')}
+    local out = {'ok',get('info'),get('seen'),tostring(online)}
+    for _,h in ipairs(harnesses) do
+        local status = online and catalogStatus(h) or ''
+        local visible = online and (h ~= 'dsh:' or (get(h..'catalogBoot') == boot and get(h..'committed') ~= ''))
+        table.insert(out,visible and get(h..'summary') or '')
+        table.insert(out,status)
+    end
+    if not online then return out end
     for _,r in ipairs(redis.call('ZRANGE',active,0,-1)) do
         table.insert(out,summary(r))
     end
@@ -127,6 +132,16 @@ if status == 'ready' then
     redis.call('HSET',m,h..'catalog',KEYS[4],h..'catalogBoot',boot,h..'summary',summary,
         h..'contentKey',KEYS[4],h..'content',redis.call('HGET',stage,'content') or '')
     redis.call('HDEL',m,h..'stale')
+elseif h == 'dsh:' then
+    -- 断连后即使同一桌面会话重新出现，也不恢复旧任务的回放、领取和租约。
+    if get(h..'status') == 'ready' then
+        settle(true,'dsh')
+        redis.call('HINCRBY',m,h..'connection',1)
+    end
+    local old = get(h..'catalog')
+    if old ~= '' then redis.call('UNLINK',old) end
+    redis.call('HDEL',m,h..'catalog',h..'contentKey',h..'content')
+    redis.call('HSET',m,h..'catalogBoot',boot,h..'summary',summary)
 elseif get(h..'catalog') == '' then
     redis.call('HSET',m,h..'summary',summary)
 end

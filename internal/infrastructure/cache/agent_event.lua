@@ -216,6 +216,9 @@ elseif terminal == 'done' then
         end
         redis.call('HSET',m,h..':catalog',KEYS[3],h..':summary',ARGV[10])
         redis.call('HDEL',m,h..':content',h..':contentKey')
+        if action == 'create' and h == 'dsh' then
+            redis.call('HSET',t,'createdCatalog',get('dsh:committed'))
+        end
         redis.call('HINCRBY',m,h..':revision',1)
     end
     state = 'succeeded'

@@ -6,6 +6,7 @@ local queue, active = prefix..'queue:'..id, prefix..'active:'..id
 local clock = redis.call('TIME')
 local now = clock[1]*1000 + math.floor(clock[2]/1000)
 local machineTTL, maxTasks = 7*86400, 16
+local harnesses = {'codex:', 'pi:', 'dsh:'}
 
 local function get(field)
     return redis.call('HGET',m,field) or ''
@@ -24,6 +25,8 @@ end
 -- 旧副本换批清除 committed 并降级，但不写 stale。只有本批次完整发布过的目录才可降级查看。
 local function catalogVisible(h)
     if get(h..'stale') == '1' or get(h..'committed') == '' then return false end
+    -- 旧副本不认识 DSH，换批时不会清除它的标志，不能把上个批次的授权补记到当前批次。
+    if h == 'dsh:' and (get(h..'catalogBoot') ~= boot or get(h..'status') ~= 'ready') then return false end
     local catalog = get(h..'catalog')
     if catalog == '' or redis.call('EXISTS',catalog) == 0 then return false end
     if get(h..'catalogBoot') ~= boot then
@@ -46,7 +49,8 @@ local function heartbeat()
     redis.call('EXPIRE',m,ttl)
     redis.call('ZADD',machines,now,id)
     redis.call('EXPIRE',machines,ttl)
-    for _,h in ipairs({'codex:', 'pi:'}) do
+    local out = {'ok',tostring(now)}
+    for _,h in ipairs(harnesses) do
         -- 旧副本会写 ready 却未清除新批次的 stale。降级一次，让周期轮询触发完整重报。
         if get(h..'status') == 'ready' and get(h..'stale') == '1' then
             redis.call('HSET',m,h..'status','degraded')
@@ -54,8 +58,12 @@ local function heartbeat()
         end
         local catalog = get(h..'catalog')
         if catalog ~= '' then redis.call('EXPIRE',catalog,ttl) end
+        local revision = redis.call('HGET',m,h..'revision') or '0'
+        -- 固定位置留空表示协议未开放该工具，0 则表示可首次上报。
+        if h == 'dsh:' and protocol ~= '2' then revision = '' end
+        table.insert(out,revision)
     end
-    return {'ok',tostring(now),get('codex:revision'),get('pi:revision')}
+    return out
 end
 
 local function taskKey(r)
@@ -67,6 +75,7 @@ local function target(h,w,s)
 end
 
 -- 归档时移走整个会话索引。即使旧流尚未清空、同 ID 的原生会话重新出现，也不能再读旧正文。
+
 local function readable(r)
     local v = redis.call('HMGET',taskKey(r),'machineId','action','harness','workspaceId','sessionId','state','revoked')
     if v[1] ~= id or v[7] then return false end
@@ -143,6 +152,19 @@ local function targetError(h,w,s,action,input)
         -- 仅返回由旧格式续聊继承的选择，不能把它当成主动设置。
         return nil,key,effort
     end
+end
+
+-- 同批次内插件断连、原生归档或撤回读取权限，都不能通过旧任务取回正文。
+local function canReplay(r)
+    local t = taskKey(r)
+    if redis.call('HGET',t,'harness') ~= 'dsh' then return true end
+    local v = redis.call('HMGET',t,'boot','connection','workspaceId','sessionId','action','state','createdCatalog')
+    if v[1] ~= boot or v[2] ~= get('dsh:connection') or not catalogVisible('dsh:') then return false end
+    -- 新建的会话在绑定后可能尚未入册，完成时写入的临时条目要等首次重扫才有能力。
+    if v[5] == 'create' and (v[4] == '' or v[6] == 'running' or v[7] == get('dsh:committed')) then
+        return redis.call('HEXISTS',get('dsh:catalog'),'workspace:'..v[3]) == 1
+    end
+    return not targetError('dsh',v[3],v[4],'history')
 end
 
 -- 清单先切换再通知。归档后即使同一 ID 重现，也不能取回旧观察窗口。
@@ -230,13 +252,15 @@ local function failTask(r,reason)
     finish(r,reason == 'interrupted' and 'interrupted' or 'failed',reason)
 end
 
--- active 的分数是排队或运行截止毫秒，只有下线和换批次会强制结算未过期任务。
-local function settle(force)
+-- active 的分数是排队或运行截止毫秒。插件单独断连时仅结算该工具的任务。
+local function settle(force,harness)
     local due = redis.call('ZRANGEBYSCORE',active,'-inf',force and '+inf' or now,'WITHSCORES','LIMIT',0,maxTasks)
     for i=1,#due,2 do
         local r = due[i]
-        local fields = redis.call('HMGET',taskKey(r),'machineId','state')
-        if fields[1] ~= id then
+        local fields = redis.call('HMGET',taskKey(r),'machineId','state','harness')
+        if harness and fields[3] ~= harness then
+            -- 其他工具仍在同一台设备上运行，保留其任务和租约。
+        elseif fields[1] ~= id then
             removeActive(r)
         elseif fields[2] == 'queued' then
             failTask(r,tonumber(due[i+1]) <= now and 'queue_timeout' or 'target_changed')

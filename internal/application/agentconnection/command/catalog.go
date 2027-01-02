@@ -33,25 +33,16 @@ func ValidateRegister(actor port.Actor, in wire.RegisterInput) error {
 	return nil
 }
 
-func validCapabilities(actions []string, session bool) bool {
+func validCapabilities(harness string, actions []string, session bool) bool {
 	if actions == nil {
 		return false
 	}
 	seen := map[string]bool{}
 	for _, action := range actions {
-		if seen[action] {
+		if seen[action] || !wire.ValidAction(harness, action) || (session && action == enum.AgentActionCreate) {
 			return false
 		}
 		seen[action] = true
-		switch action {
-		case enum.AgentActionHistory, enum.AgentActionSend, enum.AgentActionRename, enum.AgentActionArchive:
-		case enum.AgentActionCreate:
-			if session {
-				return false
-			}
-		default:
-			return false
-		}
 	}
 	return true
 }
@@ -60,13 +51,13 @@ func ValidateReport(actor port.Actor, in wire.ReportInput) error {
 	if err := ValidateDevice(actor, in.BootID); err != nil {
 		return err
 	}
-	if in.Harness != enum.AgentHarnessCodex && in.Harness != enum.AgentHarnessPi {
+	if !wire.ValidHarness(in.Harness) || (in.Harness == enum.AgentHarnessDSH && in.ModelSelection) {
 		return ierr.ErrBadRequest
 	}
 	if in.Generation <= 0 || in.BaseRevision < 0 || in.Part < 0 || in.Part >= in.Parts || in.Parts > constant.AgentMaxParts {
 		return ierr.ErrBadRequest
 	}
-	if in.Workspaces == nil || in.Sessions == nil || !validCapabilities(in.Capabilities, false) {
+	if in.Workspaces == nil || in.Sessions == nil || !validCapabilities(in.Harness, in.Capabilities, false) {
 		return ierr.ErrBadRequest
 	}
 	if !in.ModelSelection && len(in.Models) != 0 {
@@ -93,9 +84,16 @@ func ValidateReport(actor port.Actor, in wire.ReportInput) error {
 			return ierr.ErrBadRequest
 		}
 	}
+	return validateSessions(in)
+}
+
+func validateSessions(in wire.ReportInput) error {
 	for _, s := range in.Sessions {
+		if in.Harness == enum.AgentHarnessDSH && (s.ModelKey != "" || s.FollowNative || s.NativeEffort) {
+			return ierr.ErrBadRequest
+		}
 		if !wire.ValidID(s.WorkspaceID) || !wire.ValidID(s.SessionID) || s.UpdatedAt.IsZero() ||
-			strings.TrimSpace(s.Title) == "" || !validCapabilities(s.Capabilities, true) ||
+			strings.TrimSpace(s.Title) == "" || !validCapabilities(in.Harness, s.Capabilities, true) ||
 			!wire.ValidSelection(s.ModelKey, s.Effort, s.FollowNative) {
 			return ierr.ErrBadRequest
 		}

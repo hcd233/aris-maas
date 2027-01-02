@@ -49,20 +49,35 @@ type TaskInput struct {
 	FollowNative bool   `json:"followNative,omitempty"`
 }
 
-// Valid 对提交端与本机执行端使用同一动作字段白名单，目标权限和租约另行检查。
-func (in TaskInput) Valid() bool {
-	isKnown := in.Harness == enum.AgentHarnessCodex || in.Harness == enum.AgentHarnessPi
-	if !isKnown || !ValidTaskID(in.TaskID) || !ValidID(in.MachineID) || !ValidID(in.WorkspaceID) {
+func ValidHarness(harness string) bool {
+	return harness == enum.AgentHarnessCodex || harness == enum.AgentHarnessPi || harness == enum.AgentHarnessDSH
+}
+
+// ValidAction 约束清单声明和任务请求，具体设备、会话可以只开放其中一部分。
+func ValidAction(harness, action string) bool {
+	switch action {
+	case enum.AgentActionHistory, enum.AgentActionSend, enum.AgentActionCreate:
+		return ValidHarness(harness)
+	case enum.AgentActionRename, enum.AgentActionArchive:
+		return harness == enum.AgentHarnessCodex || harness == enum.AgentHarnessPi
+	default:
 		return false
 	}
-	if in.Title != "" && !ValidTitle(in.Title) {
+}
+
+// Valid 对提交端与本机执行端使用同一动作字段白名单，目标权限和租约另行检查。
+func (in TaskInput) Valid() bool {
+	if !ValidAction(in.Harness, in.Action) || !ValidTaskID(in.TaskID) || !ValidID(in.MachineID) || !ValidID(in.WorkspaceID) {
+		return false
+	}
+	if in.Title != "" && (in.Harness == enum.AgentHarnessDSH || !ValidTitle(in.Title)) {
 		return false
 	}
 	if in.Before != "" && (in.Action != enum.AgentActionHistory || !ValidBefore(in.Before)) {
 		return false
 	}
 	generates := in.Action == enum.AgentActionCreate || in.Action == enum.AgentActionSend
-	if !generates && (in.ModelKey != "" || in.Effort != "" || in.FollowNative) {
+	if (!generates || in.Harness == enum.AgentHarnessDSH) && (in.ModelKey != "" || in.Effort != "" || in.FollowNative) {
 		return false
 	}
 	if !ValidSelection(in.ModelKey, in.Effort, in.FollowNative) {

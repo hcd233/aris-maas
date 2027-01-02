@@ -4,7 +4,7 @@
 
 ## 复跑
 
-从仓库根目录执行。需要 Go、SQLite 所需的 CGO 工具链、可执行的临时目录、POSIX sh 和 Python 3 标准库。Go 用例在进程内启动隔离的 miniredis，无需安装或启动 Redis 服务。
+从仓库根目录执行。需要 Go、SQLite 所需的 CGO 工具链、可执行的临时目录、POSIX sh 和 Python 3 标准库。DSH 模块和桌面联合测试还需要 Node.js 和 Unix socket。Go 用例在进程内启动隔离的 miniredis，无需安装或启动 Redis 服务。
 
 只跑非浏览器用例时，不必构建网页。Go 编译需要可嵌入的 `internal/web/dist`，下面的占位文件仅供缺少构建产物的测试环境使用。
 
@@ -13,6 +13,7 @@ if ! rtk proxy test -e internal/web/dist/index.html; then
   rtk mkdir -p internal/web/dist
   rtk touch internal/web/dist/index.html
 fi
+rtk proxy node --test test/e2e/agent_connection/dsh.test.mjs
 rtk proxy go test -count=1 -v -timeout=240s -skip '^TestAgentBrowser(Resume|Models|Live)$' ./test/e2e/agent_connection/
 ```
 
@@ -49,6 +50,24 @@ PR 的 `go-lint` 运行本包所有非浏览器用例，逐项核对 HTTP、清�
 | [TestAgentBrowserResume](browser_test.go) 与 [browser.cjs](browser.cjs) | 在上面的双实例环境中提供同源 `/web/agent/connections/`。浏览器向 A 提交，向 B 查询和读流。用管道控制 CLI 和受控工具，逐项比对请求、页面、守护进程状态、两种工具的调用记录和文件。 |
 | [TestAgentModelRoundTrip](models_test.go) | 两种工具先明确返回不支持枚举，再切换隔离 HOME 中的模型夹具。新建时同时丢三类成功回执；续聊在两次同名工具开始后断流，比对跨实例续读、完整回放和原生历史。执行进程撤回 high 时返回 `target_changed`，不发起第四次推理。检查原生隐藏内容不进入 API，日志及 CLI 状态未记录敏感内容。 |
 | [TestAgentBrowserModels](browser_test.go) | 真实导出页选 A/low 新建，切 B/high 续聊；检查实时工具、公开思考、离线本地展开和刷新零内容请求。过回放期后上线只读原生历史，再次发送沿用 B/high。两种工具各三次实际调用，始终落在同一原生会话。 |
+
+### DSH 桌面版
+
+| 入口 | 验证方式 |
+| --- | --- |
+| [dsh.test.mjs](dsh.test.mjs) | 加载内置模块，模拟桌面控制器。核对创建后的二次确认、同一请求只提交一次、回合归属、并行工具跨页、审批和断线。 |
+| [TestAgentDSHDesktop](dsh_desktop_test.go) | 由真实 Aris 客户端自动加载内置模块，连接测试服务端，以[受控桌面宿主](fixtures/dsh-host.mjs)提供项目和会话。在临时 HOME 中验证普通启动、重复启动、停止后配置还原、空项目新建、同名会话区分、57 条历史翻页、同 ID 续聊、旁观、丢回执和撤权。 |
+| [TestAgentDSHStore](dsh_store_test.go) | 用隔离的 Redis 校验 v1/v2 清单、跨启动批次隔离、同批次会话撤回、插件断连与重连。断连前的排队和运行中任务都不能重新交付，Pi 任务仍可领取。 |
+| [web.cjs](web.cjs) | 在触屏宽度切换未授权与已授权设备，按短 ID 选中同名会话，验证只读、发送、重新加载、隐藏选模及本机审批提示。 |
+
+**另行实机验证**使用 macOS arm64 的 DeepSeek Harness 桌面 App `0.4.0-rc.2`、隔离的用户目录、[内置连接模块](../../../internal/client/agent/dsh/README.md)和仅监听回环的模拟模型。
+
+- 在真实 App 运行时连续两轮执行普通 `aris agent start`，核对自动热加载、宿主清单、重复启动、历史回读和 `aris agent stop`。验证退出后配置文件原样恢复、端点关闭、App 仍在运行。无需安装独立插件。
+
+- 在临时 Go 测试中启动真实 Aris 和 App，远程新建后在桌面宿主清单中核对项目和会话 ID。按相同 ID 续聊，让模型延迟 6 秒回复，等清单刷新到忙碌且只允许读取历史后打开任务流，核对最终回复并读回两问两答。
+- 插件直连测试在 App 重启后找回原 ID，续聊至 54 条消息，按 50 条和 4 条分两页读回。
+
+上述实机检查均独立于常规 CI，未使用个人账号或付费模型，也未手动核对图形侧栏。审批行为由受控宿主验证。
 
 ### 模型与有序消息
 

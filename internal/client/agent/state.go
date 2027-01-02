@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
+	"github.com/hcd233/aris-maas/internal/client/agent/dsh"
 	"github.com/hcd233/aris-maas/internal/client/atomicfile"
 	"github.com/hcd233/aris-maas/internal/client/config"
 	"github.com/hcd233/aris-maas/internal/client/i18n"
@@ -39,6 +40,9 @@ type Status struct {
 	SyncFailed     bool       `json:"syncFailed,omitzero"` // 至少一个工具的清单上报尚未恢复。
 	Codex          ToolStatus `json:"codex"`
 	Pi             ToolStatus `json:"pi"`
+	DSH            ToolStatus `json:"dsh,omitzero"`
+	DSHEnabled     bool       `json:"dshEnabled,omitzero"`
+	DSHFailed      bool       `json:"dshFailed,omitzero"`
 	Host           string     `json:"-"`
 	Name           string     `json:"-"`
 }
@@ -273,11 +277,30 @@ func StopWithResult(ctx context.Context) (bool, error) {
 			}
 			// 文件检查可能跨过截止时间，定时器回调也可能尚未调度。
 			if ctx.Err() == nil && time.Now().Before(deadline) {
-				return true, nil
+				return verifyStopped(ctx, paths)
 			}
 		}
 		return false, ierr.New(ierr.ErrInternal, i18n.T(constant.AgentMsgStopTimeout))
 	}
+}
+
+// 本次停止之后可能已有新的启动请求，不能移除新批次的桌面连接。
+func verifyStopped(ctx context.Context, paths config.Paths) (bool, error) {
+	guard, err := lockAutostart(ctx, paths)
+	if err != nil {
+		return false, ierr.New(ierr.ErrInternal, i18n.T(constant.AgentMsgStopFailed))
+	}
+	defer closeFile(guard)
+	boot, err := activeBoot(paths.Root)
+	if err != nil {
+		return false, ierr.New(ierr.ErrInternal, i18n.T(constant.AgentMsgStopFailed))
+	}
+	if boot == constant.EmptyString && readAutostart(filepath.Join(paths.Root, constant.AgentDirName)) == constant.EmptyString {
+		if err := dsh.Cleanup(paths.Root); err != nil {
+			return false, ierr.New(ierr.ErrInternal, i18n.T(constant.AgentMsgDSHCleanup))
+		}
+	}
+	return true, nil
 }
 
 // 只在确定批次并撤权时与 start 互斥。等待退出期间不得再次清除用户的新授权。
@@ -294,8 +317,12 @@ func requestStop(ctx context.Context, paths config.Paths) (string, error) {
 	if err != nil {
 		return constant.EmptyString, err
 	}
-	if err := disableAutostart(paths); err != nil || boot == constant.EmptyString {
+	if err := disableAutostart(paths); err != nil {
 		return constant.EmptyString, err
+	}
+	if boot == constant.EmptyString {
+		// 上个守护进程异常退出时没有执行卸载，明确停止后再回收其配置。
+		return constant.EmptyString, dsh.Cleanup(paths.Root)
 	}
 	marker := filepath.Join(paths.Root, constant.AgentDirName, constant.AgentStopPrefix+boot)
 	return boot, atomicfile.Write(marker, nil, constant.ClientPrivateFileMode)

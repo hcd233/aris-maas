@@ -46,11 +46,44 @@ func (s startup) enableAutostart(ctx context.Context, previous string) error {
 	if !s.sameConfig(ctx) || previous != constant.EmptyString && !s.canMigrateGrant(previous) {
 		return startError()
 	}
-	if s.autostartEnabled() {
+	grant := readAutostart(filepath.Join(s.paths.Root, constant.AgentDirName))
+	if !s.matchesGrant(grant) {
+		grant, err = s.writeGrant()
+		if err != nil {
+			return err
+		}
+	}
+	if !s.enableDSH {
 		return nil
 	}
-	_, err = s.writeGrant()
-	return err
+	// 旧授权还没有世代。由新守护进程持锁迁移后，父进程再按回执授权。
+	if id := grantID(grant); id != constant.EmptyString {
+		return s.writeDesktopGrant(id)
+	}
+	return nil
+}
+
+func (s startup) writeDesktopGrant(id string) error {
+	return atomicfile.Write(s.marker(constant.AgentDSHGrant, constant.EmptyString), []byte(id), constant.ClientPrivateFileMode)
+}
+
+// 对已核实的原批次排队，不得在并发 stop 完成后重新创建授权。
+func (s startup) queueDesktopRestart(ctx context.Context, status Status) error {
+	guard, err := lockAutostart(ctx, s.paths)
+	if err != nil {
+		return err
+	}
+	defer closeFile(guard)
+	boot, err := activeBoot(s.paths.Root)
+	if err != nil || boot == constant.EmptyString || boot != status.BootID || !status.CanRestart ||
+		status.GrantID == constant.EmptyString || !s.sameConfig(ctx) || !s.currentGrant(status) ||
+		stopRequested(s.marker(constant.AgentStopPrefix, boot)) {
+		return startError()
+	}
+	if err := s.writeDesktopGrant(status.GrantID); err != nil {
+		return err
+	}
+	return atomicfile.Write(s.marker(constant.AgentRestartPrefix, boot), nil, constant.ClientPrivateFileMode)
 }
 
 // 调用方持有授权短锁；状态只保存随机世代，不复制校验值。
@@ -102,7 +135,11 @@ func disableAutostart(paths config.Paths) error {
 }
 
 func readAutostart(dir string) string {
-	file, err := privateFile(filepath.Join(dir, constant.AgentAutostartFileName), os.O_RDONLY)
+	return readGrantFile(filepath.Join(dir, constant.AgentAutostartFileName))
+}
+
+func readGrantFile(path string) string {
+	file, err := privateFile(path, os.O_RDONLY)
 	if err != nil {
 		return constant.EmptyString
 	}

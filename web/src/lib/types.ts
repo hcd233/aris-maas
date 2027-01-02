@@ -648,7 +648,8 @@ export interface DashboardCacheSavingsRsp extends CommonRsp {
 
 // ─── Agent Connections ─────────────────────────────────────────────────────────
 
-export type AgentHarness = "codex" | "pi";
+export const AGENT_HARNESSES = ["codex", "pi", "dsh"] as const;
+export type AgentHarness = (typeof AGENT_HARNESSES)[number];
 export type AgentHarnessStatus = "ready" | "missing" | "degraded";
 export type AgentTaskState = "queued" | "running" | "succeeded" | "failed" | "interrupted";
 

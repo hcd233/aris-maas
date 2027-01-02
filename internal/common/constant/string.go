@@ -11,6 +11,11 @@ const (
 	LegacyProjectName = "aris-mass"
 
 	// ── 字符串模板（含 Printf/格式化占位符）──
+	DSHProfileDir        = ".dsh/profiles/desktop"
+	DSHManifest          = "package.json"
+	DSHProfilePatch      = "cordis.patch.yml"
+	DSHModule            = "bridge.mjs"
+	DSHInsertTemplate    = "- insert: [{id: aris-bridge, name: %s}]"
 	FormatDefault        = "%v"
 	FormatDecimal        = "%d"
 	FormatFloatCompact   = "%g"

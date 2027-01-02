@@ -136,6 +136,9 @@ func (r Renderer) Start(s Status) string {
 	if s.Pi.Status != enum.AgentStatusMissing {
 		tools = append(tools, constant.AgentPiName)
 	}
+	if s.DSHEnabled && !toolWarning(s.DSH) {
+		tools = append(tools, constant.AgentDSHName)
+	}
 	summary := i18n.T(constant.AgentMsgNoTools)
 	if len(tools) != constant.ClientEmptyList {
 		names := strings.Join(tools, i18n.T(constant.AgentMsgListSeparator))
@@ -277,7 +280,11 @@ func (r Renderer) tools(s Status) string {
 				{sessions, strconv.Itoa(tool.Sessions)}, {skipped, strconv.Itoa(tool.Skipped)},
 			})
 		}
-		return r.lines(block(constant.AgentCodexName, s.Codex), constant.EmptyString, block(constant.AgentPiName, s.Pi))
+		blocks := []string{block(constant.AgentCodexName, s.Codex), constant.EmptyString, block(constant.AgentPiName, s.Pi)}
+		if s.DSHEnabled {
+			blocks = append(blocks, constant.EmptyString, block(constant.AgentDSHName, s.DSH))
+		}
+		return r.lines(blocks...)
 	}
 	row := func(name string, tool ToolStatus) []string {
 		return []string{
@@ -285,10 +292,14 @@ func (r Renderer) tools(s Status) string {
 			strconv.Itoa(tool.Workspaces), strconv.Itoa(tool.Sessions), strconv.Itoa(tool.Skipped),
 		}
 	}
-	return r.columns(constant.AgentFirstToolCount, [][]string{
+	rows := [][]string{
 		{i18n.T(constant.AgentMsgName), status, dirs, sessions, skipped},
 		row(constant.AgentCodexName, s.Codex), row(constant.AgentPiName, s.Pi),
-	})
+	}
+	if s.DSHEnabled {
+		rows = append(rows, row(constant.AgentDSHName, s.DSH))
+	}
+	return r.columns(constant.AgentFirstToolCount, rows)
 }
 
 // 文本左对齐，计数右对齐；启动目录这样的行末自由文本不撑开前面的列。
@@ -357,6 +368,9 @@ func statusWarnings(s Status) []string {
 	}
 	if s.Pi.Skipped > constant.AgentNoSkipped {
 		warnings = append(warnings, fmt.Sprintf(i18n.T(constant.AgentMsgSkippedNotice), constant.AgentPiName, s.Pi.Skipped))
+	}
+	if s.DSHEnabled && toolWarning(s.DSH) {
+		warnings = append(warnings, i18n.T(constant.AgentMsgDSHUnavailable))
 	}
 	if s.SyncFailed {
 		warnings = append(warnings, i18n.T(constant.AgentMsgSyncNotice))

@@ -1,4 +1,6 @@
 {
+  "agent.dshCleanup": "Agent 已停止，DSH 桌面配置已变更，未能移除 Aris 连接。请检查 cordis.patch.yml 中的 aris-bridge 条目。",
+  "agent.dshUnavailable": "请确认服务端已更新、DSH 桌面版正在运行，且当前用户可读写桌面配置。",
   "agent.access": "访问与权限",
   "agent.account": "当前账号",
   "agent.active": "活动任务",
@@ -28,7 +30,7 @@
   "agent.noTools": "未发现支持的工具，将定期重新检查。",
   "agent.notReported": "尚未上报",
   "agent.notRunning": "本机 Agent 未运行，无需停止。",
-  "agent.noticeAccess": "可查看本机 Codex、Pi 的工作目录、模型和会话标题。",
+  "agent.noticeAccess": "可查看本机 Codex、Pi 的工作目录、模型和会话标题。检测到 DSH 桌面版时会自动连接其本地项目和会话。",
   "agent.noticeActions": "可发起任务、重命名或归档会话。",
   "agent.noticeContent": "可读取对话、公开思考和工具输入输出原文，其中的密钥等敏感信息也会显示。",
   "agent.noticePermissions": "任务可使用工具已有的权限读取或修改本机文件。",

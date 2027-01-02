@@ -1,5 +1,6 @@
 import { api, ApiError } from "@/lib/api-client";
 import { BusinessErrorCode } from "@/lib/api-errors";
+import { AGENT_HARNESSES } from "@/lib/types";
 import type {
   AgentAction,
   AgentCatalogPage,
@@ -17,7 +18,9 @@ import { isGeneration, isRunning, matchesTask } from "./recovery";
 import { emptySelection, sameTarget, targetKey } from "./selection";
 import type { AgentSessionView } from "./use-agent-session";
 
-export type AgentCatalog = Omit<AgentCatalogPage, "part" | "parts">;
+export type AgentCatalog = Omit<AgentCatalogPage, "part" | "parts"> & {
+  sessionTags?: Map<string, string>;
+};
 
 export function selectedMachine(machines: AgentMachine[], selection: AgentSelection) {
   const machine = machines.find((m) => m.machineId === selection.machineId);
@@ -93,13 +96,33 @@ export async function loadCatalog(
     catalog.workspaces.push(...page.workspaces);
     catalog.sessions.push(...page.sessions);
   }
+  if (harness === "dsh") {
+    const name = (s: AgentSession) => s.workspaceId + "." + s.title;
+    const repeated = duplicates(catalog.sessions.map(name));
+    const tagged = catalog.sessions.filter((s) => repeated.has(name(s)));
+    const collisions = duplicates(tagged.map((s) => name(s) + "." + s.sessionId.slice(0, 8)));
+    catalog.sessionTags = new Map(
+      tagged.map((s) => {
+        const short = s.sessionId.slice(0, 8);
+        return [s.sessionId, collisions.has(name(s) + "." + short) ? s.sessionId : short];
+      }),
+    );
+  }
   return catalog;
+}
+
+export function supportsAction(harness: AgentHarness, action: AgentAction) {
+  return (
+    AGENT_HARNESSES.includes(harness) &&
+    (harness !== "dsh" || action === "create" || action === "history" || action === "send")
+  );
 }
 
 function readyMachine(view: AgentSessionView, action: AgentAction) {
   const { machine, harness } = selectedMachine(view.machines, view.selection);
   return machine?.online &&
     harness?.status === "ready" &&
+    supportsAction(harness.harness, action) &&
     view.catalogStatus === "ready" &&
     view.catalog?.catalogId === harness.catalogId &&
     harness.capabilities?.includes(action)
@@ -204,6 +227,10 @@ export function canSubmit(
   return input.action === "history" || (workspace.available && !session.busy);
 }
 
+export function canSelectHarness(tool: AgentHarnessSummary) {
+  return tool.harness !== "dsh" || tool.status === "ready";
+}
+
 export function scopeSelection(
   current: AgentSelection,
   machine: AgentMachine,
@@ -213,7 +240,9 @@ export function scopeSelection(
   const { machineId } = machine;
   if (
     harness &&
-    (machineId !== current.machineId || !machine.harnesses.some((h) => h.harness === harness))
+    (machineId !== current.machineId ||
+      !AGENT_HARNESSES.includes(harness) ||
+      !machine.harnesses.some((h) => h.harness === harness && canSelectHarness(h)))
   )
     return null;
   if (machineId === current.machineId && (!harness || harness === current.harness)) return current;
@@ -379,6 +408,7 @@ export function groupSessions(
     if (
       !term ||
       row.title?.toLowerCase().includes(term) ||
+      (sessionId && catalog?.sessionTags?.get(sessionId)?.includes(term)) ||
       group.workspace?.path.toLowerCase().includes(term)
     )
       group.rows.push(row);

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hcd233/aris-maas/internal/client/api"
+	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
@@ -55,7 +56,7 @@ func (e LogEntry) valid() bool {
 	if !e.validDetails() {
 		return false
 	}
-	isTool := e.Tool == enum.AgentHarnessCodex || e.Tool == enum.AgentHarnessPi
+	isTool := wire.ValidHarness(e.Tool)
 	if e.Tool != constant.AgentLogEmpty && !isTool {
 		return false
 	}

@@ -182,7 +182,7 @@ func handleChange(ev fsnotify.Event, add fs.WalkDirFunc, changed func(string)) e
 			return err
 		}
 		changed(constant.EmptyString)
-	} else if filepath.Ext(ev.Name) == constant.AgentWatchJSONL && ev.Has(fsnotify.Create|fsnotify.Write|fsnotify.Remove|fsnotify.Rename) {
+	} else if filepath.Base(ev.Name) == constant.DSHSocket || filepath.Ext(ev.Name) == constant.AgentWatchJSONL && ev.Has(fsnotify.Create|fsnotify.Write|fsnotify.Remove|fsnotify.Rename|fsnotify.Chmod) {
 		changed(ev.Name)
 	}
 	return nil

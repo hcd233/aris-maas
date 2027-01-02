@@ -59,18 +59,19 @@ func startAgent(cmd *cobra.Command, _ []string) error {
 
 // 仅公开诊断所需的状态，不序列化守护进程保存的身份、授权标识和工作目录。
 type agentReport struct {
-	StartPending   bool             `json:"startPending,omitzero"`
-	Restarted      bool             `json:"restarted,omitzero"`
-	State          string           `json:"state"`
-	Connected      bool             `json:"connected"`
-	Active         int              `json:"active"`
-	RestartPending bool             `json:"restartPending"`
-	LastHeartbeat  time.Time        `json:"lastHeartbeat,omitzero"`
-	LastSync       time.Time        `json:"lastSync,omitzero"`
-	SyncFailed     bool             `json:"syncFailed"`
-	LogFailed      bool             `json:"logFailed"`
-	Codex          agent.ToolStatus `json:"codex"`
-	Pi             agent.ToolStatus `json:"pi"`
+	StartPending   bool              `json:"startPending,omitzero"`
+	Restarted      bool              `json:"restarted,omitzero"`
+	State          string            `json:"state"`
+	Connected      bool              `json:"connected"`
+	Active         int               `json:"active"`
+	RestartPending bool              `json:"restartPending"`
+	LastHeartbeat  time.Time         `json:"lastHeartbeat,omitzero"`
+	LastSync       time.Time         `json:"lastSync,omitzero"`
+	SyncFailed     bool              `json:"syncFailed"`
+	LogFailed      bool              `json:"logFailed"`
+	Codex          agent.ToolStatus  `json:"codex"`
+	Pi             agent.ToolStatus  `json:"pi"`
+	DSH            *agent.ToolStatus `json:"dsh,omitempty"`
 }
 
 func showAgentStatus(cmd *cobra.Command, _ []string) error {
@@ -100,7 +101,11 @@ func newAgentReport(status agent.Status) agentReport {
 	case status.PID == constant.CLIPendingPID:
 		state = constant.CLIAgentRegistering
 	}
-	return agentReport{StartPending: status.StartPending, Restarted: status.Restarted,
+	var desktop *agent.ToolStatus
+	if status.DSHEnabled {
+		desktop = &status.DSH
+	}
+	return agentReport{DSH: desktop, StartPending: status.StartPending, Restarted: status.Restarted,
 		State: state, Connected: status.Connected, Active: status.Active,
 		RestartPending: status.RestartPending, LastHeartbeat: status.LastHeartbeat,
 		LastSync: status.LastSync, SyncFailed: status.SyncFailed, LogFailed: status.LogFailed,

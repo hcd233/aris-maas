@@ -129,3 +129,66 @@ it("旧设备不开放选模", () => {
     'data-level="model"',
   );
 });
+
+it("DSH 展示桌面版本和项目，只读会话不显示改名、归档、选模入口", () => {
+  const view: Partial<AgentSessionView> = {
+    selection: { machineId: "m", harness: "dsh", workspaceId: "w", sessionId: "s", taskId: null },
+    status: "idle",
+    busy: false,
+    draft: "hello",
+    machines: [
+      {
+        machineId: "m",
+        name: "Desktop",
+        os: "darwin",
+        arch: "arm64",
+        version: "1",
+        online: true,
+        lastSeenAt: "",
+        activeTasks: [],
+        harnesses: [
+          {
+            harness: "dsh",
+            version: "0.4.0-rc.2",
+            status: "ready",
+            sessionCount: 1,
+            workspaceCount: 1,
+            catalogId: "c",
+            parts: 1,
+            capabilities: ["create", "history", "send"],
+          },
+        ],
+      },
+    ],
+    catalogStatus: "ready",
+    catalog: {
+      catalogId: "c",
+      workspaces: [{ workspaceId: "w", path: "/repo", available: true }],
+      sessions: [
+        {
+          workspaceId: "w",
+          sessionId: "s",
+          title: "Desktop chat",
+          updatedAt: "2027-01-02T00:00:00Z",
+          busy: false,
+          capabilities: ["history"],
+        },
+      ],
+    },
+  };
+  const html = composer(view);
+  expect(html).toContain("Select Harness · DSH");
+  expect(html).toContain("0.4.0-rc.2");
+  expect(html).toContain("New session in /repo");
+  expect(html).toContain("Desktop chat");
+  expect(html).not.toContain("More actions for");
+  expect(html).not.toContain('data-level="model"');
+  expect(html).toMatch(/<textarea[^>]* disabled=""/);
+  expect(html.match(/<button[^>]*aria-label="Send"[^>]*>/)?.[0]).toContain(' disabled=""');
+  view.catalog!.sessions[0].capabilities.push("send");
+  expect(composer(view)).toContain("Message DSH");
+  view.machines![0].harnesses = [];
+  const revoked = composer({ ...view, catalog: null, catalogStatus: "idle", busy: true });
+  expect(revoked).toMatch(/<textarea[^>]* disabled=""/);
+  expect(revoked).not.toContain("Message DSH");
+});
