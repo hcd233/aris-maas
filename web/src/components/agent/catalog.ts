@@ -118,7 +118,7 @@ export function rowIssue(view: AgentSessionView, target: AgentSelection) {
 export function canCompose(view: AgentSessionView) {
   const { selection } = view;
   return canSubmit(
-    { ...view, modelIssue: undefined },
+    { ...view, modelIssue: undefined, modelChoice: undefined },
     { ...selection, action: selection.sessionId ? "send" : "create" },
   );
 }
@@ -162,12 +162,17 @@ export function canSubmit(
   }
   const current = sameTarget(selection, input);
   const live = view.transcript?.live;
-  if (
-    current &&
-    input.action !== "history" &&
-    (live?.disconnected || live?.state === "running" || live?.state === "unknown")
-  )
-    return false;
+  if (current && input.action !== "history" && live) {
+    if (live.disconnected || live.state === "unknown") return false;
+    // 仅允许尝试按本机模型投递。桌面端能否接收仍由设备执行时复核。
+    const canQueue =
+      input.action === "send" &&
+      input.harness === "codex" &&
+      machine.os === "darwin" &&
+      machine.protocolVersion === 2 &&
+      !view.modelChoice?.modelKey;
+    if (live.state === "running" && !canQueue) return false;
+  }
   const issue = rowIssue(view, input);
   if ((current && view.busy) || issue === "verifying" || issue === "inspect") return false;
   if (

@@ -21,7 +21,7 @@ import { AGENT_TASK_REASONS } from "@/lib/types";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { buildTask, harnessNames, isSubmitKey, validTitle } from "./actions";
 import { canSubmit, machineChoices, rowIssue, sessionName, type CatalogRow } from "./catalog";
-import { isGeneration } from "./recovery";
+import { isGeneration, isTaskQueued } from "./recovery";
 import type { AgentSessionView } from "./use-agent-session";
 
 export function SessionRow({
@@ -80,7 +80,7 @@ export function SessionRow({
   const liveRunning = live?.state === "running" && !live.disconnected;
   const suffix = task
     ? t(
-        task.state === "queued"
+        isTaskQueued(task, view.transcript)
           ? "agent.queued_row"
           : isGeneration(task)
             ? "agent.running"

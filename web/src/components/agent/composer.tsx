@@ -72,8 +72,9 @@ function TaskNotice({ view }: { view: AgentSessionView }) {
   } else if (workspace && !workspace.available) {
     message = t("agent.workspace_unavailable");
   } else if (view.transcript?.live?.disconnected || view.transcript?.live?.state === "running") {
-    // 实时状态已显示在阅读区，避免每次执行都挤动输入区。
-    return null;
+    // 本机忙时允许修改选模，但显式指定模型的请求不能排队。
+    if (!view.modelChoice?.modelKey || !canCompose(view)) return null;
+    message = t("agent.reason_busy");
   } else if (session?.busy) {
     message = t("agent.reason_busy");
   } else if ((status === "readonly" && !canCompose(view)) || status === "offline") {

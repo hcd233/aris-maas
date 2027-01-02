@@ -20,6 +20,7 @@ import { ConnectEmpty } from "./connect-help";
 import { useSessionTitle } from "./destination-bar";
 import { LiveDisconnected, LiveReading } from "./live-detail";
 import { hasNewHistory, messagePrefix, toMessages } from "./messages";
+import { isTaskQueued } from "./recovery";
 import { targetKey } from "./selection";
 import type { AgentSessionView } from "./use-agent-session";
 
@@ -154,6 +155,10 @@ function Conversation({ view }: { view: AgentSessionView }) {
     () => (transcript ? toMessages(transcript, prefix) : []),
     [transcript, prefix],
   );
+  const waiting =
+    status === "following" && view.task?.harness === "codex" && isTaskQueued(view.task, transcript)
+      ? t("agent.queued").replace("{name}", "Codex")
+      : undefined;
   const endText = useEndText(view, messages);
   const questions = useMemo(
     () =>
@@ -251,7 +256,7 @@ function Conversation({ view }: { view: AgentSessionView }) {
     restorePosition(root, anchor.current)?.focus({ preventScroll: true });
   }, [jump]);
 
-  const loading = !messages.length && view.busy;
+  const loading = !messages.length && view.busy && !waiting;
   const header = (
     <div className="flex w-full min-w-0 items-center gap-3 md:gap-4">
       <h1 className={cn(PAGE_TITLE_CLASS, "shrink-0")}>{t("nav.agent_connections")}</h1>
@@ -324,8 +329,8 @@ function Conversation({ view }: { view: AgentSessionView }) {
               )
             }
             targetIndex={jump?.messageIndex}
-            emptyText={t(emptyLabel(view))}
-            endText={endText}
+            emptyText={waiting ?? t(emptyLabel(view))}
+            endText={waiting ?? endText}
           />
         )}
       </ReadingLayout>

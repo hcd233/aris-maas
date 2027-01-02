@@ -92,6 +92,57 @@ it("只给当前失败的请求或目录展示编号，不关联原生任务失�
 });
 
 describe("agent reader", () => {
+  it.each(["create", "send"] as const)("Codex %s 以本轮 user 回显确认接收，支持重放", (action) => {
+    const target = { ...selection, harness: "codex" } as const;
+    const { taskId, sessionId } = target;
+    const createdAt = "2027-01-02T00:00:00Z";
+    const task = {
+      ...target,
+      action,
+      state: "running",
+      lastSeq: 1,
+      createdAt,
+      updatedAt: createdAt,
+    } as const;
+    const initial = createTranscript(action === "create" ? task : { ...target, action, text: "Q" });
+    const waiting = applyEvent(
+      initial,
+      action === "create"
+        ? { taskId, seq: 1, type: "bound", sessionId }
+        : { taskId, seq: 1, type: "history", messages: [], before: null },
+    );
+    const render = (transcript: typeof initial) =>
+      renderToStaticMarkup(
+        <I18nProvider>
+          <ThemeProvider>
+            <AgentReader
+              view={{
+                ...createAgentSession(1).getSnapshot(),
+                task,
+                selection: target,
+                status: "following",
+                transcript,
+              }}
+            />
+          </ThemeProvider>
+        </I18nProvider>,
+      );
+    expect(render(waiting)).toContain("Waiting for Codex");
+    expect(render(waiting)).not.toContain("Replying");
+    const started = applyEvent(waiting, {
+      taskId,
+      seq: 2,
+      type: "user",
+      messageId: "u",
+      text: "Q",
+      createdAt,
+    });
+    expect(render(started)).toContain("Replying");
+    expect(render(started)).not.toContain("Waiting for Codex");
+    const failed = applyEvent(waiting, { taskId, seq: 2, type: "error", reason: "interrupted" });
+    expect(render(failed)).not.toContain("Waiting for Codex");
+  });
+
   it("旁观时只提示本回合正在使用的工具，断流后停止律动", () => {
     const { taskId, ...target } = selection;
     const transcript = applyLiveWindow(null, {

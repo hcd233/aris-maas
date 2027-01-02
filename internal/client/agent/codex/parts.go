@@ -26,8 +26,9 @@ type visibility struct {
 
 type part struct {
 	visibility
-	Type string `json:"type"`
-	Text string `json:"text"`
+	TextElements []sonic.NoCopyRawMessage `json:"text_elements"`
+	Type         string                   `json:"type"`
+	Text         string                   `json:"text"`
 }
 
 type toolResult struct {
@@ -42,6 +43,7 @@ type changeKind struct {
 
 // content 只在 userMessage 上解码；不要将 reasoning.content 或其他原生对象当成可见文字。
 type item struct {
+	ClientID    string                 `json:"clientId"`
 	Type        string                 `json:"type"`
 	ID          string                 `json:"id"`
 	Text        string                 `json:"text"`

@@ -1,4 +1,4 @@
-// Package codex 通过独占 app-server 的标准流访问原生会话。
+// Package codex 通过 app-server 访问原生会话，支持桌面端排队与独立执行。
 package codex
 
 import (
@@ -20,7 +20,10 @@ import (
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
-type adapter struct{ binary string }
+type adapter struct {
+	binary string
+	launch func(context.Context, string) error
+}
 
 func (a *adapter) SessionRoot() string { return sessionRoot() }
 
@@ -276,6 +279,16 @@ func (r *rpc) active(ctx context.Context, target native.Target, action string) e
 	return r.checkExternalTurn(ctx, current)
 }
 
+func (a *adapter) launcher(ctx context.Context, target native.Target, action string) func(context.Context, string) error {
+	if target.Model != nil || action != enum.AgentActionCreate && action != enum.AgentActionSend {
+		return nil
+	}
+	if a.launch != nil {
+		return a.launch
+	}
+	return DesktopLauncher(ctx, target.Binary)
+}
+
 func (a *adapter) Run(ctx context.Context, target native.Target, in wire.TaskInput, emit func(wire.Event) error) error {
 	if err := target.Check(in); err != nil {
 		return err
@@ -290,7 +303,13 @@ func (a *adapter) Run(ctx context.Context, target native.Target, in wire.TaskInp
 	if target.DirInfo == nil {
 		cwd = constant.CodexFallbackCWD
 	}
-	r, err := open(ctx, target.Binary, cwd)
+	launch := a.launcher(ctx, target, in.Action)
+	r, err := connect(
+		ctx,
+		target.Binary,
+		cwd,
+		launch != nil,
+	)
 	if err != nil {
 		return err
 	}
@@ -300,6 +319,10 @@ func (a *adapter) Run(ctx context.Context, target native.Target, in wire.TaskInp
 	}
 	if in.Action != enum.AgentActionHistory && !r.writable() {
 		return native.ErrUnsupported
+	}
+	if launch != nil && r.queueSupported {
+		task := desktopTask{target: target, input: in, emit: emit}
+		return task.run(ctx, r, launch)
 	}
 	if in.Action != enum.AgentActionCreate {
 		if err := r.active(ctx, target, in.Action); err != nil {

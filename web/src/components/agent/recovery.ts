@@ -26,6 +26,19 @@ export const isGeneration = (task: AgentTaskSummary) =>
 export const isRunning = (task: AgentTaskSummary) =>
   task.state === "queued" || task.state === "running";
 
+// 乐观提问的 messageId 为空。只有本轮 user 回显或回复才能证明 Codex 已开始执行。
+export function isTaskQueued(task: AgentTaskSummary, state: TranscriptState | null) {
+  if (task.harness !== "codex" || !isGeneration(task) || task.taskId !== state?.taskId)
+    return task.state === "queued";
+  return (
+    isRunning(task) &&
+    !state.terminal &&
+    !state.user?.messageId &&
+    !state.assistants.length &&
+    !state.tools.size
+  );
+}
+
 export function matchesTask(selection: AgentSelection, task: AgentTaskSummary) {
   return (
     selection.machineId === task.machineId &&

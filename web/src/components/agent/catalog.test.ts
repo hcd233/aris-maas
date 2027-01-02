@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/lib/api-client";
 import type { AgentCatalogPage, AgentMachine, AgentTaskSummary } from "@/lib/types";
 import {
+  canCompose,
   canSubmit,
   groupSessions,
   loadCatalog,
@@ -85,6 +86,35 @@ afterEach(() => {
 });
 
 describe("agent catalog", () => {
+  it("Mac 上的 Codex 原生回合执行时仅允许按本机会话设置排队", () => {
+    const view = sample();
+    view.transcript = {
+      ...createTranscript(history),
+      live: { state: "running", seq: 1, watchId: "w", activeMessageIds: [] },
+    };
+    expect(canSubmit(view, send)).toBe(false);
+    view.machines[0].protocolVersion = 2;
+    expect(canSubmit(view, send)).toBe(true);
+    expect(canSubmit(view, { ...selection, action: "archive" })).toBe(false);
+    view.modelChoice = { modelKey: "override" };
+    expect(canSubmit(view, { ...send, ...view.modelChoice })).toBe(false);
+    expect(canCompose(view)).toBe(true);
+    view.modelChoice = { followNative: true };
+    const follow = { ...send, ...view.modelChoice };
+    expect(canSubmit(view, follow)).toBe(true);
+    view.machines[0].os = "linux";
+    expect(canSubmit(view, follow)).toBe(false);
+    view.machines[0].os = "darwin";
+    view.transcript.live!.disconnected = true;
+    expect(canSubmit(view, follow)).toBe(false);
+    view.transcript.live!.disconnected = false;
+    view.transcript.live!.state = "unknown";
+    expect(canSubmit(view, follow)).toBe(false);
+    view.transcript.live!.state = "running";
+    view.machines[0].activeTasks = [{ ...creating, sessionId: target.sessionId }];
+    expect(canSubmit(view, follow)).toBe(false);
+  });
+
   it("目录早于 bound 到达时，排除当前创建任务，保留其他目录中的同名会话", () => {
     const { machines, catalog } = sample();
     const pending = { ...directory, sessionId: null, taskId: creating.taskId };

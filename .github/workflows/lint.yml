@@ -168,6 +168,8 @@ jobs:
       - *setup-go
       - *restore-go
       - *embed
+      - name: Test Codex desktop queue
+        run: go test -count=1 -skip '^TestCodexLocalQueue$' ./test/e2e/agentcodex/
       # Agent 由测试进程自装配，所有非浏览器场景必须实跑。
       - name: Test Agent API and recovery across replicas
         shell: bash

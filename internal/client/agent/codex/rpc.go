@@ -20,25 +20,32 @@ type clientInfo struct {
 	Version string `json:"version"`
 }
 
+type capabilities struct {
+	ExperimentalAPI bool `json:"experimentalApi"`
+}
+
 type parameters struct {
-	ClientInfo     *clientInfo `json:"clientInfo,omitempty"`
-	CWD            string      `json:"cwd,omitempty"`
-	ModelProviders *[]string   `json:"modelProviders,omitempty"`
-	Archived       *bool       `json:"archived,omitempty"`
-	IncludeHidden  *bool       `json:"includeHidden,omitempty"`
-	Model          string      `json:"model,omitempty"`
-	Effort         string      `json:"effort,omitempty"`
-	SourceKinds    []string    `json:"sourceKinds,omitempty"`
-	IncludedIDs    []string    `json:"includedThreadIds,omitempty"`
-	Cursor         string      `json:"cursor,omitempty"`
-	Limit          int         `json:"limit,omitempty"`
-	ThreadID       string      `json:"threadId,omitempty"`
-	TurnID         string      `json:"turnId,omitempty"`
-	ExcludeTurns   bool        `json:"excludeTurns,omitempty"`
-	ItemsView      string      `json:"itemsView,omitempty"`
-	SortDirection  string      `json:"sortDirection,omitempty"`
-	Name           string      `json:"name,omitempty"`
-	Input          []textInput `json:"input,omitempty"`
+	Capabilities        *capabilities `json:"capabilities,omitempty"`
+	ClientUserMessageID string        `json:"clientUserMessageId,omitempty"`
+	QueuedSubmissionID  string        `json:"queuedSubmissionId,omitempty"`
+	ClientInfo          *clientInfo   `json:"clientInfo,omitempty"`
+	CWD                 string        `json:"cwd,omitempty"`
+	ModelProviders      *[]string     `json:"modelProviders,omitempty"`
+	Archived            *bool         `json:"archived,omitempty"`
+	IncludeHidden       *bool         `json:"includeHidden,omitempty"`
+	Model               string        `json:"model,omitempty"`
+	Effort              string        `json:"effort,omitempty"`
+	SourceKinds         []string      `json:"sourceKinds,omitempty"`
+	IncludedIDs         []string      `json:"includedThreadIds,omitempty"`
+	Cursor              string        `json:"cursor,omitempty"`
+	Limit               int           `json:"limit,omitempty"`
+	ThreadID            string        `json:"threadId,omitempty"`
+	TurnID              string        `json:"turnId,omitempty"`
+	ExcludeTurns        bool          `json:"excludeTurns,omitempty"`
+	ItemsView           string        `json:"itemsView,omitempty"`
+	SortDirection       string        `json:"sortDirection,omitempty"`
+	Name                string        `json:"name,omitempty"`
+	Input               []textInput   `json:"input,omitempty"`
 }
 
 type textInput struct {
@@ -67,16 +74,23 @@ type rpcError struct {
 }
 
 func (e rpcError) unsupported(method, cursor string) bool {
-	if method == constant.CodexModelList {
-		// 只有首查明确返回方法不支持才可兼容旧版，不能因部分目录失败回退默认模型。
+	if method == constant.CodexModelList || method == constant.CodexQueueList {
+		// 首查明确返回方法不支持才可兼容旧版。分页失败不能触发模型或执行方式回退。
 		return cursor == constant.EmptyString && e.Code == constant.CodexRequestUnsupported
 	}
 	return e.Code == constant.CodexRequestUnsupported || e.Code == constant.CodexInvalidRequest
 }
 
+type submission struct {
+	Input               []part `json:"input"`
+	ID                  string `json:"id"`
+	ClientUserMessageID string `json:"clientUserMessageId"`
+}
+
 type rpcResult struct {
-	UserAgent string `json:"userAgent"`
-	Config    *struct {
+	QueuedSubmission submission `json:"queuedSubmission"`
+	UserAgent        string     `json:"userAgent"`
+	Config           *struct {
 		Provider string `json:"model_provider"`
 	} `json:"config"`
 	Provider string                 `json:"modelProvider"`
@@ -87,18 +101,28 @@ type rpcResult struct {
 }
 
 type rpc struct {
-	cmd      *exec.Cmd
-	stdin    io.WriteCloser
-	stdout   io.ReadCloser
-	stop     func()
-	frames   chan []byte
-	early    []frame
-	seq      int
-	version  string
-	provider string
+	cmd            *exec.Cmd
+	stdin          io.WriteCloser
+	stdout         io.ReadCloser
+	stop           func()
+	frames         chan []byte
+	early          []frame
+	seq            int
+	version        string
+	provider       string
+	queueSupported bool
 }
 
 func open(ctx context.Context, binary, cwd string) (*rpc, error) {
+	return connect(
+		ctx,
+		binary,
+		cwd,
+		false,
+	)
+}
+
+func connect(ctx context.Context, binary, cwd string, queue bool) (*rpc, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -113,7 +137,7 @@ func open(ctx context.Context, binary, cwd string) (*rpc, error) {
 	}
 	r := &rpc{cmd: cmd, stdin: stdin, stdout: stdout, frames: make(chan []byte), stop: func() { stop(); kill() }}
 	go native.ReadLines(child, stdout, r.frames)
-	if err := r.initialize(ctx); err != nil {
+	if err := r.initialize(ctx, queue); err != nil {
 		r.close()
 		return nil, err
 	}
@@ -121,13 +145,21 @@ func open(ctx context.Context, binary, cwd string) (*rpc, error) {
 }
 
 func (r *rpc) close() {
+	if r.stop == nil {
+		return
+	}
 	r.stop()
+	r.stop = nil
 	native.Close(r.cmd, r.stdin, r.stdout)
 }
 
-func (r *rpc) initialize(ctx context.Context) error {
+func (r *rpc) initialize(ctx context.Context, queue bool) error {
 	info := &clientInfo{Name: constant.CodexClientName, Version: constant.CodexClientVersion}
-	hello, err := r.call(ctx, constant.CodexInitialize, parameters{ClientInfo: info})
+	params := parameters{ClientInfo: info}
+	if queue {
+		params.Capabilities = &capabilities{ExperimentalAPI: true}
+	}
+	hello, err := r.call(ctx, constant.CodexInitialize, params)
 	if err != nil {
 		return err
 	}
@@ -141,6 +173,11 @@ func (r *rpc) initialize(ctx context.Context) error {
 	cfg, err := r.call(ctx, constant.CodexConfigRead, parameters{})
 	if err != nil && !errors.Is(err, native.ErrUnsupported) {
 		return err
+	}
+	if queue {
+		if err := r.probeQueue(ctx); err != nil {
+			return err
+		}
 	}
 	if cfg.Config == nil {
 		return nil
@@ -209,6 +246,10 @@ func (r *rpc) call(ctx context.Context, method string, p parameters) (rpcResult,
 		}
 		if f.Error != nil && f.Error.Code == constant.CodexInvalidRequest && strings.HasPrefix(f.Error.Message, constant.CodexInvalidIDPrefix) {
 			return zero, native.ErrTargetChanged
+		}
+		if f.Error != nil && f.Error.Code == constant.CodexInvalidRequest && method == constant.CodexThreadResume &&
+			f.Error.Message == constant.CodexWriterPrefix+p.ThreadID+constant.CodexWriterSuffix {
+			return zero, native.ErrBusy
 		}
 		if f.Error != nil && f.Error.unsupported(method, p.Cursor) {
 			return zero, native.ErrUnsupported
