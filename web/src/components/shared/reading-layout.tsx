@@ -36,6 +36,7 @@ export interface ReadingLayoutProps {
   /** 指向 MessageScrollerViewport（无限加载 / 标题收缩的 IntersectionObserver root） */
   messagesScrollRootRef?: Ref<HTMLDivElement>;
   transcriptAside?: ReactNode;
+  endNotice?: string;
   /** 独立页面（分享页）：不在控制台内容区内，不抵消其 padding，高度占满视口 */
   standalone?: boolean;
 }
@@ -47,7 +48,9 @@ function TranscriptScroller({
   viewportClassName,
   sentinel,
   scrollRootRef,
+  endNotice,
 }: {
+  endNotice?: string;
   children: ReactNode;
   contentClassName: string;
   viewportClassName?: string;
@@ -77,6 +80,7 @@ function TranscriptScroller({
           direction="end"
           behavior="instant"
           label={t("reading_layout.jump_end")}
+          notice={endNotice}
         />
       </MessageScroller>
     </MessageScrollerProvider>
@@ -94,6 +98,7 @@ export function ReadingLayout({
   headerSentinelRef,
   messagesScrollRootRef,
   transcriptAside,
+  endNotice,
   standalone = false,
 }: ReadingLayoutProps) {
   const t = useT();
@@ -129,6 +134,7 @@ export function ReadingLayout({
 
         <TranscriptScroller
           scrollRootRef={messagesScrollRootRef}
+          endNotice={endNotice}
           sentinel={<div ref={headerSentinelRef} aria-hidden className="h-px w-full shrink-0" />}
           contentClassName="gap-5 px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+2.5rem)]"
         >
@@ -178,6 +184,7 @@ export function ReadingLayout({
         <div className="flex min-h-0 flex-1">
           <TranscriptScroller
             scrollRootRef={messagesScrollRootRef}
+            endNotice={endNotice}
             // scrollbar-gutter：滚动条出现与否不改变内容列宽（语言切换布局不变约定）
             viewportClassName="overflow-x-hidden [scrollbar-gutter:stable]"
             contentClassName="mx-auto w-full max-w-[768px] min-w-0 gap-5 px-4 py-6 sm:px-6"

@@ -364,6 +364,41 @@ test("同账号续期保留两个连接页各自的会话和草稿", async (t) =
   assert.ok((await trigger(other, "session").textContent()).includes(longTitle));
 });
 
+test("会话列表收起时收到新增提示，后台换版保留当前草稿与焦点", async (t) => {
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const data = fixture();
+  const selection = { ...target, taskId: null };
+  const page = await open(t, browser, data, { selection });
+  const draft = page.locator("textarea");
+  await page.getByText("已是最新消息", { exact: true }).waitFor();
+  await draft.fill("待补充的草稿");
+  const next = { ...data.sessions[0], sessionId: "7".repeat(64), title: "从终端创建" };
+  data.sessions.push(next);
+  data.machine.harnesses[0].catalogId = "updated";
+  const gate = Promise.withResolvers();
+  const respond = data.respond;
+  data.respond = async (key, ...args) => {
+    if (key === "agent/catalog") await gate.promise;
+    return respond(key, ...args);
+  };
+  const loading = page.waitForRequest("**/agent/catalog?*");
+  await refresh(page);
+  await loading;
+  const send = page.getByRole("button", { name: "发送", exact: true });
+  await send.and(page.locator(":disabled")).waitFor();
+  assert.ok(await draft.evaluate((el) => el === document.activeElement));
+  gate.resolve();
+  await page.locator("[data-level=session][data-unread]").waitFor();
+  assert.deepEqual(await current(page), selection);
+  assert.equal(await draft.inputValue(), "待补充的草稿");
+  assert.ok(await draft.evaluate((el) => el === document.activeElement));
+  await choose(page, "session", next.title);
+  await page.locator("[data-level=session][data-unread]").waitFor({ state: "detached" });
+  await choose(page, "session", title);
+  assert.equal(await draft.inputValue(), "待补充的草稿");
+});
+
 test("Pi 新会话一次展开选模，支持切回跟随设备", async (t) => {
   const browser = await launchBrowser();
   t.after(() => browser.close());
@@ -1039,6 +1074,8 @@ test("agent connections layout", async (t) => {
   }
   await t.test("触屏长名、离线禁选、菜单记忆和行管理隔离", async (t) => {
     const data = fixture();
+    data.machine.harnesses[0].version = "0.180.0-alpha.5.1";
+    data.machine.harnesses[1].version = "1.6.1";
     const page = await open(t, browser, data, {
       width: 320,
       selection: { ...target, taskId: null },
@@ -1088,6 +1125,19 @@ test("agent connections layout", async (t) => {
     await search.press("Enter");
     assert.ok(await page.locator("[data-choice]").isDisabled());
     await search.press("Escape");
+    await closePanel(page);
+    await trigger(page, "harness").tap();
+    for (const [name, version] of [["Codex", "0.180.0-alpha.5.1"], ["Pi", "1.6.1"]]) {
+      const tool = page.locator("[data-panel=harness] [data-choice]").filter({ hasText: name });
+      await tool.getByText(version, { exact: true }).waitFor();
+      assert.ok(await tool.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    }
+    await shot(page, "harness-versions");
+    await page.locator("[data-panel=harness] [data-choice-search]").fill("1.6.1");
+    const result = page.locator("[data-panel=harness] [data-choice]");
+    await result.filter({ hasText: "Codex" }).waitFor({ state: "detached" });
+    assert.match(await result.innerText(), /Pi/);
+    await page.keyboard.press("Escape");
     await closePanel(page);
     await trigger(page, "session").tap();
     const panel = page.locator("[data-panel=session]");

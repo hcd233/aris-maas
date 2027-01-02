@@ -12,7 +12,7 @@ import type {
   AgentTaskSummary,
   AgentWorkspace,
 } from "@/lib/types";
-import { isGeneration, isRunning } from "./recovery";
+import { isGeneration, isRunning, matchesTask } from "./recovery";
 import { emptySelection, sameTarget, targetKey } from "./selection";
 import type { AgentSessionView } from "./use-agent-session";
 
@@ -22,6 +22,42 @@ export function selectedMachine(machines: AgentMachine[], selection: AgentSelect
   const machine = machines.find((m) => m.machineId === selection.machineId);
   const harness = machine?.harnesses.find((h) => h.harness === selection.harness);
   return { machine, harness };
+}
+
+// 只比较同一工具的完整目录，首份快照是基线。打开哪一条就清除哪一条标记。
+export function unreadSessions(
+  previous: AgentCatalog | null,
+  current: AgentCatalog | null,
+  selection: AgentSelection,
+  unread: ReadonlySet<string>,
+  machines: AgentMachine[] = [],
+): ReadonlySet<string> {
+  if (!previous || !current) return new Set();
+  // 机器摘要可能先于 bound 到达，仅用于过滤当前创建项。草稿仍由 bound 迁移。
+  const binding =
+    !selection.sessionId && selection.taskId
+      ? selectedMachine(machines, selection).machine?.activeTasks.find((task) =>
+          matchesTask(selection, task),
+        )
+      : undefined;
+  const selected = targetKey(
+    binding?.sessionId ? { ...selection, sessionId: binding.sessionId } : selection,
+  );
+  if (previous === current) {
+    if (!unread.has(selected)) return unread;
+    const remaining = new Set(unread);
+    remaining.delete(selected);
+    return remaining;
+  }
+  const keyOf = ({ workspaceId, sessionId }: AgentSession) =>
+    targetKey({ ...selection, workspaceId, sessionId });
+  const known = new Set(previous.sessions.map(keyOf));
+  const next = new Set<string>();
+  for (const session of current.sessions) {
+    const key = keyOf(session);
+    if (key !== selected && (!known.has(key) || unread.has(key))) next.add(key);
+  }
+  return next;
 }
 
 /** 所有页都通过同一快照校验后才发布。 */

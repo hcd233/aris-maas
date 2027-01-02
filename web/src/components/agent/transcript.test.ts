@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEvent, AgentMessage, AgentTaskInput } from "@/lib/types";
-import { toMessages } from "./messages";
+import { hasNewHistory, toMessages } from "./messages";
 import { applyEvent, createTranscript, type TranscriptState } from "./transcript";
 
 const directory = { machineId: "m1", harness: "pi", workspaceId: "w1" } as const;
@@ -44,6 +44,17 @@ function history(
   });
   return applyEvent(page, { type: "done", taskId, seq: 2, sessionId: "s1" });
 }
+
+it("前插和重复回读不提醒，同帧更新了尾部仍提醒", () => {
+  const first = history([native("q"), native("a")], "before");
+  const reload = history([native("q"), native("a")], "before", first);
+  const changed = history([native("q"), native("a", "新内容")], "before", first);
+  const prepend = (s: TranscriptState) => history([native("older")], null, s, "before");
+  expect(hasNewHistory(first, reload)).toBe(false);
+  expect(hasNewHistory(first, prepend(first))).toBe(false);
+  expect(hasNewHistory(first, changed)).toBe(true);
+  expect(hasNewHistory(first, prepend(changed))).toBe(true);
+});
 
 it("未改变的历史、提问和前一条回复复用显示对象", () => {
   const state = applyEvent(createTranscript(send), {

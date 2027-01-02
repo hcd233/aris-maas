@@ -66,7 +66,10 @@ function TaskNotice({ view }: { view: AgentSessionView }) {
     );
   } else if (workspace && !workspace.available) {
     message = t("agent.workspace_unavailable");
-  } else if (session?.busy || view.transcript?.live?.state === "running") {
+  } else if (view.transcript?.live?.disconnected || view.transcript?.live?.state === "running") {
+    // 实时状态已显示在阅读区，避免每次执行都挤动输入区。
+    return null;
+  } else if (session?.busy) {
     message = t("agent.reason_busy");
   } else if ((status === "readonly" && !canCompose(view)) || status === "offline") {
     message = t("agent.readonly");
@@ -105,7 +108,16 @@ export function AgentComposer({ view }: { view: AgentSessionView }): ReactElemen
   const path = catalog?.workspaces.find((w) => w.workspaceId === selection.workspaceId)?.path;
   const composing = useRef(false);
   const action = selection.sessionId ? "send" : "create";
-  const disabled = !selection.workspaceId || !machine?.online || (!view.busy && !canCompose(view));
+  // 换版时保留草稿焦点，发送仍由 canSend 校验新目录。
+  const live = view.transcript?.live;
+  const refreshing =
+    view.catalogStatus === "loading" &&
+    !!catalog &&
+    !live?.disconnected &&
+    live?.state !== "running" &&
+    live?.state !== "unknown";
+  const disabled =
+    !selection.workspaceId || !machine?.online || (!view.busy && !refreshing && !canCompose(view));
   const overLimit = tooLong(draft);
   const sendable = canSend(view);
   const placeholder = !selection.machineId
@@ -117,7 +129,13 @@ export function AgentComposer({ view }: { view: AgentSessionView }): ReactElemen
         : !selection.workspaceId
           ? t("agent.select_session")
           : disabled
-            ? t("agent.readonly")
+            ? t(
+                live?.disconnected
+                  ? "agent.reconnecting_short"
+                  : live?.state === "running"
+                    ? "agent.reason_busy"
+                    : "agent.readonly",
+              )
             : t("agent.message_to").replace("{harness}", harnessNames[selection.harness]);
 
   function send() {

@@ -1563,6 +1563,8 @@
   "agent.no_session": "セッションはまだありません",
   "agent.create_in": "{path} でセッションを作成",
   "agent.new": "新規",
+  "agent.new_content": "新しい内容",
+  "agent.reconnecting_short": "再接続中",
   "agent.new_session": "新規セッション",
   "agent.creating": "作成中",
   "agent.untitled": "無題のセッション",

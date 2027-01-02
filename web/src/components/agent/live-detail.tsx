@@ -1,6 +1,7 @@
 import { createContext, useContext, useLayoutEffect } from "react";
 import type { AgentSessionView } from "./use-agent-session";
 
+export const LiveDisconnected = createContext(false);
 export const LiveReading = createContext<AgentSessionView["holdLiveMessage"] | null>(null);
 
 // 仅随实际展开的面板挂载。面板收起或离开当前消息时释放，不依赖点击方式。

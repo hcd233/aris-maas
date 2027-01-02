@@ -22,6 +22,7 @@ import {
   loadCatalog,
   selectedMachine,
   targetChanged,
+  unreadSessions,
   type AgentCatalog,
 } from "./catalog";
 import { applyLiveWindow, connectLive, liveTarget } from "./live";
@@ -74,6 +75,8 @@ function confirmsChoice(catalog: AgentCatalog, session: AgentSession, choice: Ag
 
 export interface AgentSessionView extends ModelState {
   observationReady?: boolean;
+  unread: ReadonlySet<string>;
+  arrival?: string;
   rowIssues?: ReadonlyMap<string, RowIssue>;
   requestTraceId?: string;
   catalogTraceId?: string;
@@ -113,6 +116,8 @@ export interface AgentSessionView extends ModelState {
 }
 
 const initial = {
+  unread: new Set<string>(),
+  arrival: undefined,
   rowIssues: undefined,
   selection: emptySelection,
   machines: [],
@@ -196,7 +201,20 @@ export function createAgentSession(userId: number) {
 
   function update(changes: Partial<AgentSessionView>, streaming = false) {
     // 首次核实 latest 前即使清单已经就绪，也不能让旧任务丢失恢复机会。
+    const previous = view;
     view = { ...view, ...changes, observationReady: reader.historyRequest !== "idle" };
+    if ("catalog" in changes || changes.selection) {
+      view.unread = unreadSessions(
+        previous.catalog,
+        view.catalog,
+        view.selection,
+        previous.unread,
+        view.machines,
+      );
+      view.arrival = Array.from(view.unread).some((key) => !previous.unread.has(key))
+        ? view.catalog?.catalogId
+        : previous.arrival;
+    }
     if (changes.status || changes.selection) view.requestTraceId = changes.requestTraceId;
     if (changes.catalogStatus) view.catalogTraceId = changes.catalogTraceId;
     // 重连加载目录时已允许输入，草稿回调不能继续使用离线前的读者。
@@ -1157,11 +1175,15 @@ export function createAgentSession(userId: number) {
   }
 
   function disconnected(unsupported = false) {
-    if (!notify || version !== getSessionVersion() || !view.transcript?.live || reader.following)
-      return;
+    if (!notify || version !== getSessionVersion() || !view.transcript?.live) return;
+    // 翻页和旁观共用窗口。保留历史任务的状态，断流标记随窗口保留到重新收到正文。
+    if (reader.following && (unsupported || view.status !== "history")) return;
     if (unsupported) reader.historyRequest = "idle";
     const live = unsupported ? undefined : { ...view.transcript.live, disconnected: true };
-    update({ transcript: { ...view.transcript, live }, status: "readonly" });
+    update({
+      transcript: { ...view.transcript, live },
+      status: reader.following ? view.status : "readonly",
+    });
   }
 
   async function onCatalog() {

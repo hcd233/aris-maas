@@ -66,6 +66,7 @@ function Picker({
   level,
   label,
   icon,
+  arrival,
   disabled,
   open,
   onOpenChange,
@@ -74,6 +75,7 @@ function Picker({
   level: Level;
   label?: string;
   icon?: ReactNode;
+  arrival?: string;
   disabled?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -90,12 +92,20 @@ function Picker({
         type="button"
         disabled={disabled}
         data-level={level}
-        aria-label={label ? title + " · " + label : title}
+        data-unread={arrival ? "" : undefined}
+        aria-label={[title, label, arrival && t("agent.new_session")].filter(Boolean).join(" · ")}
         className={cn(
-          "flex h-8 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] text-foreground/80 outline-hidden hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:text-muted-foreground disabled:opacity-50 disabled:hover:bg-transparent data-popup-open:bg-foreground/10 data-popup-open:text-foreground max-sm:h-9 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs [&>svg]:shrink-0",
+          "relative flex h-8 min-w-0 items-center gap-1.5 rounded-full px-2 text-[13px] text-foreground/80 outline-hidden hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:text-muted-foreground disabled:opacity-50 disabled:hover:bg-transparent data-popup-open:bg-foreground/10 data-popup-open:text-foreground max-sm:h-9 max-sm:gap-1 max-sm:px-1.5 max-sm:text-xs [&>svg]:shrink-0",
           widths[level],
         )}
       >
+        {arrival && (
+          <span
+            key={arrival}
+            aria-hidden
+            className="agent-arrival pointer-events-none absolute inset-0 rounded-full"
+          />
+        )}
         {icon}
         <TruncatedText className="min-w-0 text-left" side="bottom">
           {label || title}
@@ -239,7 +249,7 @@ function SessionList({
         <Notice retry={() => void view.refresh()}>
           {t(catalog ? "agent.catalog_stale" : "agent.catalog_error")}
         </Notice>
-      ) : catalogStatus !== "ready" ? (
+      ) : !catalog && catalogStatus !== "ready" ? (
         <LoadingStatus className="py-3 text-xs" />
       ) : (
         !groups.length && (
@@ -346,6 +356,7 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
   const choices = machineChoices(machines);
   const current = choices.find((c) => c.machine === machine);
   const title = useSessionTitle(view);
+  const arrival = view.unread.size && !disabled.session ? view.arrival : undefined;
   function pick(next: AgentSelection | null) {
     if (!next) return;
     setMenu(null);
@@ -422,7 +433,12 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
         }
       >
         {(query) => {
-          const tools = machine?.harnesses.filter((h) => h.harness.includes(query)) ?? [];
+          const tools =
+            machine?.harnesses.filter(
+              (h) =>
+                h.harness.includes(query) ||
+                (h.status === "ready" && h.version?.toLowerCase().includes(query)),
+            ) ?? [];
           if (!machine || !tools.length)
             return query ? (
               <Notice>{t("agent.no_match")}</Notice>
@@ -438,7 +454,7 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
             <Choice
               key={tool.harness}
               label={harnessNames[tool.harness]}
-              detail={tool.status === "ready" ? tool.version : undefined}
+              detail={tool.status === "ready" ? tool.version?.trim() : undefined}
               active={tool.harness === selection.harness}
               icon={<ProviderIcon protocol={tool.harness} size={16} decorative />}
               onPick={() => pick(scopeSelection(selection, machine, tool.harness))}
@@ -455,10 +471,24 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
         {...picker("session")}
         key={JSON.stringify([selection.machineId, selection.harness])}
         label={title}
-        icon={<MessageSquare aria-hidden className="size-3.5 shrink-0" />}
+        arrival={arrival}
+        icon={
+          <span className="relative shrink-0">
+            <MessageSquare aria-hidden className="size-3.5" />
+            {arrival && (
+              <span
+                aria-hidden
+                className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-primary-ink ring-2 ring-secondary"
+              />
+            )}
+          </span>
+        }
       >
         {(query) => <SessionList view={view} query={query} pick={pick} />}
       </Picker>
+      <span role="status" className="sr-only">
+        {arrival && <span key={arrival}>{t("agent.new_session")}</span>}
+      </span>
       <ConnectHelp open={help} onOpenChange={setHelp} />
     </div>
   );

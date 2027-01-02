@@ -5,6 +5,7 @@ import { I18nProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/lib/theme";
 import type { AgentEvent, AgentPart } from "@/lib/types";
 import { AgentReader } from "./agent-reader";
+import { applyLiveWindow } from "./live";
 import { applyEvent, createTranscript } from "./transcript";
 import { createAgentSession } from "./use-agent-session";
 
@@ -28,7 +29,7 @@ const selection = {
   taskId: "r",
 } as const;
 const tool = { type: "tool", id: "p", callId: "c", name: "read_file", phase: "finished" } as const;
-function reader(parts: AgentPart[], done = true) {
+function reader(parts: AgentPart[], done = true, following = !done) {
   const { taskId, sessionId } = selection;
   const initial = createTranscript({ ...selection, action: "send", modelKey: "B", text: "Q" });
   const events: AgentEvent[] = [
@@ -48,7 +49,7 @@ function reader(parts: AgentPart[], done = true) {
   const view = {
     ...createAgentSession(1).getSnapshot(),
     selection,
-    status: done ? ("idle" as const) : ("following" as const),
+    status: following ? ("following" as const) : ("idle" as const),
     catalog: {
       catalogId: "v",
       workspaces: [],
@@ -91,6 +92,53 @@ it("只给当前失败的请求或目录展示编号，不关联原生任务失�
 });
 
 describe("agent reader", () => {
+  it("旁观时只提示本回合正在使用的工具，断流后停止律动", () => {
+    const { taskId, ...target } = selection;
+    const transcript = applyLiveWindow(null, {
+      type: "window",
+      target,
+      watchId: taskId,
+      seq: 1,
+      state: "running",
+      before: null,
+      activeMessageIds: ["active"],
+      messages: ["active", "other"].map((id) => ({
+        messageId: id,
+        role: "assistant",
+        createdAt: "2026-12-24T00:00:00Z",
+        parts: [
+          { ...tool, callId: id, name: id === "active" ? "read" : "shell", phase: "started" },
+        ],
+      })),
+    });
+    const render = (disconnected: boolean) =>
+      renderToStaticMarkup(
+        <I18nProvider>
+          <ThemeProvider>
+            <AgentReader
+              view={{
+                ...createAgentSession(1).getSnapshot(),
+                selection,
+                status: "idle",
+                transcript: { ...transcript, live: { ...transcript.live!, disconnected } },
+              }}
+            />
+          </ThemeProvider>
+        </I18nProvider>,
+      );
+    expect(render(false)).toContain("Using read");
+    const lost = render(true);
+    expect(lost).toContain("Connection lost");
+    expect(lost).not.toContain("Using read");
+    expect(lost).not.toContain("Running");
+    expect(lost).toContain("Reconnecting");
+    expect(render(false)).toContain("Running");
+  });
+
+  it("Web 已收到终态，等待目录复核期间停止律动", () => {
+    expect(reader([], true, true)).not.toContain("agent-wave");
+  });
+
   it("本机目录尚未返回时，阅读标题和选择按钮均展示本地化占位及短 ID", () => {
     const html = reader([]);
     expect(html).toMatch(/<h2[^>]*>Untitled session · s<\/h2>/);

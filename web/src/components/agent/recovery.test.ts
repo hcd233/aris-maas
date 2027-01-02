@@ -186,7 +186,12 @@ const withModels = {
   ],
 };
 
-it.each(["断线不把运行中工具变成中断", "翻页失败保留窗口并提示错误"])("%s", async (scenario) => {
+const liveScenarios = [
+  "断线不把运行中工具变成中断",
+  "读取前页时断线",
+  "翻页失败保留窗口并提示错误",
+];
+it.each(liveScenarios)("%s", async (scenario) => {
   net.page.mockResolvedValue({
     ...catalog,
     sessions: [{ ...catalog.sessions[0], capabilities: ["history", "send"] }],
@@ -211,7 +216,13 @@ it.each(["断线不把运行中工具变成中断", "翻页失败保留窗口并
         createdAt: time,
         role: "assistant" as const,
         parts: [
-          { id: "id", type: "tool" as const, callId: "c", phase: "started" as const, name: "read" },
+          {
+            id: "id",
+            type: "tool" as const,
+            callId: "c",
+            phase: "started" as const,
+            name: "read",
+          },
         ],
       },
     ],
@@ -227,6 +238,17 @@ it.each(["断线不把运行中工具变成中断", "翻页失败保留窗口并
     expect(canSubmit(view(), send)).toBe(false);
     acceptLive({ ...frame, seq: 2, state: "unknown", activeMessageIds: [] });
     expect(canSubmit(view(), send)).toBe(false);
+  } else if (scenario === "读取前页时断线") {
+    net.stream.mockImplementationOnce(async function* (taskId) {
+      disconnect();
+      expect(view().status).toBe("history");
+      yield { type: "history", messages: [], seq: 1, taskId, before: null };
+      yield { type: "done", taskId, seq: 2, sessionId: target.sessionId };
+    });
+    await view().submit({ ...target, taskId: "prev", action: "history", before: "earlier" });
+    expect(view().transcript?.live?.disconnected).toBe(true);
+    acceptLive(frame);
+    expect(view().transcript?.live?.disconnected).toBeFalsy();
   } else {
     net.stream.mockImplementationOnce(async function* (taskId) {
       yield { type: "error", taskId, seq: 1, reason: "history_changed" };

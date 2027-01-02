@@ -33,17 +33,25 @@ export function MessageJumpButton({
   direction = "end",
   behavior,
   label,
+  notice,
 }: Pick<ComponentProps<typeof MessageScrollerButton>, "direction" | "behavior"> & {
   label: string;
+  notice?: string;
 }) {
   return (
     <MessageScrollerButton
       direction={direction}
       behavior={behavior}
-      className="data-glass-host:rounded-full data-glass-host:focus-visible:outline-2 data-glass-host:focus-visible:outline-offset-2 data-glass-host:focus-visible:outline-foreground"
+      data-notice={notice ? "" : undefined}
+      className="data-notice:w-auto data-notice:gap-1.5 data-notice:rounded-full data-notice:border-border data-notice:bg-card data-notice:px-3 data-notice:text-xs data-notice:text-primary-ink data-notice:shadow-sm data-glass-host:rounded-full data-glass-host:focus-visible:outline-2 data-glass-host:focus-visible:outline-offset-2 data-glass-host:focus-visible:outline-foreground"
       render={(props, { active }) => <JumpSurface {...props} active={active} />}
     >
       <ArrowDown />
+      {notice && (
+        <span className="agent-update" role="status">
+          {notice}
+        </span>
+      )}
       <span className="sr-only">{label}</span>
     </MessageScrollerButton>
   );

@@ -1,5 +1,21 @@
+import { replaceEqualDeep } from "@/lib/structural-share";
 import type { AgentMessage, AgentMessageBody, MessageItem } from "@/lib/types";
 import type { TranscriptState } from "./transcript";
+
+// 同一帧里可以同时收到实时更新和更早一页，按尾部对齐比较。大窗口回读也可能重发相同内容。
+export function hasNewHistory(previous: TranscriptState, current: TranscriptState) {
+  const before = previous.history;
+  const after = current.history;
+  if (before === after || !before.length || !after.length || previous.user || current.user)
+    return false;
+  const count = Math.min(before.length, after.length);
+  for (let i = 1; i <= count; i++) {
+    const prior = before[before.length - i];
+    const next = after[after.length - i];
+    if (prior.messageId !== next.messageId || replaceEqualDeep(prior, next) !== prior) return true;
+  }
+  return false;
+}
 
 // 原生历史、当前任务的提问和按首次出现顺序排列的回复各有自己的局部 ID。
 // 先为临时提问留位，send 的历史页稍后到达时也不会改变它的 ID。

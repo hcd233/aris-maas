@@ -6,6 +6,7 @@ import {
   groupSessions,
   loadCatalog,
   machineChoices,
+  unreadSessions,
   scopeSelection,
   sessionName,
 } from "./catalog";
@@ -84,6 +85,40 @@ afterEach(() => {
 });
 
 describe("agent catalog", () => {
+  it("目录早于 bound 到达时，排除当前创建任务，保留其他目录中的同名会话", () => {
+    const { machines, catalog } = sample();
+    const pending = { ...directory, sessionId: null, taskId: creating.taskId };
+    machines[0].activeTasks = [{ ...creating, sessionId: "s1" }];
+    const before = { ...catalog!, sessions: [] };
+    expect(unreadSessions(before, catalog, pending, new Set(), machines).size).toBe(1);
+    expect(
+      unreadSessions(before, catalog, { ...pending, taskId: "other" }, new Set(), machines).size,
+    ).toBe(2);
+  });
+
+  it("首次加载不提示，新增按完整目标区分，选中和移除逐条清除", () => {
+    const view = sample();
+    const first = view.catalog!;
+    const session = first.sessions[0];
+    const updated = {
+      ...first,
+      catalogId: "changed",
+      sessions: [
+        ...first.sessions.map((s) => ({ ...s, title: "改名" })),
+        { ...session, workspaceId: "w3" },
+        { ...session, sessionId: "s2" },
+      ],
+    };
+    expect(unreadSessions(null, first, view.selection, new Set()).size).toBe(0);
+    const unread = unreadSessions(first, updated, view.selection, new Set());
+    expect(unread.size).toBe(2);
+    const selected = { ...selection, workspaceId: "w3" };
+    const rest = unreadSessions(updated, updated, selected, unread);
+    expect(rest.size).toBe(1);
+    expect(unreadSessions(updated, first, selected, rest).size).toBe(0);
+    expect(unreadSessions(first, updated, selected, new Set()).size).toBe(1);
+  });
+
   it.each(["完整", "重复键", "能力不一致"])("跨页合并模型：%s", async (mode) => {
     const { machines, catalog } = sample();
     const summary = { ...machines[0].harnesses[0], parts: 2 };

@@ -1563,6 +1563,8 @@
   "agent.no_session": "暂无会话",
   "agent.create_in": "在 {path} 新建会话",
   "agent.new": "新建",
+  "agent.new_content": "有新内容",
+  "agent.reconnecting_short": "重连中",
   "agent.new_session": "新会话",
   "agent.creating": "正在创建",
   "agent.untitled": "未命名会话",

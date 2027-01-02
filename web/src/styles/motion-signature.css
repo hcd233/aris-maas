@@ -582,3 +582,55 @@ html:not([data-motion-tier="still"]) {
 [data-theme="moonshot"] .turn-enter {
   animation: lunar-focus-in 520ms var(--ease-drift) backwards;
 }
+
+/* 连接页仅提示新增目标，后续目录刷新不重播入口动效。 */
+.agent-wave > i {
+  width: 2px;
+  height: 8px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+.agent-wave > i:nth-child(2) {
+  height: 13px;
+  animation-delay: -520ms;
+}
+.agent-wave > i:last-child {
+  height: 10px;
+  animation-delay: -260ms;
+}
+html[data-motion-tier="immersive"] .agent-wave > i {
+  animation-name: agent-wave;
+  animation-duration: 780ms;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+html:is([data-motion-tier="immersive"], [data-motion-tier="lite"]) {
+  .agent-arrival,
+  [data-session-row][data-unread] {
+    animation: agent-notify 1300ms ease-out backwards;
+  }
+  .agent-update {
+    animation: agent-reveal 240ms var(--ease-settle) backwards;
+  }
+}
+@keyframes agent-notify {
+  0%,
+  18% {
+    background-color: color-mix(in srgb, var(--primary-ink) 15%, transparent);
+  }
+}
+@keyframes agent-wave {
+  from {
+    transform: scaleY(0.35);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes agent-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}

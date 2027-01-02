@@ -18,8 +18,8 @@ import { canSubmit } from "./catalog";
 import { AgentComposer } from "./composer";
 import { ConnectEmpty } from "./connect-help";
 import { useSessionTitle } from "./destination-bar";
-import { LiveReading } from "./live-detail";
-import { messagePrefix, toMessages } from "./messages";
+import { LiveDisconnected, LiveReading } from "./live-detail";
+import { hasNewHistory, messagePrefix, toMessages } from "./messages";
 import { targetKey } from "./selection";
 import type { AgentSessionView } from "./use-agent-session";
 
@@ -34,21 +34,48 @@ function emptyLabel({ selection, status, catalogStatus, machines, transcript }: 
   return selection.harness ? "agent.choose_session" : "agent.choose_device";
 }
 
-function useEndText({ status, transcript, reason, selection, catalog }: AgentSessionView) {
+function useEndText(
+  { status, transcript, reason, selection, catalog }: AgentSessionView,
+  messages: ReturnType<typeof toMessages>,
+) {
   const t = useT();
   const live = status !== "offline" && transcript?.live;
+  if (live && live.disconnected) return t("agent.reconnecting");
+  if ((live && live.state === "running") || (status === "following" && !transcript?.terminal)) {
+    // 投影后的历史工具已按 activeMessageIds 排除旧回合，兼容旧版独立 tool 事件。
+    let name: string | undefined;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const tool = messages[i].agentParts?.findLast(
+        (part) => part.type === "tool" && part.phase === "started",
+      );
+      if (tool?.type === "tool") {
+        name = tool.name;
+        break;
+      }
+    }
+    name ??= Array.from(transcript?.tools.values() ?? []).findLast(
+      (tool) => tool.phase === "started",
+    )?.name;
+    return (
+      <span
+        role="status"
+        className="inline-flex max-w-full items-center gap-2 align-middle text-primary-ink"
+      >
+        <span aria-hidden className="agent-wave flex h-3.5 shrink-0 items-center gap-0.5">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span className="min-w-0 wrap-anywhere">
+          {name ? t("agent.using_tool").replace("{name}", () => name) : t("agent.running")}
+        </span>
+      </span>
+    );
+  }
   if (live) {
-    if (live.disconnected) return t("agent.reconnecting");
-    if (live.state === "running") return t("agent.running");
     if (live.state === "unknown") return t("agent.saved");
     if (live.state === "failed") return t("agent.reason_native_error");
     if (live.state === "interrupted") return t("agent.reason_interrupted");
-  }
-  if (status === "following") {
-    const active = Array.from(transcript?.tools.values() ?? []).findLast(
-      (tool) => tool.phase === "started",
-    );
-    return active ? t("agent.using_tool").replace("{name}", active.name) : t("agent.running");
   }
   const route = transcript?.route;
   if (route && selection.taskId === route.taskId) {
@@ -101,14 +128,21 @@ function Conversation({ view }: { view: AgentSessionView }) {
   const { transcript, selection, status, submit } = view;
   const t = useT();
   const title = useSessionTitle(view);
-  const endText = useEndText(view);
+  const [updateScope, setUpdateScope] = useState<string>();
+  const previous = useRef(view.transcript);
   const mobile = useIsMobile();
   const rootRef = useRef<HTMLDivElement>(null);
   // null 表示跟随底部。用消息 ID 和相对偏移跨越移动布局重建，避免保留旧 DOM。
   const anchor = useRef<ReadingAnchor | null>(null);
+  const followedTop = useRef(0);
+  const alignReader = useCallback((root: HTMLElement) => {
+    restorePosition(root, anchor.current);
+    if (!anchor.current) followedTop.current = root.scrollTop;
+  }, []);
   const requested = useRef<string | null>(null);
   const [retry, setRetry] = useState<AgentSelection>();
   const scope = targetKey(selection);
+  if (updateScope && updateScope !== scope) setUpdateScope(undefined);
   const [selected, setSelected] = useState<{ selection: AgentSelection; messageIndex: number }>();
   const jump = selected?.selection === selection ? selected : undefined;
   const { ids, history, user, live } = transcript ?? {};
@@ -120,6 +154,7 @@ function Conversation({ view }: { view: AgentSessionView }) {
     () => (transcript ? toMessages(transcript, prefix) : []),
     [transcript, prefix],
   );
+  const endText = useEndText(view, messages);
   const questions = useMemo(
     () =>
       prefix.flatMap(({ id, message }) =>
@@ -167,16 +202,19 @@ function Conversation({ view }: { view: AgentSessionView }) {
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    restorePosition(root, anchor.current);
+    alignReader(root);
     const onScroll = () => {
       // 前插后原位置可能仍距底部只有几像素，宽容差会把校准滚动误判为回到底部。
       const atEnd = root.scrollHeight - root.clientHeight - root.scrollTop <= 1;
+      // 工具展开时高度连续变化。上帧自动跟随产生的 scroll 到达时，底部可能已移远。
+      if (!atEnd && !anchor.current && root.scrollTop === followedTop.current) return;
       anchor.current = atEnd ? null : firstVisible(root);
+      if (atEnd) setUpdateScope(undefined);
       loadEarlier();
     };
     // 排版后按真实高度校准。历史不足一屏时没有滚动事件，直接补到能滚动为止。
     const observer = new ResizeObserver(() => {
-      restorePosition(root, anchor.current);
+      alignReader(root);
       loadEarlier();
     });
     observer.observe(root);
@@ -186,13 +224,25 @@ function Conversation({ view }: { view: AgentSessionView }) {
       root.removeEventListener("scroll", onScroll);
       observer.disconnect();
     };
-  }, [mobile, loadEarlier]);
+  }, [mobile, loadEarlier, alignReader]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
-    if (root && messages.length && (!anchor.current || transcript?.prepend))
-      restorePosition(root, anchor.current);
-  }, [messages, transcript]);
+    const prior = previous.current;
+    previous.current = transcript;
+    if (!root || !messages.length) return;
+    if (!anchor.current || transcript?.prepend) alignReader(root);
+    if (!anchor.current) return;
+    // 历史前插、连接状态和重复窗口不属于新内容。
+    if (
+      prior &&
+      transcript &&
+      (hasNewHistory(prior, transcript) ||
+        (status === "following" && prior.assistants !== transcript.assistants))
+    ) {
+      setUpdateScope(scope);
+    }
+  }, [messages, transcript, status, scope, alignReader]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -231,6 +281,7 @@ function Conversation({ view }: { view: AgentSessionView }) {
         onToolsOpenChange={() => {}}
         toolsPanel={null}
         messagesScrollRootRef={rootRef}
+        endNotice={updateScope === scope ? t("agent.new_content") : undefined}
         transcriptAside={
           questions.length ? (
             <QuestionRail {...questionControls} />
@@ -287,7 +338,11 @@ export function AgentReader({ view }: { view: AgentSessionView }): ReactElement 
     <TooltipProvider>
       <div className="page-surface -mx-4 -my-4 flex h-[calc(100dvh-3.5rem)] min-w-0 flex-col overflow-hidden bg-background md:-mx-8 md:-my-8 md:h-dvh lg:-mx-10 lg:-my-10">
         <LiveReading value={view.holdLiveMessage}>
-          <Conversation view={view} />
+          <LiveDisconnected
+            value={!!view.transcript?.live?.disconnected || view.status === "reconnecting"}
+          >
+            <Conversation view={view} />
+          </LiveDisconnected>
         </LiveReading>
         <footer className="w-full min-w-0 shrink-0 bg-background pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-6 md:pointer-fine:pr-10">
           <div className="mx-auto w-full max-w-[768px] min-w-0 px-4 sm:px-6">

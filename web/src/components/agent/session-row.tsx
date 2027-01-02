@@ -75,7 +75,9 @@ export function SessionRow({
 
   const label = title || t("agent.creating") + " · " + selection.taskId?.slice(0, 8);
   const original = session ? sessionName(session.sessionId, session.title) : "";
-  const liveRunning = active && view.transcript?.live?.state === "running";
+  const unread = view.unread.has(targetKey(selection));
+  const live = active ? view.transcript?.live : undefined;
+  const liveRunning = live?.state === "running" && !live.disconnected;
   const suffix = task
     ? t(
         task.state === "queued"
@@ -84,13 +86,17 @@ export function SessionRow({
             ? "agent.running"
             : "agent.busy",
       )
-    : liveRunning
-      ? t("agent.running")
-      : session?.busy
-        ? t("agent.busy")
-        : session
-          ? formatRelativeTime(session.updatedAt, locale)
-          : "";
+    : live?.disconnected
+      ? t("agent.reconnecting_short")
+      : unread
+        ? t("agent.new_session")
+        : liveRunning
+          ? t("agent.running")
+          : session?.busy
+            ? t("agent.busy")
+            : session
+              ? formatRelativeTime(session.updatedAt, locale)
+              : "";
 
   function end() {
     setEditing(null);
@@ -187,7 +193,6 @@ export function SessionRow({
     );
   }
 
-  const live = active ? view.transcript?.live : undefined;
   const disabled =
     !!issue ||
     !!task ||
@@ -210,11 +215,15 @@ export function SessionRow({
   return (
     <div
       data-session-row={selection.sessionId ?? selection.taskId}
+      data-unread={unread ? "" : undefined}
       className={cn(
-        "flex min-w-0 flex-wrap items-center rounded-xl pr-1 hover:bg-foreground/5 has-[[aria-expanded=true]]:bg-foreground/5",
+        "relative flex min-w-0 flex-wrap items-center rounded-xl pr-1 hover:bg-foreground/5 has-[[aria-expanded=true]]:bg-foreground/5",
         active && "bg-muted hover:bg-muted moonshot:bg-foreground/10",
       )}
     >
+      {unread && (
+        <span aria-hidden className="absolute left-3 size-1.5 rounded-full bg-primary-ink" />
+      )}
       <Button
         type="button"
         data-choice=""
@@ -226,7 +235,14 @@ export function SessionRow({
         <TruncatedText className="min-w-0 flex-1 pointer-coarse:py-1 pointer-coarse:break-all pointer-coarse:whitespace-normal">
           {label}
         </TruncatedText>
-        <span className="shrink-0 text-[11px] text-muted-foreground">{suffix}</span>
+        <span
+          className={cn(
+            "shrink-0 text-[11px] text-muted-foreground",
+            (unread || liveRunning) && "font-medium text-primary-ink",
+          )}
+        >
+          {suffix}
+        </span>
       </Button>
       {session && (
         <DropdownMenu modal={false} onOpenChange={setMenuOpen}>

@@ -662,6 +662,7 @@ async function models(browser, harness) {
 async function externalSession(browser, harness) {
   const context = await openContext(browser);
   const {page,posts} = await open(context);
+  if (harness === "codex") await page.emulateMedia({ reducedMotion: "no-preference" });
   const external = (stage) => signal(`external ${harness} ${stage}`);
   const selection = page.locator('[data-level=session]');
   await choose(page, 'device');
@@ -669,19 +670,32 @@ async function externalSession(browser, harness) {
   await selection.click();
   const panel = page.locator('[data-panel=session]');
   await panel.getByText('原名', {exact:true}).waitFor();
+  assert.equal(await page.locator('[data-unread]').count(), 0);
   const search = panel.locator('[data-choice-search]');
   await search.fill('外部');
   await external('create');
   const row = panel.locator('[data-choice]').filter({hasText:'外部会话 outside'});
   await row.waitFor({timeout:4500});
   assert.equal(await search.inputValue(),'外部');
+  assert.ok(await search.evaluate((el) => el === document.activeElement));
+  assert.ok(await selection.evaluate((el) => el.hasAttribute('data-unread')));
+  assert.equal(await panel.locator('[data-session-row][data-unread]').count(), 1);
+  await row.getByText('新会话', {exact:true}).waitFor();
+  const tier = await page.locator("html").getAttribute("data-motion-tier");
+  assert.equal(tier === "still", harness === "pi");
+  const arrival = await selection.locator(".agent-arrival").evaluate((el) => getComputedStyle(el).animationName);
+  assert.equal(arrival !== "none", tier !== "still");
   await row.click();
   const root = page.locator(viewport);
   await root.getByText('外部问题',{exact:true}).waitFor({timeout:4000});
+  assert.equal(await selection.getAttribute('data-unread'), null);
   await page.getByText('回复中',{exact:true}).first().waitFor({timeout:4000});
   const count = posts.length;
   await external('started');
   await root.getByText('运行中',{exact:true}).nth(1).waitFor({timeout:3500});
+  await root.getByText('正在使用 read', {exact:true}).waitFor({timeout:3500});
+  const motion = await root.locator(".agent-wave i").first().evaluate((el) => getComputedStyle(el).animationName);
+  assert.equal(motion !== "none", tier === "immersive");
   assert.equal(await root.getByText('中断',{exact:true}).count(),0);
   await root.getByText('read',{exact:true}).first().click();
   await external('finished');
@@ -691,9 +705,25 @@ async function externalSession(browser, harness) {
   await root.getByText('读取完毕',{exact:true}).waitFor({timeout:3500});
   await complete(page);
   assert.equal(await root.getByText('外部问题',{exact:true}).count(),1);
+  // 展开详情时内容高度会随动效逐帧变化，自动跟随不能误判为主动上翻。
+  const waitForEnd = () => page.waitForFunction((selector) => {
+    const el = document.querySelector(selector);
+    return el.scrollHeight - el.clientHeight - el.scrollTop <= 1;
+  }, viewport);
+  await waitForEnd();
+  await page.setViewportSize({ width: 1280, height: 440 });
+  await root.evaluate((el) => (el.scrollTop = 0));
+  const jump = page.locator('[data-direction=end][data-active=true]');
+  await jump.waitFor();
+  assert.doesNotMatch(await jump.innerText(), /有新内容/);
   await external('resume');
   await root.getByText('终端续聊',{exact:true}).waitFor({timeout:3500});
   await page.getByText('回复中',{exact:true}).first().waitFor({timeout:3500});
+  await jump.filter({hasText:'有新内容'}).waitFor({timeout:3500});
+  assert.ok(await root.evaluate((el) => el.scrollTop < 2));
+  await jump.click();
+  await waitForEnd();
+  await jump.waitFor({state:'hidden'});
   await background(page, true);
   await external('end');
   await background(page, false);

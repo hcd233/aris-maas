@@ -1563,6 +1563,8 @@
   "agent.no_session": "No sessions yet",
   "agent.create_in": "New session in {path}",
   "agent.new": "New",
+  "agent.new_content": "New content",
+  "agent.reconnecting_short": "Reconnecting",
   "agent.new_session": "New session",
   "agent.creating": "Creating",
   "agent.untitled": "Untitled session",

@@ -1,7 +1,8 @@
 "use client";
 
+import { useContext } from "react";
 import { Wrench } from "lucide-react";
-import { LiveDetail } from "@/components/agent/live-detail";
+import { LiveDetail, LiveDisconnected } from "@/components/agent/live-detail";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -207,6 +208,7 @@ type AgentToolProps = { agentTool: AgentTool; messageId: number };
 
 function AgentToolRow({ agentTool: tool, messageId }: AgentToolProps) {
   const t = useT();
+  const reconnecting = useContext(LiveDisconnected) && tool.phase === "started";
   return (
     <Trace>
       <TraceCollapsible>
@@ -219,7 +221,9 @@ function AgentToolRow({ agentTool: tool, messageId }: AgentToolProps) {
               <Wrench />
             </TraceIcon>
             <span className="min-w-0 font-mono wrap-anywhere">{tool.name}</span>
-            <span className="text-xs">{t(`agent.tool_${tool.phase}`)}</span>
+            <span className="text-xs">
+              {t(reconnecting ? "agent.reconnecting_short" : `agent.tool_${tool.phase}`)}
+            </span>
             {tool.redacted && <span className="text-xs">{t("agent.redacted")}</span>}
             {tool.truncated && <span className="text-xs">{t("agent.truncated")}</span>}
           </TraceLine>

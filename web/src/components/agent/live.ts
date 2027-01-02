@@ -1,4 +1,5 @@
 import { api, ApiError } from "@/lib/api-client";
+import { replaceEqualDeep } from "@/lib/structural-share";
 import type { AgentLiveWindow, AgentTarget } from "@/lib/types";
 import { selectedMachine } from "./catalog";
 import { matchesTask, waitForRetry } from "./recovery";
@@ -18,7 +19,9 @@ export function applyLiveWindow(
     return previous;
   const base = createTranscript({ ...target, taskId: watchId, action: "history" }, previous);
   const next = applyEvent(base, { taskId: watchId, seq: 1, type: "history", messages, before });
-  return { ...next, terminal: true, live: { watchId, seq, state, activeMessageIds } };
+  // 重连可能重发同一窗口。保留原引用，避免误报新内容和重绘未变化的工具。
+  const history = replaceEqualDeep(base.history, next.history);
+  return { ...next, history, terminal: true, live: { watchId, seq, state, activeMessageIds } };
 }
 
 export function liveTarget(view: AgentSessionView) {
@@ -72,17 +75,23 @@ export function connectLive(
     }
   }
   async function run(signal: AbortSignal) {
-    let delay = 500;
+    const initialDelay = 500;
+    const maxDelay = 15_000;
+    let delay = initialDelay;
     while (!signal.aborted) {
+      let readyAt: number | undefined;
       try {
         for await (const frame of api.streamAgentLive(target, signal)) {
           if (signal.aborted) return;
           if (frame.type === "window") {
             accept(frame);
-            delay = 500;
           } else {
             void sync();
-            if (frame.type === "unavailable") break;
+            if (frame.type === "unavailable") {
+              readyAt = undefined;
+              break;
+            }
+            if (frame.type === "ready") readyAt = performance.now();
           }
         }
       } catch (error) {
@@ -94,8 +103,10 @@ export function connectLive(
       }
       if (signal.aborted) return;
       disconnected();
+      // 目录订阅没有正文帧，会话订阅也可能只重放缓存。按握手后的持续时间判断连接是否稳定。
+      if (readyAt !== undefined && performance.now() - readyAt >= maxDelay) delay = initialDelay;
       await waitForRetry(signal, delay);
-      delay = Math.min(delay * 2, 15000);
+      delay = Math.min(delay * 2, maxDelay);
     }
   }
   function visible() {
