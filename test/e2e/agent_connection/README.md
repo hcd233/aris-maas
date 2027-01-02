@@ -13,7 +13,7 @@ if ! rtk proxy test -e internal/web/dist/index.html; then
   rtk mkdir -p internal/web/dist
   rtk touch internal/web/dist/index.html
 fi
-rtk proxy go test -count=1 -v -timeout=240s -skip '^TestAgentBrowser(Resume|Models)$' ./test/e2e/agent_connection/
+rtk proxy go test -count=1 -v -timeout=240s -skip '^TestAgentBrowser(Resume|Models|Live)$' ./test/e2e/agent_connection/
 ```
 
 浏览器用例还需要 Node.js、已安装依赖的 `web/`、Playwright 和浏览器。若 Node 已能解析 `playwright`，直接使用现有环境。否则可以在独立临时目录安装，避免更改项目依赖。已有系统 Chrome 时可省略最后一行。
@@ -33,7 +33,7 @@ rtk proxy go test -v -count=1 -timeout=360s ./test/e2e/agent_connection
 rtk proxy node --test test/e2e/agent_connection/web.cjs
 ```
 
-两条验收命令串行执行，检查各目标用例的 `PASS` 和实际执行日志。缺少连接页导出、Node、Playwright 或浏览器时，`TestAgentBrowserResume` 和 `TestAgentBrowserModels` 会打印原因并跳过。缺少 Python 3、浏览器启动异常或页面断言失败都会报错。独立的 `web.cjs` 直接依赖 Playwright。专项验收必须实跑，包级 `ok` 可能包含跳过的用例。
+两条验收命令串行执行，检查各目标用例的 `PASS` 和实际执行日志。缺少连接页导出、Node、Playwright 或浏览器时，`TestAgentBrowserResume`、`TestAgentBrowserModels` 和 `TestAgentBrowserLive` 会打印原因并跳过。缺少 Python 3、浏览器启动异常或页面断言失败都会报错。独立的 `web.cjs` 直接依赖 Playwright。专项验收必须实跑，包级 `ok` 可能包含跳过的用例。
 
 PR 的 `go-lint` 运行本包所有非浏览器用例，逐项核对 HTTP、清单、调度、追加、回放、跨实例恢复和模型往返测试；缺失任一组或跳过任一子用例都会使检查失败。浏览器用例保留为本地专项。
 
@@ -44,6 +44,8 @@ PR 的 `go-lint` 运行本包所有非浏览器用例，逐项核对 HTTP、清�
 | [协议样例](fixtures/requests/resume.json) 与 `TestAgentHTTP` | 合成请求配合真实 Fiber 路由、鉴权和隔离的 miniredis，核对账号、设备、输入约束、流式响应与 JWT 到期。 |
 | [web.cjs](web.cjs) | Playwright 操作导出页面，本机提供受控 API 响应。覆盖六种宽度、三种语言、两套主题、菜单、滚动、跨断点阅读和双标签页下的账号切换及同账号凭据更新。 |
 | [TestAgentResumeAcrossReplicas](resume_test.go) | 两个独立 Fiber 实例各用独立的测试 SQLite，共享一个仅监听回环的 miniredis。实际构建并运行 `aris`，由 [native.py](fixtures/native.py) 在隔离 HOME 内模拟 Codex app-server 与 Pi RPC。故意丢弃提交、领取及第 4 条事件的成功回执，分别及组合验证跨实例续读和原生调用次数。另测归档时仍有读者、同名目标、换批次、撤销密钥、下线和存储故障。 |
+| [TestAgentBrowserLive](browser_test.go) 与 [TestAgentObserveNative](live_test.go) | 独立进程创建 Codex、Pi 会话，检查已展开菜单自动更新。依次放行工具启动、倒序结果和终态，在继续前确认 Chrome 中的运行状态与已展开的结果。验证未多派发历史或生成任务。 |
+| [TestAgentLive](subscription_test.go) | 同一目标共享读者、最后离开撤销、重复回执、跨副本窗口读取、JWT 到期与密钥撤销。 |
 | [TestAgentBrowserResume](browser_test.go) 与 [browser.cjs](browser.cjs) | 在上面的双实例环境中提供同源 `/web/agent/connections/`。浏览器向 A 提交，向 B 查询和读流。用管道控制 CLI 和受控工具，逐项比对请求、页面、守护进程状态、两种工具的调用记录和文件。 |
 | [TestAgentModelRoundTrip](models_test.go) | 两种工具先明确返回不支持枚举，再切换隔离 HOME 中的模型夹具。新建时同时丢三类成功回执；续聊在两次同名工具开始后断流，比对跨实例续读、完整回放和原生历史。执行进程撤回 high 时返回 `target_changed`，不发起第四次推理。检查原生隐藏内容不进入 API，日志及 CLI 状态未记录敏感内容。 |
 | [TestAgentBrowserModels](browser_test.go) | 真实导出页选 A/low 新建，切 B/high 续聊；检查实时工具、公开思考、离线本地展开和刷新零内容请求。过回放期后上线只读原生历史，再次发送沿用 B/high。两种工具各三次实际调用，始终落在同一原生会话。 |
@@ -78,6 +80,17 @@ PR 的 `go-lint` 运行本包所有非浏览器用例，逐项核对 HTTP、清�
 
 - **Codex** 使用工具自己的归档与恢复功能。注意关联子线程可能一起受影响。受控工具中的 `.archived` 文件仅用于测试。
 - **Pi** 将普通 JSONL 文件按原相对路径移至同级私有目录 `<sessionRoot>.aris-archive`，目录权限为 `0700`，只允许同文件系统内移动且不覆盖已有文件。会话根依次取 `PI_CODING_AGENT_SESSION_DIR`、`$PI_CODING_AGENT_DIR/sessions`、`~/.pi/agent/sessions`。恢复前停止守护进程和相关 Pi 进程，核对原路径为空，按原相对路径将文件移回活动目录，再启动守护进程核对历史。
+
+## 原生实时同步实测（2027-01-02）
+
+在 `ca6e46a1` 上叠加本次改动，使用 macOS arm64、Go 1.26.12、两个本机 API 实例、隔离的 miniredis、实际构建的 Aris Agent、Playwright 1.60.0 和 Chrome 159.0.8154.113。工具连接回环合成模型，不读取个人会话。共 5 轮独立启动，每轮两种工具交替创建各 4 个会话。在列表打开时启动原生会话；选中后，先等页面显示用户消息和「回复中」，再让回环模型作答，核实最终回复只出现一次。40 次全部通过，浏览器未发起生成任务。每轮测试停机时在途 `/watch`、`/poll` 的失效回执不计作业务样本。
+
+| 真实工具 | 首次可读至列表可见：中位 / P95 / 最大 | 已订阅回复可读至 DOM：中位 / P95 / 最大 |
+| --- | --- | --- |
+| Codex `0.180.0-alpha.5.1`（另一 app-server 进程） | 342 / 406 / 463 ms | 126.5 / 134 / 134 ms |
+| Pi `1.6.1`（独立 CLI） | 316.5 / 325 / 325 ms | 122.5 / 133 / 133 ms |
+
+每格 20 个样本，P95 取升序第 19 个值。另计发起到原生可读的 P95：Codex 69 ms、Pi 265 ms；放行模型到回复可读的 P95 分别为 20 ms、12 ms。起点是独立只读 RPC 或完整 JSONL 行首次能被校验的时刻，终点为前台浏览器确认内容已渲染，含探测和绘制误差。不是生产网络或大目录的保证。工具开始、并行倒序结果、展开状态和写入互斥由受控进程单独验证。独立 Codex 进程可能在命令结束前不公开工具详情，不能从原始记录猜测参数或输出。
 
 ## 兼容范围与实测记录
 

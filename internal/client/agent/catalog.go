@@ -12,6 +12,7 @@ import (
 
 	"github.com/hcd233/aris-maas/internal/client/agent/native"
 	"github.com/hcd233/aris-maas/internal/client/agent/pi"
+	"github.com/hcd233/aris-maas/internal/client/api"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
 	"github.com/hcd233/aris-maas/internal/common/constant"
 	"github.com/hcd233/aris-maas/internal/common/enum"
@@ -21,6 +22,7 @@ import (
 
 // CatalogInput 固定本批次身份。Discover 每次从启动时捕获的可信 PATH 探测，未安装时返回 nil。
 type CatalogInput struct {
+	Client       *api.AgentClient
 	BootID       string
 	Events       *EventLog
 	CWD          string
@@ -44,6 +46,10 @@ type catalogTask struct {
 }
 
 type toolCatalog struct {
+	changes        chan struct{}
+	observers      map[string]chan struct{}
+	previous       native.Snapshot
+	binary         os.FileInfo
 	files          pi.Index
 	summary        wire.Harness
 	skipped        int
@@ -72,7 +78,8 @@ func NewCatalog(in CatalogInput) *Catalog {
 	for name := range harnesses {
 		revision, ok := in.Registration.CatalogRevisions[name]
 		tool := &toolCatalog{
-			summary:  wire.Harness{Harness: name},
+			summary: wire.Harness{Harness: name},
+			changes: make(chan struct{}, constant.AgentWakeBuffer), observers: map[string]chan struct{}{},
 			revision: revision,
 			active:   map[string]catalogTask{},
 			wake:     make(chan struct{}, constant.AgentWakeBuffer),

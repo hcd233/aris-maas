@@ -267,7 +267,70 @@ def pi():
             emit(type="agent_settled", aborted=False)
 
 
-if sys.argv[1] == "seed":
+def external(harness, stage, session):
+    title = '外部会话 ' + session
+    if harness == 'codex':
+        path = CODEX / (session + '.json')
+        if stage == 'create':
+            turn = codex_turn('外部问题', '')
+            turn['items'] = turn['items'][:1]
+            turn['status'] = 'inProgress'
+            thread = new_thread(session, os.getcwd(), title, [turn])
+        else:
+            content = json.loads(path.read_text(encoding='utf8'))
+            thread, turn = content['thread'], content['turns'][0]
+        thread['status']['type'] = 'idle' if stage == 'settled' else 'active'
+        if stage == 'started':
+            turn['items'] += PARTS['codex'][:2]
+            for call in PARTS['codex'][2:4]:
+                call.pop('result')
+                turn['items'].append(dict(call, status='inProgress'))
+        if stage == 'finished':
+            turn['items'][-2:] = PARTS['codex'][2:4]
+        if stage == 'settled':
+            turn['items'].append(PARTS['codex'][4])
+            turn['status'] = 'completed'
+        if stage == 'resume':
+            turn['items'].append({'id':'second-user','type':'userMessage','content':[{'type':'text','text':'终端续聊'}]})
+            turn['status'] = 'inProgress'
+        if stage == 'end':
+            turn['items'].append({'id':'second-reply','type':'agentMessage','text':'继续完成'})
+            turn['status'] = 'completed'
+            thread['status']['type'] = 'idle'
+        write_thread(path, thread, [turn])
+        signals = CODEX / 'sessions' / 'new'
+        signals.mkdir(parents=True, exist_ok=True)
+        append(signals / ('rollout-' + session + '.jsonl'), {'stage': stage})
+        return
+    path = PI / (session + '.jsonl')
+    if stage == 'resume':
+        append(path,dict(type='message',id='follow',parentId='3',timestamp='2026-12-23T00:00:10Z',
+                         message=dict(role='user',timestamp=20,content='终端续聊')))
+        return
+    if stage == 'end':
+        append(path,dict(type='message',id='final',parentId='follow',timestamp='2026-12-23T00:00:11Z',
+                         message=dict(role='assistant',timestamp=21,stopReason='stop',content=[dict(type='text',text='继续完成')])))
+        return
+    if stage == 'replace':
+        replacement = path.with_suffix('.tmp')
+        replacement.write_text(path.read_text(encoding='utf8').replace('读取完毕', '替换文件后的结果'), encoding='utf8')
+        replacement.replace(path)
+        return
+    if stage == 'create':
+        header, question = RPC['session'][:2]
+        header.update(id=session, cwd=os.getcwd())
+        question['message']['content'] = '外部问题'
+        append(path, header, question, dict(type='session_info', id='title', parentId='a', name=title,
+                                        timestamp='2026-12-23T00:00:02Z'))
+        return
+    for index in {'started': [0], 'finished': [1, 2], 'settled': [3]}[stage]:
+        append(path, dict(type='message', id=str(index), parentId='title' if index == 0 else str(index-1),
+                          timestamp=f'2026-12-23T00:00:0{index+3}Z', message=PARTS['pi'][index]))
+
+
+if sys.argv[1] == 'external':
+    external(*sys.argv[2:])
+elif sys.argv[1] == "seed":
     CODEX.mkdir()
     PI.mkdir(parents=True)
     CALLS.touch()

@@ -1,17 +1,7 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
-import {
-  ChevronDown,
-  Folder,
-  Laptop,
-  MessageSquare,
-  Monitor,
-  PlugZap,
-  Plus,
-  Search,
-  Server,
-} from "lucide-react";
+import { ChevronDown, Folder, MessageSquare, PlugZap, Plus, Search } from "lucide-react";
 import { LoadingStatus } from "@/components/shared/loading";
 import { ProviderIcon } from "@/components/provider-icon";
 import { TruncatedText } from "@/components/truncated-text";
@@ -19,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/lib/i18n";
-import type { AgentMachine, AgentSelection } from "@/lib/types";
+import { MachineIcon, systemName } from "./machine-icon";
+import type { AgentSelection } from "@/lib/types";
 import { cn, formatInteger } from "@/lib/utils";
 import {
   groupSessions,
@@ -42,15 +33,6 @@ const widths = {
 };
 const menuText =
   "min-w-0 flex-1 pointer-coarse:whitespace-normal pointer-coarse:break-all pointer-coarse:py-1";
-
-function MachineIcon({ machine }: { machine?: AgentMachine }) {
-  const Icon = /book|laptop|notebook/i.test(machine?.name ?? "")
-    ? Laptop
-    : machine?.os === "linux" || /server/i.test(machine?.name ?? "")
-      ? Server
-      : Monitor;
-  return <Icon aria-hidden className="size-4 shrink-0" />;
-}
 
 export function moveChoice(event: KeyboardEvent<HTMLDivElement>) {
   const { currentTarget, target, key } = event;
@@ -175,6 +157,7 @@ function Picker({
 
 function Choice({
   label,
+  detail,
   icon,
   suffix,
   active,
@@ -182,6 +165,7 @@ function Choice({
   onPick,
 }: {
   label: string;
+  detail?: string;
   icon?: ReactNode;
   suffix: ReactNode;
   active: boolean;
@@ -198,11 +182,19 @@ function Choice({
       onClick={onPick}
       className={cn(
         "h-9 w-full min-w-0 justify-start gap-2.5 rounded-xl px-2.5 text-left text-[13px] font-normal disabled:text-muted-foreground disabled:opacity-45 disabled:grayscale pointer-coarse:h-auto pointer-coarse:min-h-11",
+        detail && "h-auto min-h-12 py-1.5",
         active && "bg-muted text-foreground hover:bg-muted moonshot:bg-foreground/10",
       )}
     >
       {icon}
-      <TruncatedText className={menuText}>{label}</TruncatedText>
+      <span className="flex min-w-0 flex-1 flex-col items-stretch gap-0.5">
+        <TruncatedText className={menuText}>{label}</TruncatedText>
+        {detail && (
+          <span className="text-[11px] leading-4 text-muted-foreground tabular-nums whitespace-normal wrap-anywhere">
+            {detail}
+          </span>
+        )}
+      </span>
       <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
         {suffix}
       </span>
@@ -413,6 +405,9 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
                 <Choice
                   key={m.machineId}
                   label={label}
+                  detail={[systemName(m), m.version && `Aris Agent ${m.version}`]
+                    .filter(Boolean)
+                    .join(" · ")}
                   active={m.machineId === selection.machineId}
                   disabled={!m.online}
                   icon={<MachineIcon machine={m} />}
@@ -471,6 +466,7 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
             <Choice
               key={tool.harness}
               label={harnessNames[tool.harness]}
+              detail={tool.status === "ready" ? tool.version : undefined}
               active={tool.harness === selection.harness}
               icon={<ProviderIcon protocol={tool.harness} size={16} decorative />}
               onPick={() => pick(scopeSelection(selection, machine, tool.harness))}

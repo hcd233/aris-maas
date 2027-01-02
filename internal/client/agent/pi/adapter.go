@@ -43,6 +43,8 @@ func New(binary, sessionRoot string) native.Adapter {
 	return &adapter{binary: binary, root: filepath.Clean(sessionRoot)}
 }
 
+func (a *adapter) SessionRoot() string { return a.root }
+
 var versionNumber = regexp.MustCompile(constant.PiVersionExpression)
 
 // 已实测 Pi 1.6.1 的 agent_settled 和 prompt disposition。
@@ -96,7 +98,15 @@ func (a *adapter) ScanFiles(
 			return native.Snapshot{}, err
 		}
 	}
-	err = a.scan(
+	return a.RefreshFiles(ctx, out, index, writing)
+}
+
+func (a *adapter) RefreshFiles(ctx context.Context, out native.Snapshot, index *Index, writing map[string]native.Target) (native.Snapshot, error) {
+	if out.Binary != a.binary {
+		return native.Snapshot{}, native.ErrTargetChanged
+	}
+	out.Skipped = constant.AgentNoSkipped
+	err := a.scan(
 		ctx,
 		&out,
 		index,

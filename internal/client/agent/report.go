@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"math/rand/v2"
+	"os"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -21,34 +22,65 @@ import (
 // Run 为每个工具分别串行扫描和发布。鉴权失败时通知调度器停止本批次。
 func (c *Catalog) Run(ctx context.Context) error {
 	group, ctx := errgroup.WithContext(ctx)
-	for _, tool := range c.tools {
-		group.Go(func() error {
-			tick := time.Tick(time.Minute)
-			var periodic bool
-			for {
-				err := c.refresh(ctx, tool, tick, periodic)
-				periodic = false
-				if errors.Is(err, ierr.ErrUnauthorized) || errors.Is(err, ierr.ErrNoPermission) {
-					return err
-				}
-				// 重试期间已收到重扫信号，立即开始新代次。
-				if api.IsAgentRetryable(err) {
-					continue
-				}
-				select {
-				case <-ctx.Done():
-					return ctx.Err()
-				case <-tick:
-					periodic = true
-				case <-tool.wake:
-				}
+	if c.input.Client != nil && c.input.Client.SupportsLive() {
+		group.Go(func() error { return c.observe(ctx) })
+	}
+	for name, tool := range c.tools {
+		if c.input.Client != nil {
+			ready := make(chan struct{})
+			group.Go(func() error { return c.watchTool(ctx, name, tool, ready) })
+			select {
+			case <-ctx.Done():
+				return group.Wait()
+			case <-ready:
 			}
-		})
+		}
+		group.Go(func() error { return c.runTool(ctx, tool) })
 	}
 	return group.Wait()
 }
 
-func (c *Catalog) refresh(parent context.Context, tool *toolCatalog, tick <-chan time.Time, periodic bool) error {
+func (c *Catalog) runTool(ctx context.Context, tool *toolCatalog) error {
+	tick := time.Tick(time.Minute)
+	var periodic, changed bool
+	var retry <-chan time.Time
+	for {
+		err := c.refresh(ctx, tool, tick, periodic, changed)
+		periodic, changed = false, false
+		if errors.Is(err, ierr.ErrUnauthorized) || errors.Is(err, ierr.ErrNoPermission) {
+			return err
+		}
+		// 重试期间已收到重扫信号，立即开始新代次。
+		if api.IsAgentRetryable(err) {
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-tick:
+			periodic = true
+		case <-tool.wake:
+		case <-tool.changes:
+			// 内容观察独立唤醒；目录只在短时突发后合并更新，并补查落后于文件的原生索引。
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(constant.AgentWatchRescan):
+			}
+			select {
+			case <-tool.changes:
+			default:
+			}
+			changed = true
+			retry = time.After(constant.AgentWatchRetry)
+		case <-retry:
+			retry = nil
+			changed = true
+		}
+	}
+}
+
+func (c *Catalog) refresh(parent context.Context, tool *toolCatalog, tick <-chan time.Time, periodic, changed bool) error {
 	c.mu.Lock()
 	if parent.Err() != nil || tool.waitPoll != constant.AgentNoPendingPoll {
 		// 首次扫描前的等待只可能来自注册版本表缺项或非法，写后等新版本本身不是故障。
@@ -86,7 +118,7 @@ func (c *Catalog) refresh(parent context.Context, tool *toolCatalog, tick <-chan
 	}
 	c.mu.Unlock()
 
-	idx, pages, skipped := c.scan(ctx, header, writing)
+	idx, pages, skipped := c.scan(ctx, header, writing, changed)
 	c.mu.Lock()
 	if ctx.Err() == nil {
 		tool.skipped = skipped
@@ -94,7 +126,7 @@ func (c *Catalog) refresh(parent context.Context, tool *toolCatalog, tick <-chan
 	}
 	c.mu.Unlock()
 	var err error
-	if !periodic || idx == nil || idx.digest != previous {
+	if !periodic && !changed || idx == nil || idx.digest != previous {
 		err = c.publish(
 			ctx,
 			pages,
@@ -128,7 +160,7 @@ func (c *Catalog) refresh(parent context.Context, tool *toolCatalog, tick <-chan
 	}
 	tool.confirmed = idx.digest
 	tool.published = header.Generation
-	tool.targets = idx.targets
+	tool.installTargets(idx.targets)
 	tool.models = idx.models
 	c.updateSummary(tool, wire.Harness{
 		Harness: name, Status: enum.AgentStatusReady, Version: idx.report.Version,
@@ -136,6 +168,22 @@ func (c *Catalog) refresh(parent context.Context, tool *toolCatalog, tick <-chan
 		WorkspaceCount: len(idx.report.Workspaces), SessionCount: len(idx.report.Sessions),
 	})
 	return nil
+}
+
+// 替换文件可能早于清单提交，早期事件使用的旧句柄已经失效。
+func (tool *toolCatalog) installTargets(next map[string]native.Target) {
+	for id, wake := range tool.observers {
+		current, ok := next[id]
+		previous := tool.targets[id]
+		if !ok || current.FileInfo == nil || os.SameFile(current.FileInfo, previous.FileInfo) {
+			continue
+		}
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
+	}
+	tool.targets = next
 }
 
 // 以下状态转换均在 c.mu 内发生。就绪要等完整清单发布，停用则立即生效。
@@ -195,6 +243,7 @@ func (c *Catalog) scan(
 	ctx context.Context,
 	header wire.ReportInput,
 	writing map[string]native.Target,
+	changed bool,
 ) (*localIndex, []wire.ReportInput, int) {
 	adapter := c.input.Discover(header.Harness)
 	if adapter == nil {
@@ -204,7 +253,24 @@ func (c *Catalog) scan(
 	cwd, start := c.startDir()
 	var snapshot native.Snapshot
 	var err error
-	if scanner, ok := adapter.(fileScanner); ok {
+	tool := c.tools[header.Harness]
+	cached := tool.previous
+	var same bool
+	if changed && tool.binary != nil {
+		info, statErr := os.Lstat(cached.Binary)
+		same = statErr == nil && os.SameFile(info, tool.binary) && info.ModTime().Equal(tool.binary.ModTime()) && info.Size() == tool.binary.Size()
+	}
+	piScanner, piOK := adapter.(interface {
+		RefreshFiles(context.Context, native.Snapshot, *pi.Index, map[string]native.Target) (native.Snapshot, error)
+	})
+	cxScanner, cxOK := adapter.(interface {
+		ScanKnown(context.Context, string, native.Snapshot) (native.Snapshot, error)
+	})
+	if same && piOK {
+		snapshot, err = piScanner.RefreshFiles(ctx, cached, &tool.files, writing)
+	} else if same && cxOK {
+		snapshot, err = cxScanner.ScanKnown(ctx, cwd, cached)
+	} else if scanner, ok := adapter.(fileScanner); ok {
 		// 每轮都重新发现适配器，文件缓存只随当前工具和启动批次生存。
 		snapshot, err = scanner.ScanFiles(
 			ctx,
@@ -230,6 +296,8 @@ func (c *Catalog) scan(
 	}
 	if err == nil && snapshot.Status == enum.AgentStatusReady && idx.build(ctx, snapshot) {
 		if pages := idx.splitCatalog(); len(pages) > constant.ClientEmptyList {
+			snapshot.Sessions = nil
+			tool.previous, tool.binary = snapshot, idx.base.BinaryInfo
 			return idx, pages, snapshot.Skipped
 		}
 	}

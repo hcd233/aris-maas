@@ -96,7 +96,8 @@ func checkAgentRoutes(t *testing.T, app *fiber.App, h huma.API) {
 		"POST /api/cli/v1/agent/offline", "GET /api/web/v1/agent/machine/list",
 		"GET /api/web/v1/agent/catalog", "GET /api/web/v1/agent/task",
 		"GET /api/web/v1/agent/task/latest", "GET /api/web/v1/agent/task/stream",
-		"POST /api/web/v1/agent/task",
+		"POST /api/web/v1/agent/task", "GET /api/web/v1/agent/live/stream",
+		"POST /api/cli/v1/agent/watch", "POST /api/cli/v1/agent/live",
 	}
 	actual := []string{}
 	for _, route := range app.GetRoutes(true) {
@@ -126,7 +127,7 @@ func checkAgentRoutes(t *testing.T, app *fiber.App, h huma.API) {
 	slices.Sort(planned)
 	slices.Sort(actual)
 	if !slices.Equal(actual, planned) {
-		t.Fatalf("expected eleven agent operations, got %v", actual)
+		t.Fatalf("unexpected agent operations: %v", actual)
 	}
 }
 
@@ -366,6 +367,39 @@ func agentStream(t *testing.T, resp agentHTTPResult, id string, seqs ...int64) t
 		t.Fatalf("stream not closed: %v", err)
 	}
 	return first
+}
+
+//nolint:paralleltest // 真实路由夹具需要隔离全局签名配置。
+func TestAgentDistro(t *testing.T) {
+	a := newAgentHTTP(t, agentRedis(t))
+	for _, tc := range []struct{ os, header, want string }{
+		{"linux", "ubuntu", "ubuntu"}, {"darwin", "ubuntu", ""}, {"linux", "custom", ""}, {"linux", "", ""},
+	} {
+		reg := wire.RegisterInput{BootID: uuid.NewString(), Name: "device", OS: tc.os, Arch: "arm64", Version: "v1.2.3", ProtocolVersion: 2}
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, a.url+cliAgentPath+"/register", bytes.NewReader(agentJSON(t, reg)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+agentOwnerKey)
+		req.Header.Set("X-Aris-Device", a.device)
+		req.Header.Set("Content-Type", "application/json")
+		if tc.header != "" {
+			req.Header.Set("X-Aris-Distro", tc.header)
+		}
+		resp, err := a.http.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = resp.Body.Close() })
+		agentSuccess[wire.RegisterResult](t, agentHTTPResult{StatusCode: resp.StatusCode, Body: resp.Body, Header: resp.Header})
+		list := agentSuccess[struct {
+			Machines []struct{ OS, Distro, Version string }
+		}](t, a.web(t, "/machine/list", nil))
+		if len(list.Machines) != 1 || list.Machines[0].Distro != tc.want || list.Machines[0].Version != "v1.2.3" {
+			t.Errorf("%s: expected %q, got %+v", tc.os, tc.want, list)
+		}
+		agentSuccess[wire.OfflineResult](t, a.cli(t, "/offline", agentJSON(t, wire.OfflineInput{BootID: reg.BootID})))
+	}
 }
 
 //nolint:paralleltest // 真实路由夹具需要隔离全局签名配置。

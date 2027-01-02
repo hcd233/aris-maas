@@ -4,7 +4,7 @@ const { existsSync, readFileSync, writeFileSync, renameSync, unlinkSync } = requ
 const { join } = require("node:path");
 const { createInterface } = require("node:readline");
 const { setTimeout: delay } = require("node:timers/promises");
-const { refresh, launchBrowser, missingBrowser } = require("./chromium.cjs");
+const { background, refresh, launchBrowser, missingBrowser } = require("./chromium.cjs");
 
 const lines = createInterface({ input: process.stdin });
 const replies = lines[Symbol.asyncIterator]();
@@ -55,7 +55,7 @@ async function open(context) {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("request", (req) => {
     const { pathname, searchParams } = new URL(req.url());
-    if (pathname.startsWith(agent) && pathname !== agent + "machine/list") content.push(pathname);
+    if (pathname.startsWith(agent) && pathname !== agent + "machine/list" && !(pathname === agent + "live/stream" && !searchParams.size)) content.push(pathname);
     if (pathname === agent + "task" && req.method() === "POST") posts.push(req.postDataJSON());
     if (pathname === agent + "task/stream") streams.push(Object.fromEntries(searchParams));
   });
@@ -659,6 +659,54 @@ async function models(browser, harness) {
   console.error(harness, "A/low → B/high → B/high，倒序工具、离线冻结和过期历史一致");
 }
 
+async function externalSession(browser, harness) {
+  const context = await openContext(browser);
+  const {page,posts} = await open(context);
+  const external = (stage) => signal(`external ${harness} ${stage}`);
+  const selection = page.locator('[data-level=session]');
+  await choose(page, 'device');
+  await choose(page, 'harness', harness === 'pi' ? 'Pi' : 'Codex');
+  await selection.click();
+  const panel = page.locator('[data-panel=session]');
+  await panel.getByText('原名', {exact:true}).waitFor();
+  const search = panel.locator('[data-choice-search]');
+  await search.fill('外部');
+  await external('create');
+  const row = panel.locator('[data-choice]').filter({hasText:'外部会话 outside'});
+  await row.waitFor({timeout:4500});
+  assert.equal(await search.inputValue(),'外部');
+  await row.click();
+  const root = page.locator(viewport);
+  await root.getByText('外部问题',{exact:true}).waitFor({timeout:4000});
+  await page.getByText('回复中',{exact:true}).first().waitFor({timeout:4000});
+  const count = posts.length;
+  await external('started');
+  await root.getByText('运行中',{exact:true}).nth(1).waitFor({timeout:3500});
+  assert.equal(await root.getByText('中断',{exact:true}).count(),0);
+  await root.getByText('read',{exact:true}).first().click();
+  await external('finished');
+  await root.getByText('完成',{exact:true}).nth(1).waitFor({timeout:3500});
+  await root.locator('[data-slot=tool-io]:visible').filter({hasText:'第一份结果'}).waitFor({timeout:3500});
+  await external('settled');
+  await root.getByText('读取完毕',{exact:true}).waitFor({timeout:3500});
+  await complete(page);
+  assert.equal(await root.getByText('外部问题',{exact:true}).count(),1);
+  await external('resume');
+  await root.getByText('终端续聊',{exact:true}).waitFor({timeout:3500});
+  await page.getByText('回复中',{exact:true}).first().waitFor({timeout:3500});
+  await background(page, true);
+  await external('end');
+  await background(page, false);
+  await root.getByText('继续完成',{exact:true}).waitFor({timeout:4500});
+  await complete(page);
+  assert.equal(await root.getByText('终端续聊',{exact:true}).count(),1);
+  assert.equal(posts.length,count,'每次变化都不应重复下发历史任务');
+  assert.equal(posts.filter(p=>p.action!=='history').length,0);
+  assert.doesNotMatch(await root.textContent(), /PRIVATE|FORBIDDEN/);
+  await context.close();
+  console.error(harness,'外部会话：自动发现、运行、工具详情更新、终态，未追加任务');
+}
+
 async function main() {
   config = await signal();
   let browser;
@@ -674,6 +722,11 @@ async function main() {
   }
   console.error("浏览器", browser.version());
   try {
+    if (config.scenario === 'live') {
+      for (const h of ['codex','pi']) await externalSession(browser,h);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (config.scenario === "models") {
       for (const harness of ["codex", "pi"]) await models(browser, harness);
       assert.deepEqual(errors, []);

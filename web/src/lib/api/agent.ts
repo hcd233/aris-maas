@@ -3,6 +3,7 @@ import type {
   AgentCatalogPage,
   AgentCatalogQuery,
   AgentEvent,
+  AgentLiveFrame,
   AgentMachine,
   AgentMachineListRsp,
   AgentTarget,
@@ -10,6 +11,7 @@ import type {
   AgentTaskRsp,
   AgentTaskSummary,
 } from "../types";
+import { decodeAgentLive } from "./agent-live";
 import { decodeAgentStream } from "./agent-stream";
 import { selectionFields, validCatalog, validSettings } from "./agent-wire";
 import { API_BASE, API_PREFIX, decodeResponseStream, fetchWithAuth, request } from "./core";
@@ -96,6 +98,25 @@ export const agentApi = {
       throw new Error("Invalid agent task target");
     }
     return task;
+  },
+
+  async *streamAgentLive(
+    target: AgentTarget | null,
+    signal: AbortSignal,
+  ): AsyncIterable<AgentLiveFrame> {
+    const params = target
+      ? "?" +
+        new URLSearchParams({
+          machineId: target.machineId,
+          harness: target.harness,
+          workspaceId: target.workspaceId,
+          sessionId: target.sessionId,
+        })
+      : "";
+    const response = await fetchWithAuth((headers) =>
+      fetch(`${API_BASE}${prefix}/live/stream${params}`, { headers, signal }),
+    );
+    yield* decodeResponseStream(response, signal, (body) => decodeAgentLive(body, target, signal));
   },
 
   async *streamAgentTask(

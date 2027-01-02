@@ -15,7 +15,15 @@ type Actor struct {
 	MachineID string
 }
 
+type LiveReader interface {
+	Next(context.Context) (wire.LiveFrame, error)
+	Close()
+}
+
 type Store interface {
+	SubscribeLive(context.Context, Actor, wire.LiveQuery) (LiveReader, error)
+	Watch(context.Context, Actor, wire.WatchInput) (wire.WatchResult, error)
+	PublishLive(context.Context, Actor, wire.LiveInput) (wire.LiveResult, error)
 	Register(context.Context, Actor, wire.RegisterInput) (wire.RegisterResult, error)
 	Report(context.Context, Actor, wire.ReportInput) (wire.ReportResult, error)
 	Machines(context.Context, Actor) (wire.MachineList, error)
@@ -40,5 +48,6 @@ type Subscription interface {
 }
 
 type Subscriber interface {
+	SubscribeLive(context.Context, Actor, wire.LiveQuery) (Subscription, error)
 	Subscribe(context.Context, Actor, wire.StreamQuery) (Subscription, error)
 }

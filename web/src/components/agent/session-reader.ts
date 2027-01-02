@@ -49,6 +49,8 @@ export class SessionReader {
   manualReconnect = false;
   historyRequest: "idle" | "requested" | "failed" = "idle";
   expiredTaskId: string | null = null;
+  reloadPending = false;
+  lastReload?: { watchId: string; seq: number };
 
   abort() {
     this.current.abort();

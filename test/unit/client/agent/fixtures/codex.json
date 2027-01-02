@@ -314,6 +314,9 @@
     {"id":"foreign","cwd":"@cwd","name":"其他提供方","updatedAt":1700000002,"source":"cli","modelProvider":"other","status":{"type":"notLoaded"}},
     {"id":"busy","cwd":"@cwd","name":"使用中","updatedAt":1700000003,"source":"appServer","modelProvider":"local","status":{"type":"active","activeFlags":[]}}
   ],"nextCursor":null}}],
+  "thread/list#external": [{"id":"@id","result":{"data":[{"id":"thread","cwd":"@cwd","path":"@cwd/../sessions/rollout-thread.jsonl","source":"vscode","modelProvider":"local","status":{"type":"notLoaded"}}]}}],
+  "thread/read#active": [{"id":"@id","result":{"thread":{"id":"thread","cwd":"@cwd","source":"vscode","modelProvider":"local","status":{"type":"active"}}}}],
+  "thread/turns/list#external": [{"id":"@id","result":{"data":[{"id":"current","status":"interrupted","itemsView":"notLoaded","startedAt":1700000003,"items":[]}]}}],
   "thread/list#active": [{"id":"@id","result":{"data":[
     {"id":"thread","cwd":"@cwd","name":"旧名","updatedAt":1700000000,"source":"vscode","modelProvider":"local","status":{"type":"notLoaded"}}
   ],"nextCursor":null}}],

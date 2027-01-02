@@ -70,6 +70,9 @@ func agentReply[T any](ctx context.Context, rsp *T, err error) (*dto.HTTPRespons
 }
 
 func (h AgentHandler) HandleRegister(ctx context.Context, req *dto.AgentRegisterReq) (*dto.HTTPResponse[*dto.AgentRegisterRsp], error) {
+	if req.Body != nil && req.Body.OS == constant.AgentLinux {
+		req.Body.Distro = wire.LinuxDistro(req.Distro)
+	}
 	out, err := deviceCommand(ctx, req.DeviceToken, req.Body, h.store.Register)
 	return agentReply(ctx, &dto.AgentRegisterRsp{RegisterResult: out}, err)
 }
@@ -138,12 +141,16 @@ func (h AgentHandler) HandleStream(ctx context.Context, req *dto.AgentStreamReq)
 	if err != nil {
 		return nil, response.NewHumaBizError(ctx, err, ierr.ErrInternal.BizError())
 	}
+	return agentStreamResponse(ctx, expiresAt, sub, req.After)
+}
+
+func agentStreamResponse(ctx context.Context, expiresAt time.Time, sub port.Subscription, after int64) (*huma.StreamResponse, error) {
 	if time.Until(expiresAt) <= 0 {
 		sub.Close()
 		return nil, response.NewHumaBizErrorFromModel(ctx, ierr.ErrUnauthorized.BizError())
 	}
 	// Fiber 的请求对象在 handler 返回后会复用。只交接已复制的值和独立截止时间。
-	base, after := util.CopyContextValues(ctx), req.After
+	base := util.CopyContextValues(ctx)
 	return &huma.StreamResponse{Body: func(c huma.Context) {
 		f := humafiber.Unwrap(c)
 		tracker := fiber.Locals[*inflight.Tracker](f, constant.CtxKeyInflightTracker)

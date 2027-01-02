@@ -36,4 +36,5 @@ if model then redis.call('HSET',t,'inheritedModel',model,'inheritedEffort',effor
 redis.call('ZADD',queue,now+leaseMs+(clock[2]%1000)/1000,r)
 redis.call('EXPIRE',queue,86400+leaseMs/1000)
 renew(r)
+if action ~= 'history' then liveChange(false,suffix) end
 return {'ok',summary(r)}

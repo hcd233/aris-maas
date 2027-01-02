@@ -92,6 +92,10 @@ func (r *rpc) turns(ctx context.Context, p parameters) (turns []turn, next strin
 
 // Codex 的轮次倒序，轮内条目正序。跳过锚点之后的整页，取够一页可见消息即停止。
 func (r *rpc) history(ctx context.Context, in wire.TaskInput, target native.Target) (wire.Event, error) {
+	return r.historyPage(ctx, in, target, nil)
+}
+
+func (r *rpc) historyPage(ctx context.Context, in wire.TaskInput, target native.Target, latest *turn) (wire.Event, error) {
 	id := target.NativeID
 	p := parameters{ThreadID: id, Limit: constant.CodexTurnPageSize}
 	seen := map[string]bool{}
@@ -104,6 +108,9 @@ func (r *rpc) history(ctx context.Context, in wire.TaskInput, target native.Targ
 		}
 		if in.Action == enum.AgentActionSend && slices.ContainsFunc(turns, func(t turn) bool { return t.Status == constant.CodexInProgress }) {
 			return wire.Event{}, native.ErrBusy
+		}
+		if latest != nil && p.Cursor == constant.EmptyString && len(turns) > constant.ClientEmptyList {
+			*latest = turns[constant.CodexFirstTurn]
 		}
 		older, stable := visible(turns, target)
 		if !stable {

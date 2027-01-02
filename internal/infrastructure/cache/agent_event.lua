@@ -220,6 +220,7 @@ elseif terminal == 'done' then
     end
     state = 'succeeded'
     finish(r,state)
+    if change then liveChange(false,target(h,w,session)) end
     if action == 'archive' then
         -- 扫描可能先于 bound 发现会话。只标记此刻同目标范围内尚未绑定的 create，随任务到期。
         for _,other in ipairs(redis.call('ZRANGE',active,0,maxTasks-1)) do
