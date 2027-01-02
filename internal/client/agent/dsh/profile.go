@@ -89,6 +89,14 @@ func Cleanup(root string) error {
 	if _, err := os.Lstat(module); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
+	// 卸载桌面应用后已没有配置可恢复。只删除仍与内置模块完全相同的文件。
+	if _, err := os.Lstat(profilePath(root)); errors.Is(err, os.ErrNotExist) {
+		owned, err := prepareModule(root, module, false)
+		if err != nil || !owned {
+			return err
+		}
+		return os.Remove(module)
+	}
 	return Configure(root, false)
 }
 

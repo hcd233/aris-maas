@@ -40,9 +40,7 @@ type Status struct {
 	SyncFailed     bool       `json:"syncFailed,omitzero"` // 至少一个工具的清单上报尚未恢复。
 	Codex          ToolStatus `json:"codex"`
 	Pi             ToolStatus `json:"pi"`
-	DSH            ToolStatus `json:"dsh,omitzero"`
-	DSHEnabled     bool       `json:"dshEnabled,omitzero"`
-	DSHFailed      bool       `json:"dshFailed,omitzero"`
+	DSH            ToolStatus `json:"dsh"`
 	Host           string     `json:"-"`
 	Name           string     `json:"-"`
 }

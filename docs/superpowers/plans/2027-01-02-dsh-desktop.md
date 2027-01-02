@@ -13,7 +13,7 @@
 ## 全局约束
 
 - 仅使用 DSH Desktop 的宿主能力。参考版本为 `dsh-v0.4.0-rc.2`。不启动其它 DSH 宿主，不读取私有凭据，不直写桌面数据库。
-- 仅支持经显式授权的本地项目和未归档用户根会话。旧设备、新旧服务器混用时保持 Codex 与 Pi 可用。首版 DSH 不提供换模型、改名、归档、自动批准或插话入口。
+- 沿用 Agent 设备授权，仅支持桌面应用的本地项目和未归档用户根会话。旧设备、新旧服务器混用时保持 Codex 与 Pi 可用。首版 DSH 不提供换模型、改名、归档、自动批准或插话入口。
 - 采用临时 HOME 与合成数据，真实 App 验收与夹具分开记录。未经用户要求不提交、推送或部署。
 
 ## 评审重点
@@ -43,14 +43,14 @@
 **接口**　统一使用 `dsh` 和展示名 `DSH`。现有接口的 `catalogRevisions` 传输第三个独立版本，原有动作保持不变。
 
 - [x] 在 `test/unit/agent_connection/` 及 `web/src/components/agent/` 补测试。断言 DSH 允许、未知工具拒绝，旧两项清单仍能通过，三个工具切换读写能力互不影响。运行 `rtk go test -count=1 ./test/unit/agent_connection` 及 `rtk proxy env -u NEXT_PUBLIC_API_BASE_URL npm --prefix web run test -- src/components/agent` 确认新增断言失败。
-- [x] 修改清单校验、版本、任务领取与摘要偏移、实时订阅校验、Web 名称和选择器。未授权设备不显示可用入口。
+- [x] 修改清单校验、版本、任务领取与摘要偏移、实时订阅校验、Web 名称和选择器。未上报 DSH 的旧设备不显示此项，工具未就绪时可查看状态但不可派单。
 - [x] 复跑上述两组测试，断言 DSH 设备离线、换批和旧客户端均无越权或回归。
 
 ### 任务 3　Aris Agent 本地适配器与授权
 
 **文件**　新建 `internal/client/agent/dsh/`，修改 `internal/client/agent/{daemon,catalog,report,watch,state,render,log}.go`、`internal/client/agent/native/{adapter,target}.go`、`cmd/client/agent.go` 和 CLI 三语文案。测试置于 `test/unit/client/agent/`。
 
-**接口**　实现 `native.Adapter.Scan`、`Run` 和 `native.Observable.Observe`。普通 `aris agent start` 检测桌面配置，服务端返回 DSH 版本后启用，绑定授权世代。私有端点为 `~/.aris/agent/dsh/bridge.sock`，仅限当前用户访问。按宿主项目生成工作区，支持无会话的空项目。
+**接口**　实现 `native.Adapter.Scan`、`Run` 和 `native.Observable.Observe`。三种工具默认启用并共用设备授权，手动启动和自动启动时均检测桌面配置。服务端支持 DSH 才挂载。私有端点为 `~/.aris/agent/dsh/bridge.sock`，仅限当前用户访问。按宿主项目生成工作区，支持无会话的空项目。
 
 - [x] 编写 `TestDSHDesktop`，验证 `history → user → part → done`、新建先绑定实际目标、连接被替换时返回 `target_changed`、非当前用户可控路径拒绝。运行 `rtk go test -count=1 ./test/unit/client/agent` 观察失败。
 - [x] 补齐本机发现、授权、状态和事件处理。检查目录与 socket 身份，按任务截止或撤权中止读取。按历史游标分页，原生旁观只在页面有读者时传输内容。

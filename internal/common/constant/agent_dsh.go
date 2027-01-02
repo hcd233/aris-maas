@@ -4,7 +4,6 @@ import "time"
 
 const (
 	AgentDSHName           = "DSH Desktop"
-	AgentDSHGrant          = "dsh.enabled"
 	DSHDesktopBundle       = "@deepseek-ai/dsh-desktop-host"
 	DSHExternalBundle      = "dsh-aris-bridge"
 	DSHEntryID             = "aris-bridge"

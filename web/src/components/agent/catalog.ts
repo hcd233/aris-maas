@@ -227,10 +227,6 @@ export function canSubmit(
   return input.action === "history" || (workspace.available && !session.busy);
 }
 
-export function canSelectHarness(tool: AgentHarnessSummary) {
-  return tool.harness !== "dsh" || tool.status === "ready";
-}
-
 export function scopeSelection(
   current: AgentSelection,
   machine: AgentMachine,
@@ -242,7 +238,7 @@ export function scopeSelection(
     harness &&
     (machineId !== current.machineId ||
       !AGENT_HARNESSES.includes(harness) ||
-      !machine.harnesses.some((h) => h.harness === harness && canSelectHarness(h)))
+      !machine.harnesses.some((h) => h.harness === harness))
   )
     return null;
   if (machineId === current.machineId && (!harness || harness === current.harness)) return current;

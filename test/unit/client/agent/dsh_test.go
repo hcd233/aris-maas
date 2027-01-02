@@ -180,16 +180,16 @@ func TestDSHDesktop(t *testing.T) {
 	}
 }
 
-func TestDSHRequiresConsentAndRevision(t *testing.T) {
+func TestDSHDefaultDiscovery(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct{ enabled, advertised bool }{{true, false}, {false, true}, {true, true}} {
+	for _, advertised := range []bool{false, true} {
 		revisions := map[string]int64{"codex": 0, "pi": 0}
-		if tc.advertised {
+		if advertised {
 			revisions["dsh"] = 0
 		}
-		c := agent.NewCatalog(agent.CatalogInput{DSHEnabled: tc.enabled, Registration: wire.RegisterResult{CatalogRevisions: revisions}})
-		if (c.Status("dsh").Harness == "dsh") != (tc.enabled && tc.advertised) {
-			t.Fatalf("错误授权 %+v", tc)
+		c := agent.NewCatalog(agent.CatalogInput{Registration: wire.RegisterResult{CatalogRevisions: revisions}})
+		if (c.Status("dsh").Harness == "dsh") != advertised {
+			t.Fatalf("桌面版应默认探测，仅在旧服务端未提供版本时跳过，revisions=%v", revisions)
 		}
 	}
 }

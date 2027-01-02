@@ -149,8 +149,7 @@ func newCatalogCase(t *testing.T) *catalogCase {
 func (f *catalogCase) run(t *testing.T) *agent.Catalog {
 	t.Helper()
 	c := agent.NewCatalog(agent.CatalogInput{
-		DSHEnabled: f.tools["dsh"] != nil,
-		CWD:        f.cwd, BootID: f.BootID, Registration: f.Registration, Events: f.events,
+		CWD: f.cwd, BootID: f.BootID, Registration: f.Registration, Events: f.events,
 		Discover: func(name string) native.Adapter { return f.tools[name] },
 		Report: func(ctx context.Context, in wire.ReportInput) (wire.ReportResult, error) {
 			a := f.tools[in.Harness]

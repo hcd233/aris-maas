@@ -325,7 +325,7 @@ describe("agent catalog", () => {
     expect(canSubmit(view, { ...view.selection, action: "archive" })).toBe(false);
     for (const status of ["missing", "degraded"] as const) {
       machine.harnesses[2] = { ...dsh, status };
-      expect(scopeSelection(selection, machine, "dsh")).toBeNull();
+      expect(scopeSelection(selection, machine, "dsh")?.harness).toBe("dsh");
       expect(canSubmit(view, read)).toBe(false);
     }
     machine.harnesses[2] = { ...dsh, catalogId: "new" };

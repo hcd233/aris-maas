@@ -421,7 +421,20 @@ test("缺少模型时只在可操作的会话要求确认", async (t) => {
   assert.ok(await send.isEnabled());
 });
 
-test("DSH 只在授权设备可选，按原生 ID 区分同名会话的读写权限", async (t) => {
+test("DSH 未连接时可以选择工具，但不能发起任务", async (t) => {
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const data = fixture();
+  data.machine.harnesses.push({ harness: "dsh", status: "missing", capabilities: [] });
+  const page = await open(t, browser, data);
+  await choose(page, "device", "MacBook Pro");
+  await choose(page, "harness", "DSH");
+  assert.ok(await page.locator("textarea").isDisabled());
+  assert.ok((await trigger(page, "harness").textContent()).includes("DSH"));
+  assert.deepEqual(data.posts, []);
+});
+
+test("旧设备不显示 DSH，支持的设备按原生 ID 区分同名会话的读写权限", async (t) => {
   const browser = await launchBrowser();
   t.after(() => browser.close());
   const data = fixture();

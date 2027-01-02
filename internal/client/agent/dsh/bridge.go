@@ -18,7 +18,15 @@ import (
 	"github.com/hcd233/aris-maas/internal/common/enum"
 )
 
-type adapter struct{ socket string }
+type adapter struct {
+	socket string
+	root   string
+}
+
+// NewDesktop 只在已注册的守护进程内使用。首次扫描时才接入桌面配置。
+func NewDesktop(root string) native.Adapter {
+	return &adapter{root: root, socket: socketPath(root)}
+}
 
 // New 留空时使用当前用户的 Aris 目录，不探测 PATH。
 func New(socket string) native.Adapter {
@@ -33,7 +41,11 @@ func defaultSocket() string {
 	if err != nil {
 		return constant.EmptyString
 	}
-	return filepath.Join(paths.Root, constant.AgentDirName, enum.AgentHarnessDSH, constant.DSHSocket)
+	return socketPath(paths.Root)
+}
+
+func socketPath(root string) string {
+	return filepath.Join(root, constant.AgentDirName, enum.AgentHarnessDSH, constant.DSHSocket)
 }
 
 func (a *adapter) SessionRoot() string { return filepath.Dir(a.socket) }

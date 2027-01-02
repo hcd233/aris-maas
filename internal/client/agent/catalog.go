@@ -20,9 +20,8 @@ import (
 	"github.com/samber/lo"
 )
 
-// CatalogInput 固定本批次身份。Discover 每次从启动时捕获的可信 PATH 探测，未安装时返回 nil。
+// CatalogInput 固定本批次身份。Discover 每次探测可信的本地工具，未安装时返回 nil。
 type CatalogInput struct {
-	DSHEnabled   bool
 	Client       *api.AgentClient
 	BootID       string
 	Events       *EventLog
@@ -78,7 +77,8 @@ func NewCatalog(in CatalogInput) *Catalog {
 	}
 	for name := range harnesses {
 		revision, ok := in.Registration.CatalogRevisions[name]
-		if name == enum.AgentHarnessDSH && (!in.DSHEnabled || !ok) {
+		// 旧服务端只接受 Codex 和 Pi 的清单。
+		if name == enum.AgentHarnessDSH && !ok {
 			continue
 		}
 		tool := &toolCatalog{

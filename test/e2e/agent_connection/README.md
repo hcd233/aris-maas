@@ -56,9 +56,9 @@ PR 的 `go-lint` 运行本包所有非浏览器用例，逐项核对 HTTP、清�
 | 入口 | 验证方式 |
 | --- | --- |
 | [dsh.test.mjs](dsh.test.mjs) | 加载内置模块，模拟桌面控制器。核对创建后的二次确认、同一请求只提交一次、回合归属、并行工具跨页、审批和断线。 |
-| [TestAgentDSHDesktop](dsh_desktop_test.go) | 由真实 Aris 客户端自动加载内置模块，连接测试服务端，以[受控桌面宿主](fixtures/dsh-host.mjs)提供项目和会话。在临时 HOME 中验证普通启动、重复启动、停止后配置还原、空项目新建、同名会话区分、57 条历史翻页、同 ID 续聊、旁观、丢回执和撤权。 |
+| [TestAgentDSHDesktop](dsh_desktop_test.go) | 由真实 Aris 客户端自动加载内置模块，连接测试服务端，以[受控桌面宿主](fixtures/dsh-host.mjs)提供项目和会话。在临时 HOME 中验证默认上报三项工具状态、沿用设备授权重启、重复启动、停止后配置还原、空项目新建、同名会话区分、57 条历史翻页、同 ID 续聊、旁观、丢回执和撤权。 |
 | [TestAgentDSHStore](dsh_store_test.go) | 用隔离的 Redis 校验 v1/v2 清单、跨启动批次隔离、同批次会话撤回、插件断连与重连。断连前的排队和运行中任务都不能重新交付，Pi 任务仍可领取。 |
-| [web.cjs](web.cjs) | 在触屏宽度切换未授权与已授权设备，按短 ID 选中同名会话，验证只读、发送、重新加载、隐藏选模及本机审批提示。 |
+| [web.cjs](web.cjs) | 验证未连接时可选择工具但不可发送，在触屏宽度切换旧版与新版设备，按短 ID 选中同名会话，验证只读、发送、重新加载、隐藏选模及本机审批提示。 |
 
 **另行实机验证**使用 macOS arm64 的 DeepSeek Harness 桌面 App `0.4.0-rc.2`、隔离的用户目录、[内置连接模块](../../../internal/client/agent/dsh/README.md)和仅监听回环的模拟模型。
 

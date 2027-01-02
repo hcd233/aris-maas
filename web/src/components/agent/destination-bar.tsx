@@ -13,7 +13,6 @@ import { MachineIcon, systemName } from "./machine-icon";
 import { AGENT_HARNESSES, type AgentHarness, type AgentSelection } from "@/lib/types";
 import { cn, formatInteger } from "@/lib/utils";
 import {
-  canSelectHarness,
   groupSessions,
   machineChoices,
   scopeSelection,
@@ -356,7 +355,7 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
   const disabled = {
     device: false,
     harness: !machine?.online,
-    session: !machine?.online || !harness || !canSelectHarness(harness),
+    session: !machine?.online || !harness,
   };
   // 设备掉线时丢弃已打开的下级菜单，恢复在线后等待再次手动展开。
   if (menu && disabled[menu]) setMenu(null);
@@ -462,7 +461,6 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
               label={harnessNames[tool.harness]}
               detail={tool.status === "ready" ? tool.version?.trim() : undefined}
               active={tool.harness === selection.harness}
-              disabled={!canSelectHarness(tool)}
               icon={harnessIcon(tool.harness, 16)}
               onPick={() => pick(scopeSelection(selection, machine, tool.harness))}
               suffix={

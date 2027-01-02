@@ -94,6 +94,18 @@ func checkDSHLive(t *testing.T, s *agentStack, host io.Writer, task wire.TaskInp
 func TestAgentDSHDesktop(t *testing.T) {
 	t.Setenv("TMPDIR", "/tmp")
 	s := startAgentStack(t, "codex")
+	raw := s.run(t, "status")
+	for _, name := range []string{"codex", "pi", "dsh"} {
+		node, err := sonic.GetFromString(raw, name, "status")
+		if err != nil {
+			t.Fatal("缺少工具状态", name, raw, err)
+		}
+		status, err := node.String()
+		if err != nil || name == "dsh" && status != "missing" {
+			t.Fatal("未安装时也应返回三项工具状态", raw, err)
+		}
+	}
+	boot := s.boot(t)
 	profile := filepath.Join(s.home, ".dsh", "profiles", "desktop")
 	if _, err := os.Stat(profile); !os.IsNotExist(err) {
 		t.Fatal("没有桌面配置时不应创建 DSH 目录", err)
@@ -109,7 +121,8 @@ func TestAgentDSHDesktop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.run(t, "start")
+	// 重启沿用初次启动时的设备授权，无需为后来安装的 DSH 另行启用。
+	s.run(t, "restart")
 	for tick, deadline := time.Tick(100*time.Millisecond), time.After(10*time.Second); ; {
 		data, err := os.ReadFile(patch)
 		if err == nil && bytes.Count(data, []byte("aris-bridge")) == 1 {
@@ -117,9 +130,12 @@ func TestAgentDSHDesktop(t *testing.T) {
 		}
 		select {
 		case <-deadline:
-			t.Fatal("普通 start 没有自动加载 DSH 桌面连接", err)
+			t.Fatal("沿用已有设备授权时没有自动加载 DSH 桌面连接", err)
 		case <-tick:
 		}
+	}
+	if next := s.boot(t); next == boot {
+		t.Fatal("未切换到新启动批次")
 	}
 	s.run(t, "start")
 	host := startDSHHost(t, s)
@@ -218,7 +234,7 @@ func TestAgentDSHDesktop(t *testing.T) {
 	s.run(t, "start")
 	s.ready(t)
 	if stale := agentCatalog(t, s.a, task); stale.CatalogID != "" {
-		t.Fatal("未授权重启后仍可读取 DSH 清单", stale)
+		t.Fatal("移除桌面配置后重启仍可读取旧 DSH 清单", stale)
 	}
 	task.TaskID = uuid.NewString()
 	agentRejected(t, s.a.web(t, "/task", agentJSON(t, task)), http.StatusOK, 10009)

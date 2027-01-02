@@ -57,7 +57,7 @@ function TaskNotice({ view }: { view: AgentSessionView }) {
     );
     if (reason) message = t("agent.reason_" + reason) + " " + message;
   } else if (selection.harness === "dsh" && status === "readonly" && !harness?.catalogId) {
-    message = t("agent.dsh_missing");
+    message = t(harness?.status === "degraded" ? "agent.degraded" : "agent.dsh_missing");
   } else if (reason) {
     message = t("agent.reason_" + reason);
   } else if (

@@ -506,7 +506,7 @@ _Avoid_: agent message, execution event, agent update
 Codex、Pi 或 DSH 桌面版在本机保存的对话。用户通过 `aris agent start` 启动守护进程，按账号、安装实例、工具、工作目录和会话共同定位目标。原生会话标识仅在该范围内有效。支持归档的工具可将对话移入本机归档。
 
 **DSH 桌面版（DeepSeek Harness Desktop）**
-用户执行 `aris agent start` 时，Agent 自动识别已初始化的 DSH 桌面版，[加载内置连接模块](internal/client/agent/dsh/README.md)。`aris agent stop` 移除受管配置和模块。授权与当前 Agent 授权世代绑定，显式停止后失效。插件通过同一用户的私有 Unix socket 提供本地项目与普通会话，支持新建、历史、旁观和按 ID 续聊。工作区只来自桌面端，允许空项目，排除归档和子代理。以创建回执的原生 ID 绑定，以请求 ID 确认回合。审批和模型选择留在桌面端。插件断开撤回目录，停机换批后旧 DSH 任务不可回放。
+Agent 在手动启动、自动启动和重启时默认探测 Codex、Pi 和 DSH，共用设备授权。三项状态固定输出。识别到已初始化的 DSH 桌面版后，[加载内置连接模块](internal/client/agent/dsh/README.md)。`aris agent stop` 移除受管配置和模块。授权与当前 Agent 授权世代绑定，显式停止后失效。插件通过同一用户的私有 Unix socket 提供本地项目与普通会话，支持新建、历史、旁观和按 ID 续聊。工作区只来自桌面端，允许空项目，排除归档和子代理。以创建回执的原生 ID 绑定，以请求 ID 确认回合。审批和模型选择留在桌面端。插件断开撤回目录，停机换批后旧 DSH 任务不可回放。
 
 **Codex 桌面端排队（Desktop Queue）**
 macOS 上，守护进程使用已运行的 ChatGPT 或 Codex 应用自带的 CLI、默认会话目录和本机模型时，新建与续聊优先交给桌面端执行。新会话先命名落盘并释放写锁。Aris 打开目标会话，只投递一次，按任务 ID 和原文从原生历史认领回复。排队消息被用户改写后不再撤回，已开始的桌面回合也不会被 Aris 中断。投递结果不明时先查看原生会话，避免重复发送。

@@ -136,7 +136,7 @@ func (r Renderer) Start(s Status) string {
 	if s.Pi.Status != enum.AgentStatusMissing {
 		tools = append(tools, constant.AgentPiName)
 	}
-	if s.DSHEnabled && !toolWarning(s.DSH) {
+	if s.DSH.Status != enum.AgentStatusMissing {
 		tools = append(tools, constant.AgentDSHName)
 	}
 	summary := i18n.T(constant.AgentMsgNoTools)
@@ -204,7 +204,7 @@ func (r Renderer) Status(s Status) string {
 			lines = append(lines, r.tone(warning, ui.Warning))
 		}
 	}
-	issue := !s.Connected || len(warnings) > constant.ClientEmptyList || toolWarning(s.Codex) || toolWarning(s.Pi)
+	issue := !s.Connected || len(warnings) > constant.ClientEmptyList || toolWarning(s.Codex) || toolWarning(s.Pi) || toolWarning(s.DSH)
 	return r.lines(append(lines, constant.EmptyString, r.logsHint(issue))...)
 }
 
@@ -280,11 +280,8 @@ func (r Renderer) tools(s Status) string {
 				{sessions, strconv.Itoa(tool.Sessions)}, {skipped, strconv.Itoa(tool.Skipped)},
 			})
 		}
-		blocks := []string{block(constant.AgentCodexName, s.Codex), constant.EmptyString, block(constant.AgentPiName, s.Pi)}
-		if s.DSHEnabled {
-			blocks = append(blocks, constant.EmptyString, block(constant.AgentDSHName, s.DSH))
-		}
-		return r.lines(blocks...)
+		return r.lines(block(constant.AgentCodexName, s.Codex), constant.EmptyString,
+			block(constant.AgentPiName, s.Pi), constant.EmptyString, block(constant.AgentDSHName, s.DSH))
 	}
 	row := func(name string, tool ToolStatus) []string {
 		return []string{
@@ -292,14 +289,10 @@ func (r Renderer) tools(s Status) string {
 			strconv.Itoa(tool.Workspaces), strconv.Itoa(tool.Sessions), strconv.Itoa(tool.Skipped),
 		}
 	}
-	rows := [][]string{
+	return r.columns(constant.AgentFirstToolCount, [][]string{
 		{i18n.T(constant.AgentMsgName), status, dirs, sessions, skipped},
-		row(constant.AgentCodexName, s.Codex), row(constant.AgentPiName, s.Pi),
-	}
-	if s.DSHEnabled {
-		rows = append(rows, row(constant.AgentDSHName, s.DSH))
-	}
-	return r.columns(constant.AgentFirstToolCount, rows)
+		row(constant.AgentCodexName, s.Codex), row(constant.AgentPiName, s.Pi), row(constant.AgentDSHName, s.DSH),
+	})
 }
 
 // 文本左对齐，计数右对齐；启动目录这样的行末自由文本不撑开前面的列。
@@ -369,7 +362,10 @@ func statusWarnings(s Status) []string {
 	if s.Pi.Skipped > constant.AgentNoSkipped {
 		warnings = append(warnings, fmt.Sprintf(i18n.T(constant.AgentMsgSkippedNotice), constant.AgentPiName, s.Pi.Skipped))
 	}
-	if s.DSHEnabled && toolWarning(s.DSH) {
+	if s.DSH.Skipped > constant.AgentNoSkipped {
+		warnings = append(warnings, fmt.Sprintf(i18n.T(constant.AgentMsgSkippedNotice), constant.AgentDSHName, s.DSH.Skipped))
+	}
+	if s.DSH.Status == enum.AgentStatusDegraded {
 		warnings = append(warnings, i18n.T(constant.AgentMsgDSHUnavailable))
 	}
 	if s.SyncFailed {

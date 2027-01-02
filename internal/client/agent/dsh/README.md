@@ -11,7 +11,8 @@ Agent 会自动识别 DSH 桌面配置，连接运行中的 App。无需安装�
 ## 自动连接与停止
 
 - Agent 使用已有的设备授权。检测到本机默认桌面配置并且服务端支持 DSH 后，Agent 从自身二进制释放 `~/.aris/agent/dsh/bridge.mjs`，在 `~/.dsh/profiles/desktop/cordis.patch.yml` 加入一条 `aris-bridge` 配置。应用通过[桌面宿主的热加载机制](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/packages/boot/plugin-manager/README.md)加载该模块。Aris 不调用 DSH CLI，不改动应用包、依赖清单或锁文件。
-- DSH 桌面 App 未初始化时跳过接入。若是在 Agent 启动后首次使用 DSH，再执行一次 `aris agent start` 即可。已有设备仅升级客户端不会自动扩大授权。重复启动不会重复添加配置。
+- Codex、Pi 和 DSH 默认都启用，共用同一份设备授权。升级后，新版 Agent 自动启动或重启时也会接入 DSH。桌面 App 尚未初始化时，Agent 不会创建桌面配置，后续会定期重新探测。重复启动不会重复添加配置。
+- `aris agent status` 固定列出三项工具状态。DSH 桌面配置或连接端点不存在时显示 `missing`，挂载或同步失败时显示 `degraded`，完成连接和清单同步后显示 `ready`。
 - `aris agent stop` 撤销账号访问，移除 Agent 管理的配置项及模块，保留其他配置和 DSH 进程。已经交给 DSH 的任务可能继续在本机执行，重新提交前请核对原会话。
 - 授权覆盖本地项目和普通会话。账号可查看项目路径、标题、用户和助手正文以及公开的工具输入输出，其中可能含敏感信息。任务可以使用 DSH 现有权限操作文件。只连接可信账号和设备。
 

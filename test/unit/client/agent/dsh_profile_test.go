@@ -76,6 +76,42 @@ func TestDSHAutoConnect(t *testing.T) {
 	}
 }
 
+func TestDSHProfileRecreated(t *testing.T) {
+	t.Parallel()
+	root, file := desktopProfile(t, "[]\n")
+	desktop := dsh.NewDesktop(root)
+	for range 2 {
+		if _, err := desktop.Scan(t.Context(), ""); err != nil {
+			t.Fatal(err)
+		}
+		if data, err := os.ReadFile(file); err != nil || bytes.Count(data, []byte("aris-bridge")) != 1 {
+			t.Fatal("下次探测未自动恢复桌面连接", err)
+		}
+		if err := os.WriteFile(file, []byte("[]\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestDSHProfileRemoved(t *testing.T) {
+	t.Parallel()
+	root, file := desktopProfile(t, "[]\n")
+	if err := dsh.Configure(root, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Dir(file)); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := dsh.Cleanup(root); err != nil {
+			t.Fatal("桌面应用已清除配置，仍应能停止 Agent", err)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(root, "agent", "dsh", "bridge.mjs")); !os.IsNotExist(err) {
+		t.Fatal("卸载桌面应用后仍保留受管模块", err)
+	}
+}
+
 func TestDSHPreserveEdits(t *testing.T) {
 	t.Parallel()
 	root, file := desktopProfile(t, "# DSH\n[]\n")

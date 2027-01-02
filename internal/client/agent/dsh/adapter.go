@@ -14,6 +14,15 @@ import (
 )
 
 func (a *adapter) Scan(ctx context.Context, _ string) (native.Snapshot, error) {
+	// 桌面升级可能重建配置。每次扫描都核对受管条目，内容未变时 Configure 不写盘。
+	if a.root != constant.EmptyString {
+		if err := ctx.Err(); err != nil {
+			return native.Snapshot{}, err
+		}
+		if err := Configure(a.root, true); err != nil {
+			return native.Snapshot{}, err
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, constant.DSHReadTimeout)
 	defer cancel()
 	if _, err := os.Lstat(a.socket); errors.Is(err, os.ErrNotExist) {
