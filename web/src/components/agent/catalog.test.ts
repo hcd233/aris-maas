@@ -11,6 +11,7 @@ import {
   scopeSelection,
   sessionName,
 } from "./catalog";
+import { resolveModel } from "./model-selection";
 import { emptySelection } from "./selection";
 import { createTranscript } from "./transcript";
 import { createAgentSession, type AgentSessionView } from "./use-agent-session";
@@ -113,6 +114,34 @@ describe("agent catalog", () => {
     view.transcript.live!.state = "running";
     view.machines[0].activeTasks = [{ ...creating, sessionId: target.sessionId }];
     expect(canSubmit(view, follow)).toBe(false);
+  });
+
+  it("Codex 自动识别的模型和档位可排队，改用其他设置时等待本机空闲", () => {
+    const view = sample();
+    view.machines[0].protocolVersion = 2;
+    view.transcript = {
+      ...createTranscript(history),
+      live: { state: "running", seq: 1, watchId: "w", activeMessageIds: [] },
+    };
+    const catalog = view.catalog!;
+    catalog.modelSelection = true;
+    catalog.models = ["a", "b"].map((key) => ({ key, name: key, efforts: ["low", "high"] }));
+    const [other, current] = catalog.sessions;
+    other.modelKey = "b";
+    current.modelKey = "a";
+    current.effort = "high";
+    Object.assign(view, resolveModel(catalog, current));
+    expect(canSubmit(view, { ...selection, action: "send" })).toBe(true);
+    expect(canSubmit(view, { ...send, modelKey: "a", effort: "high" })).toBe(true);
+    view.modelChoice = { modelKey: "a" };
+    expect(canSubmit(view, { ...send, ...view.modelChoice })).toBe(true);
+    view.modelChoice = { modelKey: "a", effort: "low" };
+    expect(canSubmit(view, { ...send, ...view.modelChoice })).toBe(false);
+    view.modelChoice = { modelKey: "b" };
+    expect(canSubmit(view, { ...send, ...view.modelChoice })).toBe(false);
+    expect(canCompose(view)).toBe(true);
+    view.transcript.live!.state = "idle";
+    expect(canSubmit(view, { ...send, ...view.modelChoice })).toBe(true);
   });
 
   it("目录早于 bound 到达时，排除当前创建任务，保留其他目录中的同名会话", () => {

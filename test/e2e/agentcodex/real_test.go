@@ -94,7 +94,22 @@ func TestCodexLocalQueue(t *testing.T) {
 	task.Action, task.Text, task.Title = "send", "继续对话", ""
 	task.TaskID = "90f505a8-2a28-47ef-82d0-0bdf1442d41e"
 	task.SessionID = native.SessionID(task.Harness, task.WorkspaceID, target.NativeID)
-	target.Capabilities = []string{"send"}
+	snapshot, err := adapter.Scan(ctx, target.CWD)
+	if err != nil || len(snapshot.Sessions) != 1 || snapshot.Sessions[0].ID != target.NativeID {
+		t.Fatalf("未找到刚创建的会话 %v", err)
+	}
+	current := snapshot.Sessions[0]
+	task.ModelKey, task.Effort, task.FollowNative = current.ModelKey, current.Effort, false
+	target.Capabilities, target.Effort = current.Capabilities, current.Effort
+	for _, m := range snapshot.Models {
+		if m.Option.Key == current.ModelKey {
+			target.Model = &m
+			break
+		}
+	}
+	if target.Model == nil || target.Effort != "high" {
+		t.Fatalf("未识别原生会话的模型与档位 %s %s", current.ModelKey, current.Effort)
+	}
 	run("续聊回复", 2)
 }
 
@@ -113,7 +128,9 @@ func loadDesktopThread(ctx context.Context, t *testing.T, target native.Target, 
 	}{
 		{1, "initialize", map[string]any{"clientInfo": map[string]string{"name": "test_desktop", "version": "0.1"}}},
 		{0, "initialized", map[string]any{}},
-		{2, "thread/resume", map[string]any{"threadId": id, "excludeTurns": true}},
+		{2, "thread/resume", map[string]any{
+			"threadId": id, "excludeTurns": true, "config": map[string]string{"model_reasoning_effort": "high"},
+		}},
 	} {
 		line, err := sonic.Marshal(call)
 		if err != nil {

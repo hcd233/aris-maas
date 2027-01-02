@@ -12,6 +12,7 @@ import type {
   AgentTaskSummary,
   AgentWorkspace,
 } from "@/lib/types";
+import { usesSessionModel } from "./model-selection";
 import { isGeneration, isRunning, matchesTask } from "./recovery";
 import { emptySelection, sameTarget, targetKey } from "./selection";
 import type { AgentSessionView } from "./use-agent-session";
@@ -160,6 +161,10 @@ export function canSubmit(
       !view.busy
     );
   }
+  const session = catalog.sessions.find(
+    (s) => s.workspaceId === input.workspaceId && s.sessionId === input.sessionId,
+  );
+  if (!session?.capabilities?.includes(input.action)) return false;
   const current = sameTarget(selection, input);
   const live = view.transcript?.live;
   if (current && input.action !== "history" && live) {
@@ -170,7 +175,7 @@ export function canSubmit(
       input.harness === "codex" &&
       machine.os === "darwin" &&
       machine.protocolVersion === 2 &&
-      !view.modelChoice?.modelKey;
+      usesSessionModel(session, view.modelChoice);
     if (live.state === "running" && !canQueue) return false;
   }
   const issue = rowIssue(view, input);
@@ -196,10 +201,6 @@ export function canSubmit(
     )
   )
     return false;
-  const session = catalog.sessions.find(
-    (s) => s.workspaceId === input.workspaceId && s.sessionId === input.sessionId,
-  );
-  if (!session?.capabilities?.includes(input.action)) return false;
   return input.action === "history" || (workspace.available && !session.busy);
 }
 

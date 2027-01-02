@@ -23,6 +23,14 @@ export function modelOptions(models: AgentModelOption[], query: string) {
   });
 }
 
+// 跟随本机不覆盖模型。沿用会话模型时，省略档位也由本机决定。
+export function usesSessionModel(session: AgentSession | undefined, choice?: AgentModelChoice) {
+  return (
+    !choice?.modelKey ||
+    (choice.modelKey === session?.modelKey && (!choice.effort || choice.effort === session.effort))
+  );
+}
+
 export interface ModelState {
   modelChoice?: AgentModelChoice;
   modelIssue?:

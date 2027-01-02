@@ -21,6 +21,8 @@ assert Path.cwd() == Path.home() and sys.argv[1:] == ["app-server"]
 scenario = os.getenv("TEST_SCENARIO")
 queued = None
 experimental = False
+if scenario in ("same-selection", "other-model", "other-effort", "removed-effort", "removed-model"):
+    thread.update(model="native-a", reasoningEffort="high")
 if scenario == "snapshot":
     path = Path(os.environ["CODEX_HOME"]) / "sessions" / f"rollout-{thread['id']}.jsonl"
     path.parent.mkdir(parents=True)
@@ -71,6 +73,13 @@ for line in sys.stdin:
         continue
     elif method == "config/read":
         result = {"config": {"model_provider": "local"}}
+    elif method == "model/list":
+        efforts = ["medium"] if scenario == "removed-effort" else ["medium", "high"]
+        result = {"data": [
+            {"model": name, "modelProvider": "local", "displayName": name,
+             "supportedReasoningEfforts": [{"reasoningEffort": level} for level in efforts]}
+            for name in ("native-a", "native-b") if scenario != "removed-model" or name != "native-a"
+        ], "nextCursor": None}
     elif method == "thread/list":
         result = {"data": [thread], "nextCursor": None}
     elif method == "thread/start":

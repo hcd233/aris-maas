@@ -7,6 +7,6 @@ case "$TEST_ENDPOINT" in
     *) exit 1 ;;
 esac
 exec /usr/bin/env -i PATH=/usr/bin:/bin HOME="$HOME" CODEX_HOME="$CODEX_HOME" LANG=en_US.UTF-8 \
-    "$TEST_CODEX_BIN" "$@" -c 'model_provider="offline"' -c 'model="gpt-5.4"' \
+    "$TEST_CODEX_BIN" "$@" -c 'model_provider="offline"' \
     -c "model_providers.offline={name=\"offline\",base_url=\"$TEST_ENDPOINT/v1\",wire_api=\"responses\",request_max_retries=0,stream_max_retries=0}" \
     -c 'analytics.enabled=false' -c 'check_for_update_on_startup=false' -c 'sandbox_mode="read-only"'

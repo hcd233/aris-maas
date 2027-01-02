@@ -67,6 +67,24 @@ func (r *rpc) probeQueue(ctx context.Context) error {
 	return nil
 }
 
+// 网页续聊会带回原有模型和档位。原生队列只适用于无需改动会话设置的请求。
+func (t thread) matchesModel(target native.Target) bool {
+	return target.Model == nil || t.Provider == target.Model.Provider && t.Model == target.Model.ID &&
+		(target.Effort == constant.EmptyString || target.Effort == t.Effort)
+}
+
+func (r *rpc) canQueue(ctx context.Context, target native.Target) (bool, error) {
+	if target.Model == nil {
+		return true, nil
+	}
+	current, err := r.call(ctx, constant.CodexThreadRead, parameters{ThreadID: target.NativeID})
+	if err != nil || !current.Thread.matchesModel(target) {
+		return false, err
+	}
+	_, err = r.checkedModels(ctx, target)
+	return err == nil, err
+}
+
 func (q desktopTask) baseline(ctx context.Context, r *rpc) error {
 	// 前一轮可继续运行，历史仍按原来的权限与可见性规则读取。
 	if err := r.active(ctx, q.target, enum.AgentActionHistory); err != nil {
@@ -103,6 +121,9 @@ func (q desktopTask) check(ctx context.Context, r *rpc, target native.Target) (t
 	}
 	if err := r.verify(current.Thread, target, q.input.Action); err != nil {
 		return thread{}, err
+	}
+	if !current.Thread.matchesModel(target) {
+		return thread{}, native.ErrTargetChanged
 	}
 	return current.Thread, q.target.Check(q.input)
 }
@@ -325,7 +346,7 @@ func (q desktopTask) update(s *stream, current thread, turns []turn) (string, er
 		*s = stream{
 			threadID: current.ID, turnID: t.ID, cwd: q.target.CWD, emit: q.emit,
 			messageID: native.VisibleID(q.input.TaskID, current.ID, t.ID),
-			messages:  map[string]*output{}, structured: q.input.FollowNative,
+			messages:  map[string]*output{}, structured: q.target.Model != nil || q.input.FollowNative,
 		}
 		now := time.Now().UTC()
 		if err := q.emit(wire.Event{

@@ -97,6 +97,57 @@ func TestCodexExplicitModelDoesNotQueue(t *testing.T) {
 	}
 }
 
+func TestCodexQueueSelection(t *testing.T) {
+	for _, test := range []struct {
+		scenario, model, effort string
+		wantErr                 error
+	}{
+		{"same-selection", "native-a", "high", nil},
+		{"other-model", "native-b", "high", native.ErrBusy},
+		{"other-effort", "native-a", "medium", native.ErrBusy},
+		{"removed-effort", "native-a", "high", native.ErrTargetChanged},
+		{"removed-model", "native-a", "high", native.ErrTargetChanged},
+	} {
+		t.Run(test.scenario, func(t *testing.T) {
+			t.Setenv("TEST_SCENARIO", test.scenario)
+			target, task := session(t, "send", "queue.py")
+			task.ModelKey = native.ModelKey("codex", "local", test.model)
+			task.FollowNative, task.Effort = false, test.effort
+			target.Effort = task.Effort
+			target.Model = &native.Model{
+				ID: test.model, Provider: "local",
+				Option: wire.ModelOption{Key: task.ModelKey, Name: test.model, Efforts: []string{"medium", "high"}},
+			}
+			adapter := codex.NewWithDesktop(target.Binary, func(context.Context, string) error {
+				if test.wantErr != nil {
+					t.Fatal("模型或档位不再匹配，不能交接")
+				}
+				return os.WriteFile(filepath.Join(target.CWD, "opened"), nil, 0o600)
+			})
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+			defer cancel()
+			var done bool
+			err := adapter.Run(ctx, target, task, func(e wire.Event) error {
+				done = e.Type == "done"
+				return nil
+			})
+			raw, readErr := os.ReadFile(filepath.Join(target.CWD, "calls"))
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			calls := string(raw)
+			queue := test.wantErr == nil
+			if !errors.Is(err, test.wantErr) || done != queue || strings.Contains(calls, "thread/queue/add") != queue ||
+				strings.Contains(calls, "thread/resume") != errors.Is(test.wantErr, native.ErrBusy) {
+				t.Fatalf("模型与档位必须和原生配置保持一致，实际 %v，调用 %s", err, calls)
+			}
+			if !errors.Is(test.wantErr, native.ErrBusy) && !strings.Contains(calls, "model/list") {
+				t.Fatal("交接前未确认模型与档位仍然可用")
+			}
+		})
+	}
+}
+
 func TestCodexDesktopQueue(t *testing.T) {
 	for _, test := range []struct {
 		action, scenario string

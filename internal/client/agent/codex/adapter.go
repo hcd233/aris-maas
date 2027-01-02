@@ -280,7 +280,7 @@ func (r *rpc) active(ctx context.Context, target native.Target, action string) e
 }
 
 func (a *adapter) launcher(ctx context.Context, target native.Target, action string) func(context.Context, string) error {
-	if target.Model != nil || action != enum.AgentActionCreate && action != enum.AgentActionSend {
+	if action != enum.AgentActionSend && (action != enum.AgentActionCreate || target.Model != nil) {
 		return nil
 	}
 	if a.launch != nil {
@@ -321,14 +321,25 @@ func (a *adapter) Run(ctx context.Context, target native.Target, in wire.TaskInp
 		return native.ErrUnsupported
 	}
 	if launch != nil && r.queueSupported {
-		task := desktopTask{target: target, input: in, emit: emit}
-		return task.run(ctx, r, launch)
+		compatible, err := r.canQueue(ctx, target)
+		if err != nil {
+			return err
+		}
+		if compatible {
+			task := desktopTask{target: target, input: in, emit: emit}
+			return task.run(ctx, r, launch)
+		}
 	}
+	return r.independent(ctx, target, in, emit)
+}
+
+func (r *rpc) independent(ctx context.Context, target native.Target, in wire.TaskInput, emit func(wire.Event) error) error {
 	if in.Action != enum.AgentActionCreate {
 		if err := r.active(ctx, target, in.Action); err != nil {
 			return err
 		}
 	}
+	var err error
 	done := wire.Event{Type: enum.AgentEventDone, SessionID: in.SessionID}
 	switch in.Action {
 	case enum.AgentActionArchive:
@@ -410,6 +421,14 @@ func (r *rpc) create(ctx context.Context, target native.Target) (string, error) 
 	return target.NativeID, nil
 }
 
+func (r *rpc) checkedModels(ctx context.Context, target native.Target) ([]native.Model, error) {
+	models, err := r.models(ctx)
+	if errors.Is(err, native.ErrApprovalRequired) {
+		return nil, err
+	}
+	return models, target.CheckModel(models)
+}
+
 func (r *rpc) generate(ctx context.Context, target native.Target, in wire.TaskInput, emit func(wire.Event) error) (string, error) {
 	sessionID := in.SessionID
 	id := target.NativeID
@@ -428,11 +447,8 @@ func (r *rpc) generate(ctx context.Context, target native.Target, in wire.TaskIn
 	}
 	s := stream{threadID: id, cwd: target.CWD, emit: emit, record: target.RecordRoutedModel}
 	if target.Model != nil {
-		models, err := r.models(ctx)
-		if errors.Is(err, native.ErrApprovalRequired) {
-			return constant.EmptyString, err
-		}
-		if err := target.CheckModel(models); err != nil {
+		models, err := r.checkedModels(ctx, target)
+		if err != nil {
 			return constant.EmptyString, err
 		}
 		s.models = models

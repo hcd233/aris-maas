@@ -17,6 +17,7 @@ import { buildTask, canSend, harnessNames, isSubmitKey, tooLong } from "./action
 import { canCompose, selectedMachine, targetChanged } from "./catalog";
 import { DestinationBar } from "./destination-bar";
 import { AgentModelPicker } from "./model-picker";
+import { usesSessionModel } from "./model-selection";
 import { targetKey } from "./selection";
 import type { AgentSessionView } from "./use-agent-session";
 
@@ -72,8 +73,8 @@ function TaskNotice({ view }: { view: AgentSessionView }) {
   } else if (workspace && !workspace.available) {
     message = t("agent.workspace_unavailable");
   } else if (view.transcript?.live?.disconnected || view.transcript?.live?.state === "running") {
-    // 本机忙时允许修改选模，但显式指定模型的请求不能排队。
-    if (!view.modelChoice?.modelKey || !canCompose(view)) return null;
+    // 本机忙时仍可编辑设置，只有改变会话模型或档位时才需要等候。
+    if (usesSessionModel(session, view.modelChoice) || !canCompose(view)) return null;
     message = t("agent.reason_busy");
   } else if (session?.busy) {
     message = t("agent.reason_busy");
