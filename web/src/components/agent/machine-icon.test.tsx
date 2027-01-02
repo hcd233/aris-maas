@@ -49,16 +49,12 @@ it("同名设备分别显示系统与 Agent 版本，工具只显示所选设备
       </ThemeProvider>
     </I18nProvider>,
   );
-  for (const text of [
-    "Ubuntu",
-    "macOS",
-    "Windows",
-    "Linux",
-    "Aris Agent",
-    "v0.4.0",
-    "v0.4.1",
-    "0.180.0-alpha.5.1",
-  ])
+  for (const system of ["Ubuntu", "macOS", "Windows", "Linux"]) {
+    const badges = html.match(new RegExp(`aria-label="${system}"[^>]*><svg\\b`, "g"));
+    // 选中设备的角标同时出现在触发器和列表中。
+    expect(badges ?? [], system).toHaveLength(system === "Ubuntu" ? 2 : 1);
+  }
+  for (const text of ["Aris Agent", "v0.4.0", "v0.4.1", "0.180.0-alpha.5.1"])
     expect(html).toContain(text);
   expect(html).not.toContain("0.180.1-alpha.5.1");
 });

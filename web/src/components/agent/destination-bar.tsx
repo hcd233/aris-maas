@@ -371,24 +371,7 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
       aria-label={t("agent.switch")}
       className="mx-2 flex min-w-0 items-center gap-0.5 rounded-t-[20px] bg-secondary px-2 pt-1.5 pb-4 max-sm:mx-1 max-sm:gap-0 max-sm:px-1 dark:bg-muted"
     >
-      <Picker
-        {...picker("device")}
-        label={current?.label}
-        icon={
-          <span className="relative shrink-0">
-            <MachineIcon machine={machine} />
-            {machine && (
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute -right-0.5 bottom-0 size-1.5 rounded-full ring-1 ring-secondary",
-                  machine.online ? "bg-positive" : "bg-muted-foreground",
-                )}
-              />
-            )}
-          </span>
-        }
-      >
+      <Picker {...picker("device")} label={current?.label} icon={<MachineIcon machine={machine} />}>
         {(query) => {
           const devices = query ? machineChoices(machines, query) : choices;
           return (
@@ -412,18 +395,7 @@ export function DestinationBar({ view }: { view: AgentSessionView }): ReactEleme
                   disabled={!m.online}
                   icon={<MachineIcon machine={m} />}
                   onPick={() => pick(scopeSelection(selection, m))}
-                  suffix={
-                    <>
-                      <span
-                        aria-hidden
-                        className={cn(
-                          "size-1.5 shrink-0 rounded-full",
-                          m.online ? "bg-positive" : "bg-muted-foreground/50",
-                        )}
-                      />
-                      {t(m.online ? "agent.online" : "agent.offline")}
-                    </>
-                  }
+                  suffix={t(m.online ? "agent.online" : "agent.offline")}
                 />
               ))}
               <div className="mt-1 border-t border-border/70 pt-1">

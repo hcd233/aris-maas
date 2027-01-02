@@ -1058,12 +1058,28 @@ test("agent connections layout", async (t) => {
     await input.press("Shift+Enter");
     assert.equal(await input.inputValue(), "草稿\n");
     const search = page.locator("[data-choice-search]");
-    await trigger(page, "device").tap();
+    async function checkCorners(item, system) {
+      const body = await item.locator("svg.lucide-laptop, svg.lucide-server").boundingBox();
+      const badge = await item.getByRole("img", { name: system }).locator("svg").boundingBox();
+      const dot = await item.locator("span.rounded-full[aria-hidden]").boundingBox();
+      assert.ok(body && badge && dot && badge.width > 0 && badge.width <= 10);
+      const x = badge.x + badge.width / 2;
+      assert.equal(x, dot.x + dot.width / 2);
+      assert.ok(x >= body.x + body.width * 0.75 && x < body.x + body.width);
+      const top = badge.y + badge.height / 2;
+      const bottom = dot.y + dot.height / 2;
+      assert.ok(top >= body.y && top <= body.y + body.height / 4);
+      assert.ok(bottom >= body.y + body.height * 0.75 && bottom < body.y + body.height);
+      assert.ok(badge.y + badge.height < dot.y);
+    }
+    const device = trigger(page, "device");
+    await checkCorners(device, "macOS");
+    await device.tap();
     await search.waitFor();
     assert.ok(!(await search.evaluate((el) => el === document.activeElement)));
     const long = page.locator("[data-choice]").filter({ hasText: longName });
     assert.match(await long.innerText(),/Ubuntu.*Aris Agent v0.180.0-alpha.5.1/s);
-    assert.equal(await long.getByRole("img",{name:"Ubuntu"}).count(),1);
+    await checkCorners(long, "Ubuntu");
     await shot(page,"device-versions");
     assert.ok(
       await long.evaluate((el) => el.offsetHeight > 44 && el.scrollWidth <= el.clientWidth + 1),
