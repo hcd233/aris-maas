@@ -358,7 +358,6 @@ func (idx *localIndex) session(s native.Session) bool {
 	if writing {
 		// 写入中的元数据可能只更新了一半，不能据此授予任何能力。
 		s.Busy, s.Capabilities = true, nil
-		s.ModelKey, s.Effort = constant.EmptyString, constant.EmptyString
 	}
 	target.Busy = s.Busy
 	if target.Harness == enum.AgentHarnessPi {
@@ -378,7 +377,10 @@ func (idx *localIndex) session(s native.Session) bool {
 	if !wire.ValidTitle(title) {
 		title = constant.AgentUnnamedSessionPrefix + id[:constant.AgentTitleIDLength]
 	}
-	modelKey, effort := s.Selection()
+	var modelKey, effort string
+	if idx.report.ModelSelection && !writing {
+		modelKey, effort = s.Selection()
+	}
 	idx.report.Sessions = append(idx.report.Sessions, wire.Session{
 		WorkspaceID: workspace, SessionID: id, Title: title, UpdatedAt: s.UpdatedAt.UTC(),
 		Busy: s.Busy, Capabilities: target.Capabilities, ModelKey: modelKey, Effort: effort,

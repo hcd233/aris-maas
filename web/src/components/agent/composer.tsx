@@ -57,7 +57,12 @@ function TaskNotice({ view }: { view: AgentSessionView }) {
     if (reason) message = t("agent.reason_" + reason) + " " + message;
   } else if (reason) {
     message = t("agent.reason_" + reason);
-  } else if (view.modelIssue && catalogStatus === "ready" && !view.busy) {
+  } else if (
+    view.modelIssue &&
+    catalogStatus === "ready" &&
+    !view.busy &&
+    (view.modelIssue === "no_models" || canCompose(view))
+  ) {
     message = t("agent." + view.modelIssue);
   } else if (status === "error" || catalogStatus === "error") {
     traceId = catalogStatus === "error" ? view.catalogTraceId : view.requestTraceId;

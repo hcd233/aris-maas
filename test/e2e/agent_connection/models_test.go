@@ -27,8 +27,12 @@ func TestAgentModelRoundTrip(t *testing.T) {
 			*logger.Logger() = *zap.New(core)
 			t.Cleanup(func() { *logger.Logger() = original })
 			s := startAgentStack(t, harness)
-			if old := agentCatalog(t, s.a, s.task); old.ModelSelection || len(old.Sessions) != 1 {
+			old := agentCatalog(t, s.a, s.task)
+			if old.ModelSelection || len(old.Sessions) != 1 {
 				t.Fatal("旧工具明确不支持枚举，不应发布选模能力")
+			}
+			if row := old.Sessions[0]; row.ModelKey != "" || row.Effort != "" {
+				t.Fatal("不支持枚举时不能要求用户确认不可选的模型")
 			}
 			s.enableModels(t)
 			checkModelRoundTrip(t, s)
@@ -76,6 +80,11 @@ func checkModelRoundTrip(t *testing.T, s *agentStack) {
 	a, b := page.Models[0], page.Models[1]
 	if a.Key == b.Key || !slices.Contains(b.Efforts, "high") {
 		t.Fatal("选模绑定或档位缺失")
+	}
+	if s.harness == "codex" {
+		if len(page.Sessions) != 1 || page.Sessions[0].ModelKey != b.Key || page.Sessions[0].Effort != "high" {
+			t.Fatal("已有 Codex 会话未恢复原生模型和档位")
+		}
 	}
 	var turns []wire.TaskInput
 	raw, err := os.ReadFile("fixtures/requests/models.json")

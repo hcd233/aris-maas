@@ -128,9 +128,9 @@ async function original(page, harness) {
   await choose(page, "harness", harness === "codex" ? "Codex" : "Pi");
   await choose(page, "session", "原名");
   await complete(page);
-  const body = await page.locator(viewport).innerText();
-  assert.match(body, /当前回复/);
-  assert.doesNotMatch(body, /私有|不可见摘要|放弃的分支/);
+  const root = page.locator(viewport);
+  await root.getByText("当前回复").waitFor();
+  assert.doesNotMatch(await root.innerText(), /私有|不可见摘要|放弃的分支/);
   const saved = await stored(page);
   assert.equal(saved.harness, harness);
   assert.match(saved.sessionId, /^[a-f0-9]{64}$/);
@@ -586,8 +586,13 @@ async function models(browser, harness) {
   const [first, second, third] = require("./fixtures/requests/models.json");
   const pi = harness === "pi";
   const b = pi ? "同名 · other" : "可选 B · local";
-  await choose(page, "device");
-  await choose(page, "harness", pi ? "Pi" : "Codex");
+  const selected = page.locator('[data-level=model]:enabled[aria-label$="' + b + ' · high"]');
+  await original(page, harness);
+  if (!pi) {
+    await selected.waitFor();
+    await page.locator("textarea").fill("续聊");
+    assert.ok(await page.getByRole("button", { name: "发送", exact: true }).isEnabled());
+  }
   await page.locator("[data-level=session]").click();
   await page.locator('[data-panel=session] button[aria-label*="/project"]').click();
   await page.getByText("发送第一条消息，开始新会话").waitFor();
@@ -622,7 +627,6 @@ async function models(browser, harness) {
   await io.waitFor({ state: "hidden" });
   if (pi) await complete(page);
   else await page.getByText("请求 可选 B，本轮实际使用 实际 C", { exact: true }).waitFor();
-  const selected = page.locator('[data-level=model]:enabled[aria-label$="' + b + ' · high"]');
   await selected.waitFor();
   await checkParts(page, harness);
   assert.deepEqual(await stored(page), { ...created, taskId: task });

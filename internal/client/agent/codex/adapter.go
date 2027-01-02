@@ -64,6 +64,8 @@ type thread struct {
 	Source      sonic.NoCopyRawMessage `json:"source"`
 	Parent      string                 `json:"parentThreadId"`
 	Provider    string                 `json:"modelProvider"`
+	Model       string                 `json:"model"`
+	Effort      string                 `json:"reasoningEffort"`
 	HistoryMode string                 `json:"historyMode"`
 	Archived    bool                   `json:"archived"`
 	Ephemeral   bool                   `json:"ephemeral"`
@@ -158,10 +160,18 @@ func (t thread) addTo(snapshot *native.Snapshot, write bool, provider string) {
 	if write && t.canWrite(provider) == nil {
 		capabilities = append(capabilities, enum.AgentActionSend, enum.AgentActionRename, enum.AgentActionArchive)
 	}
-	snapshot.Sessions = append(snapshot.Sessions, native.Session{
+	session := native.Session{
 		ID: t.ID, CWD: t.CWD, Title: t.Name, UpdatedAt: time.Unix(t.UpdatedAt, constant.CodexNoNanoseconds).UTC(),
 		Busy: t.Status.Type == constant.CodexThreadActive, Capabilities: capabilities,
-	})
+	}
+	// thread/list 返回线程配置。只按线程自身的提供方绑定，缺失的档位留给用户确认。
+	if strings.TrimSpace(t.Provider) != constant.EmptyString && strings.TrimSpace(t.Model) != constant.EmptyString {
+		session.ModelKey = native.ModelKey(enum.AgentHarnessCodex, t.Provider, t.Model)
+		if slices.Contains(strings.Fields(constant.CodexEffortOrder), t.Effort) {
+			session.Effort = t.Effort
+		}
+	}
+	snapshot.Sessions = append(snapshot.Sessions, session)
 }
 
 func requiresTurns(action string) bool {

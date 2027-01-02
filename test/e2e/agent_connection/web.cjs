@@ -399,6 +399,28 @@ test("会话列表收起时收到新增提示，后台换版保留当前草稿�
   assert.equal(await draft.inputValue(), "待补充的草稿");
 });
 
+test("缺少模型时只在可操作的会话要求确认", async (t) => {
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const data = fixture();
+  data.models = [{ key: "plain", name: "Plain", efforts: [] }];
+  data.sessions[0].busy = true;
+  const page = await open(t, browser, data, { selection: { ...target, taskId: null } });
+  const prompt = page.getByText(/无法确认此会话的模型/);
+  await page.getByText("已是最新消息", { exact: true }).waitFor();
+  assert.ok(await trigger(page, "model").isDisabled());
+  assert.equal(await prompt.count(), 0);
+  await page.getByText("此会话正在执行任务", { exact: true }).waitFor();
+  await choose(page, "session", "Project 0");
+  await prompt.waitFor();
+  await page.locator("textarea").fill("续聊");
+  const send = page.getByRole("button", { name: "发送", exact: true });
+  assert.ok(await send.isDisabled());
+  await choose(page, "model", "跟随本机");
+  assert.equal(await prompt.count(), 0);
+  assert.ok(await send.isEnabled());
+});
+
 test("Pi 新会话一次展开选模，支持切回跟随设备", async (t) => {
   const browser = await launchBrowser();
   t.after(() => browser.close());

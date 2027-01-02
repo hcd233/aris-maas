@@ -23,6 +23,7 @@ func TestCodexModelsAndParts(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]func(*testing.T){
 		"跨页目录与本机绑定": codexModels,
+		"恢复线程模型与档位": codexThreadSettings,
 		"缺失或不完整的目录": codexMissingModels,
 		"新建和继续复用选择": codexSelected,
 		"目标进程撤回选择":  codexWithdrawn,
@@ -63,6 +64,29 @@ func codexModels(t *testing.T) {
 			t.Fatal("请求隐藏目录或未按原生游标翻页", params)
 		}
 	}
+}
+
+func codexThreadSettings(t *testing.T) {
+	t.Helper()
+	f := newCodexCase(t, "", "thread/list#models thread/turns/list#probe "+codexModelPages)
+	snap, err := f.target.Adapter.Scan(t.Context(), f.target.CWD)
+	if err != nil || len(snap.Sessions) != 4 || len(snap.Models) != 3 {
+		t.Fatalf("扫描线程设置失败 %v %+v", err, snap)
+	}
+	key := snap.Models[1].Option.Key
+	if model, effort := snap.Sessions[0].Selection(); model != key || effort != "high" {
+		t.Errorf("未恢复线程明确设置的模型和档位 %q %q", model, effort)
+	}
+	if model, effort := snap.Sessions[1].Selection(); model != key || effort != "" {
+		t.Errorf("缺少档位时应只恢复模型 %q %q", model, effort)
+	}
+	if model, effort := snap.Sessions[2].Selection(); model != "" || effort != "" {
+		t.Errorf("缺少模型时不能推断选择 %q %q", model, effort)
+	}
+	if model, _ := snap.Sessions[3].Selection(); model == key {
+		t.Error("其他提供方的同名模型不能绑定到当前提供方")
+	}
+	f.calls(t)
 }
 
 func codexMissingModels(t *testing.T) {

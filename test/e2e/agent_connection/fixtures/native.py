@@ -83,9 +83,9 @@ def write_thread(path, thread, turns):
     tmp.replace(path)
 
 
-def new_thread(session, cwd, name="", turns=()):
+def new_thread(session, cwd, name="", turns=(), model=None, effort=None):
     thread = CX["thread/list#active"][0]["result"]["data"][0]
-    thread.update(id=session, cwd=cwd, name=name)
+    thread.update(id=session, cwd=cwd, name=name, model=model, reasoningEffort=effort)
     write_thread(CODEX / (session + ".json"), thread, turns)
     return thread
 
@@ -337,7 +337,7 @@ elif sys.argv[1] == "seed":
     entries = RPC["session"]
     entries[0].update(id="s01", cwd=os.getcwd())
     append(PI / "s01.jsonl", *entries)
-    new_thread("s01", os.getcwd(), "原名", [codex_turn("问题", "当前回复")])
+    new_thread("s01", os.getcwd(), "原名", [codex_turn("问题", "当前回复")], model="native-b", effort="high")
 elif sys.argv[1] == "codex":
     assert sys.argv[2:] == ["app-server"]
     resumed = False
