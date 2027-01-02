@@ -175,6 +175,61 @@ func (f *catalogCase) run(t *testing.T) *agent.Catalog {
 	return c
 }
 
+func TestDSHBusyHistory(t *testing.T) {
+	t.Parallel()
+	_, socket := desktopSocket(t)
+	info, err := native.PrivateSocket(socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		f := newCatalogCase(t)
+		f.Registration.CatalogRevisions["dsh"] = 7
+		dsh := &catalogAdapter{snapshot: native.Snapshot{
+			Status: "ready", Version: "1", Binary: socket, SocketInfo: info, Workspaces: []string{f.cwd},
+			Capabilities: []string{"create", "history", "send"},
+			Sessions:     []native.Session{{ID: f.ID, CWD: f.cwd, UpdatedAt: time.Now(), Capabilities: []string{"history", "send"}}},
+		}}
+		f.tools["dsh"] = dsh
+		c := f.run(t)
+		in := f.task("dsh", "send")
+		if _, err := c.Resolve(in); err != nil {
+			t.Fatal(err)
+		}
+		defer c.Finish(in)
+		catalogTick()
+		if len(dsh.pages) != 2 {
+			t.Fatal("续聊中未重新发布清单", dsh.pages)
+		}
+		if row := dsh.pages[1].Sessions[0]; !row.Busy || !slices.Equal(row.Capabilities, []string{"history"}) {
+			t.Fatal("续聊时应允许回放已授权的消息，同时禁止新写入", row)
+		}
+		if _, err := c.Resolve(f.task("dsh", "send")); !errors.Is(err, native.ErrBusy) {
+			t.Fatal("同会话仍须互斥", err)
+		}
+	})
+}
+
+func TestDSHLegacyPoll(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		f := newCatalogCase(t)
+		f.Registration.CatalogRevisions["dsh"] = 7
+		f.tools["dsh"] = &catalogAdapter{snapshot: native.Snapshot{Status: "missing"}}
+		c := f.run(t)
+		task := f.task("codex", "send")
+		if _, err := c.Resolve(task); err != nil {
+			t.Fatal(err)
+		}
+		c.Finish(task)
+		c.ApplyPoll(c.BeginPoll(), map[string]int64{"codex": 1, "pi": 5})
+		synctest.Wait()
+		if len(f.tools["codex"].pages) != 2 || len(f.tools["pi"].pages) != 2 || len(f.tools["dsh"].pages) != 1 {
+			t.Fatal("旧副本缺少可选的 DSH 版本，不应阻止已有工具更新或回退 DSH 版本")
+		}
+	})
+}
+
 func (f *catalogCase) task(name, action string) wire.TaskInput {
 	session := f.tools[name].pages[0].Sessions[0]
 	in := wire.TaskInput{TaskID: uuid.NewString(), MachineID: f.Registration.MachineID, Harness: name, Action: action,

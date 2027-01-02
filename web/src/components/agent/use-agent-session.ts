@@ -567,6 +567,20 @@ export function createAgentSession(userId: number) {
         });
         return;
       }
+      if (view.selection.harness === "dsh" && (!harness?.catalogId || harness.status !== "ready")) {
+        resetReader(true);
+        update({
+          machines,
+          catalog: null,
+          catalogStatus: "idle",
+          busy: false,
+          status: "readonly",
+          transcript: null,
+          task: null,
+          reason: null,
+        });
+        return;
+      }
       if (!machine || !harness?.catalogId || !harness.parts) {
         update({ machines, catalog: null, catalogStatus: "idle" });
         return;

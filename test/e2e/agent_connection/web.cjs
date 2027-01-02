@@ -421,6 +421,112 @@ test("缺少模型时只在可操作的会话要求确认", async (t) => {
   assert.ok(await send.isEnabled());
 });
 
+test("DSH 未连接时可以选择工具，但不能发起任务", async (t) => {
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const data = fixture();
+  data.machine.harnesses.push({ harness: "dsh", status: "missing", capabilities: [] });
+  const page = await open(t, browser, data);
+  await choose(page, "device", "MacBook Pro");
+  await choose(page, "harness", "DSH");
+  assert.ok(await page.locator("textarea").isDisabled());
+  assert.ok((await trigger(page, "harness").textContent()).includes("DSH"));
+  assert.deepEqual(data.posts, []);
+});
+
+test("旧设备不显示 DSH，支持的设备按原生 ID 区分同名会话的读写权限", async (t) => {
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const data = fixture();
+  data.machine.harnesses = [
+    ...data.machine.harnesses,
+    {
+      ...data.machine.harnesses[0],
+      harness: "dsh",
+      version: "0.4.0-rc.2",
+      catalogId: "dsh",
+      capabilities: ["create", "history", "send"],
+      sessionCount: 2,
+    },
+  ];
+  data.sessions.splice(2);
+  data.sessions[0].capabilities = ["history", "send"];
+  Object.assign(data.sessions[1], { title, capabilities: ["history"] });
+  const respond = data.respond;
+  data.respond = (key, req, url) => {
+    if (key === "agent/task/stream") {
+      const id = url.searchParams.get("id");
+      if (data.posts.some((p) => p.taskId === id && p.action === "send"))
+        return {
+          contentType: "text/event-stream",
+          body: sseEvent({ type: "error", reason: "approval_required" }, id, 1),
+        };
+    }
+    return respond(key, req, url);
+  };
+  const page = await open(t, browser, data, { width: 390 });
+  await choose(page, "device", longName);
+  await trigger(page, "harness").click();
+  const tools = page.locator("[data-panel=harness]");
+  await tools.getByRole("button", { name: /^Pi / }).waitFor();
+  assert.equal(await tools.getByRole("button", { name: /^DSH / }).count(), 0);
+  await page.keyboard.press("Escape");
+  await closePanel(page);
+  await choose(page, "device", "MacBook Pro");
+  await choose(page, "harness", "DSH");
+  const input = page.locator("textarea");
+  for (const id of [second, target.sessionId]) {
+    await trigger(page, "session").click();
+    const row = page
+      .locator("[data-session-row]")
+      .filter({ hasText: id.slice(0, 8) });
+    await row.getByText(title, { exact: true }).waitFor();
+    assert.equal(await row.getByRole("button").count(), 1);
+    await row.locator("[data-choice]").click();
+    await closePanel(page);
+    await page.getByText("已是最新消息", { exact: true }).waitFor();
+    assert.deepEqual(await current(page), {
+      ...target,
+      harness: "dsh",
+      sessionId: id,
+      taskId: null,
+    });
+    assert.ok(
+      (await trigger(page, "session").innerText()).includes(id.slice(0, 8)),
+    );
+    assert.equal(await input.isDisabled(), id === second);
+    assert.equal(await trigger(page, "model").count(), 0);
+  }
+  const reply = page.locator(transcript).last();
+  assert.match(
+    await reply.locator("[data-slot=message-header]").innerText(),
+    /DSH\s*·/,
+  );
+  assert.equal(
+    await reply.locator("[data-slot=message-avatar] title").textContent(),
+    "DeepSeek",
+  );
+  await page.reload();
+  await page.locator(transcript).nth(3).waitFor();
+  await page.getByText("已是最新消息", { exact: true }).waitFor();
+  await input.fill("继续检查");
+  await page.getByRole("button", { name: "发送", exact: true }).click();
+  await page
+    .getByText("请在本机确认工具权限", { exact: true })
+    .first()
+    .waitFor();
+  const sent = data.posts.filter((post) => post.action !== "history");
+  assert.equal(sent.length, 1);
+  const { taskId, ...message } = sent[0];
+  assert.ok(taskId);
+  assert.deepEqual(message, {
+    ...target,
+    harness: "dsh",
+    action: "send",
+    text: "继续检查",
+  });
+});
+
 test("Pi 新会话一次展开选模，支持切回跟随设备", async (t) => {
   const browser = await launchBrowser();
   t.after(() => browser.close());
@@ -544,6 +650,9 @@ test("agent connections layout", async (t) => {
     data.machines = [];
     const page = await open(t, browser, data, { width: 320 });
     await page.getByText("aris agent stop", { exact: true }).waitFor();
+    await page.getByText("aris agent start", { exact: true }).waitFor();
+    await page.getByText(/自动连接 DSH/).waitFor();
+    assert.equal(await page.getByText(/--dsh|dsh-aris-bridge/).count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   });
   await t.test("上次的设备已移除时提供重新接入指引，拉取失败时保留重试", async (t) => {

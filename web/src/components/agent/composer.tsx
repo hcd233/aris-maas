@@ -56,6 +56,8 @@ function TaskNotice({ view }: { view: AgentSessionView }) {
       formatRelativeTime(machine.lastSeenAt, locale),
     );
     if (reason) message = t("agent.reason_" + reason) + " " + message;
+  } else if (selection.harness === "dsh" && status === "readonly" && !harness?.catalogId) {
+    message = t(harness?.status === "degraded" ? "agent.degraded" : "agent.dsh_missing");
   } else if (reason) {
     message = t("agent.reason_" + reason);
   } else if (
@@ -111,10 +113,11 @@ function TaskNotice({ view }: { view: AgentSessionView }) {
 export function AgentComposer({ view }: { view: AgentSessionView }): ReactElement {
   const { t } = useI18n();
   const { selection, machines, catalog, draft } = view;
-  const { machine } = selectedMachine(machines, selection);
+  const { machine, harness } = selectedMachine(machines, selection);
   const path = catalog?.workspaces.find((w) => w.workspaceId === selection.workspaceId)?.path;
   const composing = useRef(false);
   const action = selection.sessionId ? "send" : "create";
+  const dsh = selection.harness === "dsh";
   // 换版时保留草稿焦点，发送仍由 canSend 校验新目录。
   const live = view.transcript?.live;
   const refreshing =
@@ -124,7 +127,10 @@ export function AgentComposer({ view }: { view: AgentSessionView }): ReactElemen
     live?.state !== "running" &&
     live?.state !== "unknown";
   const disabled =
-    !selection.workspaceId || !machine?.online || (!view.busy && !refreshing && !canCompose(view));
+    !selection.workspaceId ||
+    !machine?.online ||
+    (dsh && harness?.status !== "ready") ||
+    (!view.busy && !refreshing && !canCompose(view));
   const overLimit = tooLong(draft);
   const sendable = canSend(view);
   const placeholder = !selection.machineId
@@ -141,7 +147,9 @@ export function AgentComposer({ view }: { view: AgentSessionView }): ReactElemen
                   ? "agent.reconnecting_short"
                   : live?.state === "running"
                     ? "agent.reason_busy"
-                    : "agent.readonly",
+                    : dsh
+                      ? "agent.dsh_readonly"
+                      : "agent.readonly",
               )
             : t("agent.message_to").replace("{harness}", harnessNames[selection.harness]);
 
@@ -254,7 +262,7 @@ export function AgentComposer({ view }: { view: AgentSessionView }): ReactElemen
               </>
             )}
           </div>
-          <AgentModelPicker key={targetKey(selection)} view={view} />
+          {!dsh && <AgentModelPicker key={targetKey(selection)} view={view} />}
           <InputGroupButton
             size="icon-sm"
             variant="default"

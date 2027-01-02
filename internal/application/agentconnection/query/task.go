@@ -3,7 +3,6 @@ package query
 import (
 	"github.com/hcd233/aris-maas/internal/application/agentconnection/port"
 	wire "github.com/hcd233/aris-maas/internal/common/agentwire"
-	"github.com/hcd233/aris-maas/internal/common/enum"
 	"github.com/hcd233/aris-maas/internal/common/ierr"
 )
 
@@ -31,7 +30,7 @@ func validateMachine(actor port.Actor, machineID, harness string) error {
 	if actor.UserID == 0 {
 		return ierr.ErrUnauthorized
 	}
-	if !wire.ValidID(machineID) || (harness != enum.AgentHarnessCodex && harness != enum.AgentHarnessPi) {
+	if !wire.ValidID(machineID) || !wire.ValidHarness(harness) {
 		return ierr.ErrBadRequest
 	}
 	return nil

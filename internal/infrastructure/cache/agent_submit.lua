@@ -5,6 +5,7 @@ if not online then return {'conflict'} end
 local t = taskKey(r)
 local previous = redis.call('HGET',t,'digest')
 if previous and previous ~= digest then return {'duplicate'} end
+if previous and h == 'dsh' and not canReplay(r) then return {'conflict'} end
 if previous then return {'ok',summary(r)} end
 -- create 收到 bound 后已经持有会话锁，完整清单要到 done 才能看到新会话。
 local suffix = target(h,w,s)
@@ -30,6 +31,7 @@ if s ~= '' then
 end
 redis.call('HSET',t,'taskId',r,'digest',digest,'input',input,'action',action,'machineId',id,'harness',h,
     'workspaceId',w,'sessionId',s,'state','queued','lastSeq',0,'createdAt',now,'updatedAt',now,'boot',boot)
+if h == 'dsh' then redis.call('HSET',t,'connection',get('dsh:connection')) end
 -- 原始 input 用于成功偏好回写，摘要也不因隐式选择改变。
 if model then redis.call('HSET',t,'inheritedModel',model,'inheritedEffort',effort or '') end
 -- 同毫秒内按微秒排序，截止时间统一由 active 判定。

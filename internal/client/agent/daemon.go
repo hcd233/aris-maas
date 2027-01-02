@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hcd233/aris-maas/internal/client/agent/codex"
+	"github.com/hcd233/aris-maas/internal/client/agent/dsh"
 	"github.com/hcd233/aris-maas/internal/client/agent/native"
 	"github.com/hcd233/aris-maas/internal/client/agent/pi"
 	"github.com/hcd233/aris-maas/internal/client/api"
@@ -434,17 +435,20 @@ func (s startup) serveOnce(ctx context.Context, lock *daemonLock, ready readySin
 		return failureOutcome(ready, enum.AgentStartupConfigChanged, false)
 	}
 	runner.input.Catalog = NewCatalog(CatalogInput{
-		BootID: boot, CWD: s.cwd, Registration: registration, Discover: discover, Report: d.report, Events: events, Client: client,
+		BootID: boot, CWD: s.cwd, Registration: registration, Discover: d.discover, Report: d.report, Events: events, Client: client,
 	})
 	catalog := runner.input.Catalog
 	if catalog.input.CWD != s.cwd || !os.SameFile(catalog.start, s.start) || !s.sameDirectory() {
 		registrationFailed(enum.AgentLogReasonLocal, constant.AgentLogEmpty)
 		return serveOutcome{code: enum.AgentStartupConfigChanged, err: startError()}
 	}
+	if catalog.tools[enum.AgentHarnessDSH] != nil {
+		d.desktop = dsh.NewDesktop(s.paths.Root)
+	}
 	d.status = Status{
 		BootID: boot, PID: os.Getpid(), Version: s.version, CWD: s.cwd, Connected: true, LastHeartbeat: time.Now(),
-		ConfigID: s.configID(boot), GrantID: grantID(lock.grant), CanRestart: true,
-		Codex: initialTool(enum.AgentHarnessCodex), Pi: initialTool(enum.AgentHarnessPi), LogFailed: events.Failed(),
+		ConfigID: s.configID(boot), GrantID: grantID(lock.grant), CanRestart: true, LogFailed: events.Failed(),
+		Codex: d.initialTool(enum.AgentHarnessCodex), Pi: d.initialTool(enum.AgentHarnessPi), DSH: d.initialTool(enum.AgentHarnessDSH),
 	}
 	if err := d.status.save(ctx, lock); err != nil {
 		if !errors.Is(err, context.Canceled) {
@@ -466,12 +470,23 @@ func (s startup) serveOnce(ctx context.Context, lock *daemonLock, ready readySin
 		events.Record(LogEntry{
 			Level: enum.AgentLogInfo, Event: enum.AgentLogRegistered, Duration: time.Since(startedAt),
 		})
-		err := d.run(ctx, runner)
-		return runOutcome(err, &stopped)
+		defer d.cleanupDesktop()
+		return runOutcome(d.run(ctx, runner), &stopped)
 	}
 }
 
-// 旧批次在线时服务端会拒绝新批次注册。切换时重试到心跳失效为止；普通停止仍只做一次短收尾。
+// 任务和目录扫描均已退出，仍持有本机守护锁。
+func (d *daemon) cleanupDesktop() {
+	if d.desktop == nil {
+		return
+	}
+	if err := dsh.Cleanup(d.startup.paths.Root); err != nil {
+		d.events.Record(LogEntry{
+			Level: enum.AgentLogWarn, Event: enum.AgentLogSyncFailed, Tool: enum.AgentHarnessDSH, Reason: enum.AgentLogReasonLocal,
+		})
+	}
+}
+
 func (d *daemon) offline(ctx context.Context, reload bool) {
 	if reload {
 		var cancel context.CancelFunc
@@ -523,13 +538,20 @@ func systemReason(err error) string {
 
 var harnesses = map[string]func(string) native.Adapter{
 	enum.AgentHarnessCodex: codex.New,
+	enum.AgentHarnessDSH:   dsh.New,
 	enum.AgentHarnessPi:    func(path string) native.Adapter { return pi.New(path, constant.EmptyString) },
 }
 
-func discover(name string) native.Adapter {
+func (d *daemon) discover(name string) native.Adapter {
 	build := harnesses[name]
 	if build == nil {
 		return nil
+	}
+	if name == enum.AgentHarnessDSH {
+		if d.desktop == nil || !dsh.HasDesktop(d.startup.paths.Root) {
+			return nil
+		}
+		return d.desktop
 	}
 	path, err := exec.LookPath(name)
 	if err != nil || !filepath.IsAbs(path) {
@@ -542,14 +564,15 @@ func discover(name string) native.Adapter {
 	return build(path)
 }
 
-func initialTool(name string) ToolStatus {
-	if discover(name) == nil {
+func (d *daemon) initialTool(name string) ToolStatus {
+	if d.discover(name) == nil {
 		return ToolStatus{Status: enum.AgentStatusMissing}
 	}
 	return ToolStatus{}
 }
 
 type daemon struct {
+	desktop native.Adapter
 	startup startup
 	client  *api.AgentClient
 	events  *EventLog
@@ -612,6 +635,10 @@ func (d *daemon) snapshot(runner *Runner) Status {
 	codexTool, piTool := catalog.tools[enum.AgentHarnessCodex], catalog.tools[enum.AgentHarnessPi]
 	status.Codex, status.Pi = toolStatus(codexTool), toolStatus(piTool)
 	status.SyncFailed = codexTool.hasSyncFailure || piTool.hasSyncFailure
+	if desktop := catalog.tools[enum.AgentHarnessDSH]; desktop != nil {
+		status.DSH = toolStatus(desktop)
+		status.SyncFailed = status.SyncFailed || desktop.hasSyncFailure
+	}
 	catalog.mu.Unlock()
 	status.Active = runner.Active()
 	status.LastIssue = runner.LastIssue()

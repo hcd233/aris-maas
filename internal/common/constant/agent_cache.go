@@ -30,8 +30,11 @@ const (
 	AgentCacheFinal         = "final"
 	AgentCachePollCheck     = 500 * time.Millisecond
 	AgentCacheMachineBatch  = 16
-	AgentCacheMachineFields = 8
-	AgentCachePollFields    = 7
+	AgentCacheMachineFields = 10
+	AgentCachePollTask      = 5
+	AgentCachePollDelay     = AgentCachePollTask + 1
+	AgentCachePollDepth     = AgentCachePollDelay + 1
+	AgentCachePollFields    = AgentCachePollDepth + 1
 	AgentCacheEvent         = "event"
 	AgentCachePatch         = "patch"
 	AgentCachePrune         = "prune"

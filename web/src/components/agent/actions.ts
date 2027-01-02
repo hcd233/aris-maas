@@ -1,8 +1,9 @@
 import type { AgentModelChoice, AgentSelection, AgentTaskInput } from "@/lib/types";
-import { canSubmit } from "./catalog";
+import { canSubmit, supportsAction } from "./catalog";
 import type { AgentSessionView } from "./use-agent-session";
 
-export const harnessNames = { codex: "Codex", pi: "Pi" };
+export const harnessIcons = { codex: "codex", pi: "pi", dsh: "deepseek" };
+export const harnessNames = { codex: "Codex", pi: "Pi", dsh: "DSH" };
 
 export type ActionIntent =
   | { action: "create"; text: string; title?: string }
@@ -51,7 +52,10 @@ export function buildTask(
 ): AgentTaskInput {
   const { machineId, harness, workspaceId, sessionId } = target;
   const { action } = intent;
-  if (!machineId || !harness || !workspaceId || !taskId) throw new Error("Invalid agent target");
+  if (!machineId || !harness || !workspaceId || !taskId || !supportsAction(harness, action))
+    throw new Error("Invalid agent target");
+  if (harness === "dsh" && (choice || (action === "create" && intent.title !== undefined)))
+    throw new Error("Unsupported DSH settings");
   const base = { machineId, harness, workspaceId, taskId };
   if ("text" in intent && (!intent.text.trim() || tooLong(intent.text)))
     throw new Error("Invalid agent message");

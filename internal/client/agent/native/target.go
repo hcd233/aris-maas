@@ -89,7 +89,7 @@ func (t Target) Check(in wire.TaskInput) error {
 	if !slices.Contains(t.Capabilities, in.Action) {
 		return ErrUnsupported
 	}
-	if !t.sameDirectory(in.Action) || !sameFile(t.Binary, t.BinaryInfo, true) {
+	if !t.sameDirectory(in.Action) || !t.sameEndpoint() {
 		return ErrTargetChanged
 	}
 	if t.Harness == enum.AgentHarnessPi && t.NativeID != constant.EmptyString && !t.CheckFile() {

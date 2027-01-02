@@ -127,13 +127,13 @@ func agentClock(out []string) (time.Time, map[string]int64, error) {
 		return time.Time{}, nil, ierr.ErrInternal
 	}
 	revisions := map[string]int64{}
-	for i, h := range []string{enum.AgentHarnessCodex, enum.AgentHarnessPi} {
-		var rev int64
-		if out[i+2] != "" {
-			rev, err = strconv.ParseInt(out[i+2], constant.DecimalBase, constant.AgentCacheIntBits)
-			if err != nil {
-				return time.Time{}, nil, ierr.ErrInternal
-			}
+	for i, h := range []string{enum.AgentHarnessCodex, enum.AgentHarnessPi, enum.AgentHarnessDSH} {
+		if out[i+2] == "" {
+			continue
+		}
+		rev, err := strconv.ParseInt(out[i+2], constant.DecimalBase, constant.AgentCacheIntBits)
+		if err != nil {
+			return time.Time{}, nil, ierr.ErrInternal
 		}
 		revisions[h] = rev
 	}

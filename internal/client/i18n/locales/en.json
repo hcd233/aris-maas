@@ -1,4 +1,6 @@
 {
+  "agent.dshCleanup": "Agent stopped. The DSH desktop profile changed and the Aris connection could not be removed. Check the aris-bridge entry in cordis.patch.yml.",
+  "agent.dshUnavailable": "Check that the server is up to date, DSH Desktop is running and your user can read and write the desktop profile.",
   "agent.access": "Access and permissions",
   "agent.account": "Account",
   "agent.active": "Active tasks",
@@ -28,7 +30,7 @@
   "agent.noTools": "No supported tools found. The Agent will check again.",
   "agent.notReported": "Not reported yet",
   "agent.notRunning": "The Agent is not running. Nothing to stop.",
-  "agent.noticeAccess": "View Codex and Pi working directories, models and session titles.",
+  "agent.noticeAccess": "View Codex and Pi working directories, models and session titles. When detected, DSH Desktop connects automatically and shares local projects and sessions.",
   "agent.noticeActions": "Start tasks, rename sessions and archive them.",
   "agent.noticeContent": "Read chats, visible reasoning and unmasked tool inputs and outputs, including any secrets they contain.",
   "agent.noticePermissions": "Tool permissions let tasks read or modify local files.",

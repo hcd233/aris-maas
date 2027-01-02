@@ -71,6 +71,7 @@ type agentReport struct {
 	LogFailed      bool             `json:"logFailed"`
 	Codex          agent.ToolStatus `json:"codex"`
 	Pi             agent.ToolStatus `json:"pi"`
+	DSH            agent.ToolStatus `json:"dsh"`
 }
 
 func showAgentStatus(cmd *cobra.Command, _ []string) error {
@@ -104,7 +105,7 @@ func newAgentReport(status agent.Status) agentReport {
 		State: state, Connected: status.Connected, Active: status.Active,
 		RestartPending: status.RestartPending, LastHeartbeat: status.LastHeartbeat,
 		LastSync: status.LastSync, SyncFailed: status.SyncFailed, LogFailed: status.LogFailed,
-		Codex: status.Codex, Pi: status.Pi,
+		Codex: status.Codex, Pi: status.Pi, DSH: status.DSH,
 	}
 }
 

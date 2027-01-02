@@ -44,6 +44,7 @@ func TestAgentRender(t *testing.T) {
 	state.Version, state.CWD = "v1.2.0\u202e", "/code/测试\x1b[31m\t\r\u0085\u2028"
 	state.Codex = agent.ToolStatus{Status: "ready", Workspaces: 3, Sessions: 12}
 	state.Pi = agent.ToolStatus{Status: "degraded", Workspaces: 1, Sessions: 4, Skipped: 2}
+	state.DSH = agent.ToolStatus{Status: "missing"}
 	out := r.Status(state)
 	check(out, "Running", "Reconnecting", "PID", "5821", "v1.2.0", "/code/测试",
 		"Active tasks", "Scan error", "aris agent logs --level warn --tail 20")
@@ -51,6 +52,7 @@ func TestAgentRender(t *testing.T) {
 		t.Fatalf("lost live process or unknown times: %s", out)
 	}
 	check(out, "\n\n"+"Connection"+"\n  PID", "\n\n"+"Tools"+"\n  "+"Name")
+	check(out, "DSH Desktop", "Not found")
 	checkToolColumns(t, out, "Ready", "Scan error")
 	if strings.Contains(out, "[31m") {
 		t.Error("partial escape sequence in directory")
@@ -61,7 +63,8 @@ func TestAgentRender(t *testing.T) {
 	state.LastHeartbeat = time.Date(2026, 12, 25, 14, 32, 6, 0, time.Local)
 	state.LastSync = state.LastHeartbeat.Add(-time.Minute)
 	state.Pi.Status, state.Pi.Skipped = "ready", 0
-	check(r.Start(state), "Aris Agent", "Connected", "test-host", "PID", "5821", "Codex", "Pi")
+	state.DSH = agent.ToolStatus{Status: "ready"}
+	check(r.Start(state), "Aris Agent", "Connected", "test-host", "PID", "5821", "Codex", "Pi", "DSH Desktop")
 	out = r.Status(state)
 	check(out, "Connected", "14:32:06", "14:31:06")
 	if strings.Contains(out, "Reconnecting") || strings.Contains(out, "error") {
@@ -76,7 +79,7 @@ func TestAgentRender(t *testing.T) {
 	for _, width := range []int{24, 40, 56} {
 		r.Width = width
 		out = r.Status(state)
-		check(out, "Running", "Codex", "Pi", "aris agent logs", "Skipped",
+		check(out, "Running", "Codex", "Pi", "DSH Desktop", "aris agent logs", "Skipped",
 			"5821 (v1.2.0)", "Not found")
 		if strings.Contains(out, "Start directory"+"\n\n") {
 			t.Errorf("blank line between field and path at width %d", width)

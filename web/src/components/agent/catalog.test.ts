@@ -305,6 +305,34 @@ describe("agent catalog", () => {
     });
   });
 
+  it("旧设备不能选择 DSH，桌面端未连接或清单换版时不能沿用旧权限", () => {
+    const view = sample();
+    const machine = view.machines[0];
+    const [codex] = machine.harnesses;
+    machine.harnesses.push({ ...codex, harness: "pi" });
+    expect(scopeSelection(selection, machine, "dsh")).toBeNull();
+    const dsh = { ...codex, harness: "dsh" } as const;
+    machine.harnesses.push(dsh);
+    expect(scopeSelection(selection, machine, "dsh")).toEqual({
+      ...emptySelection,
+      machineId: machine.machineId,
+      harness: "dsh",
+    });
+    view.selection = { ...selection, harness: "dsh" };
+    const read = { ...history, harness: "dsh" } as const;
+    expect(canSubmit(view, read)).toBe(true);
+    expect(canSubmit(view, send)).toBe(false);
+    expect(canSubmit(view, { ...view.selection, action: "archive" })).toBe(false);
+    for (const status of ["missing", "degraded"] as const) {
+      machine.harnesses[2] = { ...dsh, status };
+      expect(scopeSelection(selection, machine, "dsh")?.harness).toBe("dsh");
+      expect(canSubmit(view, read)).toBe(false);
+    }
+    machine.harnesses[2] = { ...dsh, catalogId: "new" };
+    expect(canSubmit(view, read)).toBe(false);
+    expect(groupSessions(view, "")[0].canCreate).toBe(false);
+  });
+
   it("同名设备短 ID 撞前缀时显示足以区分的字符", () => {
     const machine = sample().machines[0];
     const labels = machineChoices([machine, { ...machine, machineId: "aaaaaaaa22" }]).map(

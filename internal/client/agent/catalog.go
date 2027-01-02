@@ -20,7 +20,7 @@ import (
 	"github.com/samber/lo"
 )
 
-// CatalogInput 固定本批次身份。Discover 每次从启动时捕获的可信 PATH 探测，未安装时返回 nil。
+// CatalogInput 固定本批次身份。Discover 每次探测可信的本地工具，未安装时返回 nil。
 type CatalogInput struct {
 	Client       *api.AgentClient
 	BootID       string
@@ -77,6 +77,10 @@ func NewCatalog(in CatalogInput) *Catalog {
 	}
 	for name := range harnesses {
 		revision, ok := in.Registration.CatalogRevisions[name]
+		// 旧服务端只接受 Codex 和 Pi 的清单。
+		if name == enum.AgentHarnessDSH && !ok {
+			continue
+		}
 		tool := &toolCatalog{
 			summary: wire.Harness{Harness: name},
 			changes: make(chan struct{}, constant.AgentWakeBuffer), observers: map[string]chan struct{}{},
@@ -277,7 +281,12 @@ func (c *Catalog) ApplyPoll(token uint64, revisions map[string]int64) {
 		return
 	}
 	for name, tool := range c.tools {
-		if rev, ok := revisions[name]; !ok || rev < constant.AgentMinRevision || rev < tool.revision {
+		rev, ok := revisions[name]
+		// 滚动升级时旧副本没有 DSH 版本。该工具等下一次回执，其余工具正常刷新。
+		if !ok && name == enum.AgentHarnessDSH {
+			continue
+		}
+		if !ok || rev < constant.AgentMinRevision || rev < tool.revision {
 			// 版本表整批拒收，只标记本次回执本应解除等待的工具。
 			for _, waiting := range c.tools {
 				if waiting.waitPoll != constant.AgentNoPendingPoll && token >= waiting.waitPoll {
@@ -288,7 +297,10 @@ func (c *Catalog) ApplyPoll(token uint64, revisions map[string]int64) {
 		}
 	}
 	for name, tool := range c.tools {
-		rev := revisions[name]
+		rev, ok := revisions[name]
+		if !ok {
+			continue
+		}
 		if token < tool.waitPoll || tool.waitPoll == constant.AgentNoPendingPoll && tool.revision == rev {
 			continue
 		}
@@ -356,8 +368,12 @@ func (idx *localIndex) session(s native.Session) bool {
 	target.RecordedCWD = s.CWD
 	_, writing := idx.writing[id]
 	if writing {
-		// 写入中的元数据可能只更新了一半，不能据此授予任何能力。
-		s.Busy, s.Capabilities = true, nil
+		// DSH 直接读取宿主快照，保留宿主确认的历史权限，让当前任务可持续回放。
+		// 其他工具写入中的元数据可能只更新了一半。
+		s.Busy = true
+		if target.Harness != enum.AgentHarnessDSH {
+			s.Capabilities = nil
+		}
 	}
 	target.Busy = s.Busy
 	if target.Harness == enum.AgentHarnessPi {
@@ -407,7 +423,7 @@ func (idx *localIndex) indexModels(snapshot native.Snapshot) {
 	}
 }
 
-func (idx *localIndex) build(ctx context.Context, snapshot native.Snapshot) bool {
+func (idx *localIndex) bindEndpoint(snapshot native.Snapshot) bool {
 	if !filepath.IsAbs(snapshot.Binary) {
 		return false
 	}
@@ -416,7 +432,20 @@ func (idx *localIndex) build(ctx context.Context, snapshot native.Snapshot) bool
 		return false
 	}
 	info, err := os.Lstat(binary)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&constant.ClientExecutableBits == constant.ClientNoPermissions {
+	if idx.base.Harness == enum.AgentHarnessDSH {
+		if err != nil || !os.SameFile(info, snapshot.SocketInfo) || snapshot.Binary != binary {
+			return false
+		}
+	} else if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&constant.ClientExecutableBits == constant.ClientNoPermissions {
+		return false
+	}
+	idx.base.Binary = binary
+	idx.base.BinaryInfo = info
+	return true
+}
+
+func (idx *localIndex) build(ctx context.Context, snapshot native.Snapshot) bool {
+	if !idx.bindEndpoint(snapshot) {
 		return false
 	}
 	actions := []string{
@@ -429,16 +458,23 @@ func (idx *localIndex) build(ctx context.Context, snapshot native.Snapshot) bool
 		}
 		return slices.Contains(snapshot.Capabilities, action)
 	})
-	idx.base.Binary = binary
-	idx.base.BinaryInfo = info
 	idx.base.Capabilities = idx.report.Capabilities
 	idx.report.Version = snapshot.Version
 	idx.targets = map[string]native.Target{}
 	idx.dirs = map[string]string{}
-	if idx.workspace(idx.base.CWD) == constant.EmptyString {
+	if idx.base.Harness == enum.AgentHarnessDSH {
+		for _, path := range snapshot.Workspaces {
+			if idx.workspace(path) == constant.EmptyString {
+				return false
+			}
+		}
+	} else if idx.workspace(idx.base.CWD) == constant.EmptyString {
 		return false
 	}
 	for _, s := range snapshot.Sessions {
+		if idx.base.Harness == enum.AgentHarnessDSH && idx.dirs[s.CWD] == constant.EmptyString {
+			return false
+		}
 		if ctx.Err() != nil || !idx.session(s) {
 			return false
 		}

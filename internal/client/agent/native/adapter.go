@@ -18,6 +18,9 @@ type Adapter interface {
 
 // Snapshot 只在本机使用。扫描中断返回错误，候选记录全部损坏用 degraded，缺少工具用 missing。
 type Snapshot struct {
+	// DSH 只允许宿主枚举的工作区，套接字身份必须与读取清单时一致。
+	Workspaces     []string    `json:"-"`
+	SocketInfo     os.FileInfo `json:"-"`
 	Status         string
 	Version        string
 	Binary         string `json:"-"`

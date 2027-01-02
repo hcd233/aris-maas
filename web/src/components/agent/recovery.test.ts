@@ -171,6 +171,55 @@ afterEach(() => {
 });
 
 const offline = { ...machine, online: false, harnesses: [], activeTasks: [] };
+
+it("恢复 DSH 目录后，三个工具同 ID 的草稿与创建权限相互独立，撤权和离线禁写", async () => {
+  const first = { ...directory, sessionId: null, taskId: null };
+  const pi = { ...first, harness: "pi" } as const;
+  const dsh = { ...first, harness: "dsh" } as const;
+  const [codex] = machine.harnesses;
+  const connected: AgentMachine = {
+    ...machine,
+    harnesses: [
+      codex,
+      { ...codex, harness: "pi", capabilities: ["history"] },
+      { ...codex, harness: "dsh", capabilities: ["create", "history", "send"] },
+    ],
+  };
+  net.list.mockResolvedValue([connected]);
+  net.page.mockImplementation(async ({ harness }) =>
+    harness === "dsh" ? { ...catalog, sessions: [] } : catalog,
+  );
+  const { view, refresh } = open(dsh);
+  await tick();
+  expect(view().selection).toEqual(dsh);
+  expect(groupSessions(view(), "")[0]).toMatchObject({ canCreate: true, rows: [] });
+  view().setDraft("桌面草稿");
+  for (const next of [first, pi]) {
+    view().select(next);
+    await tick();
+    expect(view().draft).toBe("");
+    expect(canCompose(view())).toBe(next === first);
+  }
+  view().select(dsh);
+  await tick();
+  expect(view().draft).toBe("桌面草稿");
+  expect(canSend(view())).toBe(true);
+  expect(snapshot()).toEqual(dsh);
+  net.list.mockResolvedValue([{ ...connected, harnesses: connected.harnesses.slice(0, 2) }]);
+  await refresh();
+  expect(canSend(view())).toBe(false);
+  expect(groupSessions(view(), "")).toEqual([]);
+  expect(view()).toMatchObject({ status: "readonly", busy: false });
+  net.list.mockResolvedValue([connected]);
+  await refresh();
+  expect(canSend(view())).toBe(true);
+  net.list.mockResolvedValue([offline]);
+  await refresh();
+  expect(view().status).toBe("offline");
+  expect(canSend(view())).toBe(false);
+  expect(net.post).not.toHaveBeenCalled();
+});
+
 const models = [
   { key: "a", name: "A", efforts: ["low"] },
   { key: "b", name: "B", efforts: ["low", "high"] },

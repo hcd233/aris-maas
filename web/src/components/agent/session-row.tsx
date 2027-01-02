@@ -74,6 +74,7 @@ export function SessionRow({
   }, [isEditing]);
 
   const label = title || t("agent.creating") + " · " + selection.taskId?.slice(0, 8);
+  const tag = session && view.catalog?.sessionTags?.get(session.sessionId);
   const original = session ? sessionName(session.sessionId, session.title) : "";
   const unread = view.unread.has(targetKey(selection));
   const live = active ? view.transcript?.live : undefined;
@@ -235,6 +236,11 @@ export function SessionRow({
         <TruncatedText className="min-w-0 flex-1 pointer-coarse:py-1 pointer-coarse:break-all pointer-coarse:whitespace-normal">
           {label}
         </TruncatedText>
+        {tag && (
+          <TruncatedText className="max-w-1/3 font-mono text-[11px] text-muted-foreground">
+            {tag}
+          </TruncatedText>
+        )}
         <span
           className={cn(
             "shrink-0 text-[11px] text-muted-foreground",
@@ -244,7 +250,7 @@ export function SessionRow({
           {suffix}
         </span>
       </Button>
-      {session && (
+      {session && selection.harness !== "dsh" && (
         <DropdownMenu modal={false} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger
             disabled={disabled}

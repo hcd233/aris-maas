@@ -131,7 +131,7 @@ func (c *Catalog) reconcile(ctx context.Context, workers *sync.WaitGroup, runnin
 		// 长轮询在 Redis 读取前等待的时间不消耗新读者的租期。
 		waited := min(max(out.WaitedMs, constant.AgentUnsetTimestamp), time.Since(sent).Milliseconds())
 		remaining := time.Until(sent.Add(time.Duration(watch.RemainingMs+waited) * time.Millisecond))
-		if target.MachineID != c.input.Registration.MachineID || remaining <= constant.AgentExpiredLease {
+		if c.tools[target.Harness] == nil || target.MachineID != c.input.Registration.MachineID || remaining <= constant.AgentExpiredLease {
 			continue
 		}
 		if prior := running[watch.WatchID]; prior != nil && prior.ctx.Err() == nil && prior.Target == target && prior.timer.Reset(remaining) {

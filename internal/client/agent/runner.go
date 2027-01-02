@@ -363,7 +363,7 @@ func (r *Runner) execute(ctx context.Context, in wire.TaskInput, l *lease, busy 
 }
 
 func (r *Runner) taskEvent(entry LogEntry) {
-	if entry.Tool != enum.AgentHarnessCodex && entry.Tool != enum.AgentHarnessPi {
+	if !wire.ValidHarness(entry.Tool) {
 		return
 	}
 	if !validLogAction(entry.Action) {

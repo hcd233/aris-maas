@@ -1,6 +1,6 @@
 import { Sparkles, ShieldAlert } from "lucide-react";
 import type { AgentHarness, MessageItem } from "@/lib/types";
-import { harnessNames } from "@/components/agent/actions";
+import { harnessIcons, harnessNames } from "@/components/agent/actions";
 import { ProviderIcon } from "@/components/provider-icon";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
@@ -38,7 +38,7 @@ export function AssistantMessage({
   const t = useT();
   const { role, content, tool_calls, reasoning_content, refusal } = message.message;
   const { modelId } = message;
-  const avatar = assistantHarness ?? modelId;
+  const avatar = assistantHarness ? harnessIcons[assistantHarness] : modelId;
   const { text, parts } = extractContent(content);
   const isAssistant = role === "assistant";
   const ordered = assistantHarness && isAssistant ? message.agentParts : undefined;
